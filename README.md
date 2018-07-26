@@ -19,6 +19,9 @@ Maven的使用
 
 #### 建议使用idea开发项目，eclipse没试过，可能会报错
 
+![](https://gitee.com/cj5586/integrated_real_estate_management_system/blob/master/src/main/resources/static/images/user.jpg)
+
+
 ####作者的联系方式：
 ######邮箱：cj5586@qq.com
 ######微信：cj5586
