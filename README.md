@@ -1,6 +1,6 @@
 Maven的使用
 ======
-####1、需要本地安装Maven（百度自行学习）
+####1、需要本地安装Maven（[Maven安装](https://www.cnblogs.com/eagle6688/p/7838224.html)）
 ####2、需要Maven编译项目，具体的编译方法：
 
 + 使用DOS或者Linux，首先需要跳到项目路径下，运行以下命令编译项目
