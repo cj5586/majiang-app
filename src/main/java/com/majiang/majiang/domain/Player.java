@@ -362,7 +362,8 @@ public class Player {
             }else{
                 //没有对刻，没有风，处理顺子
                 processShunzi(tmpList);
-                return discardMaJiang(shuffleMaJiang, aiFeiPai.get(new Random().nextInt(aiFeiPai.size() - 1))).toString();
+                Random r = new Random();
+                return discardMaJiang(shuffleMaJiang, aiFeiPai.get(r.nextInt(aiFeiPai.size() - 1))).toString();
             }
         }
         return null;
