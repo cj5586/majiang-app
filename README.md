@@ -1,8 +1,9 @@
 Maven的使用
 ======
 
-####1、需要本地安装Maven（[Maven安装](https://www.cnblogs.com/eagle6688/p/7838224.html)）
-####2、需要Maven编译项目，具体的编译方法：
+1、需要本地安装Maven（[Maven安装](https://www.cnblogs.com/eagle6688/p/7838224.html)）
+
+2、需要Maven编译项目，具体的编译方法：
 
 + 使用DOS或者Linux，首先需要跳到项目路径下，运行以下命令编译项目
 
@@ -20,7 +21,7 @@ Maven的使用
 
 #### 建议使用idea开发项目，eclipse没试过，可能会报错
 
-![](https://gitee.com/cj5586/integrated_real_estate_management_system/blob/master/src/main/resources/static/images/user.jpg)
+![效果图](https://gitee.com/cj5586/integrated_real_estate_management_system/blob/master/src/main/resources/static/images/user.jpg)
 
 
 ####作者的联系方式：
