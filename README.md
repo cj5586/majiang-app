@@ -19,7 +19,9 @@ Maven的使用
 
     把此文件复制到tomcat对应的目录下，运行tomcat也可以实现同样的效果
 
-+ 打包完成后即可使用idea或eclipse等直接运行，也可以通过容器类似于tomcat执行
++ 编译完成后即可使用idea或eclipse等直接运行，也可以通过容器把打包好的文件放入容器内运行，
+类似于放置在tomcat里的/CATALINA_HOME/webapps/里，然后到/bin目录下运行startup.bat（for Windowns）
+或startup.sh（for Linux）
 
 #### 建议使用idea开发项目，eclipse没试过，可能会报错
 
