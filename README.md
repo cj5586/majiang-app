@@ -21,7 +21,7 @@ Maven的使用
 
 #### 建议使用idea开发项目，eclipse没试过，可能会报错
 
-![效果图](https://gitee.com/cj5586/panda_football/raw/master/src/main/resources/static/images/%E7%A4%BA%E4%BE%8B.jpg)
+![效果图](https://gitee.com/cj5586/majiang/raw/master/src/main/resources/static/images/majiang.png)
 
 
 ####作者的联系方式：
