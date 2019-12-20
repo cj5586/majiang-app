@@ -28,6 +28,6 @@ Maven的使用
 ![效果图](https://gitee.com/cj5586/majiang/raw/master/src/main/resources/static/images/majiang.png)
 
 
-####作者的联系方式：
-######邮箱：cj5586@qq.com
-######微信：cj5586
+#### 作者的联系方式：
+###### 邮箱：cj5586@qq.com
+###### 微信：cj5586
