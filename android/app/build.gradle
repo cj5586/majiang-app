@@ -1,0 +1,59 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.majiang.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.majiang.app"
+        // 必须 >= 26：SettleFlow 里用了 String.join，该 API 在 Android 上是 API 26 才有的
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName "1.0.0"
+    }
+
+    buildTypes {
+        release {
+            // 先不混淆：游戏逻辑有反射（Gson 序列化），混淆容易踩坑
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+        debug {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+        encoding "UTF-8"
+    }
+
+    // 前端静态资源直接以 assets 形式打进 APK，不做压缩（否则 Service Worker / 文本读取可能有坑）
+    androidResources {
+        noCompress 'js', 'css', 'html', 'md', 'json', 'svg'
+    }
+
+    packagingOptions {
+        resources {
+            excludes += ['META-INF/*.kotlin_module', 'META-INF/DEPENDENCIES']
+        }
+    }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.6.1'
+
+    // 本地 HTTP 服务器：让前端 fetch('/api/...') 在 127.0.0.1 上原样工作
+    implementation 'org.nanohttpd:nanohttpd:2.3.1'
+
+    // JSON：替代 Spring 的 Jackson，负责请求解析与响应序列化
+    implementation 'com.google.code.gson:gson:2.10.1'
+
+    // 迁过来的实体类仍用 Lombok 注解，编译期生成 getter/setter
+    compileOnly 'org.projectlombok:lombok:1.18.30'
+    annotationProcessor 'org.projectlombok:lombok:1.18.30'
+}

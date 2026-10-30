@@ -1,0 +1,250 @@
+package com.majiang.app.majiang.rule;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Random;
+
+/**
+ * 牌墙：138 张（万条筒各 36 + 风牌 16 + 箭牌 12 + 花牌 2）。
+ * 洗牌、掷骰子定起手位置、摸牌、翻混牌。
+ * @author PC
+ */
+public class Wall {
+
+    /** 136 张普通牌 + 春夏两张花牌 */
+    private final List<TileItem> tiles = new ArrayList<>(138);
+    private final Random random;
+    private int index;
+    private int diceA;
+    private int diceB;
+    /** 从牌墙正面摸走的张数（普通摸牌、补花补张） */
+    private int frontTaken;
+    /**
+     * 已经从正面取走、但不在牌头连续前缀里的位置（庄家跳牌留下的洞）。
+     * 摸牌走到这些位置直接跳过，牌墙剩余张数才不会被多算。
+     */
+    private final java.util.Set<Integer> takenPos = new java.util.HashSet<>();
+    /** 跳牌让哪几叠少了一张（0 基叠序号）：前端据此把这一叠画成半叠 */
+    private final java.util.List<Integer> holeStacks = new java.util.ArrayList<>();
+
+    /** 从牌墙尾部取走的张数（杠补牌、四风扭补牌） */
+    private int tailTaken;
+    /**
+     * 摇骰翻开的查混牌在牌墙里的位置（-1 表示还没翻）。
+     * <p>
+     * 这张牌<b>不从牌墙里抽走</b>：它就是牌墙上翻开亮着的那一张（相当于牌墙的「杠尾」标记），
+     * 只是不参与摸牌。这样牌墙的张数、墩位和「从牌尾往回数第 N 叠」始终对得上，
+     * 不会因为翻走一张牌把后面每一叠都挪半格。
+     */
+    private int flippedPos = -1;
+    /** 翻开的查混牌所在墩位（0 = 摇骰开门那一叠，按摸牌顺序数），-1 表示没有 */
+    private int flippedSlot = -1;
+
+    public Wall(Random random) {
+        this.random = random;
+        build();
+        shuffle();
+    }
+
+    private void build() {
+        tiles.clear();
+        int id = 0;
+        for (int code = 0; code < Tile.KIND_COUNT; code++) {
+            for (int n = 0; n < 4; n++) {
+                tiles.add(new TileItem(id++, code));
+            }
+        }
+        tiles.add(new TileItem(id++, Tile.FLOWER_SPRING));
+        tiles.add(new TileItem(id, Tile.FLOWER_SUMMER));
+    }
+
+    public void shuffle() {
+        Collections.shuffle(tiles, random);
+        diceA = random.nextInt(6) + 1;
+        diceB = random.nextInt(6) + 1;
+        int offset = (diceA + diceB) % 4;
+        // 按骰子点数错开起手位置
+        Collections.rotate(tiles, -offset * 4);
+        index = 0;
+        flippedPos = -1;
+        flippedSlot = -1;
+        takenPos.clear();
+        holeStacks.clear();
+    }
+
+    /**
+     * 摇骰开门：从牌头数过去 {@code stacks} 叠当留墩（牌尾），牌头从第 stacks+1 叠开始抓。
+     * <p>
+     * 做法是把整副牌往左转 2*stacks 张，让真正的牌头落在列表第 0 张：之后正面摸牌照旧从第 0 张走，
+     * 数过去的那几叠自然堆到列表末尾——也就是牌尾，杠补牌正好从这几叠往回取。
+     *
+     * @param stacks 从开门家门前数过去的叠数（两把骰子的点数合计）
+     */
+    public void skipFrontStacks(int stacks) {
+        if (stacks <= 0) {
+            return;
+        }
+        // 至少给后面留两张，别把整副牌都转成留墩
+        int skip = Math.min(stacks * 2, Math.max(0, tiles.size() - 2));
+        if (skip <= 0) {
+            return;
+        }
+        Collections.rotate(tiles, -skip);
+        index = 0;
+        frontTaken = 0;
+        tailTaken = 0;
+        flippedPos = -1;
+        flippedSlot = -1;
+        takenPos.clear();
+        holeStacks.clear();
+    }
+
+    public void sortHands() {
+        // 无实际作用，保留语义清晰
+    }
+
+    public TileItem draw() {
+        // 翻开的查混牌留在牌墙上亮着，摸牌时跳过去（它已经被翻开放到桌面中间了）
+        while (index < tiles.size() && (index == flippedPos || takenPos.contains(index))) {
+            index++;
+        }
+        if (index >= tiles.size()) {
+            frontTaken = index;
+            return null;
+        }
+        TileItem t = tiles.get(index++);
+        takenPos.add(index - 1);
+        // 按「牌墙正面占掉几张」计，翻过去的那张也算一格，前端一墩一墩才对得上
+        frontTaken = index;
+        return t;
+    }
+
+    /**
+     * 庄家跳牌的第二张：隔开一整叠，取再下一叠上面那张。
+     * <p>
+     * 牌墙是 1、2、3 叠这么排的：第一张走牌头那一叠的上面，这张取第 3 叠的上面，
+     * 中间第 2 叠一张不动——所以牌头不往前推，牌墙上留下一个洞（第 3 叠少上面那张）。
+     * 之后的摸牌照旧从牌头一张一张来，走到洞里那张就跳过去。
+     */
+    public TileItem drawJump() {
+        // 本叠剩的一张、被隔开那一整叠的两张都留着，目标在第 3 叠的上面
+        int target = index + 3;
+        while (target < tiles.size() && (target == flippedPos || takenPos.contains(target))) {
+            target++;
+        }
+        if (target >= tiles.size()) {
+            return draw();
+        }
+        TileItem t = tiles.get(target);
+        takenPos.add(target);
+        holeStacks.add(target / 2);
+        return t;
+    }
+
+    /** 剩余可摸张数（不含翻开的查混牌） */
+    public int remaining() {
+        int left = tiles.size() - index;
+        for (int i = index; i < tiles.size(); i++) {
+            if (takenPos.contains(i)) {
+                left--;
+            }
+        }
+        if (flippedPos >= index && flippedPos < tiles.size()) {
+            left--;
+        }
+        return Math.max(0, left);
+    }
+
+    /** 从牌尾取一张（用于杠补牌 / 四风扭补牌） */
+    public TileItem drawFromTail() {
+        if (remaining() <= 0) {
+            return null;
+        }
+        if (tiles.size() - 1 == flippedPos) {
+            // 牌尾正好退到翻开的查混牌：这张不参与摸牌，牌墙到这儿就摸完了
+            return null;
+        }
+        tailTaken++;
+        return tiles.remove(tiles.size() - 1);
+    }
+
+    /** 跳牌留下的半叠（0 基叠序号）：前端把这些叠画成只剩一张 */
+    public java.util.List<Integer> getHoleStacks() {
+        return holeStacks;
+    }
+
+    /** 牌墙正面已被摸走的张数 */
+    public int getFrontTaken() {
+        return frontTaken;
+    }
+
+    /** 牌墙尾部已被取走的张数 */
+    public int getTailTaken() {
+        return tailTaken;
+    }
+
+    /**
+     * 摇骰翻混牌：从牌尾往回数第 {@code stacks} 叠，翻开那一叠上面的一张牌。
+     * <p>
+     * 一叠按两张牌计，最后一叠就是牌墙末尾的两张。翻开的牌<b>留在牌墙上</b>（亮着，不参与摸牌），
+     * 由 {@link #hunOf(int)} 推算出真正的混牌。
+     *
+     * @param stacks 骰子点数（2~12），表示从牌尾倒数第几叠
+     */
+    public TileItem flipFromTail(int stacks) {
+        int remain = tiles.size() - index;
+        if (remain <= 0 || flippedPos >= 0) {
+            return null;
+        }
+        int stack = Math.max(1, Math.min(stacks, Math.max(1, remain / 2)));
+        int pos = tiles.size() - 1 - (stack - 1) * 2;
+        if (pos < index) {
+            pos = tiles.size() - 1;
+        }
+        flippedPos = pos;
+        // 翻的是这一叠上面那张（奇数位），所在墩位 = pos / 2
+        flippedSlot = pos / 2;
+        return tiles.get(pos);
+    }
+
+    /** 翻开的查混牌所在墩位（0 = 牌墙第一叠），-1 表示没有 */
+    public int getFlippedSlot() {
+        return flippedSlot;
+    }
+
+    public List<TileItem> remainingTiles() {
+        List<TileItem> list = new ArrayList<>(tiles.size());
+        for (int i = index; i < tiles.size(); i++) {
+            if (i != flippedPos && !takenPos.contains(i)) {
+                list.add(tiles.get(i));
+            }
+        }
+        return list;
+    }
+
+    public int getDiceA() {
+        return diceA;
+    }
+
+    public int getDiceB() {
+        return diceB;
+    }
+
+    /** 由翻开的牌决定混牌：「下一张」为混 */
+    public static int hunOf(int indicatorCode) {
+        if (indicatorCode < 0 || indicatorCode >= Tile.KIND_COUNT) {
+            return -1;
+        }
+        if (Tile.isNumber(indicatorCode)) {
+            int base = indicatorCode - (Tile.rank(indicatorCode) - 1);
+            int rank = Tile.rank(indicatorCode);
+            int nextRank = rank == 9 ? 1 : rank + 1;
+            return base + nextRank - 1;
+        }
+        if (indicatorCode >= 27 && indicatorCode <= 30) {
+            return indicatorCode == 30 ? 27 : indicatorCode + 1;
+        }
+        return indicatorCode == 33 ? 31 : indicatorCode + 1;
+    }
+}

@@ -1,0 +1,256 @@
+/* 青岛麻将 · 中央：牌堆、牌河、关键事件飘字 */
+
+/* ------------------------------ 中央牌河 ------------------------------ */
+
+.pool {
+    grid-column: 2;
+    grid-row: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    padding: 10px 12px;
+    border-radius: 18px;
+    background: rgba(2, 18, 12, .3);
+    border: 1px solid rgba(255, 255, 255, .07);
+    transition: box-shadow .3s, border-color .3s;
+}
+
+.pool.urgent {
+    border-color: rgba(255, 138, 96, .55);
+    animation: poolPulse 1.1s ease-in-out infinite;
+}
+
+@keyframes poolPulse {
+    50% {
+        box-shadow: 0 0 0 2px rgba(255, 138, 96, .5), inset 0 0 44px rgba(255, 110, 70, .16);
+    }
+}
+
+.pool-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    color: var(--text-dim);
+}
+
+.wall-chip {
+    white-space: nowrap;
+}
+
+.wall-chip b {
+    color: var(--gold);
+}
+
+.turn-text {
+    flex: 1;
+    text-align: center;
+    font-size: 13px;
+    letter-spacing: 1px;
+    color: #f3e7ca;
+}
+
+.turn-text.urgent {
+    color: #ffb37a;
+    animation: blink .5s steps(1, end) infinite;
+}
+
+@keyframes blink {
+    50% {
+        opacity: .12;
+    }
+}
+
+.timer {
+    width: 104px;
+    height: 7px;
+    border-radius: 99px;
+    background: rgba(0, 0, 0, .45);
+    overflow: hidden;
+    flex: none;
+}
+
+.timer i {
+    display: block;
+    height: 100%;
+    width: 100%;
+    background: linear-gradient(90deg, #3fb37c, #a5e08d);
+    transition: width .35s linear;
+}
+
+.timer.low i {
+    background: linear-gradient(90deg, #f0a13c, #ff6b3d);
+}
+
+.timer.urgent {
+    animation: blink .5s steps(1, end) infinite;
+    box-shadow: 0 0 12px rgba(255, 120, 80, .8);
+}
+
+.last-line {
+    text-align: center;
+    font-size: 11.5px;
+    color: rgba(230, 240, 233, .62);
+    min-height: 16px;
+}
+
+/* ------------------------------ 四家牌河 ------------------------------ */
+/* 弃牌各自摊在自家门前：对家在上面、上家在左边、下家在右边、我在下面。
+   按打出的先后一张一张往后排，排满一行换行；被吃碰杠走的那张服务端已经撤掉，这里自然就少一张 */
+
+.river {
+    --river-w: 20px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    align-content: flex-start;
+    justify-content: center;
+    padding: 3px;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, .2);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .045);
+    overflow: hidden;
+    position: relative;
+    z-index: 1;
+}
+
+/* 还没出过牌：位置留着，但不显底色，出第一张牌时牌桌不会抖 */
+.river:empty {
+    background: transparent;
+    box-shadow: none;
+}
+
+/* 牌河里的弃牌：缩小一点，一家出到二十来张也排得下 */
+.river .tile.small {
+    --w: var(--river-w);
+    border-radius: 3px;
+}
+
+/* 公共牌河：四家的弃牌排成一条线，横向铺满，排满一行换行。
+   以前分上下左右四条，手机横屏上左右两条基本落在可视区之外 */
+.river-all {
+    /* 牌海里只剩这一条线，牌可以画大一号：34px 宽一张，一眼看清点数 */
+    --river-w: 34px;
+    flex: 1;
+    width: 100%;
+    align-self: stretch;
+    align-content: flex-start;
+    justify-content: center;
+    overflow-y: auto;
+}
+
+/* 牌河下面一行：混牌堆 + 刚打出的那张的文字提示 */
+.pool-foot {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: none;
+    min-height: 24px;
+}
+
+.pool-foot .hun-pile {
+    flex: none;
+}
+
+.pool-foot .last-line {
+    flex: 1;
+    text-align: left;
+    min-height: 0;
+}
+
+/* 中间那块（混牌堆、刚打出的那张）：夹在四家牌河当中 */
+.pool-core {
+    flex: 1;
+    display: flex;
+    gap: 6px;
+    min-width: 0;
+    min-height: 0;
+}
+
+.pool-core-mid {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+}
+
+/* 关键事件（碰、杠、扭花、胡）在桌子中间飘一下，节奏慢下来了也还是看得清 */
+.evt-box {
+    position: fixed;
+    left: 50%;
+    top: 32%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    pointer-events: none;
+    z-index: 80;
+}
+
+.evt {
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(10, 34, 26, .9);
+    color: #ffe9a6;
+    font-size: 13px;
+    line-height: 1.3;
+    border: 1px solid rgba(227, 195, 123, .55);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, .35);
+    animation: evt-in .28s ease both;
+    white-space: nowrap;
+}
+
+@keyframes evt-in {
+    from {
+        opacity: 0;
+        transform: translateY(10px) scale(.92);
+    }
+}
+
+/* 刚打出的那张：从出牌人那边滑进自家牌河，落定后停在那儿 */
+.river .tile.in {
+    animation: river-in .34s cubic-bezier(.2, .85, .3, 1) both;
+}
+
+/* 公共牌河只有一条，牌统一从下方滑进来 */
+.river-all .tile.in {
+    --fx: 0;
+    --fy: 26px;
+}
+
+@keyframes river-in {
+    0% {
+        transform: translate(var(--fx, 0), var(--fy, 0)) scale(.45);
+        opacity: .1;
+    }
+
+    60% {
+        opacity: 1;
+    }
+
+    100% {
+        transform: translate(0, 0) scale(1);
+        opacity: 1;
+    }
+}
+
+/* 窄屏：牌河里的牌再小一号，一条河也塞得下更多张 */
+@media (max-width: 860px) {
+    .river {
+        --river-w: 17px;
+    }
+
+    .river-all {
+        --river-w: 26px;
+    }
+}
+

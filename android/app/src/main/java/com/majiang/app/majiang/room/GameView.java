@@ -1,0 +1,327 @@
+package com.majiang.app.majiang.room;
+
+
+import com.majiang.app.majiang.engine.Action;
+import com.majiang.app.majiang.engine.Game;
+import com.majiang.app.majiang.engine.GamePlayer;
+import com.majiang.app.majiang.engine.GameResult;
+import com.majiang.app.majiang.rule.Meld;
+import com.majiang.app.majiang.rule.Tile;
+import com.majiang.app.majiang.rule.TileItem;
+import com.majiang.app.majiang.rule.WinInfo;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * 把房间 / 对局状态转换成前端可用的 JSON 结构（隐藏其他玩家的手牌）。
+ * @author PC
+ */
+public final class GameView {
+
+    private static final String[] WINDS = {"东", "南", "西", "北"};
+
+    /**
+     * 牌墙还剩几墩（一叠两张）。
+     * <p>
+     * 牌墙 138 张 = 69 叠（庄家门前 18 叠，其余三家各 17 叠），
+     * 抓牌从开门那家的墙开始按顺序一叠一叠没，前端不需要再自己平均分。
+     */
+    private static int wallStacks(Game game) {
+        int remain = game.getWall() == null ? 0 : game.getWall().remaining();
+        return Math.max(0, Math.min(Game.WALL_TOTAL_STACKS, (remain + 1) / 2));
+    }
+
+    private GameView() {
+    }
+
+    public static Map<String, Object> build(Room room, GamePlayer me) {
+        Map<String, Object> view = new LinkedHashMap<>();
+        Game game = room.getGame();
+        view.put("roomId", room.getId());
+        view.put("roomName", room.getName());
+        view.put("singlePlayer", room.isSinglePlayer());
+        view.put("status", room.getStatus().name());
+        view.put("handNo", room.getHandNo());
+        view.put("dealerSeat", room.getDealerSeat());
+        Map<String, Object> dealerDice = new LinkedHashMap<>();
+        dealerDice.put("a", room.getDealerDiceA());
+        dealerDice.put("b", room.getDealerDiceB());
+        dealerDice.put("total", room.getDealerDiceA() + room.getDealerDiceB());
+        view.put("dealerDice", dealerDice);
+        List<Map<String, Object>> rolls = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            GamePlayer p = room.getSeats()[i];
+            Map<String, Object> r = new LinkedHashMap<>();
+            r.put("seat", i);
+            r.put("name", p == null ? "空位" : p.getName());
+            r.put("a", room.getDiceA()[i]);
+            r.put("b", room.getDiceB()[i]);
+            r.put("total", room.diceTotal(i));
+            rolls.add(r);
+        }
+        view.put("diceRolls", rolls);
+        view.put("dealerReason", room.getDealerReason());
+        // 只有摇骰定庄的局才需要弹骰子；庄家连庄 / 下家坐庄直接开局
+        view.put("diceDecide", room.isDiceDecide());
+        // 开局等真人投骰：前端先只出「请投骰子」+ 按钮，玩家点了才滚骰子；
+        // 电脑摇骰的局这里是 false，前端直接把动画放完
+        view.put("awaitRoll", room.isAwaitRoll());
+        view.put("rollSeat", room.getDealerSeat());
+        view.put("rollKind", room.isDiceDecide() ? "DEALER" : "OPEN");
+        view.put("rollWaitSeconds", Room.ROLL_WAIT_MS / 1000);
+        view.put("tableNo", room.getTableNo());
+        // 局名：东一局 / 南一局 / 西一局 / 北一局 / 东二局 …（连庄不变）
+        view.put("handName", room.handName());
+        view.put("roundIndex", room.getRoundIndex());
+        view.put("roundWind", room.roundWind());
+        view.put("roundsPerTable", Room.ROUNDS_PER_TABLE);
+        view.put("tableOver", room.isTableOver() && room.getStatus() != Room.Status.PLAYING);
+        view.put("initialScore", room.getSettings().getInitialScore());
+        view.put("loanScore", room.getSettings().getLoanScore());
+        view.put("isOwner", room.isOwner(me.getToken()));
+        view.put("mySeat", me.getSeat());
+        view.put("myToken", me.getToken());
+        view.put("lastEvent", room.getLastEvent());
+        view.put("playerCount", room.playerCount());
+        view.put("settings", settingsView(room));
+
+        List<Map<String, Object>> players = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            Map<String, Object> pv = new LinkedHashMap<>();
+            GamePlayer p = room.getSeats()[i];
+            pv.put("seat", i);
+            pv.put("wind", WINDS[(i - room.getDealerSeat() + 4) % 4]);
+            if (p == null) {
+                pv.put("empty", true);
+                pv.put("name", "空位");
+                players.add(pv);
+                continue;
+            }
+            pv.put("empty", false);
+            pv.put("name", p.getName());
+            pv.put("ai", p.isAi());
+            pv.put("isMe", p.getSeat() == me.getSeat());
+            pv.put("score", p.getScore());
+            pv.put("totalScore", p.getTotalScore());
+            if (game != null) {
+                pv.put("handCount", p.getHand().size());
+                pv.put("flowers", tileList(p.getFlowers()));
+                pv.put("flowersOut", tileList(p.getFlowersOut()));
+                pv.put("melds", meldList(p.getMelds()));
+                pv.put("discards", tileList(p.getDiscards()));
+                pv.put("ting", p.isTing());
+                // 一局结束（胡牌 / 荒庄）后四家亮牌，前端把牌背换成真实牌面
+                List<TileItem> reveal = game.revealHandOf(i);
+                if (reveal != null) {
+                    pv.put("hand", tileList(reveal));
+                }
+            }
+            players.add(pv);
+        }
+        view.put("players", players);
+
+        if (game == null) {
+            view.put("phase", "WAITING");
+            view.put("logs", new ArrayList<>());
+            return view;
+        }
+
+        view.put("phase", game.getPhase().name());
+        view.put("currentSeat", game.getCurrentSeat());
+        view.put("wallCount", game.getWall() == null ? 0 : game.getWall().remaining());
+        // 牌墙画法：138 张 = 69 叠，庄家门前 18 叠、其余三家各 17 叠；
+        // 抓牌从「开门」那一家（庄家掷骰数到的那家）的墙开始，按出牌顺序一段一段往前推。
+        // hunSlot 是翻开的那张混牌所在的墩位（按抓牌顺序数），前端把牌摆到那一墩上
+        view.put("wallStacks", wallStacks(game));
+        view.put("wallStacksPerSide", Game.WALL_STACKS_PER_SIDE);
+        view.put("wallStacksDealerSide", Game.WALL_STACKS_DEALER_SIDE);
+        view.put("wallTotalStacks", Game.WALL_TOTAL_STACKS);
+        view.put("wallStartSeat", game.getOpenSeat() >= 0 ? game.getOpenSeat() : game.getDealerSeat());
+        // 摇骰开门：从开门家门前数过去的 N 叠是留墩，牌头从第 N+1 叠开始。
+        // 前端把槽位换算成「从牌头起的第几叠」再显隐，留墩那段自然就落在牌尾
+        view.put("wallSkipStacks", game.getDealTotalStacks());
+        Map<String, Object> dealDice = new LinkedHashMap<>();
+        dealDice.put("a", game.getOpenDiceA());
+        dealDice.put("b", game.getOpenDiceB());
+        dealDice.put("total", game.getOpenDiceA() + game.getOpenDiceB());
+        dealDice.put("seat2", game.getOpenSeat());
+        dealDice.put("a2", game.getDealDice2A());
+        dealDice.put("b2", game.getDealDice2B());
+        dealDice.put("total2", game.getDealDice2A() + game.getDealDice2B());
+        dealDice.put("sum", game.getDealTotalStacks());
+        view.put("dealDice", dealDice);
+        view.put("dealStep", game.getDealStep());
+        view.put("dealSeat", game.getDealSeat());
+        view.put("dealBatch", game.getDealBatch());
+        view.put("dealBatches", game.getDealPlan().size());
+        // 牌墙正面摸走几张 / 牌尾取走几张：前端按「张」一墩一墩显隐，
+        // 普通摸牌只动正面，杠补牌、四风扭补牌只动牌尾
+        view.put("wallFrontTaken", game.getWall() == null ? 0 : game.getWall().getFrontTaken());
+        view.put("wallTailTaken", game.getWall() == null ? 0 : game.getWall().getTailTaken());
+        // 庄家跳牌隔开的那几叠（0 基叠序号）：那一叠少了上面一张，前端画成半叠
+        view.put("wallHoleStacks", game.getWall() == null
+                ? java.util.Collections.emptyList() : game.getWall().getHoleStacks());
+        view.put("hunSlot", game.getHunSlot());
+        view.put("hunCode", game.getHunCode());
+        view.put("hunName", game.getHunCode() < 0 ? null : Tile.name(game.getHunCode()));
+        view.put("hunEnabled", game.getSettings().isHunEnabled());
+        view.put("hunIndicator", game.getHunIndicator() == null ? null : game.getHunIndicator().name());
+        view.put("hunIndicatorCode", game.getHunIndicator() == null ? -1 : game.getHunIndicator().getCode());
+        Map<String, Object> hunDice = new LinkedHashMap<>();
+        hunDice.put("a", game.getHunDiceA());
+        hunDice.put("b", game.getHunDiceB());
+        hunDice.put("total", game.getHunDiceA() + game.getHunDiceB());
+        view.put("hunDice", hunDice);
+        int drawnId = -1;
+        if (game.getLastDrawTile() != null && me.findById(game.getLastDrawTile().getId()) != null) {
+            drawnId = game.getLastDrawTile().getId();
+        }
+        view.put("drawnTileId", drawnId);
+        view.put("remainingSeconds", game.remainingSeconds());
+        view.put("turnSeconds", game.getSettings().getTurnSeconds());
+        view.put("waitingSeats", game.waitingSeats());
+        view.put("myHand", tileList(me.getHand()));
+        view.put("myFlowers", tileList(me.getFlowers()));
+        view.put("myFlowersOut", tileList(me.getFlowersOut()));
+        view.put("myMelds", meldList(me.getMelds()));
+
+        Set<Action.Type> options = game.currentOptions(me.getSeat());
+        List<String> optNames = new ArrayList<>();
+        for (Action.Type t : options) {
+            optNames.add(t.name());
+        }
+        view.put("options", optNames);
+        view.put("anGangCodes", game.anGangCodes(me.getSeat()));
+        view.put("buGangCodes", game.buGangCodes(me.getSeat()));
+        view.put("niuMoreCodes", game.niuMoreCodes(me.getSeat()));
+        List<Map<String, Object>> chi = new ArrayList<>();
+        if (options.contains(Action.Type.CHI)) {
+            for (int[] combo : game.chiOptions(me.getSeat())) {
+                Map<String, Object> c = new LinkedHashMap<>();
+                List<Integer> codes = new ArrayList<>();
+                List<String> names = new ArrayList<>();
+                codes.add(combo[0]);
+                codes.add(combo[1]);
+                names.add(Tile.name(combo[0]));
+                names.add(Tile.name(combo[1]));
+                c.put("codes", codes);
+                c.put("names", names);
+                chi.add(c);
+            }
+        }
+        view.put("chiOptions", chi);
+        // 公共牌河：不分座位，只按打出的先后给牌面，前端排成一条线
+        view.put("discardLine", tileList(game.discardLine));
+        if (game.getLastDiscardTile() != null) {
+            Map<String, Object> ld = new LinkedHashMap<>();
+            ld.put("seat", game.getLastDiscardSeat());
+            ld.put("code", game.getLastDiscardTile().getCode());
+            ld.put("name", game.getLastDiscardTile().name());
+            view.put("lastDiscard", ld);
+        } else {
+            view.put("lastDiscard", null);
+        }
+        List<String> logs = new ArrayList<>(game.getLogs());
+        if (logs.size() > 60) {
+            logs = new ArrayList<>(logs.subList(logs.size() - 60, logs.size()));
+        }
+        view.put("logs", logs);
+        view.put("result", resultView(game.getResult()));
+        return view;
+    }
+
+    private static Map<String, Object> settingsView(Room room) {
+        Map<String, Object> s = new LinkedHashMap<>();
+        s.put("require258", room.getSettings().isRequire258());
+        s.put("selfDrawOnly", room.getSettings().isSelfDrawOnly());
+        s.put("pingDu8", room.getSettings().isPingDu8());
+        s.put("kouTing", room.getSettings().isKouTing());
+        s.put("huangZhuangDouble", room.getSettings().isHuangZhuangDouble());
+        s.put("hunEnabled", room.getSettings().isHunEnabled());
+        s.put("multiWinMode", room.getSettings().getMultiWinMode());
+        s.put("turnSeconds", room.getSettings().getTurnSeconds());
+        s.put("allowChi", room.getSettings().isAllowChi());
+        return s;
+    }
+
+    public static Map<String, Object> resultView(GameResult result) {
+        if (result == null) {
+            return null;
+        }
+        Map<String, Object> r = new LinkedHashMap<>();
+        r.put("drawGame", result.isDrawGame());
+        r.put("summary", result.getSummary());
+        List<Map<String, Object>> winners = new ArrayList<>();
+        for (GameResult.Winner w : result.getWinners()) {
+            Map<String, Object> wv = new LinkedHashMap<>();
+            wv.put("seat", w.getSeat());
+            wv.put("name", w.getName());
+            wv.put("types", w.getTypes());
+            wv.put("base", w.getBase());
+            wv.put("multiplier", w.getMultiplier());
+            wv.put("score", w.getScore());
+            wv.put("selfDraw", w.isSelfDraw());
+            wv.put("fromSeat", w.getFromSeat());
+            wv.put("fromName", w.getFromName());
+            // 这一笔胡牌到底谁付多少（自摸 ×2、牵扯庄家再 ×2 都算在里面）：
+            // 前端照着念，别自己拿 score ×3 拼，那样跟账目对不上
+            wv.put("payText", w.getPayText());
+            winners.add(wv);
+        }
+        r.put("winners", winners);
+        List<Integer> deltas = new ArrayList<>();
+        for (int d : result.getDeltas()) {
+            deltas.add(d);
+        }
+        r.put("deltas", deltas);
+        // 本局拆账：花杠当场结清的那部分 / 胡牌这一下的进出
+        List<Integer> flush = new ArrayList<>();
+        List<Integer> hu = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            flush.add(result.getFlushDeltas()[i]);
+            hu.add(result.getHuDeltas()[i]);
+        }
+        r.put("flushDeltas", flush);
+        r.put("huDeltas", hu);
+        // 花分 / 杠分再拆一层：结算面板要把「那几张花牌值多少分」交代清楚
+        List<Integer> flowerD = new ArrayList<>();
+        List<Integer> gangD = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            flowerD.add(result.getFlowerDeltas()[i]);
+            gangD.add(result.getGangDeltas()[i]);
+        }
+        r.put("flowerDeltas", flowerD);
+        r.put("gangDeltas", gangD);
+        List<Integer> broke = new ArrayList<>(result.getBankruptSeats());
+        r.put("bankruptSeats", broke);
+        return r;
+    }
+
+    public static List<Map<String, Object>> tileList(List<TileItem> tiles) {
+        List<Map<String, Object>> list = new ArrayList<>();
+        for (TileItem t : tiles) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", t.getId());
+            m.put("code", t.getCode());
+            m.put("name", t.name());
+            list.add(m);
+        }
+        return list;
+    }
+
+    public static List<Map<String, Object>> meldList(List<Meld> melds) {
+        List<Map<String, Object>> list = new ArrayList<>();
+        for (Meld m : melds) {
+            Map<String, Object> mv = new LinkedHashMap<>();
+            mv.put("type", m.getType().name());
+            mv.put("fromSeat", m.getFromSeat());
+            mv.put("tiles", tileList(m.getTiles()));
+            list.add(mv);
+        }
+        return list;
+    }
+}

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Majiang" parent="Theme.AppCompat.NoActionBar">
+        <!-- 改成深色底：以前是 table_green，WebView 首帧出来之前会露出一整块绿，
+             看着像卡住了。现在和启动页背景同色，接缝看不出来 -->
+        <item name="android:windowBackground">@color/table_deep</item>
+        <!-- 全屏：连状态栏（时间/信号那一排）一起收掉，高度全部留给牌桌 -->
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:statusBarColor">@color/table_deep</item>
+        <item name="android:navigationBarColor">@color/table_deep</item>
+    </style>
+</resources>

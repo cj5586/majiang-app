@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 与前端 base.css 的牌桌底色保持一致，避免启动瞬间白屏闪一下 -->
+    <color name="table_green">#0D5C36</color>
+    <color name="table_deep">#04121A</color>
+    <color name="ic_launcher_background">#0D5C36</color>
+</resources>

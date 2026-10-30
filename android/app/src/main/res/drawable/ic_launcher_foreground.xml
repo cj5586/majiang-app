@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  透明前景占位。
+
+  自适应图标要求背景层和前景层同时存在，但这里所有视觉内容都在
+  背景层（logo 原图），所以前景留空，避免和背景叠出重影。
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@android:color/transparent" />
+</shape>

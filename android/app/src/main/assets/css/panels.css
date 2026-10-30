@@ -1,0 +1,431 @@
+/* 青岛麻将 · 日志抽屉与结算面板 */
+
+/* ------------------------------ 日志 / 结算 ------------------------------ */
+
+.log-drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 340px;
+    max-width: 88vw;
+    z-index: 120;
+    display: flex;
+    flex-direction: column;
+    background: linear-gradient(180deg, rgba(9, 24, 19, .98), rgba(4, 13, 10, .99));
+    border-left: 1px solid rgba(255, 255, 255, .1);
+    box-shadow: -18px 0 46px rgba(0, 0, 0, .55);
+    transform: translateX(104%);
+    transition: transform .28s ease;
+}
+
+.log-drawer.open {
+    transform: translateX(0);
+}
+
+.log-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, .08);
+}
+
+.log-head h3 {
+    margin: 0;
+    font-size: 13px;
+    letter-spacing: 3px;
+    font-weight: 500;
+    color: rgba(227, 195, 123, .85);
+}
+
+.log-mask {
+    position: fixed;
+    inset: 0;
+    z-index: 110;
+    background: rgba(2, 10, 8, .55);
+}
+
+.logs {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: 10px 16px 22px;
+    overflow: auto;
+    flex: 1;
+    font-size: 12px;
+    line-height: 1.85;
+    color: #c7dbcf;
+}
+
+.logs .l {
+    padding: 1px 0;
+}
+
+.logs .l.hl {
+    color: var(--gold);
+}
+
+.overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 95;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(2, 10, 8, .72);
+    backdrop-filter: blur(6px);
+    padding: 18px;
+}
+
+.result {
+    width: 100%;
+    /* 横屏两栏：左边记账、右边亮牌。
+       原来是 440px 单栏，四家的牌一摊开就把上下的得分挤得看不全 */
+    max-width: 1080px;
+    border-radius: 22px;
+    padding: 20px 24px 18px;
+    background: linear-gradient(178deg, rgba(21, 46, 37, .98), rgba(8, 21, 17, .99));
+    border: 1px solid rgba(227, 195, 123, .35);
+    box-shadow: 0 30px 70px rgba(0, 0, 0, .6);
+    /* 两栏之后按列左对齐，只有标题保持居中 */
+    text-align: left;
+    /* 内容超高时整块面板在视口内滚动，标题和底部按钮不跟着跑 */
+    max-height: 94vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.result h2 {
+    font-family: "STKaiti", "KaiTi", serif;
+    font-size: 26px;
+    letter-spacing: 4px;
+    color: var(--gold);
+    margin-bottom: 12px;
+    text-align: center;
+    flex: none;
+}
+
+/* 左：本局得分与拆账；右：四家亮牌。
+   任何时候都是左右两栏 —— 上下排的时候四家的牌一摊开就把得分挤没了，
+   所以要的是结构本身改变，不再做「窄屏退回上下」的回退 */
+.result-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    gap: 18px;
+    margin-bottom: 14px;
+    align-items: stretch;
+    flex: 1;
+    min-height: 0;
+}
+
+.result-col {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+
+/* 右栏加一条竖线跟左边的记账分开，左右结构一眼看得清 */
+.result-col-hands {
+    border-left: 1px solid rgba(227, 195, 123, .18);
+    padding-left: 16px;
+}
+
+.result .summary {
+    font-size: 13px;
+    color: var(--text-dim);
+    line-height: 1.9;
+    margin-bottom: 14px;
+    /* 一炮多响时一家一行，别挤成一大坨 */
+    white-space: pre-line;
+}
+
+.result .deltas {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 18px;
+    font-size: 13px;
+}
+
+.delta {
+    display: grid;
+    grid-template-columns: 1fr 72px 72px;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 12px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, .05);
+    text-align: left;
+}
+
+.delta.delta-head {
+    background: transparent;
+    padding-top: 0;
+    padding-bottom: 0;
+    font-size: 11.5px;
+    color: var(--text-dim);
+}
+
+.delta.delta-head > span:not(.who) {
+    text-align: right;
+}
+
+.delta .who {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.delta .who > span,
+.delta .who {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.delta .left {
+    text-align: right;
+    font-size: 12px;
+    color: var(--text-dim);
+    font-variant-numeric: tabular-nums;
+}
+
+.delta .up {
+    color: #7fdc9e;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.delta .down {
+    color: #ff9c8f;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.delta.broke {
+    background: rgba(255, 110, 90, .12);
+}
+
+.delta-note {
+    padding: 0 12px;
+    font-size: 11.5px;
+    color: var(--text-dim);
+    line-height: 1.5;
+}
+
+/* 胡了牌却减分时，把本局拆开：胡牌那一下 / 当场结清的花杠分 */
+.delta-extra {
+    margin: -3px 12px 0 12px;
+    font-size: 11px;
+    color: var(--text-dim);
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+}
+
+.broke-tag {
+    font-style: normal;
+    font-size: 10.5px;
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: rgba(255, 110, 90, .22);
+    color: #ff9c8f;
+    flex: none;
+}
+
+/* 亮牌：结算面板里把四家的牌摊开 */
+.reveal-hands {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    /* 滚动交给外层 .result-col-hands，这里不再自己限高 */
+    margin: 0;
+    max-height: none;
+    overflow: visible;
+}
+
+.reveal-hands:empty {
+    display: none;
+}
+
+.reveal-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, .04);
+    border: 1px solid rgba(255, 255, 255, .05);
+}
+
+.reveal-row.me {
+    background: rgba(227, 195, 123, .1);
+    border-color: rgba(227, 195, 123, .24);
+}
+
+.reveal-row .rv-who {
+    flex: none;
+    font-size: 11px;
+    line-height: 1.2;
+    padding: 3px 6px;
+    border-radius: 5px;
+    background: rgba(0, 0, 0, .28);
+    color: var(--gold);
+    white-space: nowrap;
+    max-width: 92px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.reveal-row .rv-hand,
+.reveal-row .rv-melds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1px;
+    align-items: center;
+}
+
+/* 结算面板里一手 14 张要排在一行，牌面按这个尺寸收小 */
+.reveal-row .rv-hand .tile {
+    --w: 17px;
+}
+
+.reveal-row .rv-melds .tile {
+    --w: 15px;
+}
+
+.reveal-row .rv-hand .tile .num,
+.reveal-row .rv-melds .tile .num {
+    font-size: 7px;
+}
+
+/* 右栏独立之后有半屏宽，牌面放大一档，14 张仍然排得下 */
+.result-col-hands .reveal-row .rv-hand .tile {
+    --w: 21px;
+}
+
+.result-col-hands .reveal-row .rv-melds .tile {
+    --w: 18px;
+}
+
+.result-col-hands .reveal-row .rv-hand .tile .num,
+.result-col-hands .reveal-row .rv-melds .tile .num {
+    font-size: 8.5px;
+}
+
+.reveal-row .rv-melds {
+    margin-left: auto;
+}
+
+.reveal-row .rv-melds .meld {
+    margin-left: 4px;
+}
+
+/* 亮牌里的花牌：单独一栏，旁边直接写这几张花值多少分 */
+.reveal-row .rv-flowers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1px;
+    align-items: center;
+    margin-left: 4px;
+    padding-left: 6px;
+    border-left: 1px dashed rgba(227, 195, 123, .35);
+}
+
+.reveal-row .rv-flowers .rv-tag {
+    flex: none;
+    font-size: 10px;
+    line-height: 1.2;
+    padding: 2px 5px;
+    margin-right: 3px;
+    border-radius: 5px;
+    background: rgba(227, 195, 123, .18);
+    color: var(--gold);
+}
+
+.reveal-row .rv-flowers .tile {
+    --w: 15px;
+}
+
+.reveal-row .rv-flowers .tile .num {
+    font-size: 7px;
+}
+
+.reveal-row .rv-fscore {
+    margin-left: 4px;
+    font-size: 11px;
+    color: #7fdc9e;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.reveal-row .rv-fscore.down {
+    color: #ff9c8f;
+}
+
+.result-hint {
+    margin: 0 0 14px;
+    font-size: 12.5px;
+    line-height: 1.7;
+    color: #ffc9a3;
+}
+
+.score-delta {
+    font-size: 11.5px;
+    color: var(--text-dim);
+    margin-left: 4px;
+    font-variant-numeric: tabular-nums;
+}
+
+.score.zero {
+    color: #ff9c8f;
+}
+
+.score-delta.up {
+    color: #7fdc9e;
+}
+
+.score-delta.down {
+    color: #ff9c8f;
+}
+
+.result-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    /* 两栏滚动时按钮留在原位，不会被内容挤走 */
+    flex: none;
+    padding-top: 2px;
+}
+
+.hun-chip {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11.5px;
+    color: var(--text-dim);
+    white-space: nowrap;
+}
+
+.hun-chip .tile {
+    --w: 24px;
+}
+
+.hun-chip b {
+    color: var(--gold);
+    font-weight: 600;
+}
+
+/*
+ * 牌河现在跨了桌面第 1~2 行、独占整张桌子，不再需要 380px 保底。
+ * 留着反而有害：矮屏下 324px 的可用高度会被它顶到 380，
+ * 把下面的手牌和按钮挤出视口。
+ */
+.pool {
+    min-height: 0;
+}
+

@@ -1,0 +1,25 @@
+{
+  "name": "青岛麻将",
+  "short_name": "麻将",
+  "description": "青岛麻将单机+联机小游戏",
+  "start_url": "/index.html",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0d5c36",
+  "theme_color": "#0d5c36",
+  "icons": [
+    {
+      "src": "/images/majiang.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/images/majiang.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

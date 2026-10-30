@@ -1,0 +1,395 @@
+package com.majiang.app;
+
+import android.annotation.SuppressLint;
+import android.graphics.Color;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.DisplayMetrics;
+import android.util.Log;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.appcompat.app.AppCompatActivity;
+
+import com.majiang.app.server.GameService;
+import com.majiang.app.server.LocalServer;
+
+import java.io.IOException;
+
+/**
+ * 唯一的 Activity：全屏承载 WebView。
+ *
+ * 启动顺序：先起本机 HTTP 服务 → 再让 WebView 加载 http://127.0.0.1:8888/index.html。
+ * 服务启动是同步的（start() 返回时端口已经 bind 完），所以不会出现抢跑白屏。
+ *
+ * @author PC
+ */
+public class MainActivity extends AppCompatActivity {
+
+    private static final String TAG = "MainActivity";
+    /** 启动页底色，与 themes.xml 的 windowBackground 一致，切换时看不出接缝 */
+    private static final int SPLASH_BG = 0xFF04121A;
+
+    private WebView webView;
+    private LocalServer server;
+    /** 返回键双击退出的标记 */
+    private boolean exitConfirm;
+    /** 上一次应用的页面缩放百分比，避免重复 setInitialScale 引起重排闪烁 */
+    private int lastScalePercent = -1;
+    /** 启动画面：WebView 首帧出来之后淡出移除 */
+    private View splashView;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        // 打牌时别让屏幕自己黑掉
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+
+        // 横屏高度本来就紧张，状态栏 + 导航栏会吃掉 60dp，先收起来
+        applyImmersiveMode();
+
+        if (!startLocalServer()) {
+            return;
+        }
+        createWebView();
+        webView.loadUrl(server.baseUrl() + "/index.html");
+        // 兜底：万一页面加载失败，启动画面也不能一直挂着
+        webView.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                hideSplash();
+            }
+        }, 5000);
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* 沉浸式全屏                                                          */
+    /* ------------------------------------------------------------------ */
+
+    /**
+     * 隐藏状态栏和导航栏，把高度全部留给牌桌。
+     *
+     * 刻意不加 LAYOUT_FULLSCREEN / LAYOUT_HIDE_NAVIGATION：
+     * 加了之后网页内容会延伸到刘海和挖孔下面，而前端没有做 safe-area 适配，
+     * 牌桌最上一排会被挖孔挡住。只收系统栏、不改内容区边界，最稳妥。
+     *
+     * 也刻意不用 IMMERSIVE_STICKY：sticky 模式下用户一碰屏幕边缘，系统栏就会
+     * 以半透明形式浮出来并吃掉这一次触摸事件，在网页里表现就是「按钮点了没反应」。
+     * 去掉之后系统栏收起后保持收起，从边缘滑动才会唤出，不会干扰正常点击。
+     */
+    private void applyImmersiveMode() {
+        getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            // 从后台切回来、或用户手动划出系统栏后，重新收起
+            applyImmersiveMode();
+            // onCreate 时拿到的屏幕尺寸可能还是竖屏，这里方向定了之后校准缩放
+            if (webView != null) {
+                applyPageScale(webView);
+            }
+        }
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* 本地服务                                                            */
+    /* ------------------------------------------------------------------ */
+
+    /**
+     * 启动本机服务。
+     *
+     * 首选 8888，被占用时（比如上一次进程没完全退出）依次往后试，
+     * 避免直接 EADDRINUSE 变成白屏。
+     */
+    private boolean startLocalServer() {
+        GameService gameService = ((MajiangApp) getApplication()).gameService();
+        IOException lastError = null;
+        for (int port = LocalServer.DEFAULT_PORT; port < LocalServer.DEFAULT_PORT + 10; port++) {
+            LocalServer candidate = new LocalServer(this, gameService, port);
+            try {
+                candidate.startServer();
+                server = candidate;
+                return true;
+            } catch (IOException e) {
+                lastError = e;
+                Log.w(TAG, "端口 " + port + " 启动失败，尝试下一个", e);
+                try {
+                    candidate.stop();
+                } catch (Exception ignored) {
+                    // 半启动的实例也要关掉，否则会残留 socket
+                }
+            }
+        }
+        String msg = lastError == null ? "未知错误" : lastError.getMessage();
+        Log.e(TAG, "本地服务启动失败", lastError);
+        Toast.makeText(this, "本地服务启动失败：" + msg, Toast.LENGTH_LONG).show();
+        server = null;
+        return false;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* WebView                                                             */
+    /* ------------------------------------------------------------------ */
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private void createWebView() {
+        webView = new WebView(this);
+        webView.setBackgroundColor(Color.parseColor("#0D5C36"));
+        webView.setLayoutParams(new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        // 去掉滚动到边缘时的水波纹，牌桌是固定布局，不需要过度滚动
+        webView.setOverScrollMode(WebView.OVER_SCROLL_NEVER);
+
+        // 启动画面盖在 WebView 上面：首帧绘制出来之前，窗口背景会先露出来。
+        // 以前露的是一整块纯绿，看着像卡死在绿屏上；现在换成深色底 + 名字，
+        // 页面加载完再淡出，观感上就是一次正常的启动。
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(SPLASH_BG);
+        root.addView(webView, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+        root.addView(buildSplash(), new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+        setContentView(root);
+
+        WebSettings s = webView.getSettings();
+        s.setJavaScriptEnabled(true);
+        // localStorage：设置项、昵称、主题都靠它持久化
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        // 页面全部走 http://127.0.0.1，不需要也不应该开放文件访问
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setJavaScriptCanOpenWindowsAutomatically(false);
+        s.setSupportMultipleWindows(false);
+        s.setUseWideViewPort(true);
+        // 关掉 overview：它会把页面又缩回整屏宽度，从而顶掉下面算好的 setInitialScale
+        s.setLoadWithOverviewMode(false);
+        s.setSupportZoom(false);
+        s.setBuiltInZoomControls(false);
+        s.setDisplayZoomControls(false);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        // 固定文字缩放：系统字体调大时不破坏牌桌布局
+        s.setTextZoom(100);
+        // 缓存策略：本地资源，每次校验，改了前端不用清数据
+        s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        }
+        applyPageScale(webView);
+
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                // 只允许留在本机服务里，任何外跳都拦掉。
+                // 注意：完整 URL 是 http://127.0.0.1:8888/xxx，直接和 "127.0.0.1" 比前缀
+                // 永远不成立，会把连首次加载在内的所有导航都拦掉，必须用 server.baseUrl()。
+                String url = request.getUrl().toString();
+                String base = server == null ? null : server.baseUrl();
+                if (base != null && url.startsWith(base)) {
+                    return false;
+                }
+                Log.w(TAG, "拦截外部跳转: " + url);
+                return true;
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                Log.i(TAG, "页面加载完成: " + url);
+                hideSplash();
+            }
+        });
+    }
+
+    /**
+     * 把页面整体缩放到一屏放得下整张牌桌。
+     *
+     * 手机横屏视口只有 360~430dp 高，而牌桌在紧凑布局下仍需约 580px 高，
+     * 不缩就会把手牌和操作按钮挤出屏幕。
+     *
+     * 缩放必须交给 WebView 内核（setInitialScale），不能用 CSS zoom：
+     * zoom 会让命中测试和实际绘制位置错位，按钮看得见却点不动，
+     * 用户反馈的「按钮是暗的、点了没反应」正是这个表现。
+     * 内核缩放只改变显示比例，CSS 坐标系与 getBoundingClientRect 都不受影响，
+     * 飞牌动画不需要任何补偿。
+     */
+    private void applyPageScale(WebView view) {
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        float heightDp = dm.heightPixels / dm.density;
+        // 紧凑布局下牌桌需要的最小高度（CSS px），与 responsive.css 的断点对应
+        final float need = 580f;
+        int percent = Math.round(heightDp * 100f / need);
+        if (percent > 100) {
+            percent = 100;
+        }
+        if (percent < 50) {
+            percent = 50;
+        }
+        if (percent == lastScalePercent) {
+            return;
+        }
+        lastScalePercent = percent;
+        // setInitialScale 定义在 WebView 上，不在 WebSettings 上
+        view.setInitialScale(percent);
+        Log.i(TAG, "视口高 " + heightDp + "dp，页面缩放 " + percent + "%");
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* 启动画面                                                            */
+    /* ------------------------------------------------------------------ */
+
+    /** 深色底 + 牌名 + 一行提示，和窗口背景同色，所以不会有白闪或绿闪 */
+    private View buildSplash() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setBackgroundColor(SPLASH_BG);
+
+        TextView title = new TextView(this);
+        title.setText("青岛麻将");
+        title.setTextColor(0xFFE3C37B);
+        title.setTextSize(30);
+        title.setLetterSpacing(0.3f);
+        title.setGravity(Gravity.CENTER);
+        box.addView(title);
+
+        TextView hint = new TextView(this);
+        hint.setText("正在启动…");
+        hint.setTextColor(0xFF7E9A8C);
+        hint.setTextSize(13);
+        hint.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = Math.round(12 * getResources().getDisplayMetrics().density);
+        box.addView(hint, lp);
+
+        splashView = box;
+        return box;
+    }
+
+    /** 页面首帧已出，淡出并摘掉启动画面；重复调用无副作用 */
+    private void hideSplash() {
+        final View v = splashView;
+        if (v == null) {
+            return;
+        }
+        splashView = null;
+        v.animate().alpha(0f).setDuration(280).withEndAction(new Runnable() {
+            @Override
+            public void run() {
+                ViewGroup parent = (ViewGroup) v.getParent();
+                if (parent != null) {
+                    parent.removeView(v);
+                }
+            }
+        }).start();
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* 返回键：优先让玩家退回首页，而不是直接退出 App                        */
+    /* ------------------------------------------------------------------ */
+
+    @Override
+    public void onBackPressed() {
+        if (webView == null) {
+            super.onBackPressed();
+            return;
+        }
+        if (webView.canGoBack()) {
+            webView.goBack();
+            return;
+        }
+
+        // 询问页面当前在哪一屏：在牌桌/等待页就退回首页，在首页才退出
+        webView.evaluateJavascript(
+                "(function(){" +
+                        "  var g = document.getElementById('game');" +
+                        "  var l = document.getElementById('lobby');" +
+                        "  var inGame = !!(g && !g.classList.contains('hidden'));" +
+                        "  var inLobby = !!(l && !l.classList.contains('hidden'));" +
+                        "  if (inGame || inLobby) {" +
+                        "    if (typeof leaveToHome === 'function') { leaveToHome(''); }" +
+                        "    return 'back';" +
+                        "  }" +
+                        "  return 'exit';" +
+                        "})()",
+                value -> {
+                    if (value != null && value.contains("back")) {
+                        exitConfirm = false;
+                        return;
+                    }
+                    confirmExit();
+                });
+    }
+
+    private void confirmExit() {
+        if (exitConfirm) {
+            finish();
+            return;
+        }
+        exitConfirm = true;
+        Toast.makeText(this, "再按一次退出", Toast.LENGTH_SHORT).show();
+        new Handler(Looper.getMainLooper()).postDelayed(() -> exitConfirm = false, 2000);
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* 生命周期                                                            */
+    /* ------------------------------------------------------------------ */
+
+    @Override
+    protected void onPause() {
+        if (webView != null) {
+            webView.onPause();
+        }
+        super.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (webView != null) {
+            webView.onResume();
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (webView != null) {
+            webView.loadUrl("about:blank");
+            webView.stopLoading();
+            webView.setWebViewClient(null);
+            ViewGroup parent = (ViewGroup) webView.getParent();
+            if (parent != null) {
+                parent.removeView(webView);
+            }
+            webView.destroy();
+            webView = null;
+        }
+        if (server != null) {
+            server.stop();
+            server = null;
+        }
+        super.onDestroy();
+    }
+}

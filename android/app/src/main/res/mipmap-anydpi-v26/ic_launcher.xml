@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 8.0（API 26）起使用自适应图标：
+  系统会把下面两层裁成启动器自己的形状（圆形 / 圆角方块 / 水滴等）。
+
+  背景层直接用 logo 原图铺满 108dp，前景层是一块全透明占位。
+  这样图标外观和原始 logo 一致，也不会像 legacy 图标那样
+  被系统套上一个白色小方块。
+-->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@mipmap/ic_launcher_background" />
+    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+</adaptive-icon>

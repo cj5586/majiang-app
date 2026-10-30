@@ -1,0 +1,44 @@
+package com.majiang.app;
+
+import android.app.Application;
+
+import com.majiang.app.server.GameService;
+
+/**
+ * 应用入口。
+ *
+ * 原来 Spring Boot 靠 @PostConstruct 初始化房间管理器和定时器线程池，
+ * 这里改成显式的 onCreate 时机初始化，生命周期由 Application 托管。
+ *
+ * @author PC
+ */
+public class MajiangApp extends Application {
+
+    private static MajiangApp instance;
+    private GameService gameService;
+
+    public static MajiangApp get() {
+        return instance;
+    }
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        instance = this;
+        gameService = new GameService();
+        gameService.start();
+    }
+
+    /** 全局唯一的房间管理服务，本地 HTTP 服务器所有请求都走它 */
+    public GameService gameService() {
+        return gameService;
+    }
+
+    @Override
+    public void onTerminate() {
+        if (gameService != null) {
+            gameService.stop();
+        }
+        super.onTerminate();
+    }
+}
