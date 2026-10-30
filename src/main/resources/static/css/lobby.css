@@ -1,0 +1,75 @@
+/* 青岛麻将 · 房间等待 */
+
+/* ------------------------------ 房间等待 ------------------------------ */
+
+#lobby {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 30px 18px 50px;
+}
+
+.code-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.code-label {
+    font-size: 12px;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+}
+
+.room-code {
+    font-size: 34px;
+    letter-spacing: 10px;
+    color: var(--gold);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 4px 18px rgba(0, 0, 0, .5);
+}
+
+.seat-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 18px;
+}
+
+.seat {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, .05);
+    border: 1px solid rgba(255, 255, 255, .1);
+}
+
+.seat .avatar {
+    width: 40px;
+    height: 40px;
+    flex: none;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    color: #eaffe0;
+    background: linear-gradient(160deg, #2f8d5d, #14523a);
+}
+
+.seat.empty {
+    border-style: dashed;
+}
+
+.seat.empty .avatar {
+    background: rgba(255, 255, 255, .06);
+    color: rgba(255, 255, 255, .3);
+}
+
+.seat .who {
+    font-size: 14px;
+}
+

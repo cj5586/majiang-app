@@ -1,0 +1,77 @@
+package com.majiang.majiang.rule;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 扭牌规则（本地规则）：
+ * <ul>
+ *     <li>东、南、西、北 四张（混牌可替代其中任意一张）：扭出后从牌墙尾部补一张；</li>
+ *     <li>幺鸡、东、南 三张：扭出后直接出牌；</li>
+ *     <li>中、发、白 三张：扭出后直接出牌；</li>
+ *     <li>只有轮到自己出牌、且本局还没有打出过牌（第一手牌）时才能扭牌；</li>
+ *     <li>花牌不受第一手限制，任何时候都可以扭花（本程序在摸到花牌时自动结算）。</li>
+ * </ul>
+ * 混牌可以替代组合中缺少的那一张（只能替代，不能整组用混牌凑）。
+ * @author PC
+ */
+public final class NiuRules {
+
+    /** 东 南 西 北 */
+    public static final int[] WIND4 = {27, 28, 29, 30};
+
+    /** 幺鸡（一条）+ 东 + 南 */
+    public static final int[] JI_DONG_NAN = {9, 27, 28};
+
+    /** 中 发 白 */
+    public static final int[] ZFB = {31, 32, 33};
+
+    private NiuRules() {
+    }
+
+    /**
+     * 从手牌中挑出能够组成该组合的牌，缺的用混牌替代。
+     *
+     * @param hand    手牌
+     * @param need    组合所需的牌编码
+     * @param hunCode 混牌编码，没有混牌时传 -1
+     * @return 组合所需的牌（张数与 need 相同）；无法凑齐时返回 null
+     */
+    public static List<TileItem> pick(List<TileItem> hand, int[] need, int hunCode) {
+        if (hand == null || need == null || need.length == 0) {
+            return null;
+        }
+        List<TileItem> huns = new ArrayList<>();
+        if (hunCode >= 0) {
+            for (TileItem t : hand) {
+                if (t.getCode() == hunCode) {
+                    huns.add(t);
+                }
+            }
+        }
+        List<TileItem> used = new ArrayList<>();
+        int hunIndex = 0;
+        for (int code : need) {
+            TileItem found = null;
+            for (TileItem t : hand) {
+                if (t.getCode() == code && !used.contains(t) && !huns.contains(t)) {
+                    found = t;
+                    break;
+                }
+            }
+            if (found == null) {
+                if (hunIndex >= huns.size()) {
+                    return null;
+                }
+                found = huns.get(hunIndex++);
+            }
+            used.add(found);
+        }
+        return used;
+    }
+
+    /** 该组合是否为四张（扭出后需要从牌尾补牌） */
+    public static boolean needTailDraw(int[] need) {
+        return need != null && need.length == 4;
+    }
+}

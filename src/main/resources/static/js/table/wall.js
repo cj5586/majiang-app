@@ -1,0 +1,335 @@
+/* 青岛麻将 · 牌墙：四段牌墙的换算与渲染、摸牌飞牌 */
+'use strict';
+
+/**
+ * 四家面前的牌墙：一共 138 张 = 69 叠（一叠两张）。
+ * 庄家门前 18 叠，其余三家各 17 叠（18 + 17 × 3 = 69）。
+ * 抓牌从开门那一家（庄家掷骰数到的那家）的墙开始，按出牌顺序一段一段往前推，
+ * 一段摸空才顺延到下一家。服务端只给剩余张数与翻开的混牌在第几叠，这里换算成四条边。
+ */
+var WALL_STACKS_PER_SIDE = 17;
+var WALL_STACKS_DEALER_SIDE = 18;
+var WALL_TOTAL_STACKS = WALL_STACKS_DEALER_SIDE + WALL_STACKS_PER_SIDE * 3;
+/** 相对座位 0=我（底）1=下家（右）2=对家（顶）3=上家（左） */
+var WALL_SIDES = ['wallBottom', 'wallRight', 'wallTop', 'wallLeft'];
+/** 上一帧牌墙摸到哪儿了：用来给刚摸走的那一叠演消失动画 */
+var wallPrevFrontOff = -1;
+var wallPrevTailFrom = -1;
+/** 上一帧正面/牌尾各取走几张（按张算，半叠也算一次摸牌） */
+var wallPrevFrontTaken = -1;
+var wallPrevTailTaken = -1;
+/** 上一帧翻开的混牌在哪一叠：换了位置就播一次「从牌尾往回数」的提示 */
+var wallPrevHunSlot = -1;
+
+function wallPerSide(view) {
+    return typeof view.wallStacksPerSide === 'number' && view.wallStacksPerSide > 0
+        ? view.wallStacksPerSide : WALL_STACKS_PER_SIDE;
+}
+
+function wallDealerStacks(view) {
+    return typeof view.wallStacksDealerSide === 'number' && view.wallStacksDealerSide > 0
+        ? view.wallStacksDealerSide : WALL_STACKS_DEALER_SIDE;
+}
+
+/** 某一家门前有几叠：庄家 18 叠，其余三家 17 叠 */
+function wallStacksOfSeat(seat, view) {
+    var dealer = typeof view.dealerSeat === 'number' ? view.dealerSeat : 0;
+    return seat === dealer ? wallDealerStacks(view) : wallPerSide(view);
+}
+
+/**
+ * 墩位绝对序号 → 桌面哪条边。
+ * 第一叠在开门那一家，之后按**抓牌方向（顺时针）**一段一段往前走：
+ * 座位东南西北是逆时针（出牌方向），抓牌是反着的顺时针，所以轮到的是上家 → 对家 → 下家。
+ */
+function wallSideOf(slot, view) {
+    var start = typeof view.wallStartSeat === 'number'
+        ? view.wallStartSeat
+        : (typeof view.dealerSeat === 'number' ? view.dealerSeat : 0);
+    var seat = start;
+    var acc = 0;
+    var owner = start;
+    for (var i = 0; i < 4; i++) {
+        var n = wallStacksOfSeat(seat, view);
+        if (slot < acc + n) {
+            owner = seat;
+            break;
+        }
+        acc += n;
+        // 顺时针：开门那家之后轮到上家（座位号 -1），不是下家
+        seat = (seat + 3) % 4;
+    }
+    var me = typeof view.mySeat === 'number' ? view.mySeat : 0;
+    var offset = ((owner - me) % 4 + 4) % 4;
+    return WALL_SIDES[offset];
+}
+
+/**
+ * 牌墙尺寸：一叠是「牌宽（沿墙）× 牌长（进深）」，上下两段的牌竖着立、左右两段横着躺，
+ * 四段各自贴着自家门口（左段贴上家、右段贴下家、上下两段贴对家和我），尺寸收在牌堆里。
+ */
+function fitWalls(view) {
+    var pool = document.querySelector('.pool');
+    if (!pool) {
+        return;
+    }
+    var n = Math.max(wallPerSide(view), wallDealerStacks(view));
+    var gap = 3;
+    var margin = 10;
+    var headroom = 76;                      // 顶栏、内边距和几段墙之间的空档
+    var ratio = 1.42;                       // 牌长 / 牌宽
+    var availW = pool.clientWidth - margin * 2;
+    var availH = pool.clientHeight - headroom;
+    // 左右两段的长度受牌池高度限制，上下两段受宽度限制
+    var fitByH = (availH - (n - 1) * gap) / (n + 2 * ratio);
+    var fitByW = (availW - (n - 1) * gap) / n;
+    var w = Math.min(fitByH, fitByW) * 0.95;
+    w = Math.max(9, Math.min(20, w));       // 牌宽：太小看不清，太大又抢地方
+    var len = w * ratio;                    // 牌长
+    pool.style.setProperty('--wall-row-w', w.toFixed(1) + 'px');
+    pool.style.setProperty('--wall-row-h', len.toFixed(1) + 'px');
+    pool.style.setProperty('--wall-col-w', len.toFixed(1) + 'px');
+    pool.style.setProperty('--wall-col-h', w.toFixed(1) + 'px');
+    pool.style.setProperty('--wall-scale-row', '1');
+    pool.style.setProperty('--wall-scale-col', '1');
+}
+
+/** 翻开的混牌不摆在牌墙上：直接放进中间的牌堆，牌墙上那一叠只点一个金点 */
+function renderHunPile(view) {
+    var box = $('hunPile');
+    if (!box) {
+        return;
+    }
+    if (!view.hunEnabled || view.hunCode < 0) {
+        box.innerHTML = '';
+        return;
+    }
+    var hd = view.hunDice || {};
+    var a = hd.a | 0;
+    var b = hd.b | 0;
+    var steps = a + b;
+    var html = '';
+    if (view.hunIndicatorCode >= 0) {
+        html += '<div class="hun-card" title="翻开的牌：' + escapeHtml(view.hunIndicator || '') + '">'
+            + tileHTML(view.hunIndicatorCode, {size: 'mini'}) + '<i class="hun-flag">翻</i></div>'
+            + '<span class="hun-arrow">→</span>';
+    }
+    html += '<div class="hun-card" title="混牌：' + escapeHtml(tileName(view.hunCode)) + '">'
+        + tileHTML(view.hunCode, {size: 'mini'}) + '<i class="hun-flag">混</i></div>'
+        + '<div class="hun-note"><b>' + escapeHtml(tileName(view.hunCode)) + '</b>'
+        + (steps > 0
+            ? '<i>骰 ' + a + ' + ' + b + ' = ' + steps + '，从牌尾往回数 ' + steps + ' 叠</i>'
+            : '')
+        + '</div>';
+    box.innerHTML = html;
+}
+
+function renderWalls(view) {
+    var total = typeof view.wallTotalStacks === 'number' && view.wallTotalStacks > 0
+        ? view.wallTotalStacks : WALL_TOTAL_STACKS;
+    // 一张牌一张牌地算：普通摸牌只从正面少，杠补牌、四风扭补牌只从牌尾少，
+    // 碰/吃不碰牌墙，所以牌墙只在有人摸牌（从牌尾取牌）时才动
+    var frontTaken = typeof view.wallFrontTaken === 'number' ? view.wallFrontTaken : -1;
+    var tailTaken = typeof view.wallTailTaken === 'number' ? view.wallTailTaken : 0;
+    // 庄家跳牌隔开的那几叠：少的是上面那张，画成半叠（不是整叠被人摸走）
+    var holes = view.wallHoleStacks || [];
+    var frontOff, frontHalf, tailOff, tailHalf;
+    if (frontTaken >= 0) {
+        frontOff = Math.floor(frontTaken / 2);
+        frontHalf = frontTaken % 2 === 1;
+    } else {
+        // 老视图没这两项，退回按墩数算
+        var live = typeof view.wallStacks === 'number' ? view.wallStacks : total;
+        live = Math.max(0, Math.min(total, live));
+        frontOff = total - live;
+        frontHalf = false;
+    }
+    tailOff = Math.floor(Math.max(0, tailTaken) / 2);
+    tailHalf = Math.max(0, tailTaken) % 2 === 1;
+    var tailFrom = total - tailOff;
+    // 摇骰开门：从开门家门前数过 skip 叠（留墩）才是牌头，所以要把槽位换算成
+    // 「从牌头起的第几叠」再判断显隐；换算后留墩那段正好落在牌尾那一头
+    var skip = typeof view.wallSkipStacks === 'number' ? view.wallSkipStacks : 0;
+    if (!(skip > 0) || skip >= total) {
+        skip = 0;
+    }
+    var posOf = skip === 0
+        ? function (slot) { return slot; }
+        : function (slot) { var p = slot - skip; return p < 0 ? p + total : p; };
+    var slotOf = skip === 0
+        ? function (p) { return p; }
+        : function (p) { var s = p + skip; return s >= total ? s - total : s; };
+    // 上一帧的牌墙位置：用来找出「这一帧刚被摸走」的槽位，给它们演一下消失动画
+    var prevFrontOff = wallPrevFrontOff;
+    var prevTailFrom = wallPrevTailFrom;
+    var prevFrontTakenCount = wallPrevFrontTaken;
+    var prevTailTakenCount = wallPrevTailTaken;
+    wallPrevFrontOff = frontOff;
+    wallPrevTailFrom = tailFrom;
+    wallPrevFrontTaken = frontTaken;
+    wallPrevTailTaken = Math.max(0, tailTaken);
+    var hunSlot = typeof view.hunSlot === 'number' ? view.hunSlot : -1;
+    var showOpen = !!view.hunEnabled && typeof view.hunIndicatorCode === 'number'
+        && view.hunIndicatorCode >= 0;
+    // 刚摇完骰：牌尾往回数的那几叠依次亮一下，看得见「从牌尾往回数」
+    if (showOpen && hunSlot >= 0 && hunSlot !== wallPrevHunSlot) {
+        S.hunCountUntil = Date.now() + 3200;
+    }
+    wallPrevHunSlot = hunSlot;
+    var countBack = 0;
+    if (S.hunCountUntil && Date.now() < S.hunCountUntil) {
+        var hd = view.hunDice || {};
+        countBack = Math.max(1, (hd.a | 0) + (hd.b | 0));
+    }
+
+    var slots = {};
+    for (var s = 0; s < WALL_SIDES.length; s++) {
+        slots[WALL_SIDES[s]] = [];
+    }
+    for (var n = 0; n < total; n++) {
+        slots[wallSideOf(n, view)].push(n);
+    }
+
+    for (var k = 0; k < WALL_SIDES.length; k++) {
+        var side = WALL_SIDES[k];
+        var list = slots[side];
+        // 摸牌顺时针推进：底从右到左、左从下到上、顶从左到右、右从上到下，
+        // 底和左两边的 DOM 顺序与摸牌顺序相反，这里反过来摆
+        var domOrder = (side === 'wallBottom' || side === 'wallLeft') ? list.slice().reverse() : list;
+        var html = '';
+        for (var i = 0; i < domOrder.length; i++) {
+            var slot = domOrder[i];
+            var pos = posOf(slot);
+            var cls = 'wally';
+            var style = '';
+            if (pos < frontOff || pos >= tailFrom) {
+                // 刚被摸走的：先播一下缩小淡出，再彻底隐藏
+                var justTaken = (prevFrontOff >= 0 && pos >= prevFrontOff && pos < frontOff)
+                    || (prevTailFrom >= 0 && pos >= tailFrom && pos < prevTailFrom);
+                cls = justTaken ? 'wally taken' : 'wally off';
+            } else {
+                if (pos === frontOff && frontHalf) {
+                    cls += ' half';
+                } else if (pos === tailFrom - 1 && tailHalf) {
+                    cls += ' half';
+                } else if (holes.indexOf(pos) >= 0) {
+                    // 跳牌隔开的那一叠：庄家拿走的是上面那张，剩底下一张，画成矮半截
+                    cls += ' half';
+                }
+                // 牌尾：整副牌的最后一张就在这一叠，摸牌从牌头走、杠补牌从这头往回取
+                if (pos === tailFrom - 1) {
+                    cls += ' tail';
+                }
+                // 翻开的那张混牌：只在那一叠上点个金点，牌本身摆进牌堆（中间）看
+                if (showOpen && pos === hunSlot) {
+                    cls += ' pin';
+                }
+                // 摇完骰：从开门家门前数过去的这几叠是留墩，依次亮一下看得见
+                if (S.dealCountUntil && Date.now() < S.dealCountUntil && skip > 0
+                    && pos >= total - skip) {
+                    cls += ' count';
+                    style = ' style="--i:' + (total - 1 - pos) + '"';
+                }
+                if (countBack > 0 && pos >= tailFrom - countBack && pos < tailFrom) {
+                    cls += ' count';
+                    style = ' style="--i:' + (tailFrom - 1 - pos) + '"';
+                }
+            }
+            html += '<i class="' + cls + '"' + style + ' data-slot="' + slot + '"></i>';
+        }
+        $(side).innerHTML = html;
+    }
+    // 摸牌时让一张牌从牌墙飞向摸牌的人，抓牌这段有过场（一批 4 张就飞一张代表一下）
+    var tookFront = prevFrontTakenCount >= 0 ? frontTaken - prevFrontTakenCount : 0;
+    var tookTail = prevTailTakenCount >= 0 ? tailTaken - prevTailTakenCount : 0;
+    if (tookFront >= 1 && tookFront <= 6) {
+        flyWallTile(slotOf(prevFrontOff), view);
+    } else if (tookTail >= 1 && tookTail <= 6) {
+        flyWallTile(slotOf(prevTailFrom - 1), view);
+    }
+    fitWalls(view);
+}
+
+/** 摸牌的人在哪一块（0=我，1=下家，2=对家，3=上家） */
+var PLAYER_ANCHORS = ['#myHand', '#oppRight', '#oppTop', '#oppLeft'];
+
+/** 上一帧各家手牌张数：这一帧谁多了一张，谁就是刚摸牌的人 */
+var handSeen = {};
+var drawerSeat = -1;
+
+/**
+ * 抓牌动画要飞给「刚摸牌的那个人」，不是牌墙那一叠的主人——
+ * 摸牌的人按逆时针轮（东→南→西→北），牌墙却顺时针转，
+ * 所以摸牌人经常跟那一叠不在同一家门前。
+ */
+function trackDraw(view) {
+    var list = view.players || [];
+    // 发牌阶段是一批一批地发（一次 4 张），张数差不是 1，只能听服务端说这批发给了谁
+    if (view.phase === 'DEAL') {
+        drawerSeat = typeof view.dealSeat === 'number' ? view.dealSeat : -1;
+        handSeen = {};
+        return;
+    }
+    var grown = -1;
+    var count = 0;
+    for (var i = 0; i < list.length; i++) {
+        var p = list[i];
+        if (!p || typeof p.seat !== 'number') {
+            continue;
+        }
+        var n = typeof p.handCount === 'number' ? p.handCount : -1;
+        var prev = handSeen[p.seat];
+        if (n >= 0 && typeof prev === 'number' && n === prev + 1) {
+            grown = p.seat;
+            count++;
+        }
+        if (n >= 0) {
+            handSeen[p.seat] = n;
+        }
+    }
+    // 只有一家多牌才算「摸牌」；起手发牌、重连（几家一起变）退回轮到谁就飞给谁
+    drawerSeat = count === 1 ? grown
+        : (typeof view.currentSeat === 'number' ? view.currentSeat : -1);
+}
+
+/** 牌从牌墙那叠"飞"到摸牌的人面前：抓牌有过场，也能看出牌是从哪一头走的 */
+function flyWallTile(slot, view) {
+    var side = wallSideOf(slot, view);
+    var meSeat = typeof view.mySeat === 'number' ? view.mySeat : 0;
+    var who = (typeof drawerSeat === 'number' && drawerSeat >= 0)
+        ? drawerSeat
+        : (typeof view.currentSeat === 'number' ? view.currentSeat : meSeat);
+    var anchor = PLAYER_ANCHORS[((who - meSeat) % 4 + 4) % 4] || '#myHand';
+    var fromEl = document.querySelector('#' + side + ' .wally[data-slot="' + slot + '"]');
+    var toEl = document.querySelector(anchor);
+    if (!fromEl || !toEl) {
+        return;
+    }
+    var a = fromEl.getBoundingClientRect();
+    var b = toEl.getBoundingClientRect();
+    if (!(a.width > 0) || !(b.width > 0)) {
+        return;
+    }
+    var f = document.createElement('i');
+    f.className = 'fly-tile';
+    f.style.left = a.left + 'px';
+    f.style.top = a.top + 'px';
+    f.style.width = a.width + 'px';
+    f.style.height = a.height + 'px';
+    document.body.appendChild(f);
+    var tx = (b.left + b.width / 2) - (a.left + a.width / 2);
+    var ty = (b.top + b.height / 2) - (a.top + a.height / 2);
+    var anim = f.animate([
+        { transform: 'translate(0, 0) scale(1)', opacity: 1 },
+        { transform: 'translate(' + (tx * 0.62).toFixed(1) + 'px, '
+            + (ty * 0.62).toFixed(1) + 'px) scale(1.45)', opacity: 1, offset: 0.62 },
+        { transform: 'translate(' + tx.toFixed(1) + 'px, ' + ty.toFixed(1) + 'px) scale(.55)', opacity: 0 }
+    ], { duration: 420, easing: 'cubic-bezier(.3,.9,.3,1)' });
+    var done = function () {
+        if (f.parentNode) {
+            f.parentNode.removeChild(f);
+        }
+    };
+    anim.onfinish = done;
+    anim.oncancel = done;
+}

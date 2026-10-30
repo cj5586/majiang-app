@@ -1,0 +1,128 @@
+/* 青岛麻将 · 响应式与矮屏适配 */
+
+/* ------------------------------ 响应式 ------------------------------ */
+
+@media (max-width: 860px) {
+    .mode-cards {
+        grid-template-columns: 1fr;
+    }
+
+    .set-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .table {
+        grid-template-columns: 92px minmax(0, 1fr) 92px;
+        padding: 10px;
+        gap: 6px;
+        grid-template-rows: 124px minmax(0, 1fr) 262px;
+    }
+
+    .seat-top .opp {
+        height: 118px;
+    }
+
+    .back-row {
+        height: 36px;
+    }
+
+    .my-hand {
+        height: 90px;
+    }
+
+    .me-area .melds {
+        height: 56px;
+    }
+
+    #game {
+        min-height: 600px;
+    }
+
+    .pool {
+        --wall-row-w: 11px;
+        --wall-row-h: 16px;
+        --wall-col-w: 16px;
+        --wall-col-h: 11px;
+        --wall-gap: 2px;
+    }
+
+    .tile {
+        --w: 44px;
+    }
+
+    .tile.small {
+        --w: 30px;
+    }
+
+    .tile.tiny {
+        --w: 24px;
+    }
+
+    .my-hand .tile {
+        --w: 46px;
+    }
+
+    .melds {
+        gap: 5px;
+    }
+
+    .logbar {
+        margin-top: 8px;
+    }
+
+    .seat-list {
+        grid-template-columns: 1fr;
+    }
+
+    .logbar {
+        width: calc(100% - 32px);
+    }
+
+    .act {
+        padding: 9px 15px;
+        font-size: 13px;
+    }
+}
+
+.tile.hun {
+    box-shadow: 0 0 0 2px rgba(227, 195, 123, .9), 0 3px 0 #c6ba98, 0 6px 12px rgba(0, 0, 0, .35);
+}
+
+.tile.hun::after {
+    content: '';
+    position: absolute;
+    right: 3px;
+    top: 3px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--gold);
+    box-shadow: 0 0 6px rgba(227, 195, 123, .9);
+}
+
+/* 矮屏（笔记本 1366x768 等）：牌墙整体缩一档，避免牌桌超出视口 */
+@media (min-width: 861px) and (max-height: 840px) {
+    .table {
+        grid-template-rows: auto minmax(330px, 1fr) auto;
+    }
+
+    .pool {
+        min-height: 330px;
+    }
+
+    .pool {
+        --wall-row-w: 12px;
+        --wall-row-h: 17px;
+        --wall-col-w: 17px;
+        --wall-col-h: 12px;
+    }
+}
+
+/* ---------------------------- 头部按钮组 ---------------------------- */
+
+.brand-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+

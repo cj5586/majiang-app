@@ -1,0 +1,170 @@
+package com.majiang.majiang.engine;
+
+import com.majiang.majiang.rule.Meld;
+import com.majiang.majiang.rule.Tile;
+import com.majiang.majiang.rule.TileItem;
+import lombok.Getter;
+import lombok.Setter;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 一局游戏中的玩家。
+ * @author PC
+ */
+@Getter
+@Setter
+public class GamePlayer {
+
+    private int seat;
+    private String name;
+    private String token;
+    private boolean ai;
+
+    /** 手牌（普通牌，含混牌；花牌单独存放） */
+    private List<TileItem> hand = new ArrayList<>();
+    /** 花牌（还没扭出去的，亮在门前等玩家点「扭花」） */
+    private List<TileItem> flowers = new ArrayList<>();
+    /** 已经扭出去的花牌（亮在门前一直保留到本局结束，分数已结算） */
+    private List<TileItem> flowersOut = new ArrayList<>();
+    /** 副露 */
+    private List<Meld> melds = new ArrayList<>();
+    /** 弃牌 */
+    private List<TileItem> discards = new ArrayList<>();
+
+    /** 已扣听 */
+    private boolean ting;
+    /** 扣听时锁定的牌（不能再换） */
+    private boolean tingLocked;
+    /** 过胡锁：能胡不胡，自己的下一张牌打出前不能胡点炮 */
+    private boolean passHu;
+    /** 是否已经摸过牌（地胡判定） */
+    private boolean drawnOnce;
+    /** 是否还没有打出过牌（地胡判定） */
+    private boolean firstDraw = true;
+
+    /** 本局得分 */
+    private int score;
+    /** 累计得分 */
+    private int totalScore;
+    /** 本局花分净额（扭花 / 补花 / 清花，当场结清的那部分） */
+    private int flowerScore;
+    /** 本局杠分净额（直杠 / 暗杠 / 续杠，当场结清的那部分） */
+    private int gangScore;
+
+    public GamePlayer() {
+    }
+
+    public GamePlayer(int seat, String name, String token, boolean ai) {
+        this.seat = seat;
+        this.name = name;
+        this.token = token;
+        this.ai = ai;
+    }
+
+    public int[] counts() {
+        return counts(-1);
+    }
+
+    /**
+     * 手牌计数。excludeCode 传混牌编码时，混牌不计数——混牌不能吃、碰、杠，
+     * 判断能不能吃碰杠时用这个，避免混牌被当成它牌面上的那张牌用掉。
+     */
+    public int[] counts(int excludeCode) {
+        int[] c = new int[Tile.KIND_COUNT];
+        for (TileItem t : hand) {
+            int code = t.getCode();
+            if (Tile.isFlower(code) || code == excludeCode) {
+                continue;
+            }
+            c[code]++;
+        }
+        return c;
+    }
+
+    /**
+     * 摸到 / 分到一张牌。花牌也**算在手牌里**（占一张位置，春夏成对可以做将），
+     * 同时记进 flowers 当「还没扭的花」，玩家想算分就点「扭花」把它亮出去。
+     */
+    public void addTile(TileItem tile) {
+        hand.add(tile);
+        if (Tile.isFlower(tile.getCode())) {
+            flowers.add(tile);
+        }
+    }
+
+    public boolean removeTileById(int id) {
+        for (int i = 0; i < hand.size(); i++) {
+            if (hand.get(i).getId() == id) {
+                hand.remove(i);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public TileItem findById(int id) {
+        for (TileItem t : hand) {
+            if (t.getId() == id) {
+                return t;
+            }
+        }
+        return null;
+    }
+
+    public int countCode(int code) {
+        int n = 0;
+        for (TileItem t : hand) {
+            if (t.getCode() == code) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    public List<TileItem> takeByCode(int code, int count) {
+        return takeByCode(code, count, -1);
+    }
+
+    /** excludeCode 为混牌编码时，混牌不会被取走（吃碰杠不能用混） */
+    public List<TileItem> takeByCode(int code, int count, int excludeCode) {
+        List<TileItem> result = new ArrayList<>();
+        for (int i = hand.size() - 1; i >= 0 && result.size() < count; i--) {
+            int c = hand.get(i).getCode();
+            if (c == code && c != excludeCode) {
+                result.add(hand.remove(i));
+            }
+        }
+        return result;
+    }
+
+    public int hunCount(int hunCode) {
+        if (hunCode < 0) {
+            return 0;
+        }
+        return countCode(hunCode);
+    }
+
+    public int flowerCount() {
+        return flowers.size();
+    }
+
+    /** 手牌（普通牌）张数 */
+    public int handSize() {
+        return hand.size();
+    }
+
+    public void sortHand() {
+        hand.sort((a, b) -> {
+            if (a.getCode() != b.getCode()) {
+                return a.getCode() - b.getCode();
+            }
+            return a.getId() - b.getId();
+        });
+    }
+
+    public String displayName() {
+        return name;
+    }
+}

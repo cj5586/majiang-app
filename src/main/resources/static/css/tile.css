@@ -1,0 +1,117 @@
+/* 青岛麻将 · 麻将牌：牌面、选中抬起、飞牌 */
+
+/* ------------------------------ 麻将牌 ------------------------------ */
+
+.tile {
+    --w: clamp(46px, 4.4vw, 62px);
+    /* 抬起量：平常贴桌 0，被选中时按牌宽抬起来（见 .tile.selected） */
+    --lift: 0px;
+    position: relative;
+    width: var(--w);
+    height: calc(var(--w) * 1.42);
+    flex: none;
+    border-radius: calc(var(--w) * .14);
+    background: linear-gradient(180deg, #fffef9 0%, #fdf9ec 58%, #eae1c6 100%);
+    border: 1px solid #d9cfb4;
+    box-shadow: 0 3px 0 #c6ba98, 0 6px 10px rgba(0, 0, 0, .3), inset 0 1px 0 #fff;
+    transform: translateY(var(--lift));
+    transition: transform .12s ease, box-shadow .12s;
+    overflow: hidden;
+}
+
+.tile .face {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+/* 牌面切图：保持比例、四周留一点白边 */
+.tile img.face {
+    object-fit: contain;
+    box-sizing: border-box;
+    padding: 3%;
+    user-select: none;
+    -webkit-user-drag: none;
+}
+
+.tile.small {
+    --w: clamp(30px, 2.9vw, 40px);
+}
+
+.tile.tiny {
+    --w: clamp(26px, 2.4vw, 33px);
+}
+
+.tile.mini {
+    --w: 24px;
+}
+
+.tile.clickable {
+    cursor: pointer;
+}
+
+.tile.clickable:hover {
+    transform: translateY(calc(var(--lift) - 5px));
+}
+
+/* 选中的牌（含默认选中的那张摸牌）整体抬起一截，露出牌脚、金边加亮 */
+.tile.selected {
+    --lift: calc(var(--w) * -.4);
+    box-shadow: 0 0 0 2px var(--gold), 0 14px 20px rgba(0, 0, 0, .5), 0 18px 0 -6px #c6ba98;
+}
+
+/* 副露里「别人给的那张」：横过来摆，摆在哪一头就是谁给的——最左=上家、中间=对家、最右=下家。
+   这张牌指向谁，以后开杠那 1 分就由谁掏（横着、扣着都不影响牌面看得见） */
+.tile.lay {
+    transform: rotate(90deg);
+    /* 横过来以后视觉宽度是牌高（1.42 倍），两头各让出 0.21 倍，正好把旋转后的牌塞进自己的格子里，不压旁边那张 */
+    margin: 0 calc(var(--w) * .21);
+}
+
+.tile.just-drawn {
+    margin-left: 12px;
+    /* 从牌墙那边飞进手牌：一看就知道这张是新摸的 */
+    animation: draw-in .26s cubic-bezier(.22, 1.4, .5, 1) both;
+}
+
+@keyframes draw-in {
+    0% {
+        transform: translate(-26px, -34px) scale(.62) rotate(-8deg);
+        opacity: 0;
+        box-shadow: 0 0 22px 6px rgba(227, 195, 123, .95);
+    }
+
+    60% {
+        opacity: 1;
+    }
+
+    100% {
+        /* 落点跟着 --lift 走：飞回来时是默认选中态，就停在抬起的位置上 */
+        transform: translate(0, var(--lift, 0px)) scale(1) rotate(0);
+        opacity: 1;
+        box-shadow: 0 0 0 2px rgba(227, 195, 123, .9), 0 6px 12px rgba(0, 0, 0, .35);
+    }
+}
+
+.tile.just-drawn::before {
+    content: "摸";
+    position: absolute;
+    top: -16px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 10px;
+    letter-spacing: 1px;
+    color: var(--gold);
+    white-space: nowrap;
+}
+
+.drawn-gap {
+    width: 6px;
+}
+
+.tile.last {
+    box-shadow: 0 0 0 2px var(--gold), 0 8px 16px rgba(0, 0, 0, .45);
+}
+

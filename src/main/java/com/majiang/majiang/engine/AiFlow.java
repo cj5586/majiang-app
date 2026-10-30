@@ -1,0 +1,197 @@
+package com.majiang.majiang.engine;
+
+import com.majiang.majiang.engine.Game.Phase;
+import com.majiang.majiang.rule.TileItem;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * 电脑与超时：谁该动了、电脑隔多久动手、真人迟迟不动怎么兜底。
+ * <p>
+ * 一切动作最终都回到 {@link Game#act(int, Action)}，这里只管「什么时候轮到谁」。
+ *
+ * @author PC
+ */
+class AiFlow {
+
+    private final Game g;
+
+    AiFlow(Game game) {
+        this.g = game;
+    }
+
+    /** 结算后亮牌：这一家本局的手牌（没结算就返回 null，前端按未亮牌处理） */
+    List<TileItem> revealHandOf(int seat) {
+        if (g.phase != Phase.FINISHED) {
+            return null;
+        }
+        return g.revealHands.get(seat);
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* 计时与托管                                                         */
+    /* ------------------------------------------------------------------ */
+
+    void scheduleTimeout() {
+        if (g.scheduler == null || g.phase == Phase.FINISHED) {
+            return;
+        }
+        final int token = g.turnToken;
+        g.deadline = System.currentTimeMillis() + g.actionTimeoutSeconds * 1000L;
+        try {
+            g.scheduler.schedule(() -> {
+                synchronized (g) {
+                    onTimeout(token);
+                }
+            }, g.actionTimeoutSeconds, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            // 调度器已关闭，忽略
+        }
+    }
+
+    /** 超时：当前玩家随机打出一张牌 / 未响应的玩家自动过 */
+    synchronized void onTimeout(int token) {
+        if (token != g.turnToken || g.phase == Phase.FINISHED) {
+            return;
+        }
+        if (g.phase == Phase.ROLL_HUN) {
+            // 庄家（真人）迟迟不摇，超时自动摇，牌局不卡住
+            g.log(g.players.get(g.currentSeat).getName() + " 迟迟未摇骰，自动摇骰定混");
+            g.doRollHun(g.currentSeat);
+        } else if (g.phase == Phase.TURN) {
+            GamePlayer p = g.players.get(g.currentSeat);
+            if (p.getHand().isEmpty()) {
+                return;
+            }
+            TileItem t = p.getHand().get(g.random.nextInt(p.getHand().size()));
+            g.log(p.getName() + " 操作超时");
+            g.turnFlow.doDiscard(g.currentSeat, t, true);
+        } else if (g.pending != null) {
+            for (Integer s : g.pending.options.keySet()) {
+                if (!g.pending.responses.containsKey(s)) {
+                    g.pending.responses.put(s, Action.Type.PASS);
+                    g.log(g.players.get(s).getName() + " 响应超时，自动过");
+                }
+            }
+            g.responseFlow.resolveResponses();
+        }
+    }
+
+    int remainingSeconds() {
+        if (g.phase == Phase.FINISHED || g.deadline <= 0) {
+            return 0;
+        }
+        long left = g.deadline - System.currentTimeMillis();
+        return (int) Math.max(0, (left + 999) / 1000);
+    }
+
+    void maybeTriggerAi() {
+        if (g.phase == Phase.FINISHED) {
+            return;
+        }
+        if (g.aiDelayMs <= 0) {
+            // 同步模式（测试/无延迟）：用循环驱动，避免递归过深
+            if (g.aiPumping) {
+                return;
+            }
+            g.aiPumping = true;
+            try {
+                int guard = 0;
+                while (g.phase != Phase.FINISHED && guard++ < 20000) {
+                    Integer seat = nextAiSeat();
+                    if (seat == null) {
+                        break;
+                    }
+                    Action a = Ai.decide(g, seat);
+                    if (a == null || !g.act(seat, a)) {
+                        break;
+                    }
+                }
+            } finally {
+                g.aiPumping = false;
+            }
+            return;
+        }
+        if (g.scheduler == null) {
+            return;
+        }
+        // 电脑刚摸完牌：先让界面上「牌墙少一张、手上多一张」停一下，看清是谁摸的牌，再出牌
+        long delay = g.aiDelayMs;
+        if (g.phase == Phase.TURN && g.lastDrawTile != null && g.players.get(g.currentSeat).isAi()) {
+            delay += Game.DRAW_PAUSE_MS;
+        }
+        for (Integer s : waitingAiSeats()) {
+            final int seat = s;
+            final int token = g.turnToken;
+            g.scheduler.schedule(() -> {
+                synchronized (g) {
+                    runAi(seat, token);
+                }
+            }, delay, TimeUnit.MILLISECONDS);
+        }
+    }
+
+    /** 当前需要电脑做决定的座位（没有则返回 null） */
+    private Integer nextAiSeat() {
+        if (g.phase == Phase.FINISHED) {
+            return null;
+        }
+        if (g.phase == Phase.ROLL_HUN) {
+            return g.players.get(g.currentSeat).isAi() ? g.currentSeat : null;
+        }
+        if (g.phase == Phase.TURN) {
+            return g.players.get(g.currentSeat).isAi() ? g.currentSeat : null;
+        }
+        if (g.pending != null) {
+            for (Integer s : g.pending.options.keySet()) {
+                if (g.players.get(s).isAi() && !g.pending.responses.containsKey(s)) {
+                    return s;
+                }
+            }
+        }
+        return null;
+    }
+
+    private List<Integer> waitingAiSeats() {
+        List<Integer> seats = new ArrayList<>();
+        if (g.phase == Phase.ROLL_HUN) {
+            // AI 庄家自己摇骰，不用玩家点
+            if (g.players.get(g.currentSeat).isAi()) {
+                seats.add(g.currentSeat);
+            }
+        } else if (g.phase == Phase.TURN) {
+            if (g.players.get(g.currentSeat).isAi()) {
+                seats.add(g.currentSeat);
+            }
+        } else if (g.pending != null) {
+            for (Integer s : g.pending.options.keySet()) {
+                if (g.players.get(s).isAi() && !g.pending.responses.containsKey(s)) {
+                    seats.add(s);
+                }
+            }
+        }
+        return seats;
+    }
+
+    void runAi(int seat, int token) {
+        if (token != g.turnToken || g.phase == Phase.FINISHED) {
+            return;
+        }
+        if (g.phase == Phase.ROLL_HUN && seat != g.currentSeat) {
+            return;
+        }
+        if (g.phase == Phase.TURN && seat != g.currentSeat) {
+            return;
+        }
+        if ((g.phase == Phase.RESPONSE || g.phase == Phase.QIANG_GANG)
+                && (g.pending == null || g.pending.responses.containsKey(seat))) {
+            return;
+        }
+        Action a = Ai.decide(g, seat);
+        if (a != null) {
+            g.act(seat, a);
+        }
+    }
+}

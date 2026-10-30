@@ -1,0 +1,399 @@
+/* 青岛麻将 · 牌桌：外壳、四家座位、大胡按钮、对手区 */
+
+/* ------------------------------ 牌桌 ------------------------------ */
+
+#game {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 12px 14px 18px;
+    /* 牌桌占满一屏，牌数变化不再让桌面跟着长高 */
+    height: 100vh;
+    min-height: 660px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    overflow: hidden;
+}
+
+.topbar {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    padding: 4px 4px 12px;
+    font-size: 12.5px;
+    color: var(--text-dim);
+}
+
+.topbar .pill {
+    background: rgba(6, 18, 14, .55);
+    border: 1px solid rgba(255, 255, 255, .12);
+    border-radius: 999px;
+    padding: 5px 13px;
+    backdrop-filter: blur(8px);
+}
+
+.topbar .pill b {
+    color: var(--gold);
+    font-weight: 600;
+}
+
+.topbar .pill.event {
+    color: var(--gold);
+    border-color: rgba(227, 195, 123, .35);
+}
+
+.topbar .pill.event:empty {
+    display: none;
+}
+
+.table {
+    display: grid;
+    grid-template-columns: minmax(124px, 172px) minmax(0, 1fr) minmax(124px, 172px);
+    /* 三行高度写死：牌河、手牌、副露怎么变，牌桌尺寸都不动 */
+    grid-template-rows: 132px minmax(0, 1fr) 272px;
+    gap: 10px;
+    padding: 16px;
+    width: 100%;
+    height: 100%;
+    border-radius: 26px;
+    background: radial-gradient(ellipse at 50% 42%, rgba(38, 160, 110, .5), transparent 62%),
+    radial-gradient(circle at 50% 46%, #146b4a 0%, #0b3f2a 62%, #062318 100%);
+    box-shadow: 0 0 0 9px var(--wood-1, #4a2f1b), 0 0 0 10px #170e06,
+    0 26px 60px rgba(0, 0, 0, .6), inset 0 0 90px rgba(0, 0, 0, .5);
+}
+
+/* 牌桌外壳吃掉顶栏以外的全部高度，牌桌高度因此不随牌数变化 */
+.table-shell {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+}
+
+/* ------------------------------ 大胡牌按钮 ------------------------------ */
+/* 能胡的时候直接摆在牌桌正中，整块闪金光，手一伸就点得到 */
+.hu-big {
+    position: absolute;
+    left: 50%;
+    top: 46%;
+    z-index: 70;
+    transform: translate(-50%, -50%);
+    width: 158px;
+    height: 158px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    font-family: inherit;
+    color: #6b3400;
+    background: radial-gradient(circle at 50% 34%, #fff8d6 0%, #ffd960 36%, #e8a41a 76%, #b97606 100%);
+    animation: hu-big-glow 1.15s ease-in-out infinite alternate;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.hu-big .hu-char {
+    font-size: 70px;
+    font-weight: 900;
+    line-height: 1;
+    color: #8a2b00;
+    text-shadow: 0 2px 0 #ffeaa8, 0 0 20px rgba(255, 240, 170, .95);
+}
+
+.hu-big .hu-sub {
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: #7a3c00;
+    opacity: .8;
+}
+
+.hu-big:active {
+    transform: translate(-50%, -50%) scale(.94);
+}
+
+@keyframes hu-big-glow {
+    from {
+        box-shadow: 0 0 0 6px rgba(255, 214, 74, .18),
+        0 0 22px 6px rgba(255, 196, 38, .45),
+        0 16px 34px rgba(0, 0, 0, .45);
+    }
+    to {
+        box-shadow: 0 0 0 14px rgba(255, 214, 74, .32),
+        0 0 46px 20px rgba(255, 196, 38, .85),
+        0 16px 34px rgba(0, 0, 0, .45);
+    }
+}
+
+@media (max-width: 760px) {
+    .hu-big {
+        width: 128px;
+        height: 128px;
+    }
+
+    .hu-big .hu-char {
+        font-size: 56px;
+    }
+}
+
+.seat-top {
+    grid-column: 2;
+    grid-row: 1;
+    display: flex;
+    justify-content: center;
+}
+
+.seat-left {
+    grid-column: 1;
+    grid-row: 2;
+    display: flex;
+    align-items: center;
+}
+
+.seat-right {
+    grid-column: 3;
+    grid-row: 2;
+    display: flex;
+    align-items: center;
+}
+
+.opp {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+    padding: 7px 8px;
+    border-radius: 15px;
+    background: rgba(3, 20, 14, .34);
+    border: 1px solid rgba(255, 255, 255, .07);
+    transition: border-color .25s, box-shadow .25s;
+    overflow: hidden;
+}
+
+/* 顶家的牌背 / 副露高度写死，摸牌打牌只增减张数，不改变桌面高度 */
+.seat-top .opp {
+    height: 126px;
+}
+
+/* 对手副露统一小一号，保证一行副露能稳稳落在固定高度里 */
+.opp .melds .tile {
+    --w: 26px;
+}
+
+.seat-left .opp,
+.seat-right .opp {
+    max-height: 100%;
+}
+
+.opp.active {
+    border-color: rgba(227, 195, 123, .65);
+    box-shadow: 0 0 0 1px rgba(227, 195, 123, .45), 0 0 26px rgba(227, 195, 123, .16);
+}
+
+.opp-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+}
+
+.wind {
+    width: 20px;
+    height: 20px;
+    flex: none;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-family: "STKaiti", "KaiTi", serif;
+    background: rgba(255, 255, 255, .14);
+    color: #eaf6ee;
+}
+
+.opp-name {
+    font-size: 12.5px;
+    max-width: 84px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.score {
+    font-size: 12px;
+    color: var(--gold);
+    font-variant-numeric: tabular-nums;
+}
+
+.back-row {
+    display: flex;
+    gap: 0;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-content: center;
+    padding-left: 4px;
+    /* 牌背行高度固定：13 张还是 14 张都不改变对手区高度 */
+    height: 44px;
+    overflow: hidden;
+}
+
+.back {
+    width: 15px;
+    height: 23px;
+    margin-left: -4px;
+    border-radius: 3px;
+    background: linear-gradient(180deg, #37a874, #0e4530);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22), 0 2px 4px rgba(0, 0, 0, .35);
+}
+
+/* 对手刚摸进来的那张：闪一下再落到牌背行里 */
+.back.drawn {
+    animation: back-in .26s cubic-bezier(.22, 1.4, .5, 1) both;
+}
+
+@keyframes back-in {
+    0% {
+        transform: translate(-16px, -20px) scale(.7);
+        opacity: 0;
+        box-shadow: 0 0 14px 4px rgba(227, 195, 123, .9);
+    }
+
+    100% {
+        transform: translate(0, 0) scale(1);
+        opacity: 1;
+    }
+}
+
+.opp .melds {
+    justify-content: center;
+}
+
+/* 门前的花牌：已扭的亮着、待扭的浮一点，四家都显示，别人扭花也看得见 */
+.flower-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 0;
+    flex: none;
+}
+
+.flower-row .tile {
+    --w: 22px;
+}
+
+.flower-row .tile.wait {
+    animation: flower-wait 1.1s ease-in-out infinite;
+    box-shadow: 0 0 0 2px rgba(227, 195, 123, .75);
+    border-radius: 4px;
+}
+
+/* 还没扭的花牌就摆在手牌里：金边闪一下，点它就是「扭花」 */
+.my-hand .tile.in-hand-flower {
+    box-shadow: 0 0 0 2px rgba(240, 197, 92, .9), 0 0 14px rgba(240, 190, 60, .55);
+    animation: flower-wait 1.3s ease-in-out infinite;
+}
+
+.my-hand .tile.in-hand-flower::before {
+    content: '花';
+    position: absolute;
+    right: -3px;
+    top: -6px;
+    z-index: 2;
+    padding: 0 3px;
+    border-radius: 4px;
+    font-size: 9px;
+    line-height: 12px;
+    color: #4a2c00;
+    background: linear-gradient(180deg, #ffe9a8, #e8b84b);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .35);
+}
+
+@keyframes flower-wait {
+    0%, 100% {
+        transform: translateY(0);
+    }
+    50% {
+        transform: translateY(-2px);
+    }
+}
+
+/* 庄家念口诀的说话框：投完骰在牌桌上冒出来，箭头冲着庄家，说满 3 秒自己收 */
+.dealer-say {
+    position: fixed;
+    z-index: 98;
+    padding: 12px 16px 13px;
+    border-radius: 14px;
+    background: linear-gradient(160deg, rgba(34, 48, 42, .98), rgba(20, 30, 26, .98));
+    border: 1px solid rgba(227, 195, 123, .45);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, .5);
+    pointer-events: none;
+    animation: say-in .2s ease-out;
+    transition: opacity .28s ease;
+}
+
+.dealer-say.out {
+    opacity: 0;
+}
+
+.dealer-say em {
+    display: block;
+    font-style: normal;
+    font-size: 11.5px;
+    letter-spacing: .5px;
+    color: var(--text-dim);
+}
+
+.dealer-say b {
+    display: block;
+    margin-top: 2px;
+    font-size: 21px;
+    line-height: 1.45;
+    letter-spacing: 2px;
+    color: var(--gold);
+    font-weight: 700;
+}
+
+.dealer-say span {
+    display: block;
+    margin-top: 4px;
+    font-size: 12.5px;
+    line-height: 1.7;
+    color: #cfdcd4;
+}
+
+/* 尾巴：气泡在庄家上方时朝下；.below（气泡在庄家下方）时朝上。横坐标由 JS 对准庄家 */
+.dealer-say-tail {
+    position: absolute;
+    bottom: -7px;
+    width: 12px;
+    height: 12px;
+    background: rgba(20, 30, 26, .98);
+    border-right: 1px solid rgba(227, 195, 123, .45);
+    border-bottom: 1px solid rgba(227, 195, 123, .45);
+    transform: rotate(45deg);
+}
+
+.dealer-say.below .dealer-say-tail {
+    top: -7px;
+    bottom: auto;
+    transform: rotate(-135deg);
+}
+
+@keyframes say-in {
+    from {
+        opacity: 0;
+        transform: translateY(8px) scale(.97);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
