@@ -2,16 +2,6 @@
 'use strict';
 
 function bindHome() {
-    $('modeSingle').addEventListener('click', function () {
-        selectMode('single');
-        saveProfile();
-    });
-
-    $('modeOnline').addEventListener('click', function () {
-        selectMode('online');
-        saveProfile();
-    });
-
     $('btnSingleStart').addEventListener('click', async function () {
         var name = ($('inputName').value || '').trim() || '玩家';
         $('inputName').value = name;
@@ -27,51 +17,6 @@ function bindHome() {
                     settings: loadSettings()
                 }
             });
-            enterRoom(data.roomId, data.token);
-        } catch (e) {
-            $('homeMsg').textContent = e.message;
-        } finally {
-            this.disabled = false;
-        }
-    });
-
-    $('btnCreateRoom').addEventListener('click', async function () {
-        var name = ($('inputName').value || '').trim() || '玩家';
-        var roomName = ($('inputRoomName').value || '').trim();
-        $('inputName').value = name;
-        saveProfile();
-        this.disabled = true;
-        $('homeMsg').textContent = '';
-        try {
-            var data = await api('/api/rooms', {
-                body: {
-                    playerName: name,
-                    roomName: roomName || (name + ' 的房间'),
-                    mode: 'online',
-                    settings: loadSettings()
-                }
-            });
-            enterRoom(data.roomId, data.token);
-        } catch (e) {
-            $('homeMsg').textContent = e.message;
-        } finally {
-            this.disabled = false;
-        }
-    });
-
-    $('btnJoinRoom').addEventListener('click', async function () {
-        var name = ($('inputName').value || '').trim() || '玩家';
-        var roomId = ($('inputRoomId').value || '').trim();
-        $('inputName').value = name;
-        saveProfile();
-        if (!roomId) {
-            $('homeMsg').textContent = '请输入房间号';
-            return;
-        }
-        this.disabled = true;
-        $('homeMsg').textContent = '';
-        try {
-            var data = await api('/api/rooms/join', {body: {roomId: roomId, playerName: name}});
             enterRoom(data.roomId, data.token);
         } catch (e) {
             $('homeMsg').textContent = e.message;

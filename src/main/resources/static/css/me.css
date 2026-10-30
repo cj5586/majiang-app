@@ -4,7 +4,8 @@
 
 .me-area {
     grid-column: 1 / -1;
-    grid-row: 3;
+    /* 牌海占第 1 行，手牌区就是第 2 行（原来有第三行放副露，副露搬到两侧后取消了） */
+    grid-row: 2;
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -84,6 +85,10 @@
     overflow-x: auto;
     overflow-y: hidden;
     flex: none;
+    /* 手牌区靠负 margin 向上延伸了一截，会盖住按钮所在的这条带子。
+       把按钮层抬起来，保证点击命中永远落在按钮自身上。 */
+    position: relative;
+    z-index: 6;
 }
 
 .act {

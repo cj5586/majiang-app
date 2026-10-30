@@ -109,7 +109,7 @@ function playDealerDice(view, rolls, done) {
                 + (maxCount > 1 ? '，同点由前位坐庄' : '')
                 + (view.tableNo > 1
                     ? '<br>第 <b>' + view.tableNo + '</b> 桌开桌，重新摇骰定庄（第 1 圈东风）'
-                    : '<br>确认庄家（东风）后，庄家连庄不换庄，输了换下家，4 圈打完换新桌');
+                    : '<br>首局庄家就是东家；庄家连庄不换庄，输了换下家坐庄（东→南→西→北），4 圈打完换新桌');
             if (done) {
                 done();
             }

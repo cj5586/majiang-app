@@ -94,7 +94,8 @@ public final class GameView {
             Map<String, Object> pv = new LinkedHashMap<>();
             GamePlayer p = room.getSeats()[i];
             pv.put("seat", i);
-            pv.put("wind", WINDS[(i - room.getDealerSeat() + 4) % 4]);
+            // 风位跟着本桌首庄（东家）算，不跟当前庄家：庄家轮转时四家的东南西北不变
+            pv.put("wind", room.seatWind(i));
             if (p == null) {
                 pv.put("empty", true);
                 pv.put("name", "空位");
@@ -214,6 +215,8 @@ public final class GameView {
             }
         }
         view.put("chiOptions", chi);
+        // 公共牌河：不分座位，只按打出的先后给牌面，前端排成一条线
+        view.put("discardLine", tileList(game.discardLine));
         if (game.getLastDiscardTile() != null) {
             Map<String, Object> ld = new LinkedHashMap<>();
             ld.put("seat", game.getLastDiscardSeat());

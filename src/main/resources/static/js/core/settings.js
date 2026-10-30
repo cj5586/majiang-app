@@ -7,6 +7,13 @@
 
 var STORE_KEY = 'qingdao.mahjong.settings';
 var THEME_KEY = 'qingdao.mahjong.theme';
+/*
+ * 设置另外存一份到本机服务端（一个 json 文件）。
+ * localStorage 是按 origin 分的，APK 的页面跑在 127.0.0.1:8888，
+ * 端口被占用时会顺延成 8889，origin 一变这里就读不到了——
+ * 玩家看到的就是「设好的 30 秒，下次启动又变回 15 秒」。存文件跟端口无关。
+ */
+var SETTINGS_API = '/api/local/settings';
 /* 本地玩家档案：昵称 / 上次玩的模式 / 上次的房间名，下次打开自动带出来 */
 var PROFILE_KEY = 'qingdao.mahjong.profile';
 
@@ -38,12 +45,11 @@ function writeStore(key, value) {
     }
 }
 
-/** 把昵称、模式、房间名存到本地，下次打开直接带出来 */
+/** 把昵称存到本地，下次打开直接带出来 */
 function saveProfile() {
     writeStore(PROFILE_KEY, {
         name: ($('inputName').value || '').trim(),
-        mode: S.mode || 'single',
-        roomName: ($('inputRoomName').value || '').trim()
+        mode: 'single'
     });
     syncPlayerLabel();
 }
@@ -69,14 +75,10 @@ function restoreProfile() {
     if (typeof p.name === 'string' && p.name) {
         $('inputName').value = p.name;
     }
-    if (typeof p.roomName === 'string' && p.roomName) {
-        $('inputRoomName').value = p.roomName;
-    }
-    selectMode(p.mode === 'online' ? 'online' : 'single');
+    selectMode();
     syncPlayerLabel();
     $('inputName').addEventListener('change', saveProfile);
     $('inputName').addEventListener('input', syncPlayerLabel);
-    $('inputRoomName').addEventListener('change', saveProfile);
 
     // 第一次玩：直接弹设置，把昵称填了再开局
     if (!(typeof p.name === 'string' && p.name.trim())) {
@@ -91,6 +93,34 @@ function loadSettings() {
         out[k] = saved[k] === undefined ? DEFAULTS[k] : saved[k];
     }
     return out;
+}
+
+/** 存设置：本地一份 + 服务端一份，服务端那份换端口也读得到 */
+function saveSettings(s) {
+    writeStore(STORE_KEY, s);
+    api(SETTINGS_API, {body: s}).catch(function () {
+        /* 老版本后端没有这个接口，忽略即可，本地那份已经存好了 */
+    });
+}
+
+/**
+ * 启动时把服务端存的设置接回来。
+ * 服务端有记录就以它为准：换过端口时 localStorage 是空的，只有它还是上次那份。
+ */
+function syncSettingsFromServer() {
+    api(SETTINGS_API).then(function (remote) {
+        if (!remote || typeof remote !== 'object' || !Object.keys(remote).length) {
+            return;
+        }
+        var merged = {};
+        for (var k in DEFAULTS) {
+            merged[k] = remote[k] === undefined ? DEFAULTS[k] : remote[k];
+        }
+        writeStore(STORE_KEY, merged);
+        fillForm(merged);
+    }).catch(function () {
+        /* 读不到就沿用本地那份 */
+    });
 }
 
 function settingsFromForm() {
@@ -130,6 +160,7 @@ function applyTheme(theme) {
 
 function initSettings() {
     fillForm(loadSettings());
+    syncSettingsFromServer();
     applyTheme(readStore(THEME_KEY) || 'sea');
 
     $('btnOpenSettings').addEventListener('click', function () {
@@ -143,7 +174,7 @@ function initSettings() {
     });
     $('btnSaveSettings').addEventListener('click', function () {
         var s = settingsFromForm();
-        writeStore(STORE_KEY, s);
+        saveSettings(s);
         if (!($('inputName').value || '').trim()) {
             $('inputName').value = '玩家';
         }
@@ -154,9 +185,16 @@ function initSettings() {
     });
     $('btnResetSettings').addEventListener('click', function () {
         fillForm(DEFAULTS);
-        writeStore(STORE_KEY, DEFAULTS);
+        saveSettings(DEFAULTS);
         applyTheme('sea');
     });
+    // 改一项就存一项：很多人改完出牌时限直接关弹窗，不会去点「保存设置」
+    var fields = document.querySelectorAll('#settingsModal input, #settingsModal select');
+    for (var k = 0; k < fields.length; k++) {
+        fields[k].addEventListener('change', function () {
+            saveSettings(settingsFromForm());
+        });
+    }
     var cards = document.querySelectorAll('#themeGrid .theme-card');
     for (var i = 0; i < cards.length; i++) {
         cards[i].addEventListener('click', function () {

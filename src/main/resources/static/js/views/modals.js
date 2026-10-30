@@ -93,4 +93,22 @@ var VIEW_MODALS = `
         </div>
     </div>
 </div>
+
+<!-- ============================ 更新日志 ============================ -->
+<!-- 和规则弹窗共用一套壳子，只是内容源换成 CHANGELOG.md -->
+<div class="modal hidden" id="changelogModal">
+    <div class="modal-mask" id="btnCloseChangelogMask"></div>
+    <div class="modal-card rules-card">
+        <header class="modal-head">
+            <h2>更新日志</h2>
+            <div class="rules-head-actions">
+                <span class="rules-src">来自 CHANGELOG.md</span>
+                <button class="icon-btn close" id="btnCloseChangelog" title="关闭">✕</button>
+            </div>
+        </header>
+        <div class="modal-body rules-body changelog-body" id="changelogBody">
+            <p class="rules-loading">正在加载更新日志…</p>
+        </div>
+    </div>
+</div>
 `;

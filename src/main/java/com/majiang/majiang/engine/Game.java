@@ -109,6 +109,14 @@ public class Game {
 
     TileItem lastDiscardTile;
     int lastDiscardSeat = -1;
+    /**
+     * 本局所有弃牌，按打出的先后排成一条线，不区分座位。
+     *
+     * 前端不再把四家的牌河摊在四个方向（手机横屏上左右两侧根本看不全），
+     * 改成一个中央公共牌河，所以需要这条不分座位的顺序。
+     * 被吃碰杠要走的那张会由 ClaimFlow 从这里同步撤掉。
+     */
+    public final List<TileItem> discardLine = new ArrayList<>();
     TileItem lastDrawTile;
     boolean lastDrawFromGang;
     int lastGangSeat = -1;
@@ -182,6 +190,7 @@ public class Game {
         this.revealHands.clear();
         this.winTiles.clear();
         this.logs.clear();
+        this.discardLine.clear();
         for (GamePlayer p : players) {
             p.getHand().clear();
             p.getFlowers().clear();

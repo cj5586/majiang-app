@@ -46,6 +46,14 @@ public class Room {
     private Game game;
     private int handNo;
     private int dealerSeat;
+    /**
+     * 本桌第一局的庄家座位，也就是东家。
+     * <p>
+     * 东南西北是**固定座次**，一桌里不跟着庄家跑：首局庄家是东家，
+     * 之后庄家按「下家坐庄」轮转，东家还是原来那一家。
+     * 只有换桌重定庄才重新排座次。-1 表示本桌还没定过庄。
+     */
+    private int firstDealerSeat = -1;
     /** 本桌第几桌（4 圈打完换桌则 +1） */
     private int tableNo = 1;
     /** 本桌第几圈：1 东、2 南、3 西、4 北 */
@@ -209,6 +217,10 @@ public class Room {
                 }
             }
             dealerReason = "点大坐庄";
+        }
+        // 本桌第一局定庄：这一家就是东家，后面庄家轮转时座次不再跟着变
+        if (firstDealerSeat < 0) {
+            firstDealerSeat = dealerSeat;
         }
         dealerDiceA = diceA[dealerSeat];
         dealerDiceB = diceB[dealerSeat];
@@ -390,6 +402,20 @@ public class Room {
         tableOver = false;
         diceDecide = true;
         dealerSeat = 0;
+        // 新桌子要重新摇骰定庄，四家的座次也跟着重排
+        firstDealerSeat = -1;
+    }
+
+    /**
+     * 某座位的固定风位：本桌首庄是东家，按出牌方向（座位递增）依次 东 → 南 → 西 → 北。
+     * <p>
+     * 注意跟庄家无关：庄家轮转时四家的东南西北不动，所以「谁坐庄」和「谁是什么家」是两件事。
+     * 本桌还没定过庄时退回用当前庄家算，保证首局定庄前也有个能看的名字。
+     */
+    public String seatWind(int seat) {
+        int base = firstDealerSeat >= 0 ? firstDealerSeat : dealerSeat;
+        String winds = "东南西北";
+        return String.valueOf(winds.charAt(((seat - base) % 4 + 4) % 4));
     }
 
     /** 当前圈风：东 / 南 / 西 / 北 */

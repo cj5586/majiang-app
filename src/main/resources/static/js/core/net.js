@@ -6,7 +6,9 @@ async function api(path, options) {
     var init = {method: options.method || 'GET', headers: {}};
     if (options.body !== undefined) {
         init.method = 'POST';
-        init.headers['Content-Type'] = 'application/json';
+        // 必须带上 charset：服务端若按 Content-Type 里的字符集解码 body，
+        // 缺省时可能退回 US-ASCII，中文昵称会直接变成 U+FFFD（不可逆）。
+        init.headers['Content-Type'] = 'application/json; charset=UTF-8';
         init.body = JSON.stringify(options.body);
     }
     var res = await fetch(path, init);

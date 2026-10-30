@@ -77,7 +77,9 @@ body[data-theme="sea"] #home .home-bg {
 
 .mode-cards {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    /* 联机入口去掉后只剩单机一张卡：限宽居中，不再撑成两个半栏 */
+    grid-template-columns: minmax(0, 520px);
+    justify-content: center;
     gap: 18px;
 }
 
@@ -194,69 +196,14 @@ body[data-theme="sea"] #home .home-bg {
     justify-content: center;
 }
 
-/* ---------------------------- 首页更新日志 ---------------------------- */
-
-.changelog {
-    margin-top: 20px;
-    border-radius: 16px;
-    border: 1px solid rgba(227, 195, 123, .22);
-    background: linear-gradient(180deg, rgba(14, 32, 26, .72), rgba(8, 20, 16, .78));
-    box-shadow: 0 10px 26px rgba(0, 0, 0, .28);
-    overflow: hidden;
-}
-
-.changelog-head {
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-    padding: 12px 22px 10px;
-    border-bottom: 1px solid rgba(255, 255, 255, .07);
-}
-
-.changelog-head h3 {
-    margin: 0;
-    font-family: "STKaiti", "KaiTi", serif;
-    font-size: 16px;
-    letter-spacing: 2px;
-    color: var(--gold);
-}
-
-.changelog-src {
-    font-size: 11px;
-    letter-spacing: .5px;
-    color: rgba(255, 255, 255, .35);
-}
+/* ---------------------------- 更新日志弹窗 ---------------------------- */
+/* 壳子直接复用规则弹窗，这里只调内容区：日志比规则密，左右留白收窄一点 */
 
 .changelog-body {
-    max-height: 220px;
-    overflow-y: auto;
-    padding: 12px 24px 18px;
-    font-size: 13px;
-    line-height: 1.7;
-    scrollbar-width: thin;
+    padding: 18px 24px 24px;
 }
 
+/* 弹窗标题栏已经写着「更新日志」，正文开头那行大标题不再重复一遍 */
 .changelog-body h1 {
     display: none;
-}
-
-.changelog-body h2 {
-    font-size: 15px;
-    margin: 16px 0 6px;
-}
-
-.changelog-body h2:first-of-type {
-    margin-top: 4px;
-}
-
-.changelog-body h3 {
-    font-size: 14px;
-    margin: 12px 0 4px;
-}
-
-@media (max-width: 720px) {
-    .changelog-body {
-        max-height: 180px;
-        padding: 10px 16px 14px;
-    }
 }

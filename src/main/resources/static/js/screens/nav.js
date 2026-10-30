@@ -52,12 +52,16 @@ function leaveToHome(notice) {
 /* 首页绑定                                                            */
 /* ------------------------------------------------------------------ */
 
-/** 切换单机 / 网络模式（初始化时也会调用，用来恢复上次的选择） */
-function selectMode(mode) {
-    S.mode = mode === 'online' ? 'online' : 'single';
-    var online = S.mode === 'online';
-    $('modeSingle').classList.toggle('active', !online);
-    $('modeOnline').classList.toggle('active', online);
+/**
+ * 现在只剩单机模式，联机入口已经去掉。
+ * 函数保留是因为初始化流程还在调它，留着以后要加模式时再扩展。
+ */
+function selectMode() {
+    S.mode = 'single';
+    var card = $('modeSingle');
+    if (card) {
+        card.classList.add('active');
+    }
 }
 
 function enterRoom(roomId, token) {

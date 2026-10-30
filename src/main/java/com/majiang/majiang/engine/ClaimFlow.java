@@ -34,6 +34,13 @@ class ClaimFlow {
         for (int i = ds.size() - 1; i >= 0; i--) {
             if (ds.get(i).getId() == tile.getId()) {
                 ds.remove(i);
+                // 公共牌河里也要一起撤掉，否则被吃碰杠走的那张还会留在桌上
+                for (int j = g.discardLine.size() - 1; j >= 0; j--) {
+                    if (g.discardLine.get(j).getId() == tile.getId()) {
+                        g.discardLine.remove(j);
+                        break;
+                    }
+                }
                 return;
             }
         }

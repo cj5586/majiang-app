@@ -13,7 +13,6 @@ function init() {
     }
     initSettings();
     bindRules();
-    loadChangelog();
     bindHome();
     restoreProfile();
     bindTable();
@@ -26,7 +25,8 @@ function init() {
         }
         if (!$('overlay').classList.contains('hidden')
             || !$('settingsModal').classList.contains('hidden')
-            || !$('rulesModal').classList.contains('hidden')) {
+            || !$('rulesModal').classList.contains('hidden')
+            || !$('changelogModal').classList.contains('hidden')) {
             return;
         }
         var tag = (document.activeElement || {}).tagName || '';

@@ -44,9 +44,13 @@ function renderOpp(el, p, view, active) {
         backs += '<i class="back' + (grew && i === n - 1 ? ' drawn' : '') + '"></i>';
     }
     el.__handCount = n;
+    // 庄家和风位是两件事：风位固定，庄家在轮转，所以庄家单独标一个「庄」
+    var isDealer = p.seat === view.dealerSeat;
     el.innerHTML = '<div class="opp' + (active ? ' active' : '') + '">'
-        + '<div class="opp-head"><span class="wind">' + escapeHtml(p.wind || '') + '</span>'
+        + '<div class="opp-head"><span class="wind' + (isDealer ? ' dealer' : '') + '">'
+        + escapeHtml(p.wind || '') + '</span>'
         + '<span class="opp-name">' + escapeHtml(p.name) + '</span>'
+        + (isDealer ? '<span class="tag dealer">庄</span>' : '')
         + '<span class="score' + (balanceOf(p) <= 0 ? ' zero' : '') + '">' + balanceOf(p)
         + '</span></div>'
         + '<div class="back-row">' + backs + '</div>'
@@ -55,52 +59,141 @@ function renderOpp(el, p, view, active) {
         + '</div>';
 }
 
-/** 各家已经画过的弃牌张数：比上一帧多出来的那张，从出牌人那边滑进自家牌河 */
-var riverSeen = {};
+/** 公共牌河已经画过的张数：比上一帧多出来的那张才播滑入动画 */
+var riverSeen = 0;
 
 /**
- * 四家的弃牌各摊在自家门前：对家在上、上家在左、下家在右、我在下。
- * 按打出的先后一张一张往后排，排满一行就换行；被吃碰杠走的那张服务端已经撤掉，这里自然就少一张。
+ * 四家的弃牌合并成一条，摆在桌面正中间。
+ *
+ * 不标是谁打的 —— 以前按东南西北摊在四个方向，手机横屏上左右两条基本在
+ * 可视区之外，等于白画。现在只按打出的先后排，排满一行换行。
+ * 被吃碰杠走的那张服务端已经从序列里撤掉，这里自然就少一张。
  */
 function renderRivers(view) {
-    var me = typeof view.mySeat === 'number' ? view.mySeat : 0;
-    renderRiver('riverTop', playerBySeat(view, (me + 2) % 4), view);
-    renderRiver('riverLeft', playerBySeat(view, (me + 3) % 4), view);
-    renderRiver('riverRight', playerBySeat(view, (me + 1) % 4), view);
-    renderRiver('riverMe', playerBySeat(view, me), view);
-}
-
-function renderRiver(elId, p, view) {
-    var el = $(elId);
+    var el = $('riverAll');
     if (!el) {
         return;
     }
-    if (!p || !p.discards || !p.discards.length) {
-        if (p) {
-            riverSeen[p.seat] = 0;
-        }
-        el.innerHTML = '';
-        return;
-    }
-    var seen = riverSeen[p.seat];
-    var total = p.discards.length;
-    // 第一帧（刚进桌、刚重连）不上动画，之后每多一张才飞一张
-    var fresh = (typeof seen === 'number' && total > seen) ? seen : total;
-    riverSeen[p.seat] = total;
+    var line = discardLineOf(view);
+    var total = line.length;
+    // 第一帧（刚进桌、刚重连）不播动画，之后每多一张才滑一张
+    var fresh = total > riverSeen ? riverSeen : total;
+    riverSeen = total;
     var html = '';
-    for (var j = 0; j < total; j++) {
-        var isLast = view.lastDiscard && view.lastDiscard.seat === p.seat
-            && j === total - 1;
+    for (var i = 0; i < total; i++) {
         var cls = [];
-        if (isLast) {
+        // 最新打出的一张描个边：不分座位之后没有「谁的门前」可看，只能靠这个落脚
+        if (i === total - 1 && view.lastDiscard) {
             cls.push('last');
         }
-        if (j >= fresh) {
+        if (i >= fresh) {
             cls.push('in');
         }
-        html += tileHTML(p.discards[j].code, {size: 'small', cls: cls.join(' ')});
+        html += tileHTML(line[i].code, {size: 'small', cls: cls.join(' ')});
     }
     el.innerHTML = html;
+    // 牌多到要滚动时，让最新打出的一张始终停在视野里
+    el.scrollTop = el.scrollHeight;
+}
+
+/** 优先用服务端的全局顺序；没有这个字段时（老数据、重连）把四家的弃牌拼起来兜底 */
+function discardLineOf(view) {
+    if (view.discardLine && view.discardLine.length) {
+        return view.discardLine;
+    }
+    var out = [];
+    (view.players || []).forEach(function (p) {
+        if (p && p.discards && p.discards.length) {
+            out = out.concat(p.discards);
+        }
+    });
+    return out;
+}
+
+/* ------------------------------------------------------------------ */
+/* 两侧副露栏                                                          */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 座位信息常驻两侧：左边上家（上）和我（下），右边对家（上）和下家（下）。
+ *
+ * 桌面本身没有方向，风位又是相对庄家算的，所以四家谁是谁、谁坐庄，
+ * 只能靠这两条栏讲清楚：风位徽章 + 座位关系 + 名字，庄家标「庄」，自己标「我」。
+ * 吃碰杠扭排在同一块里；没有副露的那家只剩块头那一行，位置照样在。
+ */
+function renderMeldSides(view) {
+    var me = typeof view.mySeat === 'number' ? view.mySeat : 0;
+    renderMeldSide($('meldLeft'), [
+        sidePlayer(view, (me + 3) % 4, '上家'),   // 上家在上面
+        sidePlayer(view, me, '我')                // 我在下面
+    ], view);
+    renderMeldSide($('meldRight'), [
+        sidePlayer(view, (me + 2) % 4, '对家'),   // 对家在上面
+        sidePlayer(view, (me + 1) % 4, '下家')    // 下家在下面
+    ], view);
+}
+
+/** 给玩家对象补一个座位关系词：上家 / 对家 / 下家 / 我 */
+function sidePlayer(view, seat, rel) {
+    var p = playerBySeat(view, seat);
+    if (!p) {
+        return null;
+    }
+    p.rel = rel;
+    return p;
+}
+
+function renderMeldSide(el, list, view) {
+    if (!el) {
+        return;
+    }
+    var dealer = typeof view.dealerSeat === 'number' ? view.dealerSeat : -1;
+    var html = '';
+    for (var i = 0; i < list.length; i++) {
+        var p = list[i];
+        if (!p || p.empty) {
+            continue;
+        }
+        var isDealer = p.seat === dealer;
+        var cls = 'side-block';
+        if (p.isMe) {
+            cls += ' is-me';
+        }
+        if (isDealer) {
+            cls += ' is-dealer';
+        }
+        // 侧栏窄，副露用小一号的牌，四张（杠带一张横的）才排得进一行
+        html += '<div class="' + cls + '">'
+            + sideHeadHTML(p, isDealer)
+            + (p.melds && p.melds.length
+                ? '<div class="melds">' + meldsHTML(p.melds, 'tiny', p.seat) + '</div>'
+                : '')
+            + flowersHTML(p, 'tiny')
+            + '</div>';
+    }
+    el.innerHTML = html;
+    el.classList.toggle('hidden', !html);
+}
+
+/** 块头：风位 + 座位关系 + 名字 +「庄」「我」标记 + 积分 */
+function sideHeadHTML(p, isDealer) {
+    var marks = '';
+    if (isDealer) {
+        marks += '<span class="side-mark dealer">庄</span>';
+    }
+    if (p.isMe) {
+        marks += '<span class="side-mark me">我</span>';
+    }
+    // 积分贴在最右边：看副露的时候顺手就能知道这家还剩多少分
+    var score = balanceOf(p);
+    return '<div class="side-head">'
+        + '<span class="side-wind">' + escapeHtml(p.wind || '?') + '</span>'
+        + '<span class="side-rel">' + escapeHtml(p.rel || '') + '</span>'
+        + '<span class="side-name">' + escapeHtml(p.name || '') + '</span>'
+        + marks
+        + '<span class="score side-score' + (score <= 0 ? ' zero' : '') + '">'
+        + escapeHtml(String(score)) + '</span>'
+        + '</div>';
 }
 
 function turnInfo(view) {
@@ -159,7 +252,8 @@ function renderGame(view) {
     $('infoRoom').textContent = view.roomId;
     $('infoTable').textContent = view.tableNo || 1;
     $('infoHand').textContent = view.handName || '东一局';
-    $('infoRound').textContent = view.roundIndex || 1;
+    // 圈风比「第几圈」好认：东风圈 / 南风圈 / 西风圈 / 北风圈
+    $('infoRound').textContent = (view.roundWind || '东') + '风圈';
     $('infoWall').textContent = view.wallCount || 0;
     $('centerWall').textContent = view.wallCount || 0;
     $('infoHun').textContent = view.hunName || '无';
@@ -187,14 +281,17 @@ function renderGame(view) {
     var me = playerBySeat(view, meSeat) || {};
     $('meName').textContent = me.name || '我';
     $('meWind').textContent = me.wind || '';
+    // 风位徽章跟着庄家换金底，手牌区也能直接看出自己是不是庄
+    var iAmDealer = me.seat === view.dealerSeat;
+    $('meWind').classList.toggle('dealer', iAmDealer);
+    $('meDealer').classList.toggle('hidden', !iAmDealer);
     $('meScore').textContent = String(balanceOf(me));
     $('meScore').className = 'score' + (balanceOf(me) <= 0 ? ' zero' : '');
     var delta = me.score || 0;
     $('meDelta').textContent = delta === 0 ? '' : '本局 ' + fmtScore(delta);
     $('meDelta').className = 'score-delta ' + (delta >= 0 ? 'up' : 'down');
     $('meTing').innerHTML = me.ting ? '<span class="tag">已扣听</span>' : '';
-    $('meFlowers').innerHTML = flowersHTML(me, 'tiny');
-    $('meMelds').innerHTML = meldsHTML(view.myMelds, 'small', view.mySeat || 0);
+    renderMeldSides(view);
 
     renderHunChip(view);
     renderHunPile(view);
@@ -212,8 +309,18 @@ function renderGame(view) {
 /* 操作                                                                */
 /* ------------------------------------------------------------------ */
 
-async function act(type, extra) {
-    if (S.busy || !S.roomId) {
+async function act(type, extra, retry) {
+    if (!S.roomId) {
+        return;
+    }
+    if (S.busy) {
+        // 上一个动作还在路上（里面带一次整局刷新）。直接丢会让玩家觉得「点了没反应」，
+        // 所以等一小会儿重提一次；仍忙就放弃，避免连点堆出一串重复请求。
+        if (!retry) {
+            setTimeout(function () {
+                act(type, extra, true);
+            }, 150);
+        }
         return;
     }
     S.busy = true;

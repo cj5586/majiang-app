@@ -127,8 +127,7 @@ function repaintFaces() {
     renderWalls(view);
     renderHand(view);
     renderRivers(view);
-    $('meMelds').innerHTML = meldsHTML(view.myMelds, 'small', view.mySeat || 0);
-    $('meFlowers').innerHTML = flowersHTML(playerBySeat(view, view.mySeat || 0), 'tiny');
+    renderMeldSides(view);
     var meSeat = view.mySeat || 0;
     renderOpp($('oppTop'), playerBySeat(view, (meSeat + 2) % 4), view, view.currentSeat === (meSeat + 2) % 4);
     renderOpp($('oppLeft'), playerBySeat(view, (meSeat + 3) % 4), view, view.currentSeat === (meSeat + 3) % 4);
@@ -219,11 +218,13 @@ function meldsHTML(melds, size, seat) {
     var html = '';
     for (var i = 0; i < (melds || []).length; i++) {
         var m = melds[i];
-        var tag = (m.type === 'NIU_WIND' || m.type === 'NIU_JI_DONG_NAN' || m.type === 'NIU_ZFB')
+        var isNiu = (m.type === 'NIU_WIND' || m.type === 'NIU_JI_DONG_NAN' || m.type === 'NIU_ZFB');
+        var tag = isNiu
             ? '<span class="tag">扭</span>'
             : (m.type === 'AN_GANG' ? '<span class="tag">暗</span>' : '');
         var lay = meldLayIndex(m, seat);
-        html += '<div class="meld">' + tag;
+        // 扭的副露张数没谱，单独给个 class 让它横着滑，吃碰杠则必须整副摊开
+        html += '<div class="meld' + (isNiu ? ' niu' : '') + '">' + tag;
         for (var j = 0; j < m.tiles.length; j++) {
             html += tileHTML(m.tiles[j].code, {size: size, cls: j === lay ? 'lay' : ''});
         }

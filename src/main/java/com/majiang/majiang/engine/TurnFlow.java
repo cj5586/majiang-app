@@ -105,6 +105,8 @@ class TurnFlow {
             return;
         }
         p.getDiscards().add(tile);
+        // 同时记进公共牌河：前端只画这一条，不区分是谁打的
+        g.discardLine.add(tile);
         // 牌海里一有牌，扭牌就到此为止（吃、碰、杠都不算出牌）
         g.anyDiscard = true;
         p.setPassHu(false);

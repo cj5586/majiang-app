@@ -179,7 +179,16 @@ function renderActions(view) {
     if (has('PASS')) {
         html += '<button class="act pass" data-act="PASS">过</button>';
     }
-    $('actions').innerHTML = html;
+    /*
+     * 内容没变就不重画：轮询每 300ms 跑一次，若每次都把 #actions 的节点换掉，
+     * 手指按下去的按钮正好被替换，click 就落在一个已经不在文档里的节点上——
+     * 表现就是「碰 / 吃 / 杠 / 胡 点了没反应」。所以跟手牌一样缓存一份 html 比较。
+     */
+    var box = $('actions');
+    if (box.__html !== html) {
+        box.innerHTML = html;
+        box.__html = html;
+    }
     syncDiscardLabel();
     setHuBig(opts.indexOf('HU') >= 0);
 }

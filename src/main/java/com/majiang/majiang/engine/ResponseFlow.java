@@ -71,11 +71,12 @@ class ResponseFlow {
         if (p.countCode(code) >= 3 && p.getHand().size() % 3 == 1) {
             opts.add(Action.Type.GANG);
         }
-        // 能胡就别再给碰 / 吃：省得先点了碰、吃完才发现还得再点一次胡
-        if (!canHu && p.countCode(code) >= 2) {
+        // 能胡也照给碰 / 吃：想先碰一手、或者只想要碰不要胡的，按钮得点得到。
+        // 选了碰/吃就等于放弃这次点炮胡，resolveResponses 会给「有胡却没响应」的人记过胡。
+        if (p.countCode(code) >= 2) {
             opts.add(Action.Type.PENG);
         }
-        if (!canHu && g.settings.isAllowChi() && !g.noChiOnDiscard && p.getSeat() == (discardSeat + 1) % 4
+        if (g.settings.isAllowChi() && !g.noChiOnDiscard && p.getSeat() == (discardSeat + 1) % 4
                 && !HandShape.chiCombinations(g.claimCounts(p), code).isEmpty()
                 && p.getMelds().size() < 4) {
             opts.add(Action.Type.CHI);

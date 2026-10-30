@@ -1,4 +1,4 @@
-/* 青岛麻将 · 视图：首页（牌匾、模式卡片、更新日志） */
+/* 青岛麻将 · 视图：首页（牌匾、模式卡片） */
 'use strict';
 
 var VIEW_HOME = `
@@ -14,6 +14,15 @@ var VIEW_HOME = `
             </div>
         </div>
         <div class="brand-actions">
+            <!-- 更新日志从首页正文挪进弹窗：正文那块放在模式卡片下面，
+                 手机横屏上基本滚不到，等于看不到 -->
+            <button class="icon-btn" id="btnOpenChangelog" title="更新日志">
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                    <path fill="currentColor" d="M12 3a9 9 0 1 0 9 9h-2a7 7 0 1 1-7-7V3z"/>
+                    <path fill="currentColor" d="M11 7h2v6.2l5 2.9-1 1.7-6-3.5V7z"/>
+                </svg>
+                <span>日志</span>
+            </button>
             <button class="icon-btn" id="btnOpenRules" title="游戏规则">
                 <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
                     <path fill="currentColor"
@@ -54,41 +63,9 @@ var VIEW_HOME = `
                 <span class="mode-desc">与三位电脑同桌，随时开局，无需等人</span>
                 <button class="btn gold mode-btn" id="btnSingleStart" type="button">开始单机对局</button>
             </div>
-            <div class="mode-card" id="modeOnline" role="button" tabindex="0">
-                <span class="mode-art art-online" aria-hidden="true">
-                    <!-- 联机：地球 + 连线 -->
-                    <svg viewBox="0 0 48 42" width="48" height="42" fill="none"
-                         stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="22" cy="21" r="14"/>
-                        <path d="M8 21h28"/>
-                        <path d="M22 7c4.2 4 6.6 8.9 6.6 14S26.2 31 22 35c-4.2-4-6.6-8.9-6.6-14S17.8 11 22 7z"/>
-                        <path d="M37 30.5h7"/><path d="M40.5 27v7"/>
-                    </svg>
-                </span>
-                <span class="mode-title">网络对战</span>
-                <span class="mode-desc">创建房间，把房号发给牌友，四人成局</span>
-                <div class="mode-form">
-                    <input id="inputRoomName" type="text" maxlength="16" placeholder="房间名称（可选）"/>
-                    <button class="btn gold" id="btnCreateRoom" type="button">创建房间</button>
-                </div>
-                <div class="mode-form">
-                    <input id="inputRoomId" type="text" maxlength="8" placeholder="输入 6 位房间号"/>
-                    <button class="btn ghost" id="btnJoinRoom" type="button">加入房间</button>
-                </div>
-            </div>
         </div>
 
         <div class="msg" id="homeMsg"></div>
-
-        <section class="changelog" id="homeChangelog">
-            <header class="changelog-head">
-                <h3>更新日志</h3>
-                <span class="changelog-src">来自 CHANGELOG.md</span>
-            </header>
-            <div class="rules-body changelog-body" id="changelogBody">
-                <p class="rules-loading">正在加载更新日志…</p>
-            </div>
-        </section>
     </section>
 
     <footer class="home-foot">

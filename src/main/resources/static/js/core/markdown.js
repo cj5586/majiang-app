@@ -163,10 +163,23 @@ async function openRules() {
 }
 
 /* ------------------------------------------------------------------ */
-/* 更新日志：读服务端的 CHANGELOG.md，直接展示在首页                     */
+/* 更新日志：读服务端的 CHANGELOG.md，点「日志」按钮时弹窗展示          */
 /* ------------------------------------------------------------------ */
 
 var changelogLoaded = false;
+
+/** 打开更新日志弹窗：第一次打开才去拉文档，之后再点直接用已经渲染好的内容 */
+async function openChangelog() {
+    var modal = $('changelogModal');
+    if (modal) {
+        show(modal);
+    }
+    await loadChangelog();
+    var body = $('changelogBody');
+    if (body && changelogLoaded) {
+        body.scrollTop = 0;
+    }
+}
 
 async function loadChangelog() {
     var body = $('changelogBody');
@@ -199,9 +212,17 @@ function bindRules() {
     $('btnCloseRulesMask').addEventListener('click', function () {
         hide($('rulesModal'));
     });
+    $('btnOpenChangelog').addEventListener('click', openChangelog);
+    $('btnCloseChangelog').addEventListener('click', function () {
+        hide($('changelogModal'));
+    });
+    $('btnCloseChangelogMask').addEventListener('click', function () {
+        hide($('changelogModal'));
+    });
     window.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') {
             hide($('rulesModal'));
+            hide($('changelogModal'));
         }
     });
 }
