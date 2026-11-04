@@ -85,6 +85,8 @@ public class Game {
     /** 摇骰定混的两颗骰子点数（点数之和 = 从牌尾往前数的叠数） */
     int hunDiceA;
     int hunDiceB;
+    /** 定混重摇了几次（翻到花牌不算，要放回去重摇） */
+    int hunRerolls;
 
     /** 开门：庄家先摇骰，按出牌顺序数到的那一家（它再摇一次），牌墙从这家的墙开始抓 */
     int openSeat = -1;
@@ -124,7 +126,9 @@ public class Game {
     boolean noChiOnDiscard;
     /**
      * 本局是否已经有人打出过牌（牌海里有牌）。
-     * 扭牌只能在这之前：吃、碰、杠都不算「出过牌」，只要牌海里有牌就不能再扭。
+     * <p>
+     * 只作状态记录：扭牌能不能开新组看的是<b>这个人自己</b>还没出过牌（{@code GamePlayer.firstDraw}），
+     * 不是看牌海里有没有牌——否则刚吃碰完那一手就扭不了了。
      */
     boolean anyDiscard;
 
@@ -199,7 +203,6 @@ public class Game {
             p.getDiscards().clear();
             p.setTing(false);
             p.setTingLocked(false);
-            p.setPassHu(false);
             p.setDrawnOnce(false);
             p.setScore(0);
             p.setFlowerScore(0);
@@ -215,6 +218,7 @@ public class Game {
         // 摇骰定混不在发牌时摇：抓完牌由庄家摇，每局重新摇，混牌位置每局都不一样
         hunDiceA = 0;
         hunDiceB = 0;
+        hunRerolls = 0;
         hunIndicator = null;
         hunCode = -1;
         hunSlot = -1;
@@ -274,13 +278,33 @@ public class Game {
      * 每局都重新摇，翻牌位置每局都不一样。
      */
     void doRollHun(int seat) {
-        hunDiceA = random.nextInt(6) + 1;
-        hunDiceB = random.nextInt(6) + 1;
-        int stacks = hunDiceA + hunDiceB;
-        int liveStacks = Math.max(1, (wall.remaining() + 1) / 2);
-        // 点数不能超过牌墙里还剩的叠数（牌墙摸得差不多时才可能撞上）
-        int back = Math.max(1, Math.min(stacks, liveStacks));
-        hunIndicator = wall.flipFromTail(back);
+        int rerolls = 0;
+        int stacks = 0;
+        int back = 0;
+        hunIndicator = null;
+        // 翻到花牌不能定混：把翻开的牌放回牌墙重摇，最多摇 8 次（牌尾 8 叠里不可能全是花牌）
+        for (int attempt = 0; attempt < 8; attempt++) {
+            hunDiceA = random.nextInt(6) + 1;
+            hunDiceB = random.nextInt(6) + 1;
+            stacks = hunDiceA + hunDiceB;
+            int liveStacks = Math.max(1, (wall.remaining() + 1) / 2);
+            // 点数不能超过牌墙里还剩的叠数（牌墙摸得差不多时才可能撞上）
+            back = Math.max(1, Math.min(stacks, liveStacks));
+            TileItem flipped = wall.flipFromTail(back);
+            if (flipped == null) {
+                break;
+            }
+            if (!Wall.canBeHunIndicator(flipped.getCode())) {
+                wall.undoFlip();
+                rerolls++;
+                log("摇出 " + hunDiceA + " + " + hunDiceB + " = " + stacks + "，翻开「" + flipped.name()
+                        + "」是花牌，不能拿来定混，重摇");
+                continue;
+            }
+            hunIndicator = flipped;
+            break;
+        }
+        hunRerolls = rerolls;
         hunCode = hunIndicator == null ? -1 : Wall.hunOf(hunIndicator.getCode());
         settings.setHunCode(hunCode);
         // 墩位由牌墙自己算：翻开的牌留在墙上，按「摸牌顺序」数它在第几叠，前端据此摆牌
@@ -288,7 +312,8 @@ public class Game {
         log("庄家 " + players.get(seat).getName() + " 摇骰定混：" + hunDiceA + " + " + hunDiceB + " = " + stacks
                 + "，从牌尾往回数第 " + back + " 叠，翻开「"
                 + (hunIndicator == null ? "无" : hunIndicator.name()) + "」，混牌为「"
-                + (hunCode < 0 ? "无" : Tile.name(hunCode)) + "」");
+                + (hunCode < 0 ? "无" : Tile.name(hunCode)) + "」"
+                + (rerolls > 0 ? "（花牌不作数，重摇了 " + rerolls + " 次）" : ""));
         phase = Phase.TURN;
         pending = null;
         // 庄家起手已经是 14 张，摇完混直接开牌，不再摸牌
@@ -413,7 +438,8 @@ public class Game {
             if (!niuFlow.niuMoreCodes(seat).isEmpty()) {
                 s.add(Action.Type.NIU_MORE);
             }
-            if (settings.isKouTing() && !p.isTing()) {
+            // 扣听：这手牌得真有几张能听才亮按钮，别让人点了才发现无听可扣
+            if (settings.isKouTing() && !p.isTing() && !tingDiscardIds(seat).isEmpty()) {
                 s.add(Action.Type.TING);
             }
         } else if (pending != null && pending.options.containsKey(seat) && !pending.responses.containsKey(seat)) {
@@ -462,8 +488,60 @@ public class Game {
         return codes;
     }
 
-    /** 当前可以吃的组合（每项是两张手牌的编码） */
-    public List<int[]> chiOptions(int seat) {
+    /**
+     * 手里哪几张牌打出去能扣听（听牌）。
+     * <p>
+     * 前端拿到这个列表后，按玩家**当前选中的那张牌**决定「扣听」按钮亮不亮——
+     * 以前是「只要够 14 张就敢把按钮亮出来」，点了才发现不听牌，白点一次。
+     *
+     * @return 能用来扣听的牌 id（空表示这手牌怎么打都不听）
+     */
+    public List<Integer> tingDiscardIds(int seat) {
+        List<Integer> ids = new ArrayList<>();
+        if (!settings.isKouTing() || phase != Phase.TURN || seat != currentSeat) {
+            return ids;
+        }
+        GamePlayer p = players.get(seat);
+        if (p.isTing()) {
+            return ids;
+        }
+        for (TileItem t : p.getHand()) {
+            if (Tile.isFlower(t.getCode())) {
+                continue;
+            }
+            if (canTingOnDiscard(seat, t)) {
+                ids.add(t.getId());
+            }
+        }
+        return ids;
+    }
+
+    /**
+     * 打掉这张牌之后是不是听牌——扣听唯一的判据（按钮亮不亮、能不能真扣，都用这一个）。
+     */
+    public boolean canTingOnDiscard(int seat, TileItem tile) {
+        if (!settings.isKouTing() || tile == null || Tile.isFlower(tile.getCode())) {
+            return false;
+        }
+        GamePlayer p = players.get(seat);
+        if (p.isTing()) {
+            return false;
+        }
+        // 14-3n 张才谈得上扣听（摸完牌、还没出牌的那一刻）
+        if (p.getHand().size() % 3 != 2) {
+            return false;
+        }
+        int[] counts = p.counts();
+        if (counts[tile.getCode()] <= 0) {
+            return false;
+        }
+        counts[tile.getCode()]--;
+        // counts 里混牌是按牌面记着的（只排除花牌），buildContext 会自己把混牌挑出来
+        // 记进 hunCount，所以这里不用再单独传混牌张数
+        return !HandAnalyzer.tingTiles(counts, p.getFlowers().size(), p.getMelds(), 0, settings).isEmpty();
+    }
+
+    /** 当前可以吃的组合（每项是两张手牌的编码） */    public List<int[]> chiOptions(int seat) {
         List<int[]> result = new ArrayList<>();
         if (pending == null || !pending.options.containsKey(seat)
                 || !pending.options.get(seat).contains(Action.Type.CHI)) {

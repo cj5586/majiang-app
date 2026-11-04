@@ -45,9 +45,9 @@ class NiuFlow {
         p.getFlowers().clear();
         for (GamePlayer o : g.players) {
             if (o.getSeat() != p.getSeat()) {
-                o.setScore(o.getScore() - gain);
+                o.addScore(-gain);
                 o.setFlowerScore(o.getFlowerScore() - gain);
-                p.setScore(p.getScore() + gain);
+                p.addScore(gain);
                 p.setFlowerScore(p.getFlowerScore() + gain);
             }
         }
@@ -65,9 +65,9 @@ class NiuFlow {
                 int extra = 1;
                 for (GamePlayer o : g.players) {
                     if (o.getSeat() != p.getSeat()) {
-                        o.setScore(o.getScore() - extra);
+                        o.addScore(-extra);
                         o.setFlowerScore(o.getFlowerScore() - extra);
-                        p.setScore(p.getScore() + extra);
+                        p.addScore(extra);
                         p.setFlowerScore(p.getFlowerScore() + extra);
                     }
                 }
@@ -95,8 +95,10 @@ class NiuFlow {
      * 幺鸡东南 / 中发白 三张：扭出后直接出牌。
      */
     boolean doNiu(GamePlayer p, int[] need, Meld.Type type) {
-        // 扭牌只能在本局出第一手牌之前：牌海里有牌就不许扭（吃、碰、杠都不算出牌）
-        if (g.anyDiscard) {
+        // 扭牌只在「自己还没打出过第一张牌」之前能开新组：
+        // 吃、碰、杠都不算出牌，所以摸完第一手、或者刚吃碰完那一手，都还扭得了；
+        // 一旦打出过牌就只能续扭（NIU_MORE），不能再另起一组
+        if (!p.isFirstDraw()) {
             return false;
         }
         // 扭牌可以重复：只要手牌里又凑齐了组合，就能再扭一次
@@ -109,7 +111,6 @@ class NiuFlow {
             p.getHand().remove(t);
         }
         p.getMelds().add(new Meld(type, picked, -1, -1));
-        p.setFirstDraw(false);
         StringBuilder sb = new StringBuilder();
         for (TileItem t : picked) {
             sb.append(t.name());
@@ -142,7 +143,8 @@ class NiuFlow {
         if (!p.getFlowers().isEmpty()) {
             list.add(Action.Type.NIU_HUA);
         }
-        if (g.anyDiscard) {
+        // 扭牌开新组：自己还没出过第一张牌才行（吃碰杠不算出牌）
+        if (!p.isFirstDraw()) {
             return list;
         }
         int hun = g.settings.isHunEnabled() ? g.hunCode : -1;
@@ -252,9 +254,9 @@ class NiuFlow {
         while (t != null && Tile.isFlower(t.getCode())) {
             for (GamePlayer o : g.players) {
                 if (o.getSeat() != p.getSeat()) {
-                    o.setScore(o.getScore() - 1);
+                    o.addScore(-1);
                     o.setFlowerScore(o.getFlowerScore() - 1);
-                    p.setScore(p.getScore() + 1);
+                    p.addScore(1);
                     p.setFlowerScore(p.getFlowerScore() + 1);
                 }
             }

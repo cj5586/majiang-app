@@ -83,8 +83,10 @@ function fitWalls(view) {
     // 左右两段的长度受牌池高度限制，上下两段受宽度限制
     var fitByH = (availH - (n - 1) * gap) / (n + 2 * ratio);
     var fitByW = (availW - (n - 1) * gap) / n;
-    var w = Math.min(fitByH, fitByW) * 0.95;
-    w = Math.max(9, Math.min(20, w));       // 牌宽：太小看不清，太大又抢地方
+    // 牌墙放大：以前压到 0.95 再封顶 20px，横屏上看牌墙跟一条线似的；
+    // 既然 fitByH/fitByW 已经保证 18 叠画得下，就顶满不缩，上限也放宽
+    var w = Math.min(fitByH, fitByW);
+    w = Math.max(10, Math.min(26, w));      // 牌宽：太小看不清，太大又抢地方
     var len = w * ratio;                    // 牌长
     pool.style.setProperty('--wall-row-w', w.toFixed(1) + 'px');
     pool.style.setProperty('--wall-row-h', len.toFixed(1) + 'px');
@@ -108,18 +110,19 @@ function renderHunPile(view) {
     var a = hd.a | 0;
     var b = hd.b | 0;
     var steps = a + b;
+    var rerolls = hd.rerolls | 0;
+    // 只摆「翻开的这张」——混牌是它往后数一张推出来的，画出来容易被当成手里真有一张混，
+    // 名字写在下面一行里就够了
     var html = '';
     if (view.hunIndicatorCode >= 0) {
         html += '<div class="hun-card" title="翻开的牌：' + escapeHtml(view.hunIndicator || '') + '">'
-            + tileHTML(view.hunIndicatorCode, {size: 'mini'}) + '<i class="hun-flag">翻</i></div>'
-            + '<span class="hun-arrow">→</span>';
+            + tileHTML(view.hunIndicatorCode, {size: 'mini'}) + '<i class="hun-flag">翻</i></div>';
     }
-    html += '<div class="hun-card" title="混牌：' + escapeHtml(tileName(view.hunCode)) + '">'
-        + tileHTML(view.hunCode, {size: 'mini'}) + '<i class="hun-flag">混</i></div>'
-        + '<div class="hun-note"><b>' + escapeHtml(tileName(view.hunCode)) + '</b>'
+    html += '<div class="hun-note"><b>' + escapeHtml(tileName(view.hunCode)) + '</b>'
         + (steps > 0
             ? '<i>骰 ' + a + ' + ' + b + ' = ' + steps + '，从牌尾往回数 ' + steps + ' 叠</i>'
             : '')
+        + (rerolls > 0 ? '<i>翻到花牌不能定混，重摇了 ' + rerolls + ' 次</i>' : '')
         + '</div>';
     box.innerHTML = html;
 }

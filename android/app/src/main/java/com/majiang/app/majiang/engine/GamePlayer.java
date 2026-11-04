@@ -37,8 +37,6 @@ public class GamePlayer {
     private boolean ting;
     /** 扣听时锁定的牌（不能再换） */
     private boolean tingLocked;
-    /** 过胡锁：能胡不胡，自己的下一张牌打出前不能胡点炮 */
-    private boolean passHu;
     /** 是否已经摸过牌（地胡判定） */
     private boolean drawnOnce;
     /** 是否还没有打出过牌（地胡判定） */
@@ -137,6 +135,15 @@ public class GamePlayer {
             }
         }
         return result;
+    }
+
+    /**
+     * 当场结清：本局得分与累计得分一起动。
+     * 杠分、扭花分发生的那一刻就进账，不等结算面板一次性加。
+     */
+    public void addScore(int delta) {
+        this.score += delta;
+        this.totalScore += delta;
     }
 
     public int hunCount(int hunCode) {

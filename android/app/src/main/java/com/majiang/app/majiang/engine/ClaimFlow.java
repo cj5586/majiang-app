@@ -90,7 +90,7 @@ class ClaimFlow {
             g.lastDiscardTile = null;
         }
         g.log(p.getName() + " 碰「" + Tile.name(code) + "」");
-        if (settleIfClaimWin(p)) {
+        if (settleIfClaimWin(p, fromSeat)) {
             return;
         }
         g.settleFlow.enterClaimTurn(p.getSeat());
@@ -122,7 +122,7 @@ class ClaimFlow {
             sb.append(t.name()).append(" ");
         }
         g.log(p.getName() + " 吃「" + sb.toString().trim() + "」");
-        if (settleIfClaimWin(p)) {
+        if (settleIfClaimWin(p, fromSeat)) {
             return;
         }
         g.settleFlow.enterClaimTurn(p.getSeat());
@@ -130,14 +130,19 @@ class ClaimFlow {
 
     /**
      * 碰 / 吃 完这一手正好凑成胡牌牌型：直接判胡，别让人「先碰一下、再点一次胡」。
-     * 牌已经并进副露了，就按自摸结（各家该付多少按 6.4 算：每家付 2 倍牌型分，牵扯庄家再 ×2）。
+     * <p>
+     * 按点炮结算（钱由打这张牌的人出）：这两张是从他打出的牌上碰/吃过来的，
+     * 也就是说那张牌打出来的时候本来就能胡，只是选了碰。以前这里传 {@code -1}（当成自摸）又传
+     * {@code selfDraw=false}，两边对不上，判定通过结算却查不到赢家，一路掉进荒庄。
      */
-    private boolean settleIfClaimWin(GamePlayer p) {
-        if (!g.checkWinWith(p.getSeat(), null, true, false).isWin()) {
+    private boolean settleIfClaimWin(GamePlayer p, int fromSeat) {
+        // 判定和结算必须用同一套参数，否则「判胡通过、结算查不到人」就会掉荒庄
+        boolean selfDraw = fromSeat < 0;
+        if (!g.checkWinWith(p.getSeat(), null, selfDraw, false).isWin()) {
             return false;
         }
         g.log(p.getName() + " 碰吃之后已经成胡，直接判胡");
-        g.settleFlow.settleHu(Collections.singletonList(p.getSeat()), -1, null, false);
+        g.settleFlow.settleHu(Collections.singletonList(p.getSeat()), fromSeat, null, false);
         return true;
     }
 
@@ -156,9 +161,9 @@ class ClaimFlow {
         p.getMelds().add(new Meld(Meld.Type.MING_GANG, tiles, fromSeat, code));
         removeDiscard(fromSeat, tile);
         GamePlayer from = g.players.get(fromSeat);
-        from.setScore(from.getScore() - 1);
+        from.addScore(-1);
         from.setGangScore(from.getGangScore() - 1);
-        p.setScore(p.getScore() + 1);
+        p.addScore(1);
         p.setGangScore(p.getGangScore() + 1);
         g.log(p.getName() + " 直杠「" + Tile.name(code) + "」，+1 分（" + from.getName() + " 付）");
         g.turnFlow.beginTurn(p.getSeat(), true);
@@ -175,9 +180,9 @@ class ClaimFlow {
         p.getMelds().add(new Meld(Meld.Type.AN_GANG, taken, -1, code));
         for (GamePlayer o : g.players) {
             if (o.getSeat() != p.getSeat()) {
-                o.setScore(o.getScore() - 2);
+                o.addScore(-2);
                 o.setGangScore(o.getGangScore() - 2);
-                p.setScore(p.getScore() + 2);
+                p.addScore(2);
                 p.setGangScore(p.getGangScore() + 2);
             }
         }
@@ -210,9 +215,9 @@ class ClaimFlow {
         int payer = target.getFromSeat();
         if (payer >= 0 && payer != p.getSeat()) {
             GamePlayer from = g.players.get(payer);
-            from.setScore(from.getScore() - 1);
+            from.addScore(-1);
             from.setGangScore(from.getGangScore() - 1);
-            p.setScore(p.getScore() + 1);
+            p.addScore(1);
             p.setGangScore(p.getGangScore() + 1);
             g.log(p.getName() + " 续杠「" + Tile.name(code) + "」，+1 分（" + from.getName()
                     + " 付，当初碰的就是他打的）");
@@ -231,7 +236,7 @@ class ClaimFlow {
         pd.code = code;
         pd.tile = new TileItem(-1, code);
         for (GamePlayer o : g.players) {
-            if (o.getSeat() == p.getSeat() || g.settings.isSelfDrawOnly() || o.isPassHu()) {
+            if (o.getSeat() == p.getSeat() || g.settings.isSelfDrawOnly()) {
                 continue;
             }
             if (o.getHand().size() % 3 != 1) {

@@ -67,6 +67,9 @@ function renderHand(view) {
         }
     }
     sortHand(list, view.hunCode);
+    // 扣听之后整手牌扣倒：自己也不许再看，只留刚摸进来的那张（摸什么打什么）
+    var meP = playerBySeat(view, view.mySeat) || {};
+    var handDown = !!meP.ting;
     // 选中的牌如果已经不在手里（打过/碰掉了/换局了），清掉选中，避免带着旧 id 出牌被拒
     if (S.selectedId !== null) {
         var stillMine = false;
@@ -97,6 +100,11 @@ function renderHand(view) {
     var html = '';
     for (var j = 0; j < list.length; j++) {
         var t = list[j];
+        if (handDown) {
+            // 扣倒的牌只画个牌背，连自己都看不出是什么
+            html += '<i class="back in-hand-back"></i>';
+            continue;
+        }
         html += tileHTML(t.code, {
             id: t.id,
             cls: 'clickable' + (t.code >= 34 ? ' in-hand-flower' : '')
@@ -105,6 +113,7 @@ function renderHand(view) {
         });
     }
     if (drawn) {
+        // 扣听时唯一看得见的就是刚摸进来的这张：摸什么打什么，不用挑
         html += tileHTML(drawn.code, {
             id: drawn.id,
             cls: 'clickable just-drawn' + (drawn.code >= 34 ? ' in-hand-flower' : '')
@@ -171,7 +180,7 @@ function renderActions(view) {
         }
     }
     if (has('TING')) {
-        html += '<button class="act" data-act="TING">扣听</button>';
+        html += '<button class="act ting" data-act="TING">扣听</button>';
     }
     if (has('DISCARD')) {
         html += '<button class="act discard" data-act="DISCARD">出牌</button>';
@@ -190,7 +199,34 @@ function renderActions(view) {
         box.__html = html;
     }
     syncDiscardLabel();
+    syncTingButton();
     setHuBig(opts.indexOf('HU') >= 0);
+}
+
+/**
+ * 扣听按钮跟着选中的牌走：服务端给了 tingDiscardIds（打掉哪些牌能听），
+ * 只有选中的这张在里面才让点，顺便把牌名写在按钮上——
+ * 以前是「够张数就亮」，选错牌点下去只会被服务端拒掉。
+ */
+function syncTingButton() {
+    var btn = document.querySelector('#actions button[data-act="TING"]');
+    if (!btn) {
+        return;
+    }
+    var ids = (S.view && S.view.tingDiscardIds) || [];
+    var sel = S.selectedId;
+    var ok = sel !== null && sel !== undefined && ids.indexOf(sel) >= 0;
+    btn.disabled = !ok;
+    btn.classList.toggle('off', !ok);
+    if (!ok) {
+        btn.textContent = '扣听';
+        btn.title = '选一张打出去能听的牌';
+        return;
+    }
+    var el = document.querySelector('#myHand .tile.selected');
+    var code = el ? parseInt(el.getAttribute('data-code'), 10) : -1;
+    btn.textContent = code >= 0 ? '扣听 打' + tileName(code) : '扣听';
+    btn.title = '打这张出去听牌，整手扣倒，胡牌翻倍';
 }
 
 /** 能胡就把牌桌正中的大金按钮亮出来，点一下就是胡 */

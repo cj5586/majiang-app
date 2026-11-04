@@ -49,9 +49,9 @@ class SettleFlow {
             int gain = per * n;
             for (GamePlayer other : g.players) {
                 if (other.getSeat() != p.getSeat()) {
-                    other.setScore(other.getScore() - gain);
+                    other.addScore(-gain);
                     other.setFlowerScore(other.getFlowerScore() - gain);
-                    p.setScore(p.getScore() + gain);
+                    p.addScore(gain);
                     p.setFlowerScore(p.getFlowerScore() + gain);
                 }
             }
@@ -202,9 +202,16 @@ class SettleFlow {
             }
             g.revealHands.put(p.getSeat(), hand);
         }
+        int[] alreadyIn = res.getFlushDeltas();
         for (GamePlayer p : g.players) {
-            p.setScore(res.getDeltas()[p.getSeat()]);
-            p.setTotalScore(p.getTotalScore() + res.getDeltas()[p.getSeat()]);
+            int seat = p.getSeat();
+            int delta = res.getDeltas()[seat];
+            // 杠分 / 花分是「当场进账」的，addScore 已经把本局分和累计分一起动过了；
+            // 这里如果直接 totalScore += delta，那部分就被算了两遍。
+            // 先把局内已进账的那一截退掉，再按本局最终净变化加一次。
+            int already = alreadyIn == null ? 0 : alreadyIn[seat];
+            p.setScore(delta);
+            p.setTotalScore(p.getTotalScore() - already + delta);
         }
         // 分数见底的玩家：需要借分（看广告）才能继续下一局
         for (GamePlayer p : g.players) {

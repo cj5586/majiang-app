@@ -75,6 +75,26 @@
     flex: none;
 }
 
+/* 扣听之后自己的手牌扣倒：牌背跟手牌一个尺寸，排得整齐，谁也看不出是哪张 */
+.my-hand .back.in-hand-back {
+    --w: var(--hand-w, 46px);
+    width: var(--w);
+    height: calc(var(--w) * 1.42);
+    margin-left: 0;
+    border-radius: calc(var(--w) * .14);
+    background: linear-gradient(180deg, #2f8a63, #0c3a29);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22), 0 3px 0 #07301f,
+        0 6px 10px rgba(0, 0, 0, .3);
+}
+
+/* 扣听按钮：选中的牌打出去不听就置灰，别让人白点 */
+.act.ting.off,
+.act.ting:disabled {
+    opacity: .45;
+    filter: grayscale(.5);
+    cursor: not-allowed;
+}
+
 .actions {
     display: flex;
     gap: 9px;

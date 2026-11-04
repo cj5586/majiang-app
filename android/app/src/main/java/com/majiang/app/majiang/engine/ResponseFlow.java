@@ -84,7 +84,7 @@ class ResponseFlow {
     }
 
     private boolean canHuOnDiscard(GamePlayer p, TileItem tile) {
-        if (g.settings.isSelfDrawOnly() || p.isPassHu()) {
+        if (g.settings.isSelfDrawOnly()) {
             return false;
         }
         if (p.getHand().size() % 3 != 1) {
@@ -145,12 +145,6 @@ class ResponseFlow {
             }
             g.settleFlow.settleHu(winners, pd.qiangGang ? pd.gangSeat : pd.discardSeat, pd.tile, pd.qiangGang);
             return;
-        }
-        // 能胡不胡：过胡
-        for (Map.Entry<Integer, Set<Action.Type>> e : pd.options.entrySet()) {
-            if (e.getValue().contains(Action.Type.HU)) {
-                g.players.get(e.getKey()).setPassHu(true);
-            }
         }
         // 杠 > 碰 > 吃，同级逆时针最近者优先
         int bestSeat = -1;

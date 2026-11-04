@@ -1,7 +1,6 @@
 package com.majiang.app.majiang.engine;
 
 import com.majiang.app.majiang.engine.Game.Phase;
-import com.majiang.app.majiang.rule.HandAnalyzer;
 import com.majiang.app.majiang.rule.Meld;
 import com.majiang.app.majiang.rule.NiuRules;
 import com.majiang.app.majiang.rule.Tile;
@@ -107,9 +106,8 @@ class TurnFlow {
         p.getDiscards().add(tile);
         // 同时记进公共牌河：前端只画这一条，不区分是谁打的
         g.discardLine.add(tile);
-        // 牌海里一有牌，扭牌就到此为止（吃、碰、杠都不算出牌）
+        // 记录「本局已经有人出过牌」；扭牌开新组看的是各自 firstDraw，不受这个影响
         g.anyDiscard = true;
-        p.setPassHu(false);
         g.lastDiscardSeat = seat;
         g.lastDiscardTile = tile;
         g.lastDrawTile = null;
@@ -198,20 +196,13 @@ class TurnFlow {
                     return false;
                 }
                 TileItem tile = p.findById(action.getTileId());
-                // 花牌打不出去，也不能拿来扣听
-                if (tile == null || Tile.isFlower(tile.getCode())) {
-                    return false;
-                }
-                int[] counts = p.counts();
-                counts[tile.getCode()]--;
-                boolean tenpai = !HandAnalyzer.tingTiles(counts, p.getFlowers().size(), p.getMelds(),
-                        p.hunCount(g.hunCode), g.settings).isEmpty();
-                if (!tenpai) {
+                // 花牌打不出去，也不能拿来扣听；能不能听统一走 Game.canTingOnDiscard
+                if (tile == null || !g.canTingOnDiscard(p.getSeat(), tile)) {
                     return false;
                 }
                 p.setTing(true);
                 p.setTingLocked(true);
-                g.log(p.getName() + " 扣听！");
+                g.log(p.getName() + " 扣听！整手牌扣倒，此后摸什么打什么，胡牌算双");
                 p.setFirstDraw(false);
                 g.turnToken++;
                 doDiscard(p.getSeat(), tile, action.isAuto());

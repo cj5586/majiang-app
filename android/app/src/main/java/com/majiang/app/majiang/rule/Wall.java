@@ -213,6 +213,25 @@ public class Wall {
         return flippedSlot;
     }
 
+    /**
+     * 翻开的这张牌能不能用来定混：花牌（春夏）不算——花牌本来就不进普通牌序，
+     * 拿它推「下一张是混」毫无意义，只能重摇。
+     */
+    public static boolean canBeHunIndicator(int code) {
+        return code >= 0 && code < Tile.KIND_COUNT && !Tile.isFlower(code);
+    }
+
+    /**
+     * 把翻开的牌放回牌墙（撤销一次翻混）：翻到花牌时用。
+     * <p>
+     * 这张牌从来没被抽走，只是打了个「翻开亮着」的标记，撤销就是把这个标记清掉，
+     * 之后 {@link #flipFromTail(int)} 可以重新翻。
+     */
+    public void undoFlip() {
+        flippedPos = -1;
+        flippedSlot = -1;
+    }
+
     public List<TileItem> remainingTiles() {
         List<TileItem> list = new ArrayList<>(tiles.size());
         for (int i = index; i < tiles.size(); i++) {

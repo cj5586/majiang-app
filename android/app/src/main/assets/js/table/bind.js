@@ -24,6 +24,7 @@ function bindTable() {
         }
         // 手点过之后这一张就不再自动抢选中了（点第二下取消选中也要留得住）
         syncDiscardLabel();
+        syncTingButton();
     });
 
     // 摸牌飞入动画结束就摘掉 just-drawn：不然动画的 transform 会压住 .selected 的抬起效果
@@ -75,6 +76,11 @@ function bindTable() {
         } else if (type === 'TING') {
             if (S.selectedId === null || S.selectedId === undefined) {
                 toast('请先选中要打出的牌', true);
+                return;
+            }
+            var tingIds = (S.view && S.view.tingDiscardIds) || [];
+            if (tingIds.indexOf(S.selectedId) < 0) {
+                toast('这张牌打出去不听，换一张', true);
                 return;
             }
             act('TING', {tileId: S.selectedId});

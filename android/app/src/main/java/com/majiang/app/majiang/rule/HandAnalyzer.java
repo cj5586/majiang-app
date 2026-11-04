@@ -35,9 +35,7 @@ public final class HandAnalyzer {
         } else {
             return WinInfo.noWin("花牌需要先扭花才能胡");
         }
-        if (st.isHunEnabled() && hun > 0 && !ctx.isSelfDraw()) {
-            return WinInfo.noWin("手牌有混，只能自摸胡");
-        }
+        // 混牌在接炮时照样当万能牌用，不再限制"有混只能自摸"
 
         // 花色统计（不含混牌：混是万能牌，它的「真实身份」不该破坏清一色 / 混一色）
         int[] all = ctx.getCounts().clone();

@@ -175,6 +175,8 @@ public final class GameView {
         hunDice.put("a", game.getHunDiceA());
         hunDice.put("b", game.getHunDiceB());
         hunDice.put("total", game.getHunDiceA() + game.getHunDiceB());
+        // 翻到花牌不能定混，会重摇；前端据此说明「这次摇了几遍」
+        hunDice.put("rerolls", game.getHunRerolls());
         view.put("hunDice", hunDice);
         int drawnId = -1;
         if (game.getLastDrawTile() != null && me.findById(game.getLastDrawTile().getId()) != null) {
@@ -198,6 +200,8 @@ public final class GameView {
         view.put("anGangCodes", game.anGangCodes(me.getSeat()));
         view.put("buGangCodes", game.buGangCodes(me.getSeat()));
         view.put("niuMoreCodes", game.niuMoreCodes(me.getSeat()));
+        // 哪几张牌打出去能扣听：前端按「当前选中的那张」亮按钮，选错牌就不给扣
+        view.put("tingDiscardIds", game.tingDiscardIds(me.getSeat()));
         List<Map<String, Object>> chi = new ArrayList<>();
         if (options.contains(Action.Type.CHI)) {
             for (int[] combo : game.chiOptions(me.getSeat())) {
