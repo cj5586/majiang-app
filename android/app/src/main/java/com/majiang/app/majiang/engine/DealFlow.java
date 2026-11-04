@@ -5,6 +5,7 @@ import com.majiang.app.majiang.engine.Game.Phase;
 import com.majiang.app.majiang.rule.Wall;
 
 import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 
 /**
  * 发牌阶段：开局摇两把骰子定开门、数留墩，然后一批一批地把牌发到各家手里。
@@ -45,7 +46,7 @@ class DealFlow {
         g.dealSeat = g.dealerSeat;
         g.dealBatch = 0;
         if (!pacedDeal()) {
-            logDealDice();
+            revealAllDealDice();
             g.log("开始抓牌：庄家先抓两叠，按逆时针一家两叠连抓三轮，第 4 轮庄家跳牌——隔一叠拿上面那张");
             while (g.dealStep < g.dealPlan.size()) {
                 dealOneBatch();
@@ -54,6 +55,19 @@ class DealFlow {
             return;
         }
         scheduleDealStep(firstDelayMs > 0 ? firstDelayMs : DEAL_FIRST_DELAY_MS);
+    }
+
+    /**
+     * 先按住不搬牌：真人还没点「投骰子」，点了（{@link #startDealNow}）再开始抓。
+     * <p>
+     * 把 turnToken 推一下作废已经排着的那次调度，否则到点它自己就抓起来了——
+     * 玩家看着就是「我还没投骰，牌已经发完了」。
+     */
+    void holdDeal() {
+        if (g.phase != Phase.DEAL) {
+            return;
+        }
+        g.turnToken++;
     }
 
     /**
@@ -84,22 +98,35 @@ class DealFlow {
         g.dealDice2A = g.random.nextInt(6) + 1;
         g.dealDice2B = g.random.nextInt(6) + 1;
         g.dealTotalStacks = sum1 + g.dealDice2A + g.dealDice2B;
-        g.dealDiceLogged = false;
+        g.openDice1Shown = false;
+        g.openDice2Shown = false;
+        g.dealDice1Logged = false;
+        g.dealDice2Logged = false;
     }
 
     /**
-     * 摇骰开门的日志：等玩家真的把骰子投出去（或超时自动投）再写，
-     * 不然玩家还没点，日志区就已经写着"庄家摇骰 3+4=7"，前后矛盾。
+     * 开门第一把的日志：庄家摇两颗、数到第几家，由那家再摇。
+     * <p>
+     * 等这一把真摇出来（玩家点了，或电脑摇完）再写，不然玩家还没点，
+     * 日志区就已经写着"庄家摇骰 3+4=7"，前后矛盾。
      */
-    void logDealDice() {
-        if (g.dealDiceLogged) {
+    void logDealDice1() {
+        if (g.dealDice1Logged) {
             return;
         }
-        g.dealDiceLogged = true;
+        g.dealDice1Logged = true;
         int sum1 = g.openDiceA + g.openDiceB;
         g.log("庄家 " + g.players.get(g.dealerSeat).getName() + " 摇骰 " + g.openDiceA + " + " + g.openDiceB + " = " + sum1
                 + "，从自己数到第 " + ((sum1 - 1) % 4 + 1) + " 家（" + g.players.get(g.openSeat).getName()
                 + "），由它再摇一次");
+    }
+
+    /** 开门第二把的日志：那家再摇一次，两把合计就是从它门前数过去的叠数 */
+    void logDealDice2() {
+        if (g.dealDice2Logged) {
+            return;
+        }
+        g.dealDice2Logged = true;
         g.log(g.players.get(g.openSeat).getName() + " 摇骰 " + g.dealDice2A + " + " + g.dealDice2B + " = "
                 + (g.dealDice2A + g.dealDice2B) + "，两把合计 " + g.dealTotalStacks
                 + " 叠：从 " + g.players.get(g.openSeat).getName() + " 门前的牌数过 " + g.dealTotalStacks
@@ -119,6 +146,14 @@ class DealFlow {
                 + "；抓牌顺序是逆时针 " + ccw);
     }
 
+    /** 两把骰子一起亮（不看动画的场合：骰子直接算摇完，日志一次补全） */
+    void revealAllDealDice() {
+        g.openDice1Shown = true;
+        g.openDice2Shown = true;
+        logDealDice1();
+        logDealDice2();
+    }
+
     /** 发牌计划：前 3 轮每家 4 张，第 4 轮庄家跳牌 2 张、其余三家各 1 张，合计 53 张 */
     void buildDealPlan() {
         g.dealPlan.clear();
@@ -128,9 +163,7 @@ class DealFlow {
             }
         }
         g.dealPlan.add(new int[]{g.dealerSeat, 2, 1});
-        for (int i = 1; i < 4; i++) {
-            g.dealPlan.add(new int[]{(g.dealerSeat + i) % 4, 1, 0});
-        }
+        IntStream.range(1, 4).mapToObj(i -> new int[]{(g.dealerSeat + i) % 4, 1, 0}).forEachOrdered(g.dealPlan::add);
     }
 
     /** 发牌要不要一批一批地走：只有真人对局（有动画节奏）才走，测试里一口气发完 */
@@ -197,7 +230,7 @@ class DealFlow {
         if (g.dealStep == 0) {
             // 骰子摇完、正式开始搬牌了才写这两行日志：
             // 玩家还没投骰的时候日志里就写"庄家摇骰 3+4=7"，看着像已经摇过了
-            logDealDice();
+            revealAllDealDice();
             g.log("开始抓牌：庄家先抓两叠，按逆时针一家两叠连抓三轮，第 4 轮庄家跳牌——隔一叠拿上面那张");
         }
         dealOneBatch();

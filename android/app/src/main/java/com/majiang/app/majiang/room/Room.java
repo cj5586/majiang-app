@@ -71,6 +71,13 @@ public class Room {
     private volatile boolean awaitRoll;
     /** 等待投骰的令牌：超时任务拿它作废旧的那次等待 */
     private int rollToken;
+    /**
+     * 摇骰走到第几段：0 不用摇 / 1 定庄 / 2 开门第一把 / 3 开门第二把。
+     * <p>
+     * 四家定庄、庄家摇开门、数到的那家再摇开门，是三段三拨人，
+     * 点一下不能把三段一起摇完——谁的那一颗就谁摇。
+     */
+    private volatile int rollStage;
     private long lastActive = System.currentTimeMillis();
     private String lastEvent = "";
 
@@ -161,6 +168,64 @@ public class Room {
         return false;
     }
 
+    /**
+     * 退出房间：等待中直接挪走座位，打到一半就交给电脑托管。
+     * <p>
+     * 以前牌局进行中 {@link #removeByToken} 是直接拒绝的——前端点了「退出」看着回了首页，
+     * 后台还占着座位、还在等这个人出牌，等于没退。现在牌局中把这一家转成电脑：
+     * 手牌、副露都留在原位，别家不用干等。
+     *
+     * @param token 玩家令牌
+     * @return 是否真退掉了
+     */
+    public synchronized boolean quitByToken(String token) {
+        if (token == null) {
+            return false;
+        }
+        for (int i = 0; i < 4; i++) {
+            GamePlayer p = seats[i];
+            if (p != null && token.equals(p.getToken())) {
+                if (status == Status.PLAYING) {
+                    // 托管：名字留着（结算照常显示），只是不再等这个人操作
+                    p.setAi(true);
+                    p.setToken("AI-" + i);
+                } else {
+                    seats[i] = null;
+                }
+                if (token.equals(ownerToken)) {
+                    ownerToken = null;
+                    for (GamePlayer other : seats) {
+                        if (other != null) {
+                            ownerToken = other.getToken();
+                            break;
+                        }
+                    }
+                }
+                touch();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 房间里还有没有真人（没有就整间收掉，别留电脑空转） */
+    public synchronized boolean hasHuman() {
+        for (GamePlayer p : seats) {
+            if (p != null && !p.isAi()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 房间散场：把牌局摁停（安卓侧没有服务端账本，分数由本机的存档管） */
+    public synchronized void close() {
+        if (game != null) {
+            game.abort();
+        }
+        status = Status.FINISHED;
+    }
+
     public synchronized GamePlayer findByToken(String token) {
         for (GamePlayer p : seats) {
             if (p != null && p.getToken().equals(token)) {
@@ -217,17 +282,34 @@ public class Room {
         lastEvent = handName() + " 开始（" + (tableNo > 1 ? "第 " + tableNo + " 桌 · " : "")
                 + roundWind() + "风圈）";
         touch();
-        // 摇骰这一步交给真人：先只弹「请投骰子」，玩家点了才滚骰子。
-        // 只有电脑坐庄、又没有真人要摇的局才直接放动画（电脑摇骰不用人点）。
-        boolean needHumanRoll = hasHumanSeat() && (diceDecide || !seats[dealerSeat].isAi());
-        awaitRoll = needHumanRoll;
+        // 摇骰分三段，一段一段摇，谁的那一颗就谁摇，别替人代劳：
+        //   ① 定庄（只有开桌那局）：四家各摇两颗，有真人就等他摇自己那一颗；
+        //   ② 开门第一把：庄家摇两颗，数到哪家就由那家再摇；
+        //   ③ 开门第二把：数到的那家再摇两颗，两把合计定牌尾留几叠。
+        // ②③ 里哪一家是真人就弹提示等他点，是电脑就自己摇完接着往下走。
+        boolean waitDealer = hasHumanSeat() && diceDecide;
+        awaitRoll = waitDealer;
+        rollStage = waitDealer ? 1 : 0;
         rollToken++;
-        // 等投骰时抓牌按「等待上限」往后推，玩家一点就提前到动画时长
-        long firstDealDelay = needHumanRoll ? ROLL_WAIT_MS : (diceDecide ? 8000 : 0);
-        game.start(dealerSeat, huangZhuangPending, firstDealDelay);
+        // 两把骰子得一把一把摇，抓牌要等最后一把：开局先按等待上限按住，摇完才放牌
+        game.start(dealerSeat, huangZhuangPending, ROLL_WAIT_MS);
         huangZhuangPending = false;
-        if (needHumanRoll) {
-            scheduleAutoRoll(rollToken);
+        if (!paced()) {
+            // 不看动画的场合（测试 / 慢速电脑）：两把骰子算一起摇完，牌一次发完
+            game.revealOpenDice1();
+            game.revealOpenDice2();
+        } else {
+            // 摇完之前谁也不许搬牌：不然骰子还开着，牌墙已经少了一截
+            game.holdDeal();
+            if (waitDealer) {
+                scheduleAutoRoll(rollToken);
+            } else if (diceDecide) {
+                // 纯电脑对局也得把定庄骰播完，播完再进开门
+                scheduleStage(rollToken, DEALER_DICE_MS, t -> enterOpenDealerRoll(t, true));
+            } else {
+                // 没有定庄这一步：直接进开门第一把
+                enterOpenDealerRoll(rollToken, true);
+            }
         }
         if (game.getPhase() == Game.Phase.FINISHED) {
             status = Status.FINISHED;
@@ -244,9 +326,102 @@ public class Room {
         return false;
     }
 
-    /** 骰子动画播多久：开桌那局先播定庄再播开门，每局还要念一句顺口溜，都比平时长 */
+    /** 这个座位是不是真人（空位不算） */
+    private boolean isHumanSeat(int seat) {
+        return seat >= 0 && seat < seats.length && seats[seat] != null && !seats[seat].isAi();
+    }
+
+    /** 要不要一段一段播动画：跟 DealFlow 的发牌节奏保持一致，测试 / 慢速电脑不看动画 */
+    private boolean paced() {
+        return scheduler != null && aiDelayMs > 0 && aiDelayMs <= 3000;
+    }
+
+    /** 四家摇骰定庄的动画时间：走完再轮到「摇骰开门」那一下（前端约 4.2 秒） */
+    private static final long DEALER_DICE_MS = 4200;
+
+    /** 一把骰子播完到下一次该谁摇：前端摇一把约 0.6 秒，留点余量 */
+    private static final long OPEN_ROLL_MS = 1400;
+
+    /**
+     * 点完骰子到开始抓牌之间留多久：只剩开门骰 + 庄家念口诀。
+     * 定庄那一下是分开点的，不再和开门挤在一起，所以这里不用按开桌局加长。
+     */
     private long diceAnimMs() {
-        return diceDecide ? 8000 : 4200;
+        return 4200;
+    }
+
+    /**
+     * 隔一会儿再往下走一段（骰子动画播完才轮到下一个人摇）：
+     * 只认当前的令牌，玩家中途点了、或者这局已经结束，这次调度就作废。
+     */
+    private void scheduleStage(int token, long delay, java.util.function.IntConsumer step) {
+        if (scheduler == null) {
+            step.accept(token);
+            return;
+        }
+        try {
+            scheduler.schedule(() -> {
+                synchronized (this) {
+                    if (token != rollToken || status != Status.PLAYING) {
+                        return;
+                    }
+                    step.accept(token);
+                    touch();
+                }
+            }, Math.max(1, delay), java.util.concurrent.TimeUnit.MILLISECONDS);
+        } catch (Exception e) {
+            // 调度器关了：别卡住开局
+            step.accept(token);
+        }
+    }
+
+    /**
+     * ② 开门第一把：庄家摇两颗，数到哪家就由那家再摇。
+     * <p>
+     * 庄家是真人就弹「请投骰子 · 开门」等他点；庄家是电脑就自己把这一把摇出来，
+     * 播完接着问被数中的那家——不劳玩家替电脑掷。
+     */
+    private void enterOpenDealerRoll(int token, boolean log) {
+        if (isHumanSeat(dealerSeat)) {
+            awaitRoll = true;
+            rollStage = 2;
+            lastEvent = "请投骰子开门";
+            scheduleAutoRoll(token);
+            return;
+        }
+        awaitRoll = false;
+        rollStage = 2;
+        if (log) {
+            lastEvent = "庄家摇骰开门";
+        }
+        if (game != null) {
+            game.revealOpenDice1();
+        }
+        scheduleStage(token, OPEN_ROLL_MS, t -> enterOpenPick(t, true));
+    }
+
+    /**
+     * ③ 开门第二把：庄家数到的那家再摇两颗，两把合计定牌尾留几叠。
+     * <p>
+     * 那家是真人就弹提示等他点；是电脑就自己摇完，接着开抓。
+     */
+    private void enterOpenPick(int token, boolean log) {
+        if (game != null && isHumanSeat(game.getOpenSeat())) {
+            awaitRoll = true;
+            rollStage = 3;
+            lastEvent = "数到你了，请投骰子";
+            scheduleAutoRoll(token);
+            return;
+        }
+        awaitRoll = false;
+        rollStage = 0;
+        if (log) {
+            lastEvent = "摇骰开门";
+        }
+        if (game != null) {
+            game.revealOpenDice2();
+            game.ackRollDice(diceAnimMs());
+        }
     }
 
     /** 真人迟迟不投骰：到点自动投，牌局不会卡在开局 */
@@ -261,10 +436,15 @@ public class Room {
                     if (token != rollToken || !awaitRoll) {
                         return;
                     }
+                    // 等不到人点：剩下的骰子一起替你摇完，别让牌局卡在开局
+                    int stage = rollStage;
                     awaitRoll = false;
+                    rollStage = 0;
                     lastEvent = "等不到人投骰，自动投骰开局";
                     if (game != null) {
-                        game.ackRollDice(diceAnimMs());
+                        game.revealOpenDice1();
+                        game.revealOpenDice2();
+                        game.ackRollDice(stage == 1 ? 8000 : diceAnimMs());
                     }
                     touch();
                 }
@@ -272,11 +452,15 @@ public class Room {
         } catch (Exception e) {
             // 调度器关了：别卡住开局
             awaitRoll = false;
+            rollStage = 0;
         }
     }
 
     /**
-     * 真人点了「投骰子」：骰子开摇，动画播完就抓牌。
+     * 真人点了「投骰子」：把属于他那一步的骰子摇出去，播完再轮到下一个人。
+     * <p>
+     * 开桌那局要点三次（定庄 → 庄家摇开门 → 数到的那家摇开门），其余每局最多两次；
+     * 轮到电脑摇的步骤不会等，所以玩家只会点自己该点的那几下。
      * 电脑摇骰或已经投过的局，这里什么都不做（点了也不算错）。
      *
      * @return 出错提示；正常返回 null
@@ -288,9 +472,32 @@ public class Room {
         if (!awaitRoll || game == null || status != Status.PLAYING) {
             return null;
         }
+        if (rollStage == 1) {
+            // ① 定庄：先把四家骰子播出来，播完再请庄家摇开门第一把
+            awaitRoll = false;
+            rollStage = 2;
+            rollToken++;
+            lastEvent = "四家摇骰定庄";
+            scheduleStage(rollToken, DEALER_DICE_MS, t -> enterOpenDealerRoll(t, true));
+            touch();
+            return null;
+        }
+        if (rollStage == 2) {
+            // ② 开门第一把：庄家这两颗出去，数到哪家播完再问那家
+            awaitRoll = false;
+            rollToken++;
+            lastEvent = "庄家摇骰开门";
+            game.revealOpenDice1();
+            scheduleStage(rollToken, OPEN_ROLL_MS, t -> enterOpenPick(t, true));
+            touch();
+            return null;
+        }
+        // ③ 开门第二把：数到的那家这两颗出去，两把齐全，开抓
         awaitRoll = false;
+        rollStage = 0;
         rollToken++;
-        lastEvent = "投骰子开局";
+        lastEvent = "摇骰开门";
+        game.revealOpenDice2();
         game.ackRollDice(diceAnimMs());
         touch();
         return null;

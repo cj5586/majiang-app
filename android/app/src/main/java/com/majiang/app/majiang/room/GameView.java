@@ -70,8 +70,13 @@ public final class GameView {
         // 开局等真人投骰：前端先只出「请投骰子」+ 按钮，玩家点了才滚骰子；
         // 电脑摇骰的局这里是 false，前端直接把动画放完
         view.put("awaitRoll", room.isAwaitRoll());
-        view.put("rollSeat", room.getDealerSeat());
-        view.put("rollKind", room.isDiceDecide() ? "DEALER" : "OPEN");
+        // 摇骰这一步要点几次、每次谁摇：
+        // DEALER = 定庄（四家各摇一颗，只开桌那局）；OPEN = 开门第一把（庄家摇）；OPEN2 = 开门第二把（数到的那家摇）
+        int stage = room.getRollStage();
+        int rollSeat = stage == 3 && game != null && game.getOpenSeat() >= 0
+                ? game.getOpenSeat() : room.getDealerSeat();
+        view.put("rollSeat", rollSeat);
+        view.put("rollKind", stage == 1 ? "DEALER" : stage == 3 ? "OPEN2" : "OPEN");
         view.put("rollWaitSeconds", Room.ROLL_WAIT_MS / 1000);
         view.put("tableNo", room.getTableNo());
         // 局名：东一局 / 南一局 / 西一局 / 北一局 / 东二局 …（连庄不变）
@@ -144,16 +149,26 @@ public final class GameView {
         // 摇骰开门：从开门家门前数过去的 N 叠是留墩，牌头从第 N+1 叠开始。
         // 前端把槽位换算成「从牌头起的第几叠」再显隐，留墩那段自然就落在牌尾
         view.put("wallSkipStacks", game.getDealTotalStacks());
-        Map<String, Object> dealDice = new LinkedHashMap<>();
-        dealDice.put("a", game.getOpenDiceA());
-        dealDice.put("b", game.getOpenDiceB());
-        dealDice.put("total", game.getOpenDiceA() + game.getOpenDiceB());
-        dealDice.put("seat2", game.getOpenSeat());
-        dealDice.put("a2", game.getDealDice2A());
-        dealDice.put("b2", game.getDealDice2B());
-        dealDice.put("total2", game.getDealDice2A() + game.getDealDice2B());
-        dealDice.put("sum", game.getDealTotalStacks());
+        // 摇骰开门是**两把骰子、两个人摇**：庄家先摇一把，数到的那家再摇一把。
+        // 一把一把地发：第一把没摇出来，前端连 a2 都拿不到，自然也播不出来
+        Map<String, Object> dealDice = null;
+        if (game.isOpenDice1Shown()) {
+            dealDice = new LinkedHashMap<>();
+            dealDice.put("a", game.getOpenDiceA());
+            dealDice.put("b", game.getOpenDiceB());
+            dealDice.put("total", game.getOpenDiceA() + game.getOpenDiceB());
+            dealDice.put("seat2", game.getOpenSeat());
+        }
+        Map<String, Object> dealDice2 = null;
+        if (game.isOpenDice2Shown()) {
+            dealDice2 = new LinkedHashMap<>();
+            dealDice2.put("a2", game.getDealDice2A());
+            dealDice2.put("b2", game.getDealDice2B());
+            dealDice2.put("total2", game.getDealDice2A() + game.getDealDice2B());
+            dealDice2.put("sum", game.getDealTotalStacks());
+        }
         view.put("dealDice", dealDice);
+        view.put("dealDice2", dealDice2);
         view.put("dealStep", game.getDealStep());
         view.put("dealSeat", game.getDealSeat());
         view.put("dealBatch", game.getDealBatch());

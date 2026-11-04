@@ -340,8 +340,11 @@ public class ApiRouter {
         String token = req == null ? null : req.token;
         Room room = gameService.find(roomId);
         if (room != null) {
-            room.removeByToken(token);
-            if (room.isEmpty()) {
+            // 牌局中也要能真退：这一家转电脑托管，别家不用干等（removeByToken 在牌局中会直接拒绝）
+            room.quitByToken(token);
+            if (!room.hasHuman()) {
+                // 一个真人都不剩（单机退出就是这种）：整间散掉，别让电脑自己打给自己看
+                room.close();
                 gameService.remove(roomId);
             }
         }

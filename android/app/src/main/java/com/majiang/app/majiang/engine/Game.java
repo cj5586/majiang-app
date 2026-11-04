@@ -96,8 +96,13 @@ public class Game {
     /** 开门家（二次摇骰的那一家）的第二把骰子 */
     int dealDice2A;
     int dealDice2B;
+    /** 开门第一把骰子亮出来了没：两把骰子分开播，一把播完再摇第二把 */
+    boolean openDice1Shown;
+    /** 开门第二把骰子亮出来了没 */
+    boolean openDice2Shown;
     /** 摇骰开门的日志有没有写过：等玩家真的投了骰子再写，别提前剧透 */
-    boolean dealDiceLogged;
+    boolean dealDice1Logged;
+    boolean dealDice2Logged;
     /** 两把骰子合计 = 从开门家门前数过去的叠数（这几叠留在牌尾），牌头从第 total+1 叠开始 */
     int dealTotalStacks;
     /** 发牌计划：一批 = {发给谁, 几张, 是不是跳牌那一批}，一批一批地发才看得见过程 */
@@ -242,6 +247,49 @@ public class Game {
      */
     public synchronized void ackRollDice(long animMs) {
         dealFlow.startDealNow(animMs);
+    }
+
+    /**
+     * 中途散场：玩家退出、房间没人了，把牌局直接摁成已结束。
+     * <p>
+     * 不摁的话电脑还会按自己的节拍一直打下去（前台早就没人看了），
+     * 白白占着调度线程；phase 一旦是 FINISHED，后续的调度全都自己作废。
+     */
+    public synchronized void abort() {
+        this.phase = Phase.FINISHED;
+    }
+
+    /**
+     * 开门第一把（庄家摇的两颗）摇出来了：亮给前端，让它把这一把播出去。
+     * <p>
+     * 两把骰子是两个人摇的，得一把一把亮——庄家摇完先看第一把数到哪家，
+     * 那家再摇第二把，不能一把点完两把骰子一起蹦出来。
+     */
+    public synchronized void revealOpenDice1() {
+        if (openSeat < 0 || openDice1Shown) {
+            return;
+        }
+        openDice1Shown = true;
+        dealFlow.logDealDice1();
+    }
+
+    /** 开门第二把（数到的那家摇的两颗）摇出来了：亮给前端，两把凑齐才好念口诀 */
+    public synchronized void revealOpenDice2() {
+        if (openSeat < 0 || openDice2Shown) {
+            return;
+        }
+        openDice2Shown = true;
+        dealFlow.logDealDice2();
+    }
+
+    /**
+     * 真人还没投骰：先按住别抓牌，等 {@link #ackRollDice} 再开抓。
+     * <p>
+     * 开局和「每局开门」都要玩家自己点骰子，谁点之前牌都不能动——
+     * 否则玩家还在看提示，牌墙已经少了一半。
+     */
+    public synchronized void holdDeal() {
+        dealFlow.holdDeal();
     }
 
     /**

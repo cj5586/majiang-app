@@ -141,6 +141,8 @@ function playDealerDice(view, rolls, done) {
 /** 每一局只播一次的动画：定庄（一桌一次）、摇骰开门（每局）、摇骰定混（每局） */
 var dealerDiceShown = null;
 var dealDiceShown = null;
+/** 开门第二把（数到的那家摇的）播过没有：两把骰子分开播，各记各的 */
+var dealDice2Shown = null;
 var hunDiceShown = null;
 
 function handKeyOf(view) {
@@ -398,28 +400,18 @@ function placeDealerSay(view) {
 
 /**
  * 摇骰开门：**每局**抓牌前都摇一次（定庄才是一桌只摇一次）。
- * 庄家摇两颗 → 从自己数到第 N 家 → 那家再摇两颗 → 两把合计就是从开门家门前数过去的叠数（留作牌尾）。
+ * 而且是**两个人各摇一把**：庄家先摇两颗 → 从自己数到第 N 家 → 那家再摇两颗
+ * → 两把合计就是从开门家门前数过去的叠数（留作牌尾）。
+ * <p>
+ * 两把骰子服务端是一把一把放出来的（dealDice / dealDice2），这里也一把一把地播：
+ * 第一把播完只停在「数到第 N 家，等它摇」，等那一把真摇出来了才念口诀、开始抓牌。
  */
 function playDealDiceOverlay(view) {
-    var d = view.dealDice || {};
-    if (!d.total || !d.total2) {
-        diceBusy = false;
-        return;
-    }
+    var d1 = view.dealDice || {};
+    var d2 = view.dealDice2 || {};
     var dealer = playerBySeat(view, view.dealerSeat) || {name: '庄家'};
-    var opener = playerBySeat(view, d.seat2) || {name: '?'};
-    var ordinal = ((d.seat2 - view.dealerSeat) % 4 + 4) % 4 + 1;
-
-    clearDiceTimers();
-    show($('diceLayer'));
-    $('diceTitle').textContent = '庄家摇骰开门';
-    $('dealerNote').innerHTML = '每局都重摇：庄家先摇，数到谁家就从谁家的墙开门';
-    $('hunNote').innerHTML = '';
-    $('hunDiceBox').innerHTML = '';
-    $('hunDiceBlock').classList.add('hidden');
-    hideDealerSay();
-    $('diceRows').innerHTML = dealDiceRowHTML(dealer.name) + dealDiceRowHTML(opener.name);
-    var rows = $('diceRows').children;
+    var opener = playerBySeat(view, d1.seat2) || {name: '?'};
+    var ordinal = ((d1.seat2 - view.dealerSeat) % 4 + 4) % 4 + 1;
 
     function roll(row, a, b, done) {
         var pair = row.querySelector('.dice-pair-mini');
@@ -439,20 +431,61 @@ function playDealDiceOverlay(view) {
         }, 620);
     }
 
-    roll(rows[0], d.a, d.b, function () {
-        $('dealerNote').innerHTML = '庄家 <b>' + escapeHtml(dealer.name) + '</b> 摇 <b>'
-            + d.a + ' + ' + d.b + ' = ' + d.total + '</b>，从自己数到第 <b>' + ordinal + '</b> 家 → <b>'
-            + escapeHtml(opener.name) + '</b>，由它开门';
-        later(function () {
-            roll(rows[1], d.a2, d.b2, function () {
-                // 两把骰子都出来了：骰子层马上收，口诀改成牌桌上庄家的说话框，
-                // 说满 3 秒再开抓（服务端首抓延迟跟这个对齐）
-                S.dealCountUntil = Date.now() + 3600;
-                hideDice();
-                speakDealRhyme(view, d, dealer.name);
-            });
-        }, 320);
-    });
+    // 骰子层、两行骰子（庄家 / 数到的那家）：第一把就摆好，第二把复用同两行
+    function prepare() {
+        clearDiceTimers();
+        show($('diceLayer'));
+        $('diceTitle').textContent = '摇骰开门';
+        $('hunNote').innerHTML = '';
+        $('hunDiceBox').innerHTML = '';
+        $('hunDiceBlock').classList.add('hidden');
+        hideDealerSay();
+        var box = $('diceRows');
+        if (box.children.length !== 2) {
+            box.innerHTML = dealDiceRowHTML(dealer.name) + dealDiceRowHTML(opener.name);
+        }
+        return box.children;
+    }
+
+    // ① 庄家这把：摇完只停在「数到第 N 家」，不急着开牌
+    if (d1.total > 0 && dealDiceShown !== handKeyOf(view)) {
+        dealDiceShown = handKeyOf(view);
+        diceBusy = true;
+        var rows = prepare();
+        $('dealerNote').innerHTML = '每局都重摇，两把骰子两个人摇：庄家先摇两颗，数到谁家就由谁家再摇';
+        roll(rows[0], d1.a, d1.b, function () {
+            $('dealerNote').innerHTML = '庄家 <b>' + escapeHtml(dealer.name) + '</b> 摇 <b>'
+                + d1.a + ' + ' + d1.b + ' = ' + d1.total + '</b>，从自己数到第 <b>' + ordinal + '</b> 家 → <b>'
+                + escapeHtml(opener.name) + '</b>' + (opener.ai ? '（电脑）' : '') + ' 摇这一把';
+            // 第二把还没摇：层先留着，等它出来再往下走
+            diceBusy = false;
+        });
+        return;
+    }
+
+    // ② 数到的那家这把：摇完两把齐全，念口诀、开抓
+    if (d2.total2 > 0 && dealDice2Shown !== handKeyOf(view)) {
+        dealDice2Shown = handKeyOf(view);
+        diceBusy = true;
+        var rows2 = prepare();
+        // 第一把已经摇过了：直接摆结果，不再抖一次
+        rows2[0].classList.remove('rolling');
+        rows2[0].classList.add('done');
+        rows2[0].querySelector('.dice-pair-mini').innerHTML = dieHTML(d1.a) + dieHTML(d1.b);
+        rows2[0].querySelector('.dice-total').innerHTML = '<b>' + d1.total + '</b> 点';
+        $('dealerNote').innerHTML = '庄家 <b>' + escapeHtml(dealer.name) + '</b> 摇 <b>' + d1.a + ' + ' + d1.b
+            + ' = ' + d1.total + '</b>，数到 <b>' + escapeHtml(opener.name) + '</b>，由它再摇这两颗';
+        roll(rows2[1], d2.a2, d2.b2, function () {
+            // 两把骰子都出来了：骰子层马上收，口诀改成牌桌上庄家的说话框，
+            // 说满 3 秒再开抓（服务端首抓延迟跟这个对齐）
+            S.dealCountUntil = Date.now() + 3600;
+            hideDice();
+            speakDealRhyme(view, {
+                a: d1.a, b: d1.b, total: d1.total, seat2: d1.seat2,
+                a2: d2.a2, b2: d2.b2, total2: d2.total2, sum: d2.sum
+            }, dealer.name);
+        });
+    }
 }
 
 /** 「请投骰子」提示层有没有开着 */
@@ -465,29 +498,64 @@ var rollPromptKey = null;
  * 电脑坐庄的局服务端会把 awaitRoll 置成 false，这里根本不会被调用。
  */
 function showRollPrompt(view) {
-    var who = playerBySeat(view, view.rollSeat) || {name: '庄家'};
     var deal = view.rollKind === 'DEALER';
-    if (rollPromptShown && rollPromptKey === handKeyOf(view)) {
+    // 开门第二把（庄家数到的那家摇）：轮到的通常是玩家，摇的人是 view.rollSeat
+    var pick = view.rollKind === 'OPEN2';
+    var who = playerBySeat(view, view.rollSeat) || {name: '庄家'};
+    var dealer = playerBySeat(view, view.dealerSeat) || {name: '庄家'};
+    var d1 = view.dealDice || {};
+    // 一局里可能要点两三次（定庄、庄家摇、数到的那家摇），提示层的去重标记得带上点的是哪一下，
+    // 只按局号记的话后面几次会被当成「已经弹过了」直接吞掉
+    var promptKey = handKeyOf(view) + '|' + (view.rollKind || '');
+    if (rollPromptShown && rollPromptKey === promptKey) {
         return;
     }
     rollPromptShown = true;
-    rollPromptKey = handKeyOf(view);
+    rollPromptKey = promptKey;
     clearDiceTimers();
     show($('diceLayer'));
-    $('diceTitle').textContent = deal ? '请投骰子 · 定庄' : '请投骰子 · 开门';
+    $('diceTitle').textContent = deal ? '请投骰子 · 定庄'
+        : pick ? '请投骰子 · 数到你了' : '请投骰子 · 开门';
     $('diceRows').innerHTML = '';
     hideDealerSay();
     $('hunDiceBlock').classList.add('hidden');
     $('hunNote').innerHTML = '';
-    $('dealerNote').innerHTML = (deal
-        ? '四家各摇两颗骰子比点数定庄，你也要摇自己那一颗。'
-        : '庄家 <b>' + escapeHtml(who.name) + '</b> 摇两颗骰子，决定从谁家的墙、第几叠开始抓。')
-        + '点一下掷出去；不投也没事，' + (view.rollWaitSeconds || 9) + ' 秒后自动帮你摇。';
-    hide($('btnCloseDice'));
+    var lead;
+    if (deal) {
+        lead = '四家各摇两颗骰子比点数定庄，你也要摇自己那一颗。';
+    } else if (pick) {
+        // 庄家那把已经摇过：把点数亮在边上，让玩家知道是自己被数中了
+        lead = '庄家 <b>' + escapeHtml(dealer.name) + '</b> 摇 <b>'
+            + (d1.a || '?') + ' + ' + (d1.b || '?') + ' = ' + (d1.total || '?')
+            + '</b>，从自己数到你，这一把由你摇两颗；两把合起来才定牌尾留几叠。';
+        var rows = $('diceRows');
+        rows.innerHTML = dealDiceRowHTML(dealer.name);
+        var row0 = rows.children[0];
+        row0.classList.add('done');
+        row0.querySelector('.dice-pair-mini').innerHTML = dieHTML(d1.a) + dieHTML(d1.b);
+        row0.querySelector('.dice-total').innerHTML = '<b>' + d1.total + '</b> 点';
+    } else if (view.rollSeat === view.mySeat) {
+        lead = '抓牌前先摇骰开门：庄家是你，先摇两颗，数到哪家就由那家再摇两颗。';
+    } else {
+        lead = '抓牌前每局都要摇一次：庄家 <b>' + escapeHtml(who.name)
+            + '</b> 摇两颗骰子，数到哪家就由那家再摇，定从谁家的墙、第几叠开始抓。';
+    }
+    // 谁摇谁点：定庄是四家各摇（谁点都推进），开门两把只给「该摇的那一家」按钮，
+    // 其余三家只出提示——省得三个人都看见按钮、点了没反应
+    var mine = deal || view.rollSeat === view.mySeat;
     var btn = $('btnRollDice');
-    show(btn);
-    btn.disabled = false;
-    btn.textContent = '投骰子';
+    hide($('btnCloseDice'));
+    if (mine) {
+        $('dealerNote').innerHTML = lead
+            + '点一下掷出去；不投也没事，' + (view.rollWaitSeconds || 9) + ' 秒后自动帮你摇。';
+        show(btn);
+        btn.disabled = false;
+        btn.textContent = '投骰子';
+    } else {
+        $('dealerNote').innerHTML = lead + '等 <b>' + escapeHtml(who.name)
+            + '</b> 摇完就好，不用你动手。';
+        hide(btn);
+    }
 }
 
 /** 点了「投骰子」：告诉服务端可以摇骰子了，骰子动画随之滚起来 */
@@ -533,9 +601,10 @@ function syncDice(view) {
         playDealerDiceOverlay(view);
         return;
     }
-    if (view.dealDice && view.dealDice.total2 > 0 && dealDiceShown !== key) {
-        dealDiceShown = key;
-        diceBusy = true;
+    // 摇骰开门是两把：第一把出来先播庄家这把，第二把出来再播数到的那家那把
+    if (view.dealDice && view.dealDice.total > 0
+        && (dealDiceShown !== key
+            || (view.dealDice2 && view.dealDice2.total2 > 0 && dealDice2Shown !== key))) {
         playDealDiceOverlay(view);
         return;
     }
