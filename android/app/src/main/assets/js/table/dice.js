@@ -492,6 +492,11 @@ function playDealDiceOverlay(view) {
 var rollPromptShown = false;
 /** 提示层是哪一局开的：同一局只开一次，不来回刷 */
 var rollPromptKey = null;
+/**
+ * 「摇骰子」这一下点的是什么：
+ * DEAL = 开局投骰（骰子定开门，走 /roll 接口）；HUN = 抓完牌摇骰定混（走普通动作接口）。
+ */
+var rollMode = 'DEAL';
 
 /**
  * 轮到真人投骰：骰子先不滚，出个提示 + 「投骰子」按钮，点了才摇。
@@ -551,6 +556,7 @@ function showRollPrompt(view) {
         show(btn);
         btn.disabled = false;
         btn.textContent = '投骰子';
+        rollMode = 'DEAL';
     } else {
         $('dealerNote').innerHTML = lead + '等 <b>' + escapeHtml(who.name)
             + '</b> 摇完就好，不用你动手。';
@@ -558,10 +564,67 @@ function showRollPrompt(view) {
     }
 }
 
+/** 「请摇骰定混」提示层有没有开着 */
+var hunRollPromptShown = false;
+/** 提示层是哪一局开的：同一局只开一次 */
+var hunRollPromptKey = null;
+
+/**
+ * 抓完牌轮到真人庄家摇骰定混：先弹提示 + 「摇骰子」按钮，点了才摇。
+ * 原来是只在操作栏里放个小按钮，人一没留意，超时骰子自己就滚了，看着像「自己直接摇」。
+ * 电脑坐庄的局不进这里（服务端自己摇）。谁做庄谁摇，别的家只看得到「等庄家摇」。
+ */
+function showHunRollPrompt(view) {
+    // 同一局只开一次层，但按钮状态每轮都刷一下（上一下没点动也能再点）
+    if (hunRollPromptShown && hunRollPromptKey === handKeyOf(view)) {
+        var again = $('btnRollDice');
+        if (again && again.disabled) {
+            again.disabled = false;
+            again.textContent = '摇骰子';
+        }
+        return;
+    }
+    hunRollPromptShown = true;
+    hunRollPromptKey = handKeyOf(view);
+    clearDiceTimers();
+    show($('diceLayer'));
+    $('diceTitle').textContent = '请摇骰子 · 定混';
+    $('diceRows').innerHTML = '';
+    hideDealerSay();
+    $('hunDiceBlock').classList.add('hidden');
+    $('hunNote').innerHTML = '';
+    $('dealerNote').innerHTML = '牌抓完了，庄家摇两颗骰子翻混牌——从牌尾往回数，每局位置都不一样。'
+        + '点一下掷出去；不投也没事，' + (view.remainingSeconds || 15) + ' 秒后自动帮你摇。';
+    hide($('btnCloseDice'));
+    var btn = $('btnRollDice');
+    show(btn);
+    btn.disabled = false;
+    btn.textContent = '摇骰子';
+    rollMode = 'HUN';
+}
+
 /** 点了「投骰子」：告诉服务端可以摇骰子了，骰子动画随之滚起来 */
 function rollDiceNow() {
     var btn = $('btnRollDice');
-    if (!btn || btn.disabled || !S.roomId || !S.token) {
+    if (!btn || btn.disabled) {
+        return;
+    }
+    if (rollMode === 'HUN') {
+        // 摇骰定混就是个普通动作，跟出牌走同一个接口；摇完服务端直接进庄家出牌回合
+        btn.disabled = true;
+        btn.textContent = '摇骰子中…';
+        act('ROLL_HUN');
+        // 万一没点上（服务端已经摇过了），三秒后把按钮还回去
+        setTimeout(function () {
+            var b = $('btnRollDice');
+            if (b && b.disabled && S.view && S.view.phase === 'ROLL_HUN') {
+                b.disabled = false;
+                b.textContent = '摇骰子';
+            }
+        }, 3000);
+        return;
+    }
+    if (!S.roomId || !S.token) {
         return;
     }
     btn.disabled = true;
@@ -589,6 +652,21 @@ function syncDice(view) {
     if (rollPromptShown) {
         // 投完骰子就往下走，不用再点「开始打牌」：不是玩家投骰的场合更没有这个按钮。
         rollPromptShown = false;
+        hide($('btnRollDice'));
+    }
+    // 抓完牌等庄家摇骰定混：真人庄家先弹「请摇骰子」，点了才摇；闲家就等着
+    if (view.phase === 'ROLL_HUN') {
+        if (view.currentSeat === view.mySeat) {
+            showHunRollPrompt(view);
+        } else if (hunRollPromptShown) {
+            hunRollPromptShown = false;
+            hide($('btnRollDice'));
+        }
+        return;
+    }
+    if (hunRollPromptShown) {
+        // 摇完了（或这局没轮到摇混）：把提示层收掉，往下播翻混动画
+        hunRollPromptShown = false;
         hide($('btnRollDice'));
     }
     if (diceBusy) {

@@ -55,16 +55,88 @@ var VIEW_MODALS = `
             </section>
 
             <section class="set-group">
-                <h3>桌面主题</h3>
-                <div class="theme-grid" id="themeGrid">
-                    <button class="theme-card" type="button" data-theme="sea">
+                <h3>主题配色</h3>
+                <p class="hint">管的是页面底色和金色调子，一共 10 套，随便点，点完立刻生效。</p>
+                <div class="skin-grid" id="themeGrid">
+                    <button class="skin-card" type="button" data-theme="sea">
                         <span class="theme-thumb thumb-sea"></span><span>栈桥夜色</span>
                     </button>
-                    <button class="theme-card" type="button" data-theme="felt">
+                    <button class="skin-card" type="button" data-theme="felt">
                         <span class="theme-thumb thumb-felt"></span><span>翡翠绒布</span>
                     </button>
-                    <button class="theme-card" type="button" data-theme="night">
+                    <button class="skin-card" type="button" data-theme="night">
                         <span class="theme-thumb thumb-night"></span><span>墨玉暗纹</span>
+                    </button>
+                    <button class="skin-card" type="button" data-theme="jade">
+                        <span class="theme-thumb thumb-jade"></span><span>青瓷玉色</span>
+                    </button>
+                    <button class="skin-card" type="button" data-theme="plum">
+                        <span class="theme-thumb thumb-plum"></span><span>紫檀鎏金</span>
+                    </button>
+                    <button class="skin-card" type="button" data-theme="lacquer">
+                        <span class="theme-thumb thumb-lacquer"></span><span>朱漆海棠</span>
+                    </button>
+                    <button class="skin-card" type="button" data-theme="ink">
+                        <span class="theme-thumb thumb-ink"></span><span>水墨烟青</span>
+                    </button>
+                    <button class="skin-card" type="button" data-theme="sand">
+                        <span class="theme-thumb thumb-sand"></span><span>胡桃暖棕</span>
+                    </button>
+                    <button class="skin-card" type="button" data-theme="bamboo">
+                        <span class="theme-thumb thumb-bamboo"></span><span>竹影青碧</span>
+                    </button>
+                    <button class="skin-card" type="button" data-theme="amber">
+                        <span class="theme-thumb thumb-amber"></span><span>琥珀金砂</span>
+                    </button>
+                </div>
+            </section>
+
+            <section class="set-group">
+                <h3>桌面</h3>
+                <p class="hint">只管牌桌那圈台面，页面底色不受影响；跟下面的牌面花纹也能分开选。</p>
+                <div class="skin-grid" id="deskGrid">
+                    <button class="skin-card" type="button" data-desk="felt">
+                        <span class="theme-thumb thumb-desk thumb-desk-felt"></span><span>翡翠绒布</span>
+                    </button>
+                    <button class="skin-card" type="button" data-desk="forest">
+                        <span class="theme-thumb thumb-desk thumb-desk-forest"></span><span>墨林深绿</span>
+                    </button>
+                    <button class="skin-card" type="button" data-desk="wine">
+                        <span class="theme-thumb thumb-desk thumb-desk-wine"></span><span>酒红缎面</span>
+                    </button>
+                    <button class="skin-card" type="button" data-desk="indigo">
+                        <span class="theme-thumb thumb-desk thumb-desk-indigo"></span><span>靛蓝夜桌</span>
+                    </button>
+                    <button class="skin-card" type="button" data-desk="wood">
+                        <span class="theme-thumb thumb-desk thumb-desk-wood"></span><span>胡桃木纹</span>
+                    </button>
+                    <button class="skin-card" type="button" data-desk="onyx">
+                        <span class="theme-thumb thumb-desk thumb-desk-onyx"></span><span>黑檀光面</span>
+                    </button>
+                </div>
+            </section>
+
+            <section class="set-group">
+                <h3>牌面</h3>
+                <p class="hint">换的是牌身底色和花纹，牌上的字和花色不动，牌面只是更好认。</p>
+                <div class="skin-grid" id="faceGrid">
+                    <button class="skin-card" type="button" data-face="ivory">
+                        <span class="theme-thumb thumb-face thumb-face-ivory"></span><span>象牙素面</span>
+                    </button>
+                    <button class="skin-card" type="button" data-face="jade">
+                        <span class="theme-thumb thumb-face thumb-face-jade"></span><span>青玉纹</span>
+                    </button>
+                    <button class="skin-card" type="button" data-face="bamboo">
+                        <span class="theme-thumb thumb-face thumb-face-bamboo"></span><span>竹节纹</span>
+                    </button>
+                    <button class="skin-card" type="button" data-face="silk">
+                        <span class="theme-thumb thumb-face thumb-face-silk"></span><span>绢帛暗纹</span>
+                    </button>
+                    <button class="skin-card" type="button" data-face="stone">
+                        <span class="theme-thumb thumb-face thumb-face-stone"></span><span>青石纹</span>
+                    </button>
+                    <button class="skin-card" type="button" data-face="sandal">
+                        <span class="theme-thumb thumb-face thumb-face-sandal"></span><span>檀木纹</span>
                     </button>
                 </div>
             </section>
@@ -73,6 +145,50 @@ var VIEW_MODALS = `
         <footer class="modal-foot">
             <button class="btn ghost" id="btnResetSettings">恢复默认</button>
             <button class="btn gold" id="btnSaveSettings">完成</button>
+        </footer>
+    </div>
+</div>
+
+<!-- ============================ 充值弹窗 ============================ -->
+<div class="modal hidden" id="walletModal">
+    <div class="modal-mask" id="btnCloseWalletMask"></div>
+    <div class="modal-card wallet-card">
+        <header class="modal-head">
+            <h2>充值</h2>
+            <button class="icon-btn close" id="btnCloseWallet" title="关闭">✕</button>
+        </header>
+
+        <div class="modal-body">
+            <div class="wallet-balance">
+                <span class="wallet-balance-label">当前分数</span>
+                <b class="wallet-balance-value" id="walletBalance">--</b>
+                <span class="wallet-balance-unit">分</span>
+            </div>
+            <p class="wallet-rate">1 元 = <b>20</b> 分，充多少按这个折算，到账直接变成分数。</p>
+
+            <div class="wallet-picks" id="walletPicks">
+                <button class="wallet-pick" type="button" data-yuan="1"><b>1 元</b><span>20 分</span></button>
+                <button class="wallet-pick" type="button" data-yuan="6"><b>6 元</b><span>120 分</span></button>
+                <button class="wallet-pick" type="button" data-yuan="30"><b>30 元</b><span>600 分</span></button>
+                <button class="wallet-pick" type="button" data-yuan="68"><b>68 元</b><span>1360 分</span></button>
+                <button class="wallet-pick" type="button" data-yuan="198"><b>198 元</b><span>3960 分</span></button>
+            </div>
+
+            <div class="wallet-custom">
+                <div class="field">
+                    <label>自定义金额（元）</label>
+                    <input id="walletYuan" type="number" min="1" max="10000" step="1" value="1"/>
+                </div>
+                <div class="wallet-preview">到账 <b id="walletPoints">20</b> 分</div>
+            </div>
+
+            <p class="hint">分数记在本机存档里，下次打开还在；在牌局中充值会直接加到座位分数上。</p>
+            <div class="msg" id="walletMsg"></div>
+        </div>
+
+        <footer class="modal-foot">
+            <button class="btn ghost" id="btnWalletCancel">取消</button>
+            <button class="btn gold" id="btnWalletPay">确认充值</button>
         </footer>
     </div>
 </div>

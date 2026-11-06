@@ -3,63 +3,66 @@
 <head>
     <meta charset="UTF-8"/>
     <!--
-        这里保持静态 viewport，不要用 document.write 动态注入。
-        动态写入的 viewport meta 在 WebView 里经常被忽略，页面会退回
-        device-width 布局，手牌区直接被挤出屏幕。横屏缩放改在
-        responsive.css 里用 zoom 实现。
+        杩欓噷淇濇寔闈欐€?viewport锛屼笉瑕佺敤 document.write 鍔ㄦ€佹敞鍏ャ€?
+        鍔ㄦ€佸啓鍏ョ殑 viewport meta 鍦?WebView 閲岀粡甯歌蹇界暐锛岄〉闈細閫€鍥?
+        device-width 甯冨眬锛屾墜鐗屽尯鐩存帴琚尋鍑哄睆骞曘€傛í灞忕缉鏀炬敼鍦?
+        responsive.css 閲岀敤 zoom 瀹炵幇銆?
     -->
     <!--
-        刻意不写 initial-scale：横屏缩放由 MainActivity 用 setInitialScale 交给
-        WebView 内核算，viewport 里一旦写死 initial-scale 就会把它顶掉。
+        鍒绘剰涓嶅啓 initial-scale锛氭í灞忕缉鏀剧敱 MainActivity 鐢?setInitialScale 浜ょ粰
+        WebView 鍐呮牳绠楋紝viewport 閲屼竴鏃﹀啓姝?initial-scale 灏变細鎶婂畠椤舵帀銆?
     -->
     <meta name="viewport" content="width=device-width"/>
-    <title>青岛麻将</title>
+    <title>闈掑矝楹诲皢</title>
 
-    <!-- 样式按职责拆分，加载顺序就是层叠顺序：
-         响应式放最后，才能盖掉前面的基础尺寸；改动只动对应那一个文件 -->
-    <link rel="stylesheet" href="/css/base.css?v=20261031p"/>
-    <link rel="stylesheet" href="/css/home.css?v=20261031p"/>
-    <link rel="stylesheet" href="/css/modal.css?v=20261031p"/>
-    <link rel="stylesheet" href="/css/lobby.css?v=20261031p"/>
-    <link rel="stylesheet" href="/css/table.css?v=20261031p"/>
-    <link rel="stylesheet" href="/css/river.css?v=20261031p"/>
-    <link rel="stylesheet" href="/css/wall.css?v=20261031p"/>
-    <link rel="stylesheet" href="/css/tile.css?v=20261031p"/>
-    <link rel="stylesheet" href="/css/me.css?v=20261031p"/>
-    <link rel="stylesheet" href="/css/panels.css?v=20261031p"/>
-    <link rel="stylesheet" href="/css/dice.css?v=20261031p"/>
-    <link rel="stylesheet" href="/css/responsive.css?v=20261031p"/>
+    <!-- 鏍峰紡鎸夎亴璐ｆ媶鍒嗭紝鍔犺浇椤哄簭灏辨槸灞傚彔椤哄簭锛?
+         鍝嶅簲寮忔斁鏈€鍚庯紝鎵嶈兘鐩栨帀鍓嶉潰鐨勫熀纭€灏哄锛涙敼鍔ㄥ彧鍔ㄥ搴旈偅涓€涓枃浠?-->
+    <link rel="stylesheet" href="/css/base.css?v=20261106a"/>
+    <link rel="stylesheet" href="/css/home.css?v=20261106a"/>
+    <link rel="stylesheet" href="/css/modal.css?v=20261106a"/>
+    <link rel="stylesheet" href="/css/lobby.css?v=20261106a"/>
+    <link rel="stylesheet" href="/css/table.css?v=20261106a"/>
+    <link rel="stylesheet" href="/css/river.css?v=20261106a"/>
+    <link rel="stylesheet" href="/css/wall.css?v=20261106a"/>
+    <link rel="stylesheet" href="/css/tile.css?v=20261106a"/>
+    <!-- 鐨偆鏀剧墝闈箣鍚庯細妗岄潰/鐗岄潰瑕佺洊鎺?tile.css銆乼able.css 閲岀殑榛樿鑹?-->
+    <link rel="stylesheet" href="/css/skins.css?v=20261106a"/>
+    <link rel="stylesheet" href="/css/me.css?v=20261106a"/>
+    <link rel="stylesheet" href="/css/panels.css?v=20261106a"/>
+    <link rel="stylesheet" href="/css/dice.css?v=20261106a"/>
+    <link rel="stylesheet" href="/css/responsive.css?v=20261106a"/>
 </head>
-<body data-theme="sea">
+<body data-theme="sea" data-desk="felt" data-face="ivory">
 <!--
-    页面结构不写在这里：各块放在 js/views/*.js，由 mountViews() 插到 body 开头。
-    脚本共享同一个全局作用域，顺序即依赖顺序，别在文件里重复声明同名变量。
+    椤甸潰缁撴瀯涓嶅啓鍦ㄨ繖閲岋細鍚勫潡鏀惧湪 js/views/*.js锛岀敱 mountViews() 鎻掑埌 body 寮€澶淬€?
+    鑴氭湰鍏变韩鍚屼竴涓叏灞€浣滅敤鍩燂紝椤哄簭鍗充緷璧栭『搴忥紝鍒湪鏂囦欢閲岄噸澶嶅０鏄庡悓鍚嶅彉閲忋€?
 -->
-<script src="/js/core/util.js?v=20261031p"></script>
-<script src="/js/core/net.js?v=20261031p"></script>
-<script src="/js/core/tiles.js?v=20261031p"></script>
-<script src="/js/core/settings.js?v=20261031p"></script>
-<script src="/js/core/markdown.js?v=20261031p"></script>
+<script src="/js/core/util.js?v=20261106a"></script>
+<script src="/js/core/net.js?v=20261106a"></script>
+<script src="/js/core/tiles.js?v=20261106a"></script>
+<script src="/js/core/settings.js?v=20261106a"></script>
+<script src="/js/core/wallet.js?v=20261106a"></script>
+<script src="/js/core/markdown.js?v=20261106a"></script>
 
-<script src="/js/views/home.js?v=20261031p"></script>
-<script src="/js/views/modals.js?v=20261031p"></script>
-<script src="/js/views/lobby.js?v=20261031p"></script>
-<script src="/js/views/table.js?v=20261031p"></script>
-<script src="/js/views/dice.js?v=20261031p"></script>
-<script src="/js/views/result.js?v=20261031p"></script>
-<script src="/js/views/mount.js?v=20261031p"></script>
+<script src="/js/views/home.js?v=20261106a"></script>
+<script src="/js/views/modals.js?v=20261106a"></script>
+<script src="/js/views/lobby.js?v=20261106a"></script>
+<script src="/js/views/table.js?v=20261106a"></script>
+<script src="/js/views/dice.js?v=20261106a"></script>
+<script src="/js/views/result.js?v=20261106a"></script>
+<script src="/js/views/mount.js?v=20261106a"></script>
 
-<script src="/js/screens/nav.js?v=20261031p"></script>
-<script src="/js/screens/home.js?v=20261031p"></script>
-<script src="/js/screens/lobby.js?v=20261031p"></script>
-<script src="/js/table/table.js?v=20261031p"></script>
-<script src="/js/table/hand.js?v=20261031p"></script>
-<script src="/js/table/wall.js?v=20261031p"></script>
-<script src="/js/table/effects.js?v=20261031p"></script>
+<script src="/js/screens/nav.js?v=20261106a"></script>
+<script src="/js/screens/home.js?v=20261106a"></script>
+<script src="/js/screens/lobby.js?v=20261106a"></script>
+<script src="/js/table/table.js?v=20261106a"></script>
+<script src="/js/table/hand.js?v=20261106a"></script>
+<script src="/js/table/wall.js?v=20261106a"></script>
+<script src="/js/table/effects.js?v=20261106a"></script>
 <script src="/js/table/dice.js?v=20261104s"></script>
-<script src="/js/screens/result.js?v=20261031p"></script>
-<script src="/js/table/bind.js?v=20261031p"></script>
+<script src="/js/screens/result.js?v=20261106a"></script>
+<script src="/js/table/bind.js?v=20261106a"></script>
 
-<script src="/js/main.js?v=20261031p"></script>
+<script src="/js/main.js?v=20261106a"></script>
 </body>
 </html>

@@ -2,6 +2,10 @@
 'use strict';
 
 function bindHome() {
+    // 充值弹窗与首页分数角标：进首页先静默读一次，后端没起来也不弹错
+    bindWallet();
+    refreshWallet(true);
+
     $('btnSingleStart').addEventListener('click', async function () {
         var name = ($('inputName').value || '').trim() || '玩家';
         $('inputName').value = name;

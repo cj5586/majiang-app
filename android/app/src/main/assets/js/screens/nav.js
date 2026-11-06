@@ -46,6 +46,8 @@ function leaveToHome(notice) {
     }
     showScreen('home');
     $('homeMsg').textContent = notice || '';
+    // 回首页要把角标换成钱包余额：牌局里的座位分只在本局有效，退出来就不算数了
+    refreshWallet(true);
 }
 
 /* ------------------------------------------------------------------ */

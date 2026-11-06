@@ -466,11 +466,19 @@ public class Room {
      * @return 出错提示；正常返回 null
      */
     public synchronized String rollDice(String token) {
-        if (findByToken(token) == null) {
+        GamePlayer player = findByToken(token);
+        if (player == null) {
             return "你已不在该房间中";
         }
         if (!awaitRoll || game == null || status != Status.PLAYING) {
             return null;
+        }
+        // 骰子是谁的就谁摇：别人点了不改任何状态，只回一句提示，
+        // 免得房主手快，替该摇的那家把骰子摇掉
+        int needSeat = needRollSeat();
+        if (needSeat >= 0 && player.getSeat() != needSeat) {
+            GamePlayer owner = seats[needSeat];
+            return "这局该 " + (owner == null ? "庄家" : owner.getName()) + " 摇骰子";
         }
         if (rollStage == 1) {
             // ① 定庄：先把四家骰子播出来，播完再请庄家摇开门第一把
@@ -501,6 +509,24 @@ public class Room {
         game.ackRollDice(diceAnimMs());
         touch();
         return null;
+    }
+
+    /**
+     * 这一步的骰子该哪个座位摇。
+     *
+     * <p>骰子是跟着人走的：定庄那一步四家各摇自己那一颗，谁点都推进，返回 {@code -1}；
+     * 开门第一把固定是庄家摇；第二把是「从庄家数过去」数到的那家，所以看 {@code openSeat}。
+     *
+     * @return 该摇的座位；{@code -1} 表示谁点都行
+     */
+    private int needRollSeat() {
+        if (rollStage <= 1) {
+            return -1;
+        }
+        if (rollStage == 3 && game != null && game.getOpenSeat() >= 0) {
+            return game.getOpenSeat();
+        }
+        return dealerSeat;
     }
 
     /** 再来一局（房主或单机玩家）；本桌 4 圈打满时开新桌并重新摇骰定庄 */
@@ -631,6 +657,42 @@ public class Room {
         lastEvent = p.getName() + " 借分 " + settings.getLoanScore();
         touch();
         return null;
+    }
+
+    /**
+     * 给座位加分（充值到账、钱包带分进桌都走这里）。
+     *
+     * <p>只改座位分数，不动钱包：钱包那只在「不在牌局里充值」时用，
+     * 两边各记一次就会重复上分。加完落一次存档，免得中途被系统杀掉丢分。
+     *
+     * @param token  座位凭据
+     * @param points 加多少分，必须为正
+     * @param reason 日志里写的原因（充值 / 带分进房）
+     * @return 出错提示；正常返回 null
+     */
+    public synchronized String addScore(String token, int points, String reason) {
+        GamePlayer p = findByToken(token);
+        if (p == null) {
+            return "不在房间中";
+        }
+        if (points <= 0) {
+            return "分数不合法";
+        }
+        p.setTotalScore(p.getTotalScore() + points);
+        lastEvent = p.getName() + " " + reason + " " + points + " 分";
+        touch();
+        return null;
+    }
+
+    /**
+     * 充值到座位：把折算好的分数直接加到当前座位，当场就能看到分数变了。
+     *
+     * @param token  座位凭据
+     * @param points 到账分数
+     * @return 出错提示；正常返回 null
+     */
+    public synchronized String recharge(String token, int points) {
+        return addScore(token, points, "充值");
     }
 
     /** 每个座位摇出的骰子点数之和 */

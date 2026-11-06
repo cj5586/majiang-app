@@ -7,6 +7,9 @@
 
 var STORE_KEY = 'qingdao.mahjong.settings';
 var THEME_KEY = 'qingdao.mahjong.theme';
+/* 桌面材质与牌面花纹各有各的开关：换桌面不动主题配色，换牌面也不动桌面 */
+var DESK_KEY = 'qingdao.mahjong.desk';
+var FACE_KEY = 'qingdao.mahjong.face';
 /*
  * 设置另外存一份到本机服务端（一个 json 文件）。
  * localStorage 是按 origin 分的，APK 的页面跑在 127.0.0.1:8888，
@@ -16,6 +19,19 @@ var THEME_KEY = 'qingdao.mahjong.theme';
 var SETTINGS_API = '/api/local/settings';
 /* 本地玩家档案：昵称 / 上次玩的模式 / 上次的房间名，下次打开自动带出来 */
 var PROFILE_KEY = 'qingdao.mahjong.profile';
+
+/**
+ * 三层皮肤：配色（theme）、桌面（desk）、牌面（face）。
+ *
+ * <p>每层都只做三件事——记住 localStorage 里的值、给 body 挂一个 data-* 属性、
+ * 把设置面板里对应的卡片点亮。样式表按属性选值（见 base.css 与 skins.css），
+ * JS 不碰具体颜色，加新皮肤只要补一条 CSS + 一个按钮。
+ */
+var SKINS = {
+    theme: {key: THEME_KEY, attr: 'data-theme', grid: 'themeGrid', fallback: 'sea'},
+    desk: {key: DESK_KEY, attr: 'data-desk', grid: 'deskGrid', fallback: 'felt'},
+    face: {key: FACE_KEY, attr: 'data-face', grid: 'faceGrid', fallback: 'ivory'}
+};
 
 var DEFAULTS = {
     require258: true,
@@ -149,19 +165,57 @@ function fillForm(s) {
     $('setTurnSeconds').value = s.turnSeconds || 15;
 }
 
-function applyTheme(theme) {
-    var list = document.querySelectorAll('#themeGrid .theme-card');
-    for (var i = 0; i < list.length; i++) {
-        list[i].classList.toggle('active', list[i].getAttribute('data-theme') === theme);
+/**
+ * 应用某一层皮肤：点亮卡片、挂到 body 上、记进 localStorage。
+ *
+ * @param kind  皮肤层：theme / desk / face
+ * @param value 皮肤标识，跟 CSS 里的属性值一一对应
+ */
+function applySkin(kind, value) {
+    var group = SKINS[kind];
+    if (!group) {
+        return;
     }
-    document.body.setAttribute('data-theme', theme);
-    writeStore(THEME_KEY, theme);
+    var skin = value || group.fallback;
+    var list = document.querySelectorAll('#' + group.grid + ' .skin-card');
+    for (var i = 0; i < list.length; i++) {
+        list[i].classList.toggle('active', list[i].getAttribute('data-' + kind) === skin);
+    }
+    document.body.setAttribute(group.attr, skin);
+    writeStore(group.key, skin);
+}
+
+/** 换主题配色（保留旧入口，别处还在用这个名字） */
+function applyTheme(theme) {
+    applySkin('theme', theme);
+}
+
+/** 把设置面板里三组皮肤卡片都挂上点击 */
+function bindSkinGrids() {
+    Object.keys(SKINS).forEach(function (kind) {
+        var group = SKINS[kind];
+        var cards = document.querySelectorAll('#' + group.grid + ' .skin-card');
+        for (var i = 0; i < cards.length; i++) {
+            cards[i].addEventListener('click', function () {
+                applySkin(kind, this.getAttribute('data-' + kind));
+            });
+        }
+    });
+}
+
+/** 恢复默认：配色、桌面、牌面一起回默认那套 */
+function resetSkins() {
+    applySkin('theme', SKINS.theme.fallback);
+    applySkin('desk', SKINS.desk.fallback);
+    applySkin('face', SKINS.face.fallback);
 }
 
 function initSettings() {
     fillForm(loadSettings());
     syncSettingsFromServer();
-    applyTheme(readStore(THEME_KEY) || 'sea');
+    applySkin('theme', readStore(THEME_KEY) || SKINS.theme.fallback);
+    applySkin('desk', readStore(DESK_KEY) || SKINS.desk.fallback);
+    applySkin('face', readStore(FACE_KEY) || SKINS.face.fallback);
 
     $('btnOpenSettings').addEventListener('click', function () {
         show($('settingsModal'));
@@ -186,7 +240,7 @@ function initSettings() {
     $('btnResetSettings').addEventListener('click', function () {
         fillForm(DEFAULTS);
         saveSettings(DEFAULTS);
-        applyTheme('sea');
+        resetSkins();
     });
     // 改一项就存一项：很多人改完出牌时限直接关弹窗，不会去点「保存设置」
     var fields = document.querySelectorAll('#settingsModal input, #settingsModal select');
@@ -195,12 +249,7 @@ function initSettings() {
             saveSettings(settingsFromForm());
         });
     }
-    var cards = document.querySelectorAll('#themeGrid .theme-card');
-    for (var i = 0; i < cards.length; i++) {
-        cards[i].addEventListener('click', function () {
-            applyTheme(this.getAttribute('data-theme'));
-        });
-    }
+    bindSkinGrids();
     window.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') {
             hide($('settingsModal'));

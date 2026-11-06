@@ -1,4 +1,4 @@
-/* 青岛麻将 · 基础层：主题变量、reset、通用按钮与提示 */
+﻿/* 青岛麻将 · 基础层：主题变量、reset、通用按钮与提示 */
 
 /* =====================================================================
    青岛麻将 · 样式表
@@ -26,19 +26,102 @@ body {
     -webkit-font-smoothing: antialiased;
 }
 
+/* =====================================================================
+   主题配色：只管「页面底色 + 金属色 + 文字调子」这一层。
+   牌桌台面见 skins.css 的 data-desk，牌面花纹见 data-face，三者互不干扰。
+   共 10 套，值统一走 CSS 变量，界面别处不要再写死颜色。
+   ===================================================================== */
+
+/* 01 栈桥夜色：海蓝底 + 栈桥插画 */
 body[data-theme="sea"] {
     background: #04121a url('/images/qingdao.svg') center / cover no-repeat fixed;
 }
 
+/* 02 翡翠绒布：深绿渐变，最接近传统牌桌 */
 body[data-theme="felt"] {
     background: radial-gradient(circle at 50% -10%, rgba(227, 195, 123, .1), transparent 55%),
     radial-gradient(circle at 50% 40%, #147052, #0a3a26 62%, #051d14 100%);
 }
 
+/* 03 墨玉暗纹：深蓝夜色 */
 body[data-theme="night"] {
+    --text: #e8eefc;
+    --text-dim: #9fb0d0;
+    --gold: #e3c37b;
+    --gold-2: #b9913f;
     background: radial-gradient(circle at 78% 8%, rgba(227, 195, 123, .16), transparent 45%),
     radial-gradient(circle at 15% 90%, rgba(80, 130, 200, .16), transparent 50%),
     linear-gradient(160deg, #101a33, #070c18 70%);
+}
+
+/* 04 青瓷玉色：龙泉青瓷那种偏冷的青绿 */
+body[data-theme="jade"] {
+    --text: #e9f6f1;
+    --text-dim: #a3c6bd;
+    --gold: #d9cfa6;
+    --gold-2: #a8935c;
+    background: radial-gradient(circle at 50% 0%, rgba(214, 240, 230, .12), transparent 52%),
+    radial-gradient(circle at 50% 46%, #1b5f5b 0%, #0c2e30 62%, #061a1c 100%);
+}
+
+/* 05 紫檀鎏金：紫黑底 + 暖金，夜里最沉的一档 */
+body[data-theme="plum"] {
+    --text: #f1e9f7;
+    --text-dim: #b3a2c4;
+    --gold: #e6c98d;
+    --gold-2: #b08a3f;
+    background: radial-gradient(circle at 62% 10%, rgba(230, 201, 141, .18), transparent 46%),
+    radial-gradient(140% 120% at 20% 100%, #46203f 0%, #1c0f22 60%, #0b0710 100%);
+}
+
+/* 06 朱漆海棠：大漆红，喜庆 */
+body[data-theme="lacquer"] {
+    --text: #fdeee8;
+    --text-dim: #cfa79c;
+    --gold: #e8c184;
+    --gold-2: #b3763a;
+    background: radial-gradient(circle at 50% 12%, rgba(255, 180, 120, .2), transparent 50%),
+    linear-gradient(160deg, #5c1d18 0%, #2a0d0c 68%, #140605 100%);
+}
+
+/* 07 水墨烟青：黑白灰，棋牌室里最不抢眼的一套 */
+body[data-theme="ink"] {
+    --text: #eef1f3;
+    --text-dim: #a8b0b6;
+    --gold: #dcd0b4;
+    --gold-2: #a89a78;
+    background: radial-gradient(circle at 30% 20%, rgba(255, 255, 255, .1), transparent 48%),
+    radial-gradient(circle at 50% 45%, #2c3238 0%, #14181c 62%, #0a0c0e 100%);
+}
+
+/* 08 胡桃暖棕：木屋暖光 */
+body[data-theme="sand"] {
+    --text: #fdf3e4;
+    --text-dim: #cbb59a;
+    --gold: #e0bf86;
+    --gold-2: #a97f42;
+    background: radial-gradient(circle at 70% 8%, rgba(240, 200, 140, .2), transparent 46%),
+    linear-gradient(165deg, #4a3524 0%, #2a1d12 70%, #150e08 100%);
+}
+
+/* 09 竹影青碧：竹林的青翠 */
+body[data-theme="bamboo"] {
+    --text: #eefaea;
+    --text-dim: #a9c8a4;
+    --gold: #d8c68f;
+    --gold-2: #a48c46;
+    background: radial-gradient(circle at 50% 0%, rgba(220, 240, 200, .14), transparent 52%),
+    radial-gradient(circle at 50% 46%, #2f6b3f 0%, #14301f 62%, #081a10 100%);
+}
+
+/* 10 琥珀金砂：暖金棕，跟朱漆、胡桃区分开 */
+body[data-theme="amber"] {
+    --text: #fdf1dd;
+    --text-dim: #cdb794;
+    --gold: #edc778;
+    --gold-2: #b8873a;
+    background: radial-gradient(circle at 50% 0%, rgba(255, 205, 120, .24), transparent 52%),
+    linear-gradient(160deg, #4a2f10 0%, #2a1908 66%, #120a03 100%);
 }
 
 .hidden {

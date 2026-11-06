@@ -11,6 +11,7 @@ import com.majiang.app.majiang.room.ApiException;
 import com.majiang.app.majiang.room.GameView;
 import com.majiang.app.majiang.room.Room;
 import com.majiang.app.majiang.rule.GameSettings;
+import com.majiang.app.majiang.wallet.WalletStore;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -37,14 +38,23 @@ import java.util.Map;
 public class ApiRouter {
 
     private static final String TAG = "ApiRouter";
+    /** 充值比例：1 元 = 20 分，跟网页版 WalletController 保持一致 */
+    private static final int POINTS_PER_YUAN = 20;
+    /** 单笔下限（元） */
+    private static final int MIN_YUAN = 1;
+    /** 单笔上限（元），防手滑 */
+    private static final int MAX_YUAN = 10000;
 
     private final GameService gameService;
     private final Context context;
     private final Gson gson;
+    /** 本机钱包：不在牌局里充的分先存这儿，坐进牌桌时再上分 */
+    private final WalletStore walletStore;
 
     public ApiRouter(Context context, GameService gameService) {
         this.context = context.getApplicationContext();
         this.gameService = gameService;
+        this.walletStore = new WalletStore(this.context);
         // 不要序列化 null，和 Spring 的 Jackson 默认行为保持一致，省流量也更干净
         this.gson = new GsonBuilder().serializeNulls().create();
     }
@@ -103,6 +113,20 @@ public class ApiRouter {
                 return saveLocalSettings(body);
             }
             return loadLocalSettings();
+        }
+
+        /* ---------------------------- 钱包 ---------------------------- */
+        if ("wallet".equals(p[2])) {
+            if (p.length == 3) {
+                return walletInfo(first(query, "playerName"), first(query, "roomId"), first(query, "token"));
+            }
+            if (p.length == 4 && "recharge".equals(p[3])) {
+                if (!"POST".equals(method)) {
+                    return json(fail("请用 POST 提交充值"));
+                }
+                return recharge(body);
+            }
+            return json(fail("接口不存在"));
         }
 
         if (!"rooms".equals(p[2])) {
@@ -193,6 +217,13 @@ public class ApiRouter {
         public Integer chiIndex;
     }
 
+    public static class RechargeRequest {
+        public String playerName;
+        public Integer yuan;
+        public String roomId;
+        public String token;
+    }
+
     private <T> T parse(String body, Class<T> type) {
         if (body == null || body.trim().isEmpty()) {
             return null;
@@ -220,6 +251,8 @@ public class ApiRouter {
         if (host == null) {
             throw new ApiException("房间创建失败");
         }
+        // 之前充的分还在钱包里，坐下就上桌
+        mergeWallet(room, playerName, host.getToken());
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("roomId", room.getId());
         data.put("token", host.getToken());
@@ -234,8 +267,11 @@ public class ApiRouter {
         if (req == null) {
             throw new ApiException("参数错误");
         }
-        GamePlayer me = gameService.joinRoom(req.roomId, clean(req.playerName, "玩家"));
+        String playerName = clean(req.playerName, "玩家");
+        GamePlayer me = gameService.joinRoom(req.roomId, playerName);
         Room room = gameService.require(req.roomId);
+        // 之前充的分还在钱包里，坐下就上桌
+        mergeWallet(room, playerName, me.getToken());
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("roomId", room.getId());
         data.put("token", me.getToken());
@@ -333,6 +369,108 @@ public class ApiRouter {
             throw new ApiException(err);
         }
         return json(ok(state(room, token)));
+    }
+
+    /* ================================================================== */
+    /* 钱包                                                                */
+    /* ================================================================== */
+
+    /**
+     * 查当前分数。
+     *
+     * <p>在牌局里以座位分为准（充完能当场看见），不在牌局里就报钱包余额。
+     *
+     * @param playerName 昵称，钱包按名字记账
+     * @param roomId     房间号，可为空
+     * @param token      座位凭据，可为空
+     * @return {playerName, balance, rate, minYuan, maxYuan}
+     */
+    private Result walletInfo(String playerName, String roomId, String token) {
+        String name = WalletStore.cleanName(playerName);
+        int seat = seatBalance(roomId, token);
+        int balance = seat >= 0 ? seat : walletStore.balance(name);
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("playerName", name);
+        data.put("balance", balance);
+        data.put("rate", POINTS_PER_YUAN);
+        data.put("minYuan", MIN_YUAN);
+        data.put("maxYuan", MAX_YUAN);
+        return json(ok(data));
+    }
+
+    /**
+     * 充值：按 1 元 = 20 分折算成分数。
+     *
+     * <p>在牌局里就直接加到座位分上（当场生效），不在牌局里先记进钱包余额，
+     * 等坐进牌桌时由 {@link #mergeWallet} 带上去——两边各记一次就会重复上分。
+     *
+     * @param body {playerName, yuan, roomId?, token?}
+     * @return {playerName, yuan, points, balance, rate}
+     */
+    private Result recharge(String body) {
+        RechargeRequest req = parse(body, RechargeRequest.class);
+        if (req == null || req.yuan == null) {
+            throw new ApiException("请填写充值金额");
+        }
+        int yuan = req.yuan;
+        if (yuan < MIN_YUAN) {
+            throw new ApiException("充值金额至少 " + MIN_YUAN + " 元");
+        }
+        if (yuan > MAX_YUAN) {
+            throw new ApiException("单笔最多 " + MAX_YUAN + " 元");
+        }
+        String name = WalletStore.cleanName(req.playerName);
+        int points = yuan * POINTS_PER_YUAN;
+        int balance;
+        Room room = gameService.find(req.roomId);
+        GamePlayer me = room == null ? null : room.findByToken(req.token);
+        if (me != null) {
+            String err = room.recharge(req.token, points);
+            if (err != null) {
+                throw new ApiException(err);
+            }
+            balance = me.getTotalScore();
+        } else {
+            balance = walletStore.recharge(name, points);
+        }
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("playerName", name);
+        data.put("yuan", yuan);
+        data.put("points", points);
+        data.put("balance", balance);
+        data.put("rate", POINTS_PER_YUAN);
+        return json(ok(data));
+    }
+
+    /**
+     * 座位分数：房间还在、凭据也对得上才返回，否则给 -1 表示「不在牌局里」。
+     *
+     * @param roomId 房间号
+     * @param token  座位凭据
+     * @return 座位分，或 -1
+     */
+    private int seatBalance(String roomId, String token) {
+        Room room = gameService.find(roomId);
+        if (room == null) {
+            return -1;
+        }
+        GamePlayer p = room.findByToken(token);
+        return p == null ? -1 : p.getTotalScore();
+    }
+
+    /**
+     * 坐进牌桌时把钱包里的分数带上去：取出来就清零，同一笔钱只上一次桌。
+     *
+     * @param room       刚创建或刚加入的房间
+     * @param playerName 昵称
+     * @param token      座位凭据
+     */
+    private void mergeWallet(Room room, String playerName, String token) {
+        int bonus = walletStore.take(playerName);
+        if (bonus <= 0) {
+            return;
+        }
+        room.addScore(token, bonus, "带分进房");
     }
 
     private Result leave(String roomId, String body) {

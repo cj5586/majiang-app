@@ -1,6 +1,6 @@
-/* 青岛麻将 · 首页：牌匾、模式卡片、更新日志 */
+/* 闈掑矝楹诲皢 路 棣栭〉锛氱墝鍖俱€佹ā寮忓崱鐗囥€佹洿鏂版棩蹇?*/
 
-/* ------------------------------ 首页 ------------------------------ */
+/* ------------------------------ 棣栭〉 ------------------------------ */
 
 #home {
     position: relative;
@@ -77,7 +77,7 @@ body[data-theme="sea"] #home .home-bg {
 
 .mode-cards {
     display: grid;
-    /* 联机入口去掉后只剩单机一张卡：限宽居中，不再撑成两个半栏 */
+    /* 鑱旀満鍏ュ彛鍘绘帀鍚庡彧鍓╁崟鏈轰竴寮犲崱锛氶檺瀹藉眳涓紝涓嶅啀鎾戞垚涓や釜鍗婃爮 */
     grid-template-columns: minmax(0, 520px);
     justify-content: center;
     gap: 18px;
@@ -141,7 +141,7 @@ body[data-theme="sea"] #home .home-bg {
     filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .45));
 }
 
-/* 单机图标偏金，联机图标偏绿，一眼区分 */
+/* 鍗曟満鍥炬爣鍋忛噾锛岃仈鏈哄浘鏍囧亸缁匡紝涓€鐪煎尯鍒?*/
 .art-single svg {
     color: #f2dda8;
 }
@@ -150,7 +150,7 @@ body[data-theme="sea"] #home .home-bg {
     color: #5fd39d;
 }
 
-/* 卡片内的操作区：开始按钮 / 房号输入直接长在卡片里 */
+/* 鍗＄墖鍐呯殑鎿嶄綔鍖猴細寮€濮嬫寜閽?/ 鎴垮彿杈撳叆鐩存帴闀垮湪鍗＄墖閲?*/
 .mode-btn {
     width: 100%;
     margin-top: auto;
@@ -196,14 +196,41 @@ body[data-theme="sea"] #home .home-bg {
     justify-content: center;
 }
 
-/* ---------------------------- 更新日志弹窗 ---------------------------- */
-/* 壳子直接复用规则弹窗，这里只调内容区：日志比规则密，左右留白收窄一点 */
+/* ---------------------------- 鏇存柊鏃ュ織寮圭獥 ---------------------------- */
+/* 澹冲瓙鐩存帴澶嶇敤瑙勫垯寮圭獥锛岃繖閲屽彧璋冨唴瀹瑰尯锛氭棩蹇楁瘮瑙勫垯瀵嗭紝宸﹀彸鐣欑櫧鏀剁獎涓€鐐?*/
 
 .changelog-body {
     padding: 18px 24px 24px;
 }
 
-/* 弹窗标题栏已经写着「更新日志」，正文开头那行大标题不再重复一遍 */
+/* 寮圭獥鏍囬鏍忓凡缁忓啓鐫€銆屾洿鏂版棩蹇椼€嶏紝姝ｆ枃寮€澶撮偅琛屽ぇ鏍囬涓嶅啀閲嶅涓€閬?*/
 .changelog-body h1 {
     display: none;
+}
+
+/* ---------------------------- 鍏呭€煎叆鍙?---------------------------- */
+
+/* 澶撮儴閭ｄ釜銆屽厖鍊?+ 鍒嗘暟銆嶇殑鎸夐挳锛氬垎鏁扮敤绛夊鏁板瓧锛屼綅鏁板彉浜嗕篃涓嶄細宸﹀彸璺?*/
+.wallet-entry {
+    gap: 6px;
+    padding-right: 12px;
+}
+
+.wallet-entry-score {
+    font-size: 14.5px;
+    font-variant-numeric: tabular-nums;
+    color: var(--gold);
+    text-shadow: 0 0 12px rgba(227, 195, 123, .35);
+}
+
+.wallet-entry-unit {
+    font-size: 11.5px;
+    color: var(--text-dim);
+    margin-left: -2px;
+}
+
+@media (max-width: 720px) {
+    .wallet-entry-text {
+        display: none;
+    }
 }
