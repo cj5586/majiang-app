@@ -611,6 +611,36 @@
     max-height: 100%;
 }
 
+/* 左右两家的手牌竖着码成一列：这一列只有 124~172px 宽，横排 14 张要折成两行，
+   看着像一摊方块；竖起来顺着牌桌的边，一眼数得清还剩几张，也不跟副露抢地方。
+   手机屏两侧更窄、中间那行更矮，仍旧走横排（见 responsive.css 的 .back-row） */
+@media (min-width: 861px) {
+    .seat-left .back-row,
+    .seat-right .back-row {
+        flex-direction: column;
+        flex-wrap: nowrap;
+        align-items: center;
+        height: auto;
+        padding-left: 0;
+    }
+
+    /* 牌背按竖排缩一号、叠得紧一点：14 张一共 230px，中间那一行放得下；
+       矮屏中间那行只剩 300 出头，responsive.css 里再缩一号 */
+    .seat-left .back,
+    .seat-right .back {
+        width: 16px;
+        height: 22px;
+        margin-left: 0;
+        margin-top: -6px;
+    }
+
+    /* 第一张不往上叠，整列紧着副露排，不飘 */
+    .seat-left .back:first-child,
+    .seat-right .back:first-child {
+        margin-top: 0;
+    }
+}
+
 .opp.active {
     border-color: rgba(227, 195, 123, .65);
     box-shadow: 0 0 0 1px rgba(227, 195, 123, .45), 0 0 26px rgba(227, 195, 123, .16);

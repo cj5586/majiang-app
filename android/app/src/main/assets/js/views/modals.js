@@ -16,6 +16,7 @@ var VIEW_MODALS = `
                 <button class="set-tab active" type="button" data-tab="player">玩家</button>
                 <button class="set-tab" type="button" data-tab="rules">规则</button>
                 <button class="set-tab" type="button" data-tab="round">对局</button>
+                <button class="set-tab" type="button" data-tab="set">整套图</button>
                 <button class="set-tab" type="button" data-tab="theme">配色</button>
                 <button class="set-tab" type="button" data-tab="desk">桌面</button>
                 <button class="set-tab" type="button" data-tab="face">牌面</button>
@@ -80,6 +81,19 @@ var VIEW_MODALS = `
             </section>
 
             </div>
+
+            <div class="set-panel hidden" data-tab="set">
+            <section class="set-group">
+                <h3>整套图</h3>
+                <p class="hint">一整套图：首页背景、台面、牌面、牌背一次全换，省得一层层点；
+                    点完想单改某一层，再去「配色」「桌面」「牌面」里点。</p>
+                <div class="skin-grid" id="skinSetGrid">
+                    <button class="skin-card" type="button" data-set="stack">
+                        <span class="theme-thumb thumb-stack"></span><span>栈桥实拍</span>
+                    </button>
+                </div>
+            </section>
+            </div><!-- /panel set -->
 
             <div class="set-panel hidden" data-tab="theme">
             <section class="set-group">
