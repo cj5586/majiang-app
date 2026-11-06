@@ -192,13 +192,24 @@ var VIEW_MODALS = `
                 <div class="wallet-preview">到账 <b id="walletPoints">20</b> 分</div>
             </div>
 
-            <p class="hint">分数记在本机存档里，下次打开还在；在牌局中充值会直接加到座位分数上。</p>
+            <div class="wallet-channels" id="walletChannels">
+                <button class="wallet-channel active" type="button" data-channel="wechat">
+                    <span class="wallet-channel-ico wechat">微</span>
+                    <b>微信支付</b>
+                </button>
+                <button class="wallet-channel" type="button" data-channel="alipay">
+                    <span class="wallet-channel-ico alipay">支</span>
+                    <b>支付宝</b>
+                </button>
+            </div>
+
+            <p class="hint">付款到账之后才加分，没到账不会加分；付完等页面提示「已到账」再离开。</p>
             <div class="msg" id="walletMsg"></div>
         </div>
 
         <footer class="modal-foot">
             <button class="btn ghost" id="btnWalletCancel">取消</button>
-            <button class="btn gold" id="btnWalletPay">确认充值</button>
+            <button class="btn gold" id="btnWalletPay">去支付</button>
         </footer>
     </div>
 </div>

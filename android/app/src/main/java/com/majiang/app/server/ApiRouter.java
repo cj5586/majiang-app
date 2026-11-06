@@ -11,6 +11,9 @@ import com.majiang.app.majiang.room.ApiException;
 import com.majiang.app.majiang.room.GameView;
 import com.majiang.app.majiang.room.Room;
 import com.majiang.app.majiang.rule.GameSettings;
+import com.majiang.app.majiang.wallet.OrderStore;
+import com.majiang.app.majiang.wallet.PayConfig;
+import com.majiang.app.majiang.wallet.PayOrder;
 import com.majiang.app.majiang.wallet.WalletStore;
 
 import java.io.ByteArrayOutputStream;
@@ -50,11 +53,14 @@ public class ApiRouter {
     private final Gson gson;
     /** 本机钱包：不在牌局里充的分先存这儿，坐进牌桌时再上分 */
     private final WalletStore walletStore;
+    /** 充值订单账：钱没到账之前，谁也不能凭订单加分 */
+    private final OrderStore orderStore;
 
     public ApiRouter(Context context, GameService gameService) {
         this.context = context.getApplicationContext();
         this.gameService = gameService;
         this.walletStore = new WalletStore(this.context);
+        this.orderStore = new OrderStore(this.context);
         // 不要序列化 null，和 Spring 的 Jackson 默认行为保持一致，省流量也更干净
         this.gson = new GsonBuilder().serializeNulls().create();
     }
@@ -115,16 +121,52 @@ public class ApiRouter {
             return loadLocalSettings();
         }
 
+        /* ---------------------- 皮肤存档 ------------------------------ */
+        // 主题、桌面、牌面是玩家一张张点出来的，跟设置一样得存在文件里：
+        // WebView 的 localStorage 按端口分，端口一变玩家的选择就没了
+        if ("local".equals(p[2]) && p.length == 4 && "skins".equals(p[3])) {
+            if ("POST".equals(method)) {
+                return saveLocalSkins(body);
+            }
+            return loadLocalSkins();
+        }
+
+        /* ---------------------------- 支付 ---------------------------- */
+        if ("pay".equals(p[2])) {
+            if (p.length == 4 && "config".equals(p[3])) {
+                return payConfig();
+            }
+            if (p.length == 4 && "orders".equals(p[3])) {
+                if (!"POST".equals(method)) {
+                    return json(fail("请用 POST 下单"));
+                }
+                return createPayOrder(body);
+            }
+            if (p.length == 5 && "orders".equals(p[3])) {
+                return queryPayOrder(p[4], first(query, "playerName"));
+            }
+            if (p.length == 6 && "orders".equals(p[3]) && "confirm".equals(p[5])) {
+                if (!"POST".equals(method)) {
+                    return json(fail("请用 POST 确认到账"));
+                }
+                return confirmPayOrder(p[4], body);
+            }
+        }
+
         /* ---------------------------- 钱包 ---------------------------- */
         if ("wallet".equals(p[2])) {
             if (p.length == 3) {
                 return walletInfo(first(query, "playerName"), first(query, "roomId"), first(query, "token"));
             }
             if (p.length == 4 && "recharge".equals(p[3])) {
+                // 直充入口下线：钱没到就加分等于白送，改走 /api/pay/orders 下单
+                return json(fail("充值已改为支付到账后自动加分，请用微信或支付宝完成支付"));
+            }
+            if (p.length == 4 && "rename".equals(p[3])) {
                 if (!"POST".equals(method)) {
-                    return json(fail("请用 POST 提交充值"));
+                    return json(fail("请用 POST 提交改名"));
                 }
-                return recharge(body);
+                return renameWallet(body);
             }
             return json(fail("接口不存在"));
         }
@@ -217,11 +259,9 @@ public class ApiRouter {
         public Integer chiIndex;
     }
 
-    public static class RechargeRequest {
-        public String playerName;
-        public Integer yuan;
-        public String roomId;
-        public String token;
+    public static class RenameRequest {
+        public String from;
+        public String to;
     }
 
     private <T> T parse(String body, Class<T> type) {
@@ -399,20 +439,57 @@ public class ApiRouter {
     }
 
     /**
-     * 充值：按 1 元 = 20 分折算成分数。
+     * 支付配置：前端据此决定「去支付」能不能点、要不要提示联系管理员。
      *
-     * <p>在牌局里就直接加到座位分上（当场生效），不在牌局里先记进钱包余额，
-     * 等坐进牌桌时由 {@link #mergeWallet} 带上去——两边各记一次就会重复上分。
-     *
-     * @param body {playerName, yuan, roomId?, token?}
-     * @return {playerName, yuan, points, balance, rate}
+     * @return {enabled, channels, adminConfirm, rate, minYuan, maxYuan}
      */
-    private Result recharge(String body) {
-        RechargeRequest req = parse(body, RechargeRequest.class);
-        if (req == null || req.yuan == null) {
-            throw new ApiException("请填写充值金额");
+    private Result payConfig() {
+        List<Map<String, Object>> channels = new ArrayList<>();
+        channels.add(channelInfo(PayConfig.CHANNEL_WECHAT, "微信支付"));
+        channels.add(channelInfo(PayConfig.CHANNEL_ALIPAY, "支付宝"));
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("enabled", PayConfig.ENABLED);
+        data.put("channels", channels);
+        data.put("adminConfirm", PayConfig.adminConfirmReady());
+        data.put("rate", POINTS_PER_YUAN);
+        data.put("minYuan", MIN_YUAN);
+        data.put("maxYuan", MAX_YUAN);
+        return json(ok(data));
+    }
+
+    /**
+     * 渠道信息：带一个 ready，前端据此给按钮加「未开通」提示。
+     *
+     * @param id   渠道标识
+     * @param name 渠道名
+     * @return {id, name, ready}
+     */
+    private Map<String, Object> channelInfo(String id, String name) {
+        Map<String, Object> info = new LinkedHashMap<>();
+        info.put("id", id);
+        info.put("name", name);
+        info.put("ready", PayConfig.channelReady(id));
+        return info;
+    }
+
+    /**
+     * 下单：生成一张待支付订单，钱到之前不加分。
+     *
+     * <p>金额、渠道、折算好的分数都存进订单，确认到账时照单加分，不再信外部参数。
+     *
+     * @param body 下单请求体
+     * @return {orderNo, yuan, points, channel, status, payReady, message}
+     */
+    private Result createPayOrder(String body) {
+        PayOrderRequest req = parse(body, PayOrderRequest.class);
+        if (req == null) {
+            throw new ApiException("请填写充值信息");
         }
-        int yuan = req.yuan;
+        String channel = req.channel == null ? "" : req.channel.trim();
+        if (!PayConfig.CHANNEL_WECHAT.equals(channel) && !PayConfig.CHANNEL_ALIPAY.equals(channel)) {
+            throw new ApiException("请选择微信或支付宝");
+        }
+        int yuan = req.yuan == null ? 0 : req.yuan;
         if (yuan < MIN_YUAN) {
             throw new ApiException("充值金额至少 " + MIN_YUAN + " 元");
         }
@@ -420,25 +497,133 @@ public class ApiRouter {
             throw new ApiException("单笔最多 " + MAX_YUAN + " 元");
         }
         String name = WalletStore.cleanName(req.playerName);
-        int points = yuan * POINTS_PER_YUAN;
-        int balance;
-        Room room = gameService.find(req.roomId);
-        GamePlayer me = room == null ? null : room.findByToken(req.token);
-        if (me != null) {
-            String err = room.recharge(req.token, points);
-            if (err != null) {
-                throw new ApiException(err);
-            }
-            balance = me.getTotalScore();
-        } else {
-            balance = walletStore.recharge(name, points);
+
+        PayOrder order = new PayOrder();
+        order.orderNo = newOrderNo();
+        order.playerName = name;
+        order.roomId = req.roomId;
+        order.token = req.token;
+        order.channel = channel;
+        order.amountFen = yuan * 100L;
+        order.points = yuan * POINTS_PER_YUAN;
+        order.status = PayOrder.STATUS_PENDING;
+        order.createdAt = System.currentTimeMillis();
+        orderStore.create(order);
+
+        boolean ready = PayConfig.channelReady(channel);
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("orderNo", order.orderNo);
+        data.put("yuan", yuan);
+        data.put("points", order.points);
+        data.put("channel", channel);
+        data.put("status", order.status);
+        data.put("payReady", ready);
+        data.put("message", ready
+                ? "请在弹出的收银台完成支付，到账后自动加分"
+                : "支付通道还没开通：请联系管理员转账，并把订单号 " + order.orderNo + " 一起发给他");
+        return json(ok(data));
+    }
+
+    /**
+     * 查订单状态：付完款前台轮询这里，看到 PAID 才刷新分数。
+     *
+     * @param orderNo    订单号
+     * @param playerName 玩家昵称，必须是下单人自己
+     * @return {orderNo, status, points, yuan, balance, paidAt}
+     */
+    private Result queryPayOrder(String orderNo, String playerName) {
+        String name = WalletStore.cleanName(playerName);
+        PayOrder order = orderStore.find(orderNo);
+        if (order == null || !name.equals(order.playerName)) {
+            throw new ApiException("订单不存在");
         }
         Map<String, Object> data = new LinkedHashMap<>();
-        data.put("playerName", name);
-        data.put("yuan", yuan);
-        data.put("points", points);
+        data.put("orderNo", order.orderNo);
+        data.put("status", order.status);
+        data.put("points", order.points);
+        data.put("yuan", order.yuanText());
+        data.put("paidAt", order.paidAt);
+        data.put("balance", walletStore.balance(name));
+        return json(ok(data));
+    }
+
+    /**
+     * 管理员确认到账：玩家私下转账之后，人工把这笔单结掉。
+     *
+     * @param orderNo 订单号
+     * @param body    {key} 管理员口令
+     * @return {orderNo, status, points, balance}
+     */
+    private Result confirmPayOrder(String orderNo, String body) {
+        if (!PayConfig.adminConfirmReady()) {
+            throw new ApiException("管理员确认入口没开：请先在 PayConfig 里设置 ADMIN_KEY");
+        }
+        PayConfirmRequest req = parse(body, PayConfirmRequest.class);
+        if (req == null || req.key == null || !req.key.equals(PayConfig.ADMIN_KEY)) {
+            throw new ApiException("确认口令不对");
+        }
+        PayOrder paid = orderStore.markPaid(orderNo, "manual");
+        if (paid == null) {
+            throw new ApiException("这一单不存在，或者已经到过账了");
+        }
+        int balance = settleOrder(paid);
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("orderNo", paid.orderNo);
+        data.put("status", paid.status);
+        data.put("points", paid.points);
         data.put("balance", balance);
-        data.put("rate", POINTS_PER_YUAN);
+        return json(ok(data));
+    }
+
+    /**
+     * 到账加分：牌局里加在座位上，不在牌局里加进钱包，两条路只走一条。
+     *
+     * @param order 已经确认到账的订单
+     * @return 加完之后的余额
+     */
+    private int settleOrder(PayOrder order) {
+        Room room = order.roomId == null ? null : gameService.find(order.roomId);
+        GamePlayer me = room == null ? null : room.findByToken(order.token);
+        if (me != null && room.recharge(order.token, order.points) == null) {
+            return me.getTotalScore();
+        }
+        return walletStore.recharge(order.playerName, order.points);
+    }
+
+    /**
+     * 生成订单号：M + 年月日时分秒 + 4 位随机数。
+     *
+     * <p>不用 UUID：玩家打电话报单号时得能念得出来，也看得出是哪天下的单。
+     *
+     * @return 订单号
+     */
+    private String newOrderNo() {
+        String stamp = new java.text.SimpleDateFormat("yyyyMMddHHmmss", java.util.Locale.CHINA)
+                .format(new java.util.Date());
+        int salt = 1000 + new java.util.Random().nextInt(9000);
+        return "M" + stamp + salt;
+    }
+
+    /**
+     * 改名：把旧昵称名下的余额带到新昵称上。
+     *
+     * <p>钱包按昵称认人，改一次名就等于换了个账号。不挪账的话，改完名首页的分
+     * 立刻退回开局分，玩家会以为分丢了。
+     *
+     * @param body {from, to}
+     * @return {playerName, balance}
+     */
+    private Result renameWallet(String body) {
+        RenameRequest req = parse(body, RenameRequest.class);
+        if (req == null || req.from == null || req.to == null
+                || req.from.trim().isEmpty() || req.to.trim().isEmpty()) {
+            throw new ApiException("改名要把新旧昵称都带上");
+        }
+        String from = WalletStore.cleanName(req.from);
+        String to = WalletStore.cleanName(req.to);
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("playerName", to);
+        data.put("balance", walletStore.rename(from, to));
         return json(ok(data));
     }
 
@@ -584,37 +769,70 @@ public class ApiRouter {
         return new File(context.getFilesDir(), "local-settings.json");
     }
 
+    /** 皮肤存档：主题、桌面、牌面，一样存文件，跟端口无关 */
+    private File skinsFile() {
+        return new File(context.getFilesDir(), "local-skins.json");
+    }
+
     private Result loadLocalSettings() {
-        Map<String, Object> data = new LinkedHashMap<>();
-        File f = settingsFile();
-        if (f.isFile()) {
-            try (InputStream in = new FileInputStream(f)) {
-                ByteArrayOutputStream out = new ByteArrayOutputStream();
-                byte[] buf = new byte[4096];
-                int n;
-                while ((n = in.read(buf)) > 0) {
-                    out.write(buf, 0, n);
-                }
-                Map<?, ?> saved = gson.fromJson(out.toString(StandardCharsets.UTF_8.name()), Map.class);
-                if (saved != null) {
-                    for (Map.Entry<?, ?> e : saved.entrySet()) {
-                        data.put(String.valueOf(e.getKey()), e.getValue());
-                    }
-                }
-            } catch (Exception e) {
-                // 存档坏了就当没存过，不能让首页因为一个坏文件打不开
-                Log.w(TAG, "本机设置读取失败", e);
-            }
-        }
-        return json(ok(data));
+        return json(ok(readLocalJson(settingsFile())));
     }
 
     private Result saveLocalSettings(String body) {
+        return saveLocalJson(settingsFile(), body, "设置");
+    }
+
+    private Result loadLocalSkins() {
+        return json(ok(readLocalJson(skinsFile())));
+    }
+
+    private Result saveLocalSkins(String body) {
+        return saveLocalJson(skinsFile(), body, "皮肤");
+    }
+
+    /**
+     * 读一份本机存档。
+     *
+     * @param f 存档文件
+     * @return 内容；文件不在或者读坏了就给空表，不能让首页因为一个坏文件打不开
+     */
+    private Map<String, Object> readLocalJson(File f) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        if (f == null || !f.isFile()) {
+            return data;
+        }
+        try (InputStream in = new FileInputStream(f)) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
+            }
+            Map<?, ?> saved = gson.fromJson(out.toString(StandardCharsets.UTF_8.name()), Map.class);
+            if (saved != null) {
+                for (Map.Entry<?, ?> e : saved.entrySet()) {
+                    data.put(String.valueOf(e.getKey()), e.getValue());
+                }
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "本机存档读取失败：" + f.getName(), e);
+        }
+        return data;
+    }
+
+    /**
+     * 覆盖写一份本机存档。
+     *
+     * @param f      存档文件
+     * @param body   前端提交的 JSON 原文
+     * @param label  报错时用的名字，比如「设置」
+     * @return 接口结果
+     */
+    private Result saveLocalJson(File f, String body, String label) {
         if (body == null || body.trim().isEmpty()) {
-            return json(fail("没有收到设置内容"));
+            return json(fail("没有收到" + label + "内容"));
         }
         try {
-            File f = settingsFile();
             File parent = f.getParentFile();
             if (parent != null && !parent.exists()) {
                 //noinspection ResultOfMethodCallIgnored
@@ -624,8 +842,8 @@ public class ApiRouter {
                 w.write(body);
             }
         } catch (Exception e) {
-            Log.w(TAG, "本机设置写入失败", e);
-            return json(fail("设置保存失败：" + e.getMessage()));
+            Log.w(TAG, "本机存档写入失败：" + f.getName(), e);
+            return json(fail(label + "保存失败：" + e.getMessage()));
         }
         Map<String, Object> r = new LinkedHashMap<>();
         r.put("success", true);

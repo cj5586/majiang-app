@@ -20,7 +20,7 @@ var VIEW_HOME = `
                           d="M4 6.5A2.5 2.5 0 0 1 6.5 4H18a2 2 0 0 1 2 2v1H6.5a.5.5 0 0 0 0 1H20a2 2 0 0 1 2 2v7.5A2.5 2.5 0 0 1 19.5 20h-13A2.5 2.5 0 0 1 4 17.5v-11zm3.2 8.2h3.4v1.6H7.2v-1.6zm5.1-2.6h4.5v1.6h-4.5v-1.6zm0 5.2h4.5v1.6h-4.5v-1.6z"/>
                 </svg>
                 <span class="wallet-entry-text">充值</span>
-                <b class="wallet-entry-score" id="homeBalance">20</b>
+                <b class="wallet-entry-score" id="homeBalance">--</b>
                 <span class="wallet-entry-unit">分</span>
             </button>
             <button class="icon-btn" id="btnOpenSettings" title="设置">

@@ -18,6 +18,8 @@ var BACK_KEY = 'qingdao.mahjong.back';
  * 玩家看到的就是「设好的 30 秒，下次启动又变回 15 秒」。存文件跟端口无关。
  */
 var SETTINGS_API = '/api/local/settings';
+/* 皮肤存档接口：跟设置一样存文件，跟端口无关 */
+var SKINS_API = '/api/local/skins';
 /* 本地玩家档案：昵称 / 上次玩的模式 / 上次的房间名，下次打开自动带出来 */
 var PROFILE_KEY = 'qingdao.mahjong.profile';
 
@@ -65,11 +67,18 @@ function writeStore(key, value) {
 
 /** 把昵称存到本地，下次打开直接带出来 */
 function saveProfile() {
+    var name = ($('inputName').value || '').trim();
+    var oldName = S.playerName;
     writeStore(PROFILE_KEY, {
-        name: ($('inputName').value || '').trim(),
+        name: name,
         mode: 'single'
     });
+    rememberPlayerName(name);
     syncPlayerLabel();
+    // 改名等于换账号：把旧昵称名下的分挪过来，不然首页立刻退回开局分
+    if (oldName && name && oldName !== name) {
+        renameWallet(oldName, name);
+    }
 }
 
 /** 设置里的「当前玩家」跟着昵称输入走 */
@@ -95,6 +104,8 @@ function restoreProfile() {
     }
     selectMode();
     syncPlayerLabel();
+    // 认下「我是谁」：之后首页查分、开桌、充值都按这个名字，不再临时去读输入框
+    rememberPlayerName(($('inputName').value || '').trim());
     $('inputName').addEventListener('change', saveProfile);
     $('inputName').addEventListener('input', syncPlayerLabel);
 
@@ -102,6 +113,8 @@ function restoreProfile() {
     if (!(typeof p.name === 'string' && p.name.trim())) {
         openNameSetting(true);
     }
+    // 名字定了再查分：反过来的话，首页会先拿恢复出来的旧值查一次
+    refreshWallet(true);
 }
 
 function loadSettings() {
@@ -173,7 +186,7 @@ function fillForm(s) {
  * @param kind  皮肤层：theme / desk / face
  * @param value 皮肤标识，跟 CSS 里的属性值一一对应
  */
-function applySkin(kind, value) {
+function applySkin(kind, value, persist) {
     var group = SKINS[kind];
     if (!group) {
         return;
@@ -185,6 +198,9 @@ function applySkin(kind, value) {
     }
     document.body.setAttribute(group.attr, skin);
     writeStore(group.key, skin);
+    if (persist !== false) {
+        saveSkinsToServer();
+    }
 }
 
 /**
@@ -194,8 +210,11 @@ function applySkin(kind, value) {
  * 老存档里还写着 pier、jiangnan 这类已经没有样式的名字。认不出来就当作没设过、
  * 走 fallback —— 否则 body 上挂一个 CSS 里不存在的值，页面会变成没有底色的白底。
  *
+ * <p>但设置面板还没铺上（卡片一张都没有）时不能这么判：这时候一律认不出来，
+ * 存档会被重置成默认值、再写回去，等于每次启动都把玩家的选择抹掉。
+ *
  * @param list  该层的卡片节点
- * @param kind  皮肤层：theme / desk / face
+ * @param kind  皮肤层：theme / desk / face / back
  * @param value 存档里的皮肤名
  * @returns {boolean} 卡片里有这个值就是 true
  */
@@ -203,12 +222,65 @@ function knownSkin(list, kind, value) {
     if (!value) {
         return false;
     }
+    if (!list || list.length === 0) {
+        return true;
+    }
     for (var i = 0; i < list.length; i++) {
         if (list[i].getAttribute('data-' + kind) === value) {
             return true;
         }
     }
     return false;
+}
+
+/**
+ * 当前这一套皮肤：存服务端时整份带上，缺哪层按默认值补。
+ *
+ * @returns {Object} {theme, desk, face, back}
+ */
+function currentSkins() {
+    var out = {};
+    for (var kind in SKINS) {
+        out[kind] = readStore(SKINS[kind].key) || SKINS[kind].fallback;
+    }
+    return out;
+}
+
+/**
+ * 把玩家挑的皮肤存一份到服务端。
+ *
+ * <p>WebView 的 localStorage 是按端口分的，本地服务换个端口（8888 被占用时）
+ * 玩家的选择就全没了；服务端这份存在文件里，跟端口无关。
+ */
+async function saveSkinsToServer() {
+    try {
+        await api(SKINS_API, {body: currentSkins()});
+    } catch (e) {
+        /* 存不上就算了：本机已经记住，下次打开还是这套 */
+    }
+}
+
+/**
+ * 开机把服务端记着的皮肤读回来，补上本机存储丢掉的那一份。
+ *
+ * <p>读回来只改 body 与卡片，不再回写服务端（persist=false），免得来回踢。
+ */
+async function syncSkinsFromServer() {
+    var saved;
+    try {
+        saved = await api(SKINS_API);
+    } catch (e) {
+        return;
+    }
+    if (!saved) {
+        return;
+    }
+    for (var kind in SKINS) {
+        var value = saved[kind];
+        if (value && value !== readStore(SKINS[kind].key)) {
+            applySkin(kind, value, false);
+        }
+    }
 }
 
 /** 换主题配色（保留旧入口，别处还在用这个名字） */
@@ -276,6 +348,8 @@ function initSettings() {
         });
     }
     bindSkinGrids();
+    // 本机存的先顶上，再去服务端把玩家上次挑的那套读回来（换了端口也不丢）
+    syncSkinsFromServer();
     window.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') {
             hide($('settingsModal'));

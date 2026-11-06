@@ -13,8 +13,11 @@ function init() {
     }
     initSettings();
     bindRules();
-    bindHome();
+    // 先把上次的分数摆上，再去认人查分：占位是 "--"，不能让人先看到假的数
+    paintCachedBalance();
+    // 先认人再刷分：昵称是账本的账号，顺序反了会拿旧值去查分
     restoreProfile();
+    bindHome();
     bindTable();
     prepareFaces();
     showScreen('home');

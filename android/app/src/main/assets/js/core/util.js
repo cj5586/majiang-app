@@ -8,6 +8,8 @@ var S = {
     token: null,
     roomId: null,
     view: null,
+    /* 当前玩家的昵称：账本按名字记分，这就是「我是谁」，起来时由档案恢复 */
+    playerName: null,
     mode: 'single',
     selectedId: null,
     autoDrawnId: null,
