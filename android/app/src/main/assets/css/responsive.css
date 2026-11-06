@@ -79,8 +79,8 @@
         width: calc(100% - 32px);
     }
 
-    .act {
-        padding: 9px 15px;
+    .center-dock .act {
+        padding: 8px 14px;
         font-size: 13px;
     }
 }
@@ -206,13 +206,12 @@
     }
 
     .actions {
-        height: 40px;
         gap: 6px;
     }
 
-    .act {
-        padding: 7px 15px;
-        font-size: 12.5px;
+    .center-dock .act {
+        padding: 8px 14px;
+        font-size: 13px;
         border-radius: 10px;
         letter-spacing: 1px;
     }

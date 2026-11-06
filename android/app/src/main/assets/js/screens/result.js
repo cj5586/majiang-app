@@ -7,6 +7,12 @@ function renderResult(view) {
         hide($('overlay'));
         return;
     }
+    // 刚点完胡：烟花先放完（约 1.4 秒），结算面板再弹出来
+    if (S.fireworkUntil && Date.now() < S.fireworkUntil) {
+        hide($('overlay'));
+        return;
+    }
+    S.fireworkUntil = 0;
     var winners = r.winners || [];
     var mine = winners.filter(function (w) {
         return w.seat === view.mySeat;

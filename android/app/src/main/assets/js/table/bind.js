@@ -45,11 +45,14 @@ function bindTable() {
     });
 
     // 牌桌正中那个大金胡按钮
+    // 牌桌正中那个大金胡按钮：先放一束烟花，结算面板等烟花放完再出来
     $('huBig').addEventListener('click', function () {
         if (this.classList.contains('hidden')) {
             return;
         }
         this.classList.add('hidden');
+        playFirework();
+        S.fireworkUntil = Date.now() + 1400;
         act('HU');
     });
 

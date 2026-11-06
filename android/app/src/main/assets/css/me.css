@@ -95,20 +95,14 @@
     cursor: not-allowed;
 }
 
+/* 操作按钮：收在牌桌正中的操作台里居中排（容器与尺寸见 table.css 的 .center-dock） */
 .actions {
     display: flex;
     gap: 9px;
     justify-content: center;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     align-items: center;
-    height: 46px;
-    overflow-x: auto;
-    overflow-y: hidden;
-    flex: none;
-    /* 手牌区靠负 margin 向上延伸了一截，会盖住按钮所在的这条带子。
-       把按钮层抬起来，保证点击命中永远落在按钮自身上。 */
-    position: relative;
-    z-index: 6;
+    padding: 0;
 }
 
 .act {

@@ -19,11 +19,15 @@ var VIEW_TABLE = `
     </div>
 
     <div class="table-shell">
-        <!-- 能胡的时候直接砸在牌桌中间：大金按钮一闪一闪，比角落的小按钮好点得多 -->
-        <button class="hu-big hidden" id="huBig" type="button" aria-label="胡牌">
-            <span class="hu-char">胡</span>
-            <span class="hu-sub">点这里胡牌</span>
-        </button>
+        <!-- 牌桌正中的操作台：胡牌大按钮在上，吃碰杠扭这些普通按钮排在下面 -->
+        <div class="center-dock" id="centerDock">
+            <button class="hu-big hidden" id="huBig" type="button" aria-label="胡牌">
+                <i class="hu-ring"></i><i class="hu-ring"></i><i class="hu-ring"></i><i class="hu-ring"></i>
+                <span class="hu-char">胡</span>
+                <span class="hu-sub">点这里胡牌</span>
+            </button>
+            <div class="actions" id="actions"></div>
+        </div>
         <div class="table">
             <div class="seat-top" id="oppTop"></div>
             <div class="seat-left" id="oppLeft"></div>
@@ -69,9 +73,6 @@ var VIEW_TABLE = `
                     <span class="score-delta" id="meDelta"></span>
                     <span id="meTing"></span>
                 </div>
-                <!-- 操作按钮放在手牌上方：矮屏上按钮原本在手牌下方，
-                     很容易被挤出视口导致点了没反应 -->
-                <div class="actions" id="actions"></div>
                 <div class="my-hand" id="myHand"></div>
             </div>
         </div>

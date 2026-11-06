@@ -48,6 +48,40 @@ function flashEvents(view) {
     logCursor.last = lastLine;
 }
 
+/**
+ * 点了胡之后在牌桌中央放一束烟花。
+ *
+ * <p>粒子是临时插进 DOM 的，CSS 动画跑完（约 1.4 秒）自己删掉，
+ * 不占常驻节点；结算面板等这束烟花放完再弹出来，所以调用方要记下
+ * 一个截止时间（见 bind.js 的 fireworkUntil）。
+ */
+function playFirework() {
+    var host = document.querySelector('.table-shell');
+    if (!host) {
+        return;
+    }
+    var box = document.createElement('div');
+    box.className = 'firework';
+    var colors = ['#ffd960', '#ff9a3c', '#7ce7ff', '#ff7ad9', '#b9ff7c', '#fff6c8'];
+    var total = 32;
+    for (var i = 0; i < total; i++) {
+        var p = document.createElement('i');
+        var ang = (360 / total) * i + (Math.random() * 10 - 5);
+        var dist = 90 + Math.random() * 120;
+        p.style.setProperty('--ang', ang.toFixed(1) + 'deg');
+        p.style.setProperty('--dist', dist.toFixed(0) + 'px');
+        p.style.setProperty('--clr', colors[i % colors.length]);
+        p.style.animationDelay = (Math.random() * .12).toFixed(2) + 's';
+        box.appendChild(p);
+    }
+    host.appendChild(box);
+    setTimeout(function () {
+        if (box.parentNode) {
+            box.parentNode.removeChild(box);
+        }
+    }, 1500);
+}
+
 function renderLogs(view) {
     var logs = view.logs || [];
     var start = Math.max(0, logs.length - 120);

@@ -79,13 +79,9 @@
 /* ------------------------------ 大胡牌按钮 ------------------------------ */
 /* 能胡的时候直接摆在牌桌正中，整块闪金光，手一伸就点得到 */
 .hu-big {
-    position: absolute;
-    left: 50%;
-    top: 46%;
-    z-index: 70;
-    transform: translate(-50%, -50%);
-    width: 158px;
-    height: 158px;
+    position: relative;
+    width: 152px;
+    height: 152px;
     padding: 0;
     border: 0;
     border-radius: 50%;
@@ -119,7 +115,7 @@
 }
 
 .hu-big:active {
-    transform: translate(-50%, -50%) scale(.94);
+    transform: scale(.94);
 }
 
 @keyframes hu-big-glow {
@@ -135,16 +131,196 @@
     }
 }
 
+/* ------------------------------ 中央操作台 ------------------------------ */
+/* 胡牌大按钮和吃碰杠扭共用牌桌正中这一块：按钮离手近、看得见，
+   容器自己不吃鼠标事件，只有里面的按钮吃，免得挡住牌河 */
+.center-dock {
+    position: absolute;
+    left: 50%;
+    top: 43%;
+    z-index: 70;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    max-width: min(94%, 620px);
+    pointer-events: none;
+}
+
+.center-dock > * {
+    pointer-events: auto;
+}
+
+/* 吃碰杠扭：普通样式，但比原来缩在角落那排大一圈、亮一档 */
+.center-dock .actions {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    max-width: min(94%, 560px);
+}
+
+.center-dock .act {
+    padding: 10px 18px;
+    font-size: 15px;
+    border: 1px solid rgba(255, 220, 140, .45);
+    border-radius: 12px;
+    color: #fff8e6;
+    background: linear-gradient(180deg, rgba(40, 46, 44, .92), rgba(14, 20, 18, .95));
+    box-shadow: 0 8px 18px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .18);
+}
+
+.center-dock .act:hover {
+    filter: brightness(1.18);
+}
+
+.center-dock .act.pass {
+    color: #cfd8d3;
+    border-color: rgba(255, 255, 255, .22);
+}
+
+.center-dock .act.niu {
+    border-color: rgba(130, 220, 255, .5);
+}
+
+/* 四圈同心光环：贴着按钮边缘到最外一圈，各自独立地暗—明—暗，像往外推的脉冲 */
+.hu-big .hu-ring {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 214, 74, .8);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    animation: hu-ring-pulse 2.2s ease-in-out infinite;
+}
+
+.hu-big .hu-ring:nth-child(1) {
+    width: 104%;
+    height: 104%;
+    animation-delay: 0s;
+}
+
+.hu-big .hu-ring:nth-child(2) {
+    width: 130%;
+    height: 130%;
+    animation-delay: .3s;
+}
+
+.hu-big .hu-ring:nth-child(3) {
+    width: 162%;
+    height: 162%;
+    animation-delay: .6s;
+}
+
+.hu-big .hu-ring:nth-child(4) {
+    width: 200%;
+    height: 200%;
+    animation-delay: .9s;
+}
+
+@keyframes hu-ring-pulse {
+    0%, 100% {
+        opacity: .06;
+        transform: translate(-50%, -50%) scale(.97);
+        border-color: rgba(255, 200, 60, .55);
+        box-shadow: 0 0 0 rgba(255, 200, 60, 0);
+    }
+    50% {
+        opacity: .95;
+        transform: translate(-50%, -50%) scale(1.05);
+        border-color: rgba(255, 248, 214, 1);
+        box-shadow: 0 0 22px rgba(255, 210, 90, .6);
+    }
+}
+
+/* ------------------------------ 胡牌烟花 ------------------------------ */
+.firework {
+    position: absolute;
+    left: 50%;
+    top: 43%;
+    width: 0;
+    height: 0;
+    z-index: 95;
+    pointer-events: none;
+}
+
+.firework::before {
+    content: '';
+    position: absolute;
+    left: -62px;
+    top: -62px;
+    width: 124px;
+    height: 124px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 250, 220, .9), rgba(255, 214, 74, .25) 55%, transparent 70%);
+    animation: fw-flash .8s ease-out forwards;
+}
+
+.firework i {
+    position: absolute;
+    left: -4px;
+    top: -4px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--clr, #ffd960);
+    box-shadow: 0 0 12px 3px var(--clr, #ffd960);
+    transform: rotate(var(--ang)) translateX(0);
+    animation: fw-burst .95s cubic-bezier(.15, .75, .3, 1) forwards;
+}
+
+@keyframes fw-burst {
+    0% {
+        transform: rotate(var(--ang)) translateX(6px) scale(.4);
+        opacity: 0;
+    }
+    12% {
+        opacity: 1;
+    }
+    70% {
+        opacity: 1;
+    }
+    100% {
+        transform: rotate(var(--ang)) translateX(var(--dist)) scale(1.1);
+        opacity: 0;
+    }
+}
+
+@keyframes fw-flash {
+    0% {
+        transform: scale(.2);
+        opacity: 0;
+    }
+    30% {
+        transform: scale(1);
+        opacity: 1;
+    }
+    100% {
+        transform: scale(1.6);
+        opacity: 0;
+    }
+}
+
 @media (max-width: 760px) {
     .hu-big {
-        width: 128px;
-        height: 128px;
+        width: 126px;
+        height: 126px;
     }
 
     .hu-big .hu-char {
         font-size: 56px;
     }
+
+    .center-dock .act {
+        padding: 9px 14px;
+        font-size: 14px;
+    }
 }
+
 
 .seat-top {
     grid-column: 2;
