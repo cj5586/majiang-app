@@ -2,6 +2,33 @@
 
 只记「玩家能感知到的变化」，从新到旧排列。规则细节见 [README.md](README.md)。
 
+## 2026-11-06 · 十套配色、桌面与牌面分开换、充值 1 元 = 20 分
+
+### 问题
+
+- **配色只有三套**：海蓝、绿绒、深蓝三选一，看久了腻，也没有跟牌桌区分开的余地。
+- **牌桌和牌面绑在主题里**：换主题连桌面带牌面一起变，想「深色页面 + 绿桌 + 竹节牌」这种配不出来。
+- **分数只能靠打牌涨跌**：分见底了只有「借分」一条路，没有地方补分。
+
+### 改动
+
+- `css/base.css`：主题配色扩到 10 套（栈桥夜色、翡翠绒布、墨玉暗纹、青瓷玉色、紫檀鎏金、朱漆海棠、水墨烟青、胡桃暖棕、竹影青碧、琥珀金砂），只管页面底色与金属色。
+- `css/skins.css`（新增）：桌面 6 种（翡翠绒布、墨林深绿、酒红缎面、靛蓝夜桌、胡桃木纹、黑檀光面）、牌面 6 种（象牙素面、青玉纹、竹节纹、绢帛暗纹、青石纹、檀木纹）；两者各走各的 `data-desk` / `data-face`，跟主题互不影响。
+- `css/table.css`、`css/tile.css`：台面与牌身改成读 `--desk-*` / `--face-*` 变量，默认值就是原来那套，不选皮肤也看不出变化。
+- `js/core/settings.js`：`applySkin(kind, value)` 统一处理三层皮肤的「点亮卡片 + 挂 body 属性 + 记 localStorage」，`bindSkinGrids()` 一次绑好三组。
+- `js/views/modals.js`：设置面板拆成「主题配色 / 桌面 / 牌面」三组，每组都带预览小样，点一下立刻生效。
+- `majiang/wallet/WalletStore`（新增）：安卓没有服务端账本，充值余额落在私有目录的 `wallet.json` 里（按昵称记账，昵称清洗跟开桌一致），关掉 App 再开分数还在。
+- `ApiRouter`：新增 `GET /api/wallet`（分数、比例、上下限）与 `POST /api/wallet/recharge`（1 元 = 20 分，单笔 1 ~ 10000 元）。
+- `Room.addScore(token, points, reason)` / `Room.recharge(token, points)`：在牌局里充值时把分直接加到座位上，当场就能看到分数变。
+- `ApiRouter.mergeWallet`：开桌、进房时把钱包里的分带上座位，取出来就清零，同一笔钱只上一次桌，不会每局白拿一遍。
+- `js/core/wallet.js`（新增）+ 首页右上角「充值」按钮：显示当前分数，金额档位 1/6/30/68/198 元，改金额时到账分数实时跟着算；退回首页时角标按钱包余额重算。
+
+### 验证
+
+- `gradle :app:compileDebugJavaWithJavac` 通过（AGP 9.4 / Gradle 9.6）。
+- 皮肤自检：面板取值与样式定义一一对应（配色 10 / 桌面 6 / 牌面 6，24 张缩略图全部有定义），四个样式表大括号收支平衡。
+- `node --check` 过了 `settings.js` / `wallet.js` / `modals.js` / `views/home.js` / `screens/home.js` / `nav.js`。
+
 ## 2026-11-04 · 两把骰子分开摇、牌局中真能退出
 
 ### 问题
