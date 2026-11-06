@@ -6,6 +6,7 @@ import android.util.Log;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
@@ -157,6 +158,16 @@ public class LocalServer extends NanoHTTPD {
         // 防目录穿越：assets 里的资源只允许正常相对路径
         if (path.contains("..")) {
             return NotFound();
+        }
+
+        // 中文文件名（images/skins/宫廷麻将-bg.png）浏览器发过来是 %E5%AE%AB… 这种，
+        // assets 里存的是真中文，不解码就一律 404；没有 % 的路径原样不动，避免再多解一次
+        if (path.indexOf('%') >= 0) {
+            try {
+                path = URLDecoder.decode(path.replace("+", "%2B"), StandardCharsets.UTF_8.name());
+            } catch (Exception e) {
+                Log.w(TAG, "静态资源路径解码失败: " + path, e);
+            }
         }
 
         try {

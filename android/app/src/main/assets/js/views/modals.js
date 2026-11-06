@@ -86,12 +86,8 @@ var VIEW_MODALS = `
             <section class="set-group">
                 <h3>整套图</h3>
                 <p class="hint">一整套图：首页背景、台面、牌面、牌背一次全换，省得一层层点；
-                    点完想单改某一层，再去「配色」「桌面」「牌面」里点。</p>
-                <div class="skin-grid" id="skinSetGrid">
-                    <button class="skin-card" type="button" data-set="stack">
-                        <span class="theme-thumb thumb-stack"></span><span>栈桥实拍</span>
-                    </button>
-                </div>
+                    点完想单改某一层，再去「配色」「桌面」「牌面」里点，那会自动退出整套。</p>
+                <div class="skin-grid" id="skinSetGrid"></div>
             </section>
             </div><!-- /panel set -->
 

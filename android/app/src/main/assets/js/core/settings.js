@@ -221,8 +221,10 @@ function applySkin(kind, value, persist) {
             }
         }
     }
-    // 「整套图」那张卡跟着亮/灭：四层都对上才算整套，单改一层就当作拆开用了
-    syncSkinSetCards();
+    // 「整套图」那张卡跟着亮/灭（套系模块没加载时就没有这组卡，跳过）
+    if (typeof syncSkinSetCards === 'function') {
+        syncSkinSetCards();
+    }
     if (persist !== false) {
         saveSkinsToServer();
     }
@@ -268,6 +270,10 @@ function currentSkins() {
     for (var kind in SKINS) {
         out[kind] = readStore(SKINS[kind].key) || SKINS[kind].fallback;
     }
+    // 整套图那层不在 SKINS 里（它没有写死的 CSS，值是清单里的套系名），单独带上
+    if (typeof SKIN_SET_KEY !== 'undefined') {
+        out.set = readStore(SKIN_SET_KEY) || 'none';
+    }
     return out;
 }
 
@@ -305,6 +311,10 @@ async function syncSkinsFromServer() {
         if (value && value !== readStore(SKINS[kind].key)) {
             applySkin(kind, value, false);
         }
+    }
+    // 整套图也恢复：这套可能是换端口之前选的，本机那份已经丢了
+    if (saved.set && typeof applySkinSet === 'function') {
+        applySkinSet(saved.set, false);
     }
 }
 
@@ -349,66 +359,37 @@ function bindSettingsTabs() {
     }
 }
 
-/** 把设置面板里三组皮肤卡片都挂上点击 */
+/**
+ * 把设置面板里几组皮肤卡片都挂上点击。
+ *
+ * <p>单点某一层就等于「不要整套图了」：套系是四层一起锁住的，
+ * 留着 data-set 再去点台面，注入的样式特异性更高，点了会像没反应。
+ * 所以这里先退套系，再换这一层 —— 卡片灭掉，玩家看得见自己拆开了。
+ */
 function bindSkinGrids() {
     Object.keys(SKINS).forEach(function (kind) {
         var group = SKINS[kind];
         var cards = document.querySelectorAll('#' + group.grid + ' .skin-card');
         for (var i = 0; i < cards.length; i++) {
             cards[i].addEventListener('click', function () {
+                if (typeof applySkinSet === 'function'
+                    && document.body.getAttribute('data-set') !== 'none') {
+                    applySkinSet('none', false);
+                }
                 applySkin(kind, this.getAttribute('data-' + kind));
             });
         }
     });
 }
 
-/**
- * 「整套图」那组卡：点一下把这一套的几层一起挂上。
- *
- * <p>套系都以主题为入口——主题挑了这套，台面、牌面、牌背由 SKIN_BUNDLES 联动换掉，
- * 所以这里只调 applySkin('theme', ...)，不另写一套换装逻辑；
- * 将来加新套系也还是「补一条 SKIN_BUNDLES + 一张卡」。
- */
-function bindSkinSetGrid() {
-    var cards = document.querySelectorAll('#skinSetGrid .skin-card');
-    for (var i = 0; i < cards.length; i++) {
-        cards[i].addEventListener('click', function () {
-            applySkin('theme', this.getAttribute('data-set'));
-        });
-    }
-}
-
-/**
- * 点亮「整套图」里当前生效的那张卡。
- *
- * <p>判据看 body 上挂的属性，不看存档：玩家单独把台面换成别的材质之后，
- * 这套图就算拆开用了，卡片跟着灭掉，免得亮着却只换了一半。
- */
-function syncSkinSetCards() {
-    var cards = document.querySelectorAll('#skinSetGrid .skin-card');
-    if (!cards.length) {
-        return;
-    }
-    var theme = document.body.getAttribute('data-theme');
-    for (var i = 0; i < cards.length; i++) {
-        var id = cards[i].getAttribute('data-set');
-        var bundle = SKIN_BUNDLES[id] || {};
-        var whole = theme === id;
-        for (var layer in bundle) {
-            if (bundle.hasOwnProperty(layer)
-                && document.body.getAttribute(SKINS[layer].attr) !== bundle[layer]) {
-                whole = false;
-            }
-        }
-        cards[i].classList.toggle('active', whole);
-    }
-}
-
-/** 恢复默认：配色、桌面、牌面、牌背一起回默认那套 */
+/** 恢复默认：配色、桌面、牌面、牌背一起回默认那套，整套图也退掉 */
 function resetSkins() {
     Object.keys(SKINS).forEach(function (kind) {
         applySkin(kind, SKINS[kind].fallback);
     });
+    if (typeof applySkinSet === 'function') {
+        applySkinSet('none', false);
+    }
 }
 
 function initSettings() {
@@ -453,8 +434,11 @@ function initSettings() {
         });
     }
     bindSkinGrids();
-    bindSkinSetGrid();
     bindSettingsTabs();
+    // 整套图：清单是本机服务扫目录出来的，卡片也由它画（没加载到就只当没有这套功能）
+    if (typeof initSkinSets === 'function') {
+        initSkinSets();
+    }
     // 本机存的先顶上，再去服务端把玩家上次挑的那套读回来（换了端口也不丢）
     syncSkinsFromServer();
     window.addEventListener('keydown', function (e) {

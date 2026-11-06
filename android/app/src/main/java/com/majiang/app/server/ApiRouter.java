@@ -26,9 +26,14 @@ import java.io.OutputStreamWriter;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.TreeMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * API 路由：把原来 Spring 的 GameController / RulesController 手写实现一遍。
@@ -47,6 +52,21 @@ public class ApiRouter {
     private static final int MIN_YUAN = 1;
     /** 单笔上限（元），防手滑 */
     private static final int MAX_YUAN = 10000;
+
+    /** 图片套系目录（assets 内）：往这里放图就生效，不用改代码 */
+    private static final String SKIN_DIR = "images/skins";
+
+    /**
+     * 文件名的意思：套系名-部位.扩展名。
+     *
+     * <p>套系名允许带连字符和中文，所以前半段是贪婪匹配；
+     * 部位只认 bg（首页背景）、desk（台面）、face（牌面）、back（牌背）四个。
+     */
+    private static final Pattern SKIN_FILE = Pattern.compile(
+            "(.+?)-(bg|desk|face|back)\\.(png|jpg|jpeg|webp)$", Pattern.CASE_INSENSITIVE);
+
+    /** 部位清单，顺序就是返回时的顺序 */
+    private static final List<String> SKIN_ROLES = Arrays.asList("bg", "desk", "face", "back");
 
     private final GameService gameService;
     private final Context context;
@@ -111,6 +131,13 @@ public class ApiRouter {
         }
         if ("changelog".equals(p[2]) && p.length == 3) {
             return new Result(readAsset("CHANGELOG.md", "# 变更日志暂不可用"), "text/markdown; charset=utf-8");
+        }
+
+        /* ---------------------- 图片套系清单 -------------------------- */
+        // 跟网页版一样：把「套系名-部位.png」丢进 assets/images/skins 就出现在设置里，
+        // 加一套图不用改 CSS、不用改面板、不用改联动表。
+        if ("skin-sets".equals(p[2]) && p.length == 3) {
+            return skinSets();
         }
 
         /* ---------------------- 本机设置存档 -------------------------- */
@@ -737,6 +764,140 @@ public class ApiRouter {
         }
         List<String> v = query.get(key);
         return v == null || v.isEmpty() ? null : v.get(0);
+    }
+
+    /* ================================================================== */
+    /* 图片套系                                                            */
+    /* ================================================================== */
+
+    /**
+     * 列出 assets/images/skins 目录里能凑成套的图片。
+     *
+     * <p>这套做法是从网页版搬过来的：只认文件名，一套四张
+     * {@code 套系名-bg/desk/face/back.扩展名}，扫出几套就返回几套，
+     * 前端拿到清单自己拼样式、自己画卡片 —— 以后加图只放文件，不用改代码。
+     *
+     * <p>同一部位放了好几种格式时按 png &gt; webp &gt; jpg 取一个；
+     * 只放了一部分也算一套，缺的部位前端会保留玩家自己选的那层。
+     *
+     * @return {@code {success, data:[{id, name, bg, desk, face, back, layers}]}}
+     */
+    private Result skinSets() {
+        Map<String, Map<String, String>> groups = new TreeMap<>();
+        String[] files;
+        try {
+            files = context.getAssets().list(SKIN_DIR);
+        } catch (IOException e) {
+            Log.w(TAG, "读取图片套系目录失败，按空处理", e);
+            return json(ok(new ArrayList<Map<String, Object>>()));
+        }
+        if (files == null) {
+            return json(ok(new ArrayList<Map<String, Object>>()));
+        }
+
+        for (String file : files) {
+            if (file == null) {
+                continue;
+            }
+            Matcher m = SKIN_FILE.matcher(file);
+            if (!m.matches()) {
+                continue;
+            }
+            String id = m.group(1);
+            String role = m.group(2).toLowerCase(Locale.ROOT);
+            String ext = m.group(3).toLowerCase(Locale.ROOT);
+            Map<String, String> group = groups.get(id);
+            if (group == null) {
+                group = new LinkedHashMap<>();
+                groups.put(id, group);
+            }
+            String old = group.get(role);
+            if (old == null || skinRank(ext) < skinRank(extOf(old))) {
+                group.put(role, file);
+            }
+        }
+
+        Map<String, String> names = skinSetNames();
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map.Entry<String, Map<String, String>> entry : groups.entrySet()) {
+            String id = entry.getKey();
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("id", id);
+            String name = names.get(id);
+            item.put("name", name == null || name.trim().isEmpty() ? id : name.trim());
+            int layers = 0;
+            for (String role : SKIN_ROLES) {
+                String file = entry.getValue().get(role);
+                if (file != null) {
+                    // 路径照原样带中文，前端拿去做 CSS 之前会自己 encodeURI
+                    item.put(role, "/" + SKIN_DIR + "/" + file);
+                    layers++;
+                }
+            }
+            item.put("layers", layers);
+            out.add(item);
+        }
+        return json(ok(out));
+    }
+
+    /**
+     * 读图片套系的中文名对照表。
+     *
+     * <p>同目录放一个 {@code skins.json}，写成 {@code {"stack": "栈桥实拍"}}；
+     * 没写或写坏了都不影响出卡片，只是卡片上显示套系名本身。
+     *
+     * @return 套系名到显示名的映射，读不到就给空表
+     */
+    private Map<String, String> skinSetNames() {
+        Map<String, String> out = new LinkedHashMap<>();
+        String text = readAsset(SKIN_DIR + "/skins.json", null);
+        if (text == null) {
+            return out;
+        }
+        try {
+            Map<?, ?> raw = gson.fromJson(text, Map.class);
+            if (raw == null) {
+                return out;
+            }
+            for (Map.Entry<?, ?> entry : raw.entrySet()) {
+                if (entry.getKey() != null && entry.getValue() instanceof String) {
+                    out.put(String.valueOf(entry.getKey()), (String) entry.getValue());
+                }
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "图片套系名称表格式不对，改用套系名显示", e);
+        }
+        return out;
+    }
+
+    /**
+     * 扩展名优先级：数字小的先选中。
+     *
+     * @param ext 小写扩展名
+     * @return png 0、webp 1、jpg 2、其余 3
+     */
+    private static int skinRank(String ext) {
+        if ("png".equals(ext)) {
+            return 0;
+        }
+        if ("webp".equals(ext)) {
+            return 1;
+        }
+        if ("jpg".equals(ext) || "jpeg".equals(ext)) {
+            return 2;
+        }
+        return 3;
+    }
+
+    /**
+     * 取文件名的扩展名。
+     *
+     * @param file 文件名
+     * @return 小写扩展名，没有点号时给空串
+     */
+    private static String extOf(String file) {
+        int dot = file.lastIndexOf('.');
+        return dot < 0 ? "" : file.substring(dot + 1).toLowerCase(Locale.ROOT);
     }
 
     /** 从 assets 读文档，读不到时返回兜底文案 */
