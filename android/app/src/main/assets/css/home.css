@@ -207,3 +207,42 @@ body[data-theme="sea"] #home .home-bg {
 .changelog-body h1 {
     display: none;
 }
+
+/* ---------------------------- 充值入口 ---------------------------- */
+
+/* 头部那个「充值 + 分数」的按钮：分数用等宽数字，位数变了也不会左右跳 */
+.wallet-entry {
+    gap: 6px;
+    padding-right: 12px;
+}
+
+.wallet-entry-score {
+    font-size: 14.5px;
+    font-variant-numeric: tabular-nums;
+    color: var(--gold);
+    text-shadow: 0 0 12px rgba(227, 195, 123, .35);
+}
+
+.wallet-entry-unit {
+    font-size: 11.5px;
+    color: var(--text-dim);
+    margin-left: -2px;
+}
+
+/* 手机上顶栏按钮少了，分数比「充值」两个字更该占位置 */
+@media (max-width: 720px) {
+    .wallet-entry-text {
+        display: none;
+    }
+}
+
+/* ---------------------------- 顶栏右侧按钮组 ---------------------------- */
+
+/* 充值（带分数）和设置在一边：窄屏自动折行，不会把左边牌匾挤没 */
+.brand-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 10px;
+}

@@ -140,6 +140,16 @@ var VIEW_MODALS = `
                     </button>
                 </div>
             </section>
+
+            <!-- 首页顶栏挤不下四个按钮：规则和日志收进设置里，想看的自然会进来找 -->
+            <section class="set-group">
+                <h3>帮助</h3>
+                <p class="hint">规则以项目根目录的 README.md 为准，更新日志记着每一次改动。</p>
+                <div class="set-help">
+                    <button class="btn ghost" id="btnOpenRules" type="button">游戏规则</button>
+                    <button class="btn ghost" id="btnOpenChangelog" type="button">更新日志</button>
+                </div>
+            </section>
         </div>
 
         <footer class="modal-foot">

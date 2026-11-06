@@ -23,24 +23,6 @@ var VIEW_HOME = `
                 <b class="wallet-entry-score" id="homeBalance">--</b>
                 <span class="wallet-entry-unit">分</span>
             </button>
-            <!-- 更新日志从首页正文挪进弹窗：正文那块放在模式卡片下面，
-                 手机横屏上基本滚不到，等于看不到 -->
-            <button class="icon-btn" id="btnOpenChangelog" title="更新日志">
-                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-                    <path fill="currentColor" d="M12 3a9 9 0 1 0 9 9h-2a7 7 0 1 1-7-7V3z"/>
-                    <path fill="currentColor" d="M11 7h2v6.2l5 2.9-1 1.7-6-3.5V7z"/>
-                </svg>
-                <span>日志</span>
-            </button>
-            <button class="icon-btn" id="btnOpenRules" title="游戏规则">
-                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-                    <path fill="currentColor"
-                          d="M5 3h9a3 3 0 0 1 3 3v15a2 2 0 0 0-2-2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm1 4v2h8V7H6zm0 4v2h8v-2H6z"/>
-                    <path fill="currentColor"
-                          d="M19 6.5a3 3 0 0 1 1.9 2.8v12.2a2.5 2.5 0 0 1-2.5 2.5H7a1 1 0 0 1 0-2h11.4c.3 0 .6-.3.6-.6V9.3c0-.4-.2-.7-.5-.9z"/>
-                </svg>
-                <span>规则</span>
-            </button>
             <button class="icon-btn" id="btnOpenSettings" title="设置">
                 <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
                     <path fill="currentColor"

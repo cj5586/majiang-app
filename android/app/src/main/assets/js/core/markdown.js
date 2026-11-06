@@ -142,6 +142,8 @@ function renderMarkdown(md) {
 }
 
 async function openRules() {
+    // 规则入口现在挂在设置弹窗里：先把设置收起来，别两个弹窗叠在一起
+    hide($('settingsModal'));
     show($('rulesModal'));
     if (rulesLoaded) {
         return;
@@ -170,6 +172,8 @@ var changelogLoaded = false;
 
 /** 打开更新日志弹窗：第一次打开才去拉文档，之后再点直接用已经渲染好的内容 */
 async function openChangelog() {
+    // 同上：日志入口也挪进了设置，开之前先把设置收起来
+    hide($('settingsModal'));
     var modal = $('changelogModal');
     if (modal) {
         show(modal);
