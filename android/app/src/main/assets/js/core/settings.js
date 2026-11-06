@@ -7,9 +7,10 @@
 
 var STORE_KEY = 'qingdao.mahjong.settings';
 var THEME_KEY = 'qingdao.mahjong.theme';
-/* 桌面材质与牌面花纹各有各的开关：换桌面不动主题配色，换牌面也不动桌面 */
+/* 桌面材质、牌面花纹、牌背花纹各有各的开关：换桌面不动主题配色，换牌背也不动牌面 */
 var DESK_KEY = 'qingdao.mahjong.desk';
 var FACE_KEY = 'qingdao.mahjong.face';
+var BACK_KEY = 'qingdao.mahjong.back';
 /*
  * 设置另外存一份到本机服务端（一个 json 文件）。
  * localStorage 是按 origin 分的，APK 的页面跑在 127.0.0.1:8888，
@@ -21,7 +22,7 @@ var SETTINGS_API = '/api/local/settings';
 var PROFILE_KEY = 'qingdao.mahjong.profile';
 
 /**
- * 三层皮肤：配色（theme）、桌面（desk）、牌面（face）。
+ * 四层皮肤：配色（theme）、桌面（desk）、牌面（face）、牌背（back）。
  *
  * <p>每层都只做三件事——记住 localStorage 里的值、给 body 挂一个 data-* 属性、
  * 把设置面板里对应的卡片点亮。样式表按属性选值（见 base.css 与 skins.css），
@@ -30,7 +31,8 @@ var PROFILE_KEY = 'qingdao.mahjong.profile';
 var SKINS = {
     theme: {key: THEME_KEY, attr: 'data-theme', grid: 'themeGrid', fallback: 'sea'},
     desk: {key: DESK_KEY, attr: 'data-desk', grid: 'deskGrid', fallback: 'felt'},
-    face: {key: FACE_KEY, attr: 'data-face', grid: 'faceGrid', fallback: 'ivory'}
+    face: {key: FACE_KEY, attr: 'data-face', grid: 'faceGrid', fallback: 'ivory'},
+    back: {key: BACK_KEY, attr: 'data-back', grid: 'backGrid', fallback: 'jade'}
 };
 
 var DEFAULTS = {
@@ -203,19 +205,19 @@ function bindSkinGrids() {
     });
 }
 
-/** 恢复默认：配色、桌面、牌面一起回默认那套 */
+/** 恢复默认：配色、桌面、牌面、牌背一起回默认那套 */
 function resetSkins() {
-    applySkin('theme', SKINS.theme.fallback);
-    applySkin('desk', SKINS.desk.fallback);
-    applySkin('face', SKINS.face.fallback);
+    Object.keys(SKINS).forEach(function (kind) {
+        applySkin(kind, SKINS[kind].fallback);
+    });
 }
 
 function initSettings() {
     fillForm(loadSettings());
     syncSettingsFromServer();
-    applySkin('theme', readStore(THEME_KEY) || SKINS.theme.fallback);
-    applySkin('desk', readStore(DESK_KEY) || SKINS.desk.fallback);
-    applySkin('face', readStore(FACE_KEY) || SKINS.face.fallback);
+    Object.keys(SKINS).forEach(function (kind) {
+        applySkin(kind, readStore(SKINS[kind].key) || SKINS[kind].fallback);
+    });
 
     $('btnOpenSettings').addEventListener('click', function () {
         show($('settingsModal'));

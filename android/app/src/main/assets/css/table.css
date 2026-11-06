@@ -1,12 +1,12 @@
-/* 闈掑矝楹诲皢 路 鐗屾锛氬澹炽€佸洓瀹跺骇浣嶃€佸ぇ鑳℃寜閽€佸鎵嬪尯 */
+/* 青岛麻将 · 牌桌：外壳、四家座位、大胡按钮、对手区 */
 
-/* ------------------------------ 鐗屾 ------------------------------ */
+/* ------------------------------ 牌桌 ------------------------------ */
 
 #game {
     max-width: 1180px;
     margin: 0 auto;
     padding: 12px 14px 18px;
-    /* 鐗屾鍗犳弧涓€灞忥紝鐗屾暟鍙樺寲涓嶅啀璁╂闈㈣窡鐫€闀块珮 */
+    /* 牌桌占满一屏，牌数变化不再让桌面跟着长高 */
     height: 100vh;
     min-height: 660px;
     display: flex;
@@ -49,24 +49,26 @@
 
 .table {
     display: grid;
-    /* 宸﹀彸涓ゆ潯绐勬爮鏀惧壇闇诧紝涓棿鏁村潡鐣欑粰鐗屾捣 */
+    /* 左右两条窄栏放副露，中间整块留给牌海 */
     grid-template-columns: minmax(0, 176px) minmax(0, 1fr) minmax(0, 176px);
-    /* 涓よ锛氫笂闈㈢墝娴峰悆鎺夊叏閮ㄥ墿浣欓珮搴︼紝搴曚笅涓€琛屾槸鎵嬬墝 */
+    /* 两行：上面牌海吃掉全部剩余高度，底下一行是手牌 */
     grid-template-rows: minmax(0, 1fr) auto;
     gap: 10px;
     padding: 16px;
     width: 100%;
     height: 100%;
     border-radius: 26px;
-    /* 台面与木边取自 skins.css 的 body[data-desk]，没选皮肤时就是原来那套绿桌 */
-    background: var(--desk-bg,
-    radial-gradient(ellipse at 50% 42%, rgba(38, 160, 110, .5), transparent 62%),
-    radial-gradient(circle at 50% 46%, #146b4a 0%, #0b3f2a 62%, #062318 100%));
-    box-shadow: 0 0 0 9px var(--desk-rim, var(--wood-1, #4a2f1b)), 0 0 0 10px #170e06,
+    background-color: #062318;
+    /* desk skin: --desk-art is one extra pattern layer, none when no skin picked */
+    background-image: var(--desk-art, none),
+    radial-gradient(ellipse at 50% 42%, var(--desk-glow, rgba(38, 160, 110, .5)), transparent 62%),
+    radial-gradient(circle at 50% 46%, var(--desk-core, #146b4a) 0%, var(--desk-mid, #0b3f2a) 62%, var(--desk-edge, #062318) 100%);
+    background-size: var(--desk-art-size, auto), auto, auto;
+    box-shadow: 0 0 0 9px var(--desk-rim, var(--wood-1, #4a2f1b)), 0 0 0 10px var(--desk-rim-2, #170e06),
     0 26px 60px rgba(0, 0, 0, .6), inset 0 0 90px rgba(0, 0, 0, .5);
 }
 
-/* 鐗屾澶栧３鍚冩帀椤舵爮浠ュ鐨勫叏閮ㄩ珮搴︼紝鐗屾楂樺害鍥犳涓嶉殢鐗屾暟鍙樺寲 */
+/* 牌桌外壳吃掉顶栏以外的全部高度，牌桌高度因此不随牌数变化 */
 .table-shell {
     position: relative;
     flex: 1;
@@ -74,8 +76,8 @@
     display: flex;
 }
 
-/* ------------------------------ 澶ц儭鐗屾寜閽?------------------------------ */
-/* 鑳借儭鐨勬椂鍊欑洿鎺ユ憜鍦ㄧ墝妗屾涓紝鏁村潡闂噾鍏夛紝鎵嬩竴浼稿氨鐐瑰緱鍒?*/
+/* ------------------------------ 大胡牌按钮 ------------------------------ */
+/* 能胡的时候直接摆在牌桌正中，整块闪金光，手一伸就点得到 */
 .hu-big {
     position: absolute;
     left: 50%;
@@ -166,15 +168,15 @@
 }
 
 /* ------------------------------------------------------------------
- * 绮剧畝鐗屾锛氬彧鐣欒嚜宸辩殑鎵嬬墝 + 鍥涘鐨勫純鐗岋紙娴烽噷锛夈€?
+ * 精简牌桌：只留自己的手牌 + 四家的弃牌（海里）。
  *
- * 瀵瑰鐨勫ご鍍?鎵嬬墝寮犳暟/鍒嗘暟锛屼互鍙婂洿鎴愪竴鍦堢殑鐗屽鐮栧潡锛屽叏閮ㄩ殣钘忋€?
- * DOM 鑺傜偣鍒绘剰淇濈暀 鈥斺€?renderOpp / renderWall 杩樺湪寰€閲屽啓鍐呭锛?
- * 鍒犳帀鑺傜偣浼氳杩欎簺娓叉煋鍑芥暟鎵句笉鍒板厓绱犺€屾姤閿欍€?
+ * 对家的头像/手牌张数/分数，以及围成一圈的牌墙砖块，全部隐藏。
+ * DOM 节点刻意保留 —— renderOpp / renderWall 还在往里写内容，
+ * 删掉节点会让这些渲染函数找不到元素而报错。
  *
- * 鐗屽鍓╀綑寮犳暟骞舵病鏈変涪锛屽畠鏄剧ず鍦?pool-head 鐨勩€岀墝澧?N銆嶅皬鏍囩閲屻€?
- * 杩欓噷鐢?.table 鍓嶇紑鎻愰珮鐗瑰紓鎬э紝鍏嶅緱琚?wall.css / river.css 閲岀殑
- * display:flex 瀹氫箟鎸夊姞杞介『搴忕洊鍥炲幓銆?
+ * 牌墙剩余张数并没有丢，它显示在 pool-head 的「牌墙 N」小标签里。
+ * 这里用 .table 前缀提高特异性，免得被 wall.css / river.css 里的
+ * display:flex 定义按加载顺序盖回去。
  * ------------------------------------------------------------------ */
 .table .seat-top,
 .table .seat-left,
@@ -184,17 +186,17 @@
     display: none;
 }
 
-/* 鐗屾捣寰呭湪涓棿涓€鍒楋紝涓や晶璁╃粰鍓湶鏍?*/
+/* 牌海待在中间一列，两侧让给副露栏 */
 .table .pool {
     grid-column: 2;
     grid-row: 1;
 }
 
 /* ------------------------------------------------------------------
- * 涓や晶鍓湶鏍?
+ * 两侧副露栏
  *
- * 鍚冦€佺銆佹潬銆佹壄閮芥憡鍦ㄥ乏鍙充袱鏉＄獎鏍忛噷锛氬乏杈逛笂瀹?+ 鑷繁锛屽彸杈逛笅瀹?+ 瀵归潰銆?
- * 涓棿鍙暀鐗屾捣锛屾闈㈡墠涓嶅湪鍥涜涔遍鐗屻€?
+ * 吃、碰、杠、扭都摊在左右两条窄栏里：左边上家 + 自己，右边下家 + 对面。
+ * 中间只留牌海，桌面才不在四角乱飞牌。
  * ------------------------------------------------------------------ */
 
 .meld-side {
@@ -205,9 +207,9 @@
     min-width: 0;
     min-height: 0;
     /*
-     * 鍥涘绛夊垎锛氬乏鏍忋€屼笂瀹?/ 鎴戙€嶃€佸彸鏍忋€屽瀹?/ 涓嬪銆嶅悇鍗犳暣鍒椾竴鍗娿€?
-     * 浠ュ墠鏄?align-self:start 鎸夊唴瀹规帓锛岃皝鍓湶澶氳皝灏遍珮锛屽彟涓€瀹惰鎸ゆ垚涓€鏉＄紳锛?
-     * 缁撴灉鍓湶涓€澶氬氨鐪嬩笉鍏ㄣ€傜幇鍦ㄤ笂涓嬬瓑鍒嗭紝姣忓潡鑷繁鍐呴儴鍐嶆粴鍔ㄣ€?
+     * 四家等分：左栏「上家 / 我」、右栏「对家 / 下家」各占整列一半。
+     * 以前是 align-self:start 按内容排，谁副露多谁就高，另一家被挤成一条缝，
+     * 结果副露一多就看不全。现在上下等分，每块自己内部再滚动。
      */
     align-self: stretch;
     height: 100%;
@@ -218,7 +220,7 @@
     overflow: hidden;
 }
 
-/* 涓ゅ閮芥病鏈夊壇闇叉椂鏁存爮鏀惰捣锛岀墝娴峰氨鑳藉線涓よ竟鍚勫鍗?176px */
+/* 两家都没有副露时整栏收起，牌海就能往两边各多占 176px */
 .meld-side.hidden {
     display: none;
 }
@@ -231,7 +233,7 @@
     grid-column: 3;
 }
 
-/* 涓€瀹朵竴涓潡锛氬悕瀛?+ 鍓湶 + 鎵嚭鍘荤殑鑺便€備笂涓嬩袱鍧椾弗鏍肩瓑鍒?*/
+/* 一家一个块：名字 + 副露 + 扭出去的花。上下两块严格等分 */
 .side-block {
     display: flex;
     flex-direction: column;
@@ -244,12 +246,12 @@
     overflow: hidden;
 }
 
-/* 鑷繁閭ｅ潡鎻忎釜閲戣竟锛屼竴鐪煎垎寰楁竻鍝壇鐗屾槸鑷繁鐨?*/
+/* 自己那块描个金边，一眼分得清哪副牌是自己的 */
 .side-block.is-me {
     box-shadow: inset 0 0 0 1px rgba(227, 195, 123, .35);
 }
 
-/* 鍧楀ご锛氶浣嶅窘绔?+ 搴т綅鍏崇郴 + 鍚嶅瓧 + 搴?/ 鎴?鏍囪 + 绉垎锛堟尋涓嶄笅鏃剁Н鍒嗘姌鍒扮浜岃锛?*/
+/* 块头：风位徽章 + 座位关系 + 名字 + 庄 / 我 标记 + 积分（挤不下时积分折到第二行） */
 .side-head {
     display: flex;
     align-items: center;
@@ -259,7 +261,7 @@
     padding: 0 1px 2px;
 }
 
-/* 涓?/ 鍗?/ 瑗?/ 鍖楋細搴勫閭ｅ鎹㈡垚閲戝簳锛屼竴鐪兼壘寰楀埌搴?*/
+/* 东 / 南 / 西 / 北：庄家那家换成金底，一眼找得到庄 */
 .side-wind {
     flex: none;
     min-width: 18px;
@@ -277,7 +279,7 @@
     background: linear-gradient(180deg, #f2d78f, #d3aa50);
 }
 
-/* 涓婂 / 瀵瑰 / 涓嬪 / 鎴戯細搴т綅鍏崇郴姣旈浣嶅ソ璁わ紝绱ц窡鍦ㄩ浣嶅悗闈?*/
+/* 上家 / 对家 / 下家 / 我：座位关系比风位好认，紧跟在风位后面 */
 .side-rel {
     flex: none;
     font-size: 10px;
@@ -295,7 +297,7 @@
     text-overflow: ellipsis;
 }
 
-/* 绉垎锛氬悕瀛楀悗闈㈣创鍙筹紝閰嶈壊璺熺墝妗岃竟涓婄殑鍥涗釜鍒嗘暟涓€鑷达紙閲戣壊锛岄浂鎴栬礋鍒嗚浆绾級 */
+/* 积分：名字后面贴右，配色跟牌桌边上的四个分数一致（金色，零或负分转红） */
 .side-head .side-score {
     flex: none;
     margin-left: auto;
@@ -304,7 +306,7 @@
     letter-spacing: -.2px;
 }
 
-/* 搴?/ 鎴?涓や釜灏忔爣璁帮紝棰滆壊涓嶅悓锛屾壂涓€鐪煎氨鑳藉垎寮€ */
+/* 庄 / 我 两个小标记，颜色不同，扫一眼就能分开 */
 .side-mark {
     flex: none;
     font-size: 10px;
@@ -323,14 +325,14 @@
     background: rgba(227, 195, 123, .22);
 }
 
-/* 渚ф爮琚帇鍒颁竴鐧惧洓鍗佹潵鍍忕礌鏃讹紝搴т綅鍏崇郴鍏堣浣嶇粰椋庝綅銆佸悕瀛楀拰鏍囪 */
+/* 侧栏被压到一百四十来像素时，座位关系先让位给风位、名字和标记 */
 @media (max-width: 1100px) {
     .side-rel {
         display: none;
     }
 }
 
-/* 渚ф爮閲岀殑鍓湶涓嶅眳涓紝鐗屽灏卞線涓嬫帓锛涘潡鍐呮斁涓嶄笅鏃舵墠婊氬姩 */
+/* 侧栏里的副露不居中，牌多就往下排；块内放不下时才滚动 */
 .meld-side .melds {
     height: auto;
     flex: 1 1 auto;
@@ -344,10 +346,10 @@
 }
 
 /*
- * 鍚冦€佺銆佹潬涓€寰嬨€屽畬鏁存憡寮€銆嶏細涓嶅啀鍥哄畾涓夊垪銆?
- * 鏍忓涓€鐧句竴鍗佹潵鍍忕礌锛屾憜鍥涘紶灏忕墝锛堟潬鍚竴寮犳í鐨勶級姝ｅソ涓€琛岋紱
- * 鐪熻鎹㈣涔熻瀹冩崲锛屽畞鍙鍗犱竴琛屼篃涓嶈兘鎶婄鍥涘紶钘忚捣鏉モ€斺€?
- * 钘忚捣鏉ョ殑閭ｅ紶寰€寰€灏辨槸鐜╁鍒ゆ柇鑳戒笉鑳借儭鐨勯偅寮犮€?
+ * 吃、碰、杠一律「完整摊开」：不再固定三列。
+ * 栏宽一百一十来像素，摆四张小牌（杠含一张横的）正好一行；
+ * 真要换行也让它换，宁可多占一行也不能把第四张藏起来——
+ * 藏起来的那张往往就是玩家判断能不能胡的那张。
  */
 .meld-side .meld {
     display: flex;
@@ -361,14 +363,14 @@
     flex: none;
 }
 
-/* 鎵嚭鍘荤殑涓€澶ф妸寮犳暟娌¤氨锛屾敼鎴愪竴琛屾í婊戯細鑷冲皯姣忓紶閮界偣寰楀埌銆佹粦寰楀埌 */
+/* 扭出去的一大把张数没谱，改成一行横滑：至少每张都点得到、滑得到 */
 .meld-side .meld.niu {
     flex-wrap: nowrap;
     overflow-x: auto;
     overflow-y: hidden;
 }
 
-/* 銆屾壄銆嶃€屾殫銆嶆爣绛捐窡鍦ㄧ墝鍓嶉潰锛屼笉鍗曠嫭鍗犱竴琛岋紝鐪侀珮搴?*/
+/* 「扭」「暗」标签跟在牌前面，不单独占一行，省高度 */
 .meld-side .meld .tag {
     flex: none;
     align-self: center;
@@ -376,8 +378,8 @@
 }
 
 /*
- * 渚ф爮閲岀墝闈㈠啀鏀跺皬涓€妗ｏ細涓€寮?18~23px 瀹姐€侀珮绾?25~32px锛?
- * 绔栫潃鎺掑洓鍓湶锛堝惈鏉狅級涔熷氨涓€鐧句簩涓夊崄鍍忕礌锛岀瓑鍒嗗悗鐨勪竴鍧楄寰椾笅銆?
+ * 侧栏里牌面再收小一档：一张 18~23px 宽、高约 25~32px，
+ * 竖着排四副露（含杠）也就一百二三十像素，等分后的一块装得下。
  */
 .meld-side .tile.tiny {
     --w: clamp(18px, 1.7vw, 23px);
@@ -387,7 +389,7 @@
     --w: clamp(20px, 1.9vw, 26px);
 }
 
-/* 鎵嚭鍘荤殑鑺辩墝涓€澶氫篃鎹㈣锛屼笉绯婃垚涓€鏉?*/
+/* 扭出去的花牌一多也换行，不糊成一条 */
 .meld-side .flower-row {
     flex: none;
     flex-wrap: wrap;
@@ -395,7 +397,7 @@
     gap: 2px;
 }
 
-/* 鑺辩墝姣斿壇闇插啀灏忎竴鍙凤紝涓€鎺掕兘澶氭斁鍑犲紶 */
+/* 花牌比副露再小一号，一排能多放几张 */
 .meld-side .flower-row .tile.tiny {
     --w: clamp(17px, 1.6vw, 21px);
 }
@@ -418,12 +420,12 @@
     overflow: hidden;
 }
 
-/* 椤跺鐨勭墝鑳?/ 鍓湶楂樺害鍐欐锛屾懜鐗屾墦鐗屽彧澧炲噺寮犳暟锛屼笉鏀瑰彉妗岄潰楂樺害 */
+/* 顶家的牌背 / 副露高度写死，摸牌打牌只增减张数，不改变桌面高度 */
 .seat-top .opp {
     height: 126px;
 }
 
-/* 瀵规墜鍓湶缁熶竴灏忎竴鍙凤紝淇濊瘉涓€琛屽壇闇茶兘绋崇ǔ钀藉湪鍥哄畾楂樺害閲?*/
+/* 对手副露统一小一号，保证一行副露能稳稳落在固定高度里 */
 .opp .melds .tile {
     --w: 26px;
 }
@@ -459,13 +461,13 @@
     color: #eaf6ee;
 }
 
-/* 鑷繁鏄簞瀹舵椂椋庝綅寰界珷鎹㈤噾搴曪紝璺熷悕瀛楁梺鐨勩€屽簞銆嶆爣璁板涓?*/
+/* 自己是庄家时风位徽章换金底，跟名字旁的「庄」标记对上 */
 .wind.dealer {
     background: linear-gradient(180deg, #f2d78f, #d3aa50);
     color: #20180a;
 }
 
-/* 鍚嶅瓧鏃佽竟閭ｄ釜銆屽簞銆嶅皬鏍?*/
+/* 名字旁边那个「庄」小标 */
 .tag.dealer {
     color: #20180a;
     background: linear-gradient(180deg, #f2d78f, #d3aa50);
@@ -492,21 +494,34 @@
     justify-content: center;
     align-content: center;
     padding-left: 4px;
-    /* 鐗岃儗琛岄珮搴﹀浐瀹氾細13 寮犺繕鏄?14 寮犻兘涓嶆敼鍙樺鎵嬪尯楂樺害 */
+    /* 牌背行高度固定：13 张还是 14 张都不改变对手区高度 */
     height: 44px;
     overflow: hidden;
 }
 
 .back {
+    position: relative;
     width: 15px;
     height: 23px;
     margin-left: -4px;
     border-radius: 3px;
-    background: linear-gradient(180deg, #37a874, #0e4530);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22), 0 2px 4px rgba(0, 0, 0, .35);
+    overflow: hidden;
+    background: var(--back-bg, linear-gradient(180deg, #37a874, #0e4530));
+    box-shadow: inset 0 0 0 1px var(--back-edge, rgba(255, 255, 255, .22)), 0 2px 4px rgba(0, 0, 0, .35);
 }
 
-/* 瀵规墜鍒氭懜杩涙潵鐨勯偅寮狅細闂竴涓嬪啀钀藉埌鐗岃儗琛岄噷 */
+/* back pattern: a second layer over the color, invisible when the tile is tiny */
+.back::after {
+    content: '';
+    position: absolute;
+    inset: 2px;
+    border-radius: 2px;
+    background-image: var(--back-art, none);
+    background-size: var(--back-art-size, auto);
+    opacity: .85;
+}
+
+/* 对手刚摸进来的那张：闪一下再落到牌背行里 */
 .back.drawn {
     animation: back-in .26s cubic-bezier(.22, 1.4, .5, 1) both;
 }
@@ -528,7 +543,7 @@
     justify-content: center;
 }
 
-/* 闂ㄥ墠鐨勮姳鐗岋細宸叉壄鐨勪寒鐫€銆佸緟鎵殑娴竴鐐癸紝鍥涘閮芥樉绀猴紝鍒汉鎵姳涔熺湅寰楄 */
+/* 门前的花牌：已扭的亮着、待扭的浮一点，四家都显示，别人扭花也看得见 */
 .flower-row {
     display: flex;
     align-items: center;
@@ -548,14 +563,14 @@
     border-radius: 4px;
 }
 
-/* 杩樻病鎵殑鑺辩墝灏辨憜鍦ㄦ墜鐗岄噷锛氶噾杈归棯涓€涓嬶紝鐐瑰畠灏辨槸銆屾壄鑺便€?*/
+/* 还没扭的花牌就摆在手牌里：金边闪一下，点它就是「扭花」 */
 .my-hand .tile.in-hand-flower {
     box-shadow: 0 0 0 2px rgba(240, 197, 92, .9), 0 0 14px rgba(240, 190, 60, .55);
     animation: flower-wait 1.3s ease-in-out infinite;
 }
 
 .my-hand .tile.in-hand-flower::before {
-    content: '鑺?;
+    content: '花';
     position: absolute;
     right: -3px;
     top: -6px;
@@ -578,7 +593,7 @@
     }
 }
 
-/* 搴勫蹇靛彛璇€鐨勮璇濇锛氭姇瀹岄鍦ㄧ墝妗屼笂鍐掑嚭鏉ワ紝绠ご鍐茬潃搴勫锛岃婊?3 绉掕嚜宸辨敹 */
+/* 庄家念口诀的说话框：投完骰在牌桌上冒出来，箭头冲着庄家，说满 3 秒自己收 */
 .dealer-say {
     position: fixed;
     z-index: 98;
@@ -622,7 +637,7 @@
     color: #cfdcd4;
 }
 
-/* 灏惧反锛氭皵娉″湪搴勫涓婃柟鏃舵湞涓嬶紱.below锛堟皵娉″湪搴勫涓嬫柟锛夋椂鏈濅笂銆傛í鍧愭爣鐢?JS 瀵瑰噯搴勫 */
+/* 尾巴：气泡在庄家上方时朝下；.below（气泡在庄家下方）时朝上。横坐标由 JS 对准庄家 */
 .dealer-say-tail {
     position: absolute;
     bottom: -7px;

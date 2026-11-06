@@ -2,6 +2,11 @@
 'use strict';
 
 function bindTable() {
+    /*
+     * 手牌只认一下点击：点哪张就打哪张，跟电脑版同一套手感。
+     * 以前是「点一下选中（牌会抬起来）→ 再点底下的出牌按钮」，安卓上这一抬一按特别别扭；
+     * 现在打出去能扣听的那几张角上有金色「听」，点它们就是「出这张 + 整手扣倒」。
+     */
     $('myHand').addEventListener('click', function (e) {
         var tile = e.target.closest('.tile');
         if (!tile) {
@@ -15,39 +20,28 @@ function bindTable() {
             }
             return;
         }
-        var id = parseInt(tile.getAttribute('data-id'), 10);
-        S.selectedId = (S.selectedId === id) ? null : id;
-        var all = this.querySelectorAll('.tile');
-        for (var i = 0; i < all.length; i++) {
-            all[i].classList.toggle('selected',
-                parseInt(all[i].getAttribute('data-id'), 10) === S.selectedId);
+        var view = S.view || {};
+        var canDiscard = view.phase === 'TURN' && view.currentSeat === view.mySeat
+            && (view.options || []).indexOf('DISCARD') >= 0;
+        if (!canDiscard) {
+            return;
         }
-        // 手点过之后这一张就不再自动抢选中了（点第二下取消选中也要留得住）
-        syncDiscardLabel();
-        syncTingButton();
+        var id = parseInt(tile.getAttribute('data-id'), 10);
+        if ((view.tingDiscardIds || []).indexOf(id) >= 0) {
+            // 这一张打出去就听牌：点了直接扣倒，省掉「先选中再点扣听」
+            toast('扣听 · 打出' + tileName(code));
+            act('TING', {tileId: id});
+            return;
+        }
+        act('DISCARD', {tileId: id, tileCode: code});
     });
 
-    // 摸牌飞入动画结束就摘掉 just-drawn：不然动画的 transform 会压住 .selected 的抬起效果
+    // 摸牌飞入动画结束就摘掉 just-drawn：动画的 transform 会盖住牌面的阴影与高亮
     $('myHand').addEventListener('animationend', function (e) {
         var tile = e.target.closest ? e.target.closest('.tile.just-drawn') : null;
         if (tile) {
             tile.classList.remove('just-drawn');
         }
-    });
-
-    $('myHand').addEventListener('dblclick', function (e) {
-        var tile = e.target.closest('.tile');
-        if (!tile) {
-            return;
-        }
-        var id = parseInt(tile.getAttribute('data-id'), 10);
-        var code = parseInt(tile.getAttribute('data-code'), 10);
-        if (code >= 34) {
-            // 双击花牌也是扭花，不会当成出牌
-            return;
-        }
-        S.selectedId = id;
-        act('DISCARD', {tileId: id, tileCode: code});
     });
 
     // 牌桌正中那个大金胡按钮
@@ -65,26 +59,7 @@ function bindTable() {
             return;
         }
         var type = btn.getAttribute('data-act');
-        if (type === 'DISCARD') {
-            if (S.selectedId === null || S.selectedId === undefined) {
-                toast('请先选一张牌再出牌', true);
-                return;
-            }
-            var selTile = document.querySelector('#myHand .tile.selected');
-            var selCode = selTile ? parseInt(selTile.getAttribute('data-code'), 10) : 0;
-            act('DISCARD', {tileId: S.selectedId, tileCode: selCode});
-        } else if (type === 'TING') {
-            if (S.selectedId === null || S.selectedId === undefined) {
-                toast('请先选中要打出的牌', true);
-                return;
-            }
-            var tingIds = (S.view && S.view.tingDiscardIds) || [];
-            if (tingIds.indexOf(S.selectedId) < 0) {
-                toast('这张牌打出去不听，换一张', true);
-                return;
-            }
-            act('TING', {tileId: S.selectedId});
-        } else if (type === 'CHI') {
+        if (type === 'CHI') {
             act('CHI', {chiIndex: parseInt(btn.getAttribute('data-idx'), 10)});
         } else if (type === 'AN_GANG' || type === 'BU_GANG' || type === 'NIU_MORE') {
             act(type, {tileCode: parseInt(btn.getAttribute('data-code'), 10)});

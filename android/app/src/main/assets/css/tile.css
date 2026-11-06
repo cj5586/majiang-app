@@ -1,22 +1,19 @@
-/* 闈掑矝楹诲皢 路 楹诲皢鐗岋細鐗岄潰銆侀€変腑鎶捣銆侀鐗?*/
+/* 青岛麻将 · 麻将牌：牌面、选中抬起、飞牌 */
 
-/* ------------------------------ 楹诲皢鐗?------------------------------ */
+/* ------------------------------ 麻将牌 ------------------------------ */
 
 .tile {
     --w: clamp(46px, 4.4vw, 62px);
-    /* 鎶捣閲忥細骞冲父璐存 0锛岃閫変腑鏃舵寜鐗屽鎶捣鏉ワ紙瑙?.tile.selected锛?*/
+    /* 抬起量：平常贴桌 0，被选中时按牌宽抬起来（见 .tile.selected） */
     --lift: 0px;
     position: relative;
     width: var(--w);
     height: calc(var(--w) * 1.42);
     flex: none;
     border-radius: calc(var(--w) * .14);
-    /* 牌面底色与花纹由 skins.css 的 body[data-face] 决定，这里只给默认（象牙素面） */
-    background: var(--face-bg, linear-gradient(180deg, #fffef9 0%, #fdf9ec 58%, #eae1c6 100%));
-    border: 1px solid var(--face-border, #d9cfb4);
-    --face-3d: #c6ba98;
-    --face-hi: #fff;
-    box-shadow: 0 3px 0 var(--face-3d), 0 6px 10px rgba(0, 0, 0, .3), inset 0 1px 0 var(--face-hi);
+    background: linear-gradient(180deg, #fffef9 0%, #fdf9ec 58%, #eae1c6 100%);
+    border: 1px solid #d9cfb4;
+    box-shadow: 0 3px 0 #c6ba98, 0 6px 10px rgba(0, 0, 0, .3), inset 0 1px 0 #fff;
     transform: translateY(var(--lift));
     transition: transform .12s ease, box-shadow .12s;
     overflow: hidden;
@@ -30,7 +27,7 @@
     display: block;
 }
 
-/* 鐗岄潰鍒囧浘锛氫繚鎸佹瘮渚嬨€佸洓鍛ㄧ暀涓€鐐圭櫧杈?*/
+/* 牌面切图：保持比例、四周留一点白边 */
 .tile img.face {
     object-fit: contain;
     box-sizing: border-box;
@@ -59,23 +56,23 @@
     transform: translateY(calc(var(--lift) - 5px));
 }
 
-/* 閫変腑鐨勭墝锛堝惈榛樿閫変腑鐨勯偅寮犳懜鐗岋級鏁翠綋鎶捣涓€鎴紝闇插嚭鐗岃剼銆侀噾杈瑰姞浜?*/
+/* 选中的牌（含默认选中的那张摸牌）整体抬起一截，露出牌脚、金边加亮 */
 .tile.selected {
     --lift: calc(var(--w) * -.4);
-    box-shadow: 0 0 0 2px var(--gold), 0 14px 20px rgba(0, 0, 0, .5), 0 18px 0 -6px var(--face-3d);
+    box-shadow: 0 0 0 2px var(--gold), 0 14px 20px rgba(0, 0, 0, .5), 0 18px 0 -6px #c6ba98;
 }
 
-/* 鍓湶閲屻€屽埆浜虹粰鐨勯偅寮犮€嶏細妯繃鏉ユ憜锛屾憜鍦ㄥ摢涓€澶村氨鏄皝缁欑殑鈥斺€旀渶宸?涓婂銆佷腑闂?瀵瑰銆佹渶鍙?涓嬪銆?
-   杩欏紶鐗屾寚鍚戣皝锛屼互鍚庡紑鏉犻偅 1 鍒嗗氨鐢辫皝鎺忥紙妯潃銆佹墸鐫€閮戒笉褰卞搷鐗岄潰鐪嬪緱瑙侊級 */
+/* 副露里「别人给的那张」：横过来摆，摆在哪一头就是谁给的——最左=上家、中间=对家、最右=下家。
+   这张牌指向谁，以后开杠那 1 分就由谁掏（横着、扣着都不影响牌面看得见） */
 .tile.lay {
     transform: rotate(90deg);
-    /* 妯繃鏉ヤ互鍚庤瑙夊搴︽槸鐗岄珮锛?.42 鍊嶏級锛屼袱澶村悇璁╁嚭 0.21 鍊嶏紝姝ｅソ鎶婃棆杞悗鐨勭墝濉炶繘鑷繁鐨勬牸瀛愰噷锛屼笉鍘嬫梺杈归偅寮?*/
+    /* 横过来以后视觉宽度是牌高（1.42 倍），两头各让出 0.21 倍，正好把旋转后的牌塞进自己的格子里，不压旁边那张 */
     margin: 0 calc(var(--w) * .21);
 }
 
 .tile.just-drawn {
     margin-left: 12px;
-    /* 浠庣墝澧欓偅杈归杩涙墜鐗岋細涓€鐪嬪氨鐭ラ亾杩欏紶鏄柊鎽哥殑 */
+    /* 从牌墙那边飞进手牌：一看就知道这张是新摸的 */
     animation: draw-in .26s cubic-bezier(.22, 1.4, .5, 1) both;
 }
 
@@ -91,7 +88,7 @@
     }
 
     100% {
-        /* 钀界偣璺熺潃 --lift 璧帮細椋炲洖鏉ユ椂鏄粯璁ら€変腑鎬侊紝灏卞仠鍦ㄦ姮璧风殑浣嶇疆涓?*/
+        /* 落点跟着 --lift 走：飞回来时是默认选中态，就停在抬起的位置上 */
         transform: translate(0, var(--lift, 0px)) scale(1) rotate(0);
         opacity: 1;
         box-shadow: 0 0 0 2px rgba(227, 195, 123, .9), 0 6px 12px rgba(0, 0, 0, .35);
@@ -99,7 +96,7 @@
 }
 
 .tile.just-drawn::before {
-    content: "鎽?;
+    content: "摸";
     position: absolute;
     top: -16px;
     left: 50%;
@@ -118,3 +115,25 @@
     box-shadow: 0 0 0 2px var(--gold), 0 8px 16px rgba(0, 0, 0, .45);
 }
 
+
+
+/* ------------------------------ 听牌角标 ------------------------------ */
+/*
+ * 打这张出去就听牌：右上角挂个金「听」。
+ * 扣听不再有单独的按钮，点这张牌就是「出这张 + 整手扣倒」，所以这个角标就是入口。
+ */
+.tile.can-ting::after {
+    content: "听";
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 3;
+    padding: 1px 3px;
+    font-size: 10px;
+    line-height: 1.2;
+    color: #3a2400;
+    background: linear-gradient(180deg, #ffe9a8, #d9a63c);
+    border-bottom-left-radius: 4px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .35);
+    pointer-events: none;
+}

@@ -70,33 +70,9 @@ function renderHand(view) {
     // 扣听之后整手牌扣倒：自己也不许再看，只留刚摸进来的那张（摸什么打什么）
     var meP = playerBySeat(view, view.mySeat) || {};
     var handDown = !!meP.ting;
-    // 选中的牌如果已经不在手里（打过/碰掉了/换局了），清掉选中，避免带着旧 id 出牌被拒
-    if (S.selectedId !== null) {
-        var stillMine = false;
-        for (var k = 0; k < list.length; k++) {
-            if (list[k].id === S.selectedId) {
-                stillMine = true;
-                break;
-            }
-        }
-        if (!stillMine && !(drawn && drawn.id === S.selectedId)) {
-            S.selectedId = null;
-        }
-    }
-    // 刚摸到的那张默认就选中：废牌直接按「出牌」（或空格）扔掉，不想打它再点手上那张。
-    // 只有换了一张新的摸牌才重新默认选中，不抢玩家自己刚点的那张。
-    var canDiscard = view.phase === 'TURN' && view.currentSeat === view.mySeat
-        && (view.options || []).indexOf('DISCARD') >= 0;
-    // 摸到的是花牌就别自动选中：花牌打不出去，点了只会被拒
-    if (canDiscard && drawn && drawn.code < 34) {
-        if (drawn.id !== S.autoDrawnId) {
-            S.autoDrawnId = drawn.id;
-            S.selectedId = drawn.id;
-        }
-    } else {
-        // 不是自己出牌的回合就把「默认选中」重置，下一张摸牌照样默认选中
-        S.autoDrawnId = null;
-    }
+    // 点一张打一张，不再有「默认选中刚摸的牌」这一步，牌也不会被抬起来
+    // 能扣听的那几张角上有金色「听」，点它就是「出这张 + 整手扣倒」
+    var tingIds = view.tingDiscardIds || [];
     var html = '';
     for (var j = 0; j < list.length; j++) {
         var t = list[j];
@@ -108,7 +84,7 @@ function renderHand(view) {
         html += tileHTML(t.code, {
             id: t.id,
             cls: 'clickable' + (t.code >= 34 ? ' in-hand-flower' : '')
-                + (S.selectedId === t.id ? ' selected' : ''),
+                + (tingIds.indexOf(t.id) >= 0 ? ' can-ting' : ''),
             title: t.code >= 34 ? '花牌，点一下扭花' : (t.name || tileName(t.code))
         });
     }
@@ -117,7 +93,7 @@ function renderHand(view) {
         html += tileHTML(drawn.code, {
             id: drawn.id,
             cls: 'clickable just-drawn' + (drawn.code >= 34 ? ' in-hand-flower' : '')
-                + (S.selectedId === drawn.id ? ' selected' : ''),
+                + (tingIds.indexOf(drawn.id) >= 0 ? ' can-ting' : ''),
             title: drawn.code >= 34 ? '花牌，点一下扭花' : (drawn.name || tileName(drawn.code))
         });
     }
@@ -179,12 +155,7 @@ function renderActions(view) {
                 + ACT_LABEL.NIU_MORE + ' ' + tileName(more[m]) + '</button>';
         }
     }
-    if (has('TING')) {
-        html += '<button class="act ting" data-act="TING">扣听</button>';
-    }
-    if (has('DISCARD')) {
-        html += '<button class="act discard" data-act="DISCARD">出牌</button>';
-    }
+    // 出牌、扣听都不再放按钮：手牌上点一下就出，能听的那几张角上有「听」
     if (has('PASS')) {
         html += '<button class="act pass" data-act="PASS">过</button>';
     }
@@ -198,35 +169,7 @@ function renderActions(view) {
         box.innerHTML = html;
         box.__html = html;
     }
-    syncDiscardLabel();
-    syncTingButton();
     setHuBig(opts.indexOf('HU') >= 0);
-}
-
-/**
- * 扣听按钮跟着选中的牌走：服务端给了 tingDiscardIds（打掉哪些牌能听），
- * 只有选中的这张在里面才让点，顺便把牌名写在按钮上——
- * 以前是「够张数就亮」，选错牌点下去只会被服务端拒掉。
- */
-function syncTingButton() {
-    var btn = document.querySelector('#actions button[data-act="TING"]');
-    if (!btn) {
-        return;
-    }
-    var ids = (S.view && S.view.tingDiscardIds) || [];
-    var sel = S.selectedId;
-    var ok = sel !== null && sel !== undefined && ids.indexOf(sel) >= 0;
-    btn.disabled = !ok;
-    btn.classList.toggle('off', !ok);
-    if (!ok) {
-        btn.textContent = '扣听';
-        btn.title = '选一张打出去能听的牌';
-        return;
-    }
-    var el = document.querySelector('#myHand .tile.selected');
-    var code = el ? parseInt(el.getAttribute('data-code'), 10) : -1;
-    btn.textContent = code >= 0 ? '扣听 打' + tileName(code) : '扣听';
-    btn.title = '打这张出去听牌，整手扣倒，胡牌翻倍';
 }
 
 /** 能胡就把牌桌正中的大金按钮亮出来，点一下就是胡 */
@@ -236,20 +179,6 @@ function setHuBig(on) {
         return;
     }
     btn.classList.toggle('hidden', !on);
-}
-
-/** 出牌按钮跟着选中的牌走：显示「出 3条」，好让默认选中的刚摸牌一眼看得出来 */
-function syncDiscardLabel() {
-    var btn = document.querySelector('#actions button[data-act="DISCARD"]');
-    if (!btn) {
-        return;
-    }
-    var sel = document.querySelector('#myHand .tile.selected');
-    if (!sel) {
-        btn.textContent = '出牌';
-        return;
-    }
-    btn.textContent = '出 ' + tileName(parseInt(sel.getAttribute('data-code'), 10));
 }
 
 function hideLogDrawer() {
