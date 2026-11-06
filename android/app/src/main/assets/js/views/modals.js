@@ -12,6 +12,16 @@ var VIEW_MODALS = `
         </header>
 
         <div class="modal-body">
+            <nav class="set-tabs" id="setTabs">
+                <button class="set-tab active" type="button" data-tab="player">玩家</button>
+                <button class="set-tab" type="button" data-tab="rules">规则</button>
+                <button class="set-tab" type="button" data-tab="round">对局</button>
+                <button class="set-tab" type="button" data-tab="theme">配色</button>
+                <button class="set-tab" type="button" data-tab="desk">桌面</button>
+                <button class="set-tab" type="button" data-tab="face">牌面</button>
+            </nav>
+
+            <div class="set-panel" data-tab="player">
             <section class="set-group">
                 <h3>玩家</h3>
                 <p class="player-now">当前玩家：<b id="playerNow">未命名玩家</b></p>
@@ -22,6 +32,18 @@ var VIEW_MODALS = `
                 <p class="hint" id="nameHint">昵称只存在本机浏览器，随时可以在这里改。</p>
             </section>
 
+            <section class="set-group">
+                <h3>帮助</h3>
+                <p class="hint">规则以项目根目录的 README.md 为准，更新日志记着每一次改动。</p>
+                <div class="set-help">
+                    <button class="btn ghost" id="btnOpenRules" type="button">游戏规则</button>
+                    <button class="btn ghost" id="btnOpenChangelog" type="button">更新日志</button>
+                </div>
+            </section>
+
+            </div>
+
+            <div class="set-panel hidden" data-tab="rules">
             <section class="set-group">
                 <h3>规则</h3>
                 <div class="set-grid">
@@ -35,6 +57,9 @@ var VIEW_MODALS = `
                 </div>
             </section>
 
+            </div>
+
+            <div class="set-panel hidden" data-tab="round">
             <section class="set-group">
                 <h3>对局</h3>
                 <div class="set-row">
@@ -54,6 +79,9 @@ var VIEW_MODALS = `
                 <p class="hint">超时未出牌会自动打出一张；超时未响应吃碰杠胡则自动过。</p>
             </section>
 
+            </div>
+
+            <div class="set-panel hidden" data-tab="theme">
             <section class="set-group">
                 <h3>主题配色</h3>
                 <p class="hint">管的是页面底色和金色调子，一共 10 套，随便点，点完立刻生效。</p>
@@ -94,6 +122,9 @@ var VIEW_MODALS = `
                 </div>
             </section>
 
+            </div>
+
+            <div class="set-panel hidden" data-tab="desk">
             <section class="set-group">
                 <h3>桌面</h3>
                 <p class="hint">只管牌桌那圈台面，页面底色不受影响；跟下面的牌面花纹也能分开选。</p>
@@ -122,6 +153,9 @@ var VIEW_MODALS = `
                 </div>
             </section>
 
+            </div>
+
+            <div class="set-panel hidden" data-tab="face">
             <section class="set-group">
                 <h3>牌面</h3>
                 <p class="hint">换的是牌身底色和花纹，牌上的字和花色不动，牌面只是更好认。</p>
@@ -151,14 +185,9 @@ var VIEW_MODALS = `
             </section>
 
             <!-- 首页顶栏挤不下四个按钮：规则和日志收进设置里，想看的自然会进来找 -->
-            <section class="set-group">
-                <h3>帮助</h3>
-                <p class="hint">规则以项目根目录的 README.md 为准，更新日志记着每一次改动。</p>
-                <div class="set-help">
-                    <button class="btn ghost" id="btnOpenRules" type="button">游戏规则</button>
-                    <button class="btn ghost" id="btnOpenChangelog" type="button">更新日志</button>
-                </div>
-            </section>
+
+            </div>
+
         </div>
 
         <footer class="modal-foot">

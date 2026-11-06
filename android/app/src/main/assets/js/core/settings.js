@@ -105,6 +105,8 @@ function openNameSetting(firstTime) {
         ? '第一次来，先给自己取个昵称吧；以后想换就在这里改。'
         : '昵称只存在本机浏览器，随时可以在这里改。';
     show($('settingsModal'));
+    // 新手引导要改名，先切回玩家那一组，别停在别的 tab 上让人找不到输入框
+    switchSettingsTab('player');
     $('inputName').focus();
     $('inputName').select();
 }
@@ -309,6 +311,42 @@ function applyTheme(theme) {
     applySkin('theme', theme);
 }
 
+/** 设置弹窗当前显示的那一组，下次打开还停在这儿 */
+var settingsTab = 'player';
+
+/**
+ * 切到某一组设置：点亮对应那颗 tab，下面只留这一组的卡片。
+ *
+ * <p>各组 DOM 一直都在，只是挂 hidden，所以皮肤卡片的点击绑定、表单取值都不受影响；
+ * 也不用在切换时重新渲染，点回来还是原来的样子。
+ *
+ * @param name 组名，跟 tab 按钮上的 data-tab 一致
+ */
+function switchSettingsTab(name) {
+    if (!name) {
+        return;
+    }
+    settingsTab = name;
+    var tabs = document.querySelectorAll('#setTabs .set-tab');
+    for (var i = 0; i < tabs.length; i++) {
+        tabs[i].classList.toggle('active', tabs[i].getAttribute('data-tab') === name);
+    }
+    var panels = document.querySelectorAll('#settingsModal .set-panel');
+    for (var j = 0; j < panels.length; j++) {
+        panels[j].classList.toggle('hidden', panels[j].getAttribute('data-tab') !== name);
+    }
+}
+
+/** 给设置弹窗顶部那排 tab 挂上点击 */
+function bindSettingsTabs() {
+    var tabs = document.querySelectorAll('#setTabs .set-tab');
+    for (var i = 0; i < tabs.length; i++) {
+        tabs[i].addEventListener('click', function () {
+            switchSettingsTab(this.getAttribute('data-tab'));
+        });
+    }
+}
+
 /** 把设置面板里三组皮肤卡片都挂上点击 */
 function bindSkinGrids() {
     Object.keys(SKINS).forEach(function (kind) {
@@ -338,6 +376,8 @@ function initSettings() {
 
     $('btnOpenSettings').addEventListener('click', function () {
         show($('settingsModal'));
+        // 上次看的是哪组，这次还停在哪组
+        switchSettingsTab(settingsTab);
     });
     $('btnCloseSettings').addEventListener('click', function () {
         hide($('settingsModal'));
@@ -369,6 +409,7 @@ function initSettings() {
         });
     }
     bindSkinGrids();
+    bindSettingsTabs();
     // 本机存的先顶上，再去服务端把玩家上次挑的那套读回来（换了端口也不丢）
     syncSkinsFromServer();
     window.addEventListener('keydown', function (e) {

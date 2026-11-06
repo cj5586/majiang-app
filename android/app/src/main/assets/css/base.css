@@ -138,7 +138,9 @@ body[data-theme="stack"] {
     --text-dim: #d9c8a8;
     --gold: #f1d193;
     --gold-2: #b1803d;
-    background: url('../images/skins/stack-bg.jpg') center / cover no-repeat fixed,
+    /* png 优先、jpg 兜底：两层地址都写出来，放哪个用哪个，缺的那个只是 404 */
+    background: url('../images/skins/stack-bg.png') center / cover no-repeat fixed,
+    url('../images/skins/stack-bg.jpg') center / cover no-repeat fixed,
     radial-gradient(circle at 50% 24%, rgba(241, 209, 147, .18), transparent 54%),
     linear-gradient(170deg, #17435a 0%, #0a2431 62%, #04121a 100%);
 }

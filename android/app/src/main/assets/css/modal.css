@@ -61,6 +61,43 @@
     overflow: auto;
 }
 
+/* 设置分成 6 组，一屏塞不下：顶上排一行 tab，点哪个只显示哪组，不用上下来回翻 */
+.set-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 12px 20px 0;
+}
+
+.set-tab {
+    padding: 6px 14px;
+    border-radius: 9px;
+    border: 1px solid rgba(255, 255, 255, .12);
+    background: rgba(255, 255, 255, .04);
+    color: var(--text-dim);
+    font-size: 13px;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: border-color .15s, color .15s, background .15s;
+}
+
+.set-tab:hover {
+    border-color: rgba(227, 195, 123, .5);
+    color: var(--gold);
+}
+
+.set-tab.active {
+    border-color: transparent;
+    background: linear-gradient(180deg, #f3d79a, #c79a4e);
+    color: #10241b;
+    font-weight: 600;
+}
+
+/* 只留当前这一组；组与组之间的虚线分隔在组内照旧生效 */
+.set-panel.hidden {
+    display: none;
+}
+
 .set-group + .set-group {
     margin-top: 20px;
     padding-top: 18px;
@@ -723,12 +760,14 @@
 /* 图片套系的缩略图：直接拿大图缩小，玩家在设置里看到的就是进去之后的样子；
  * 图还没放进目录时只剩底下那层渐变，卡片照样能点。 */
 .thumb-stack {
-    background: url('../images/skins/stack-bg.jpg') center 40% / cover no-repeat,
+    background: url('../images/skins/stack-bg.png') center 40% / cover no-repeat,
+    url('../images/skins/stack-bg.jpg') center 40% / cover no-repeat,
     radial-gradient(circle at 50% 30%, #17435a, #04121a);
 }
 
 .thumb-desk-stack {
-    background: url('../images/skins/stack-desk.jpg') center / cover no-repeat, #2a1a0c;
+    background: url('../images/skins/stack-desk.png') center / cover no-repeat,
+    url('../images/skins/stack-desk.jpg') center / cover no-repeat, #2a1a0c;
 }
 
 /* 图片桌面本身带木边，缩略图就别再画那圈假台面了，只压一点暗角 */
@@ -739,6 +778,7 @@
 }
 
 .thumb-face-crown {
+    url('../images/skins/stack-face.png') center / cover no-repeat,
     background: url('../images/skins/stack-face.jpg') center / cover no-repeat,
     linear-gradient(180deg, #fffdf4, #e8d9b8);
 }
