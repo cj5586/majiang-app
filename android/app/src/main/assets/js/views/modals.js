@@ -88,6 +88,9 @@ var VIEW_MODALS = `
                     <button class="skin-card" type="button" data-theme="amber">
                         <span class="theme-thumb thumb-amber"></span><span>琥珀金砂</span>
                     </button>
+                    <button class="skin-card" type="button" data-theme="stack">
+                        <span class="theme-thumb thumb-stack"></span><span>栈桥实拍</span>
+                    </button>
                 </div>
             </section>
 
@@ -113,6 +116,9 @@ var VIEW_MODALS = `
                     <button class="skin-card" type="button" data-desk="onyx">
                         <span class="theme-thumb thumb-desk thumb-desk-onyx"></span><span>黑檀光面</span>
                     </button>
+                    <button class="skin-card" type="button" data-desk="stack">
+                        <span class="theme-thumb thumb-desk thumb-desk-stack"></span><span>栈桥实拍</span>
+                    </button>
                 </div>
             </section>
 
@@ -137,6 +143,9 @@ var VIEW_MODALS = `
                     </button>
                     <button class="skin-card" type="button" data-face="sandal">
                         <span class="theme-thumb thumb-face thumb-face-sandal"></span><span>檀木纹</span>
+                    </button>
+                    <button class="skin-card" type="button" data-face="crown">
+                        <span class="theme-thumb thumb-face thumb-face-crown"></span><span>帝王花纹</span>
                     </button>
                 </div>
             </section>

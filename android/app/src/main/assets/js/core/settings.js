@@ -37,6 +37,18 @@ var SKINS = {
     back: {key: BACK_KEY, attr: 'data-back', grid: 'backGrid', fallback: 'jade'}
 };
 
+/**
+ * 图片套系：有些主题是一整套图（首页背景 + 台面 + 牌面 + 牌背），
+ * 选这一套就该四处一起换，让玩家点四次不合适。
+ *
+ * <p>值里只写要联动的层，不写 theme —— 写了就成了自己调自己。
+ * 联动只在「从主题那组点」的时候发生；玩家想单独换台面或牌面，
+ * 直接去下面几组点，那一次只改那一层。
+ */
+var SKIN_BUNDLES = {
+    stack: {desk: 'stack', face: 'crown', back: 'stack'}
+};
+
 var DEFAULTS = {
     require258: true,
     selfDrawOnly: false,
@@ -198,6 +210,15 @@ function applySkin(kind, value, persist) {
     }
     document.body.setAttribute(group.attr, skin);
     writeStore(group.key, skin);
+    // 图片套系：主题挑了带图的这套，台面、牌面、牌背一起换；递归传 false 让最外层统一存一次
+    var bundle = kind === 'theme' ? SKIN_BUNDLES[skin] : null;
+    if (bundle) {
+        for (var layer in bundle) {
+            if (bundle.hasOwnProperty(layer)) {
+                applySkin(layer, bundle[layer], false);
+            }
+        }
+    }
     if (persist !== false) {
         saveSkinsToServer();
     }

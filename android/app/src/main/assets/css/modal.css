@@ -719,3 +719,30 @@
     background: rgba(227, 195, 123, .16);
     box-shadow: 0 0 0 1px var(--gold) inset;
 }
+
+/* 图片套系的缩略图：直接拿大图缩小，玩家在设置里看到的就是进去之后的样子；
+ * 图还没放进目录时只剩底下那层渐变，卡片照样能点。 */
+.thumb-stack {
+    background: url('../images/skins/stack-bg.jpg') center 40% / cover no-repeat,
+    radial-gradient(circle at 50% 30%, #17435a, #04121a);
+}
+
+.thumb-desk-stack {
+    background: url('../images/skins/stack-desk.jpg') center / cover no-repeat, #2a1a0c;
+}
+
+/* 图片桌面本身带木边，缩略图就别再画那圈假台面了，只压一点暗角 */
+.thumb-desk-stack::after {
+    inset: 6%;
+    background: transparent;
+    box-shadow: 0 0 0 2px rgba(0, 0, 0, .35), inset 0 0 26px rgba(0, 0, 0, .55);
+}
+
+.thumb-face-crown {
+    background: url('../images/skins/stack-face.jpg') center / cover no-repeat,
+    linear-gradient(180deg, #fffdf4, #e8d9b8);
+}
+
+.thumb-face-crown::after {
+    color: #8a2b12;
+}

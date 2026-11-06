@@ -11,10 +11,15 @@
     height: calc(var(--w) * 1.42);
     flex: none;
     border-radius: calc(var(--w) * .14);
-    background: linear-gradient(180deg, #fffef9 0%, #fdf9ec 58%, #eae1c6 100%);
+    /* 牌面底色：优先用皮肤给的 --face-bg（可以是一张图），没给就退回 --face-ground，
+     * 两者都没有才是默认象牙底。缺图时图那一层自己消失，渐变接着顶上。 */
+    background: var(--face-bg, var(--face-ground, linear-gradient(180deg, #fffef9 0%, #fdf9ec 58%, #eae1c6 100%)));
     border: 1px solid #d9cfb4;
     box-shadow: 0 3px 0 #c6ba98, 0 6px 10px rgba(0, 0, 0, .3), inset 0 1px 0 #fff;
     transform: translateY(var(--lift));
+    /* 牌面花纹单独一层：压在底图上、垫在牌面切图下面，opacity 不设死，
+     * 让 skins.css 里那几套花纹（缠枝莲、宫殿纹）终于能显示出来 */
+    isolation: isolate;
     transition: transform .12s ease, box-shadow .12s;
     overflow: hidden;
 }
@@ -135,5 +140,20 @@
     background: linear-gradient(180deg, #ffe9a8, #d9a63c);
     border-bottom-left-radius: 4px;
     box-shadow: 0 1px 3px rgba(0, 0, 0, .35);
+    pointer-events: none;
+}
+
+
+/* 牌面花纹层：--face-art 是 skins.css 给的花纹，没选皮肤时是 none。
+ * 放在最底下（z-index 负数），牌面切图 img.face 仍然压在它上面，字不会被花纹盖住。 */
+.tile::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background-image: var(--face-art, none);
+    background-size: var(--face-art-size, auto);
+    background-position: center;
     pointer-events: none;
 }
