@@ -29,170 +29,102 @@ body {
     -webkit-font-smoothing: antialiased;
 }
 
-/*
- * 十套页面主题：每套都是一幅「景」，不是一块单色。
- * 一层遮罩把插画压暗（浅色主题反过来压亮），保证牌桌、按钮、字都看得清。
- */
+/* =====================================================================
+   主题配色：只管「页面底色 + 金属色 + 文字调子」这一层。
+   牌桌台面见 skins.css 的 data-desk，牌面花纹见 data-face，三者互不干扰。
+   共 10 套，值统一走 CSS 变量，界面别处不要再写死颜色。
+   ===================================================================== */
 
-/* 栈桥夜色：回澜阁的灯亮在海上，青岛的老画面 */
+/* 01 栈桥夜色：海蓝底 + 栈桥插画 */
 body[data-theme="sea"] {
-    --gold: #e3c37b;
-    --gold-2: #f4e2b0;
-    --text: #eaf2ec;
-    --text-dim: #9fb3aa;
-    background-color: #06141e;
-    background-image:
-        radial-gradient(ellipse at 50% 0%, rgba(255, 205, 130, .12), transparent 55%),
-        linear-gradient(180deg, rgba(5, 16, 24, .5), rgba(2, 8, 14, .86)),
-        url("/images/qingdao.svg");
-    background-size: cover, cover, cover;
-    background-position: center, center, center;
-    background-repeat: no-repeat;
+    background: #04121a url('/images/qingdao.svg') center / cover no-repeat fixed;
 }
 
-/* 码头灯夜：一串灯泡挂在栈桥栏杆上，海面全是光斑 */
-body[data-theme="pier"] {
-    --gold: #ffc978;
-    --gold-2: #ffe3b5;
-    --text: #e9eef7;
-    --text-dim: #a4aec9;
-    background-color: #080d18;
-    background-image:
-        linear-gradient(180deg, rgba(8, 10, 22, .55), rgba(6, 8, 18, .88)),
-        url("/images/scene-matou.svg");
-    background-size: cover, cover;
-    background-position: center, center;
-    background-repeat: no-repeat;
+/* 02 翡翠绒布：深绿渐变，最接近传统牌桌 */
+body[data-theme="felt"] {
+    background: radial-gradient(circle at 50% -10%, rgba(227, 195, 123, .1), transparent 55%),
+    radial-gradient(circle at 50% 40%, #147052, #0a3a26 62%, #051d14 100%);
 }
 
-/* 水墨山水：宣纸底子，远山两层，江上一叶舟 */
-body[data-theme="ink"] {
-    --gold: #8a6b2f;
-    --gold-2: #b98f3f;
-    --text: #232a28;
-    --text-dim: #5a6663;
-    --panel-bg: rgba(255, 255, 255, .52);
-    --panel-line: rgba(0, 0, 0, .12);
-    background-color: #efeade;
-    background-image:
-        linear-gradient(180deg, rgba(246, 243, 233, .35), rgba(228, 222, 206, .55)),
-        url("/images/scene-shanshui.svg");
-    background-size: cover, cover;
-    background-position: center, center;
-    background-repeat: no-repeat;
-}
-
-/* 竹影夜风：竹子一层压一层，月亮挂在上头 */
-body[data-theme="bamboo"] {
-    --gold: #cfe3a8;
-    --gold-2: #e8f2c8;
-    --text: #e6f4ec;
-    --text-dim: #9dc0ae;
-    background-color: #04140f;
-    background-image:
-        linear-gradient(180deg, rgba(4, 18, 14, .5), rgba(2, 10, 8, .88)),
-        url("/images/scene-zhulin.svg");
-    background-size: cover, cover;
-    background-position: center, center;
-    background-repeat: no-repeat;
-}
-
-/* 宫阙红墙：飞檐、宫墙、两盏宫灯 */
-body[data-theme="palace"] {
-    --gold: #f0c060;
-    --gold-2: #ffe1a8;
-    --text: #ffeede;
-    --text-dim: #d3a894;
-    background-color: #2a0d10;
-    background-image:
-        linear-gradient(180deg, rgba(26, 8, 8, .5), rgba(12, 4, 4, .85)),
-        url("/images/scene-gongque.svg");
-    background-size: cover, cover;
-    background-position: center, center;
-    background-repeat: no-repeat;
-}
-
-/* 江南花窗：白墙、菱格漏窗、墙外的竹 */
-body[data-theme="jiangnan"] {
-    --gold: #7d6a3c;
-    --gold-2: #a8904e;
-    --text: #20302e;
-    --text-dim: #546662;
-    --panel-bg: rgba(255, 255, 255, .55);
-    --panel-line: rgba(0, 0, 0, .12);
-    background-color: #ccd5d1;
-    background-image:
-        linear-gradient(180deg, rgba(232, 238, 236, .35), rgba(200, 210, 207, .5)),
-        url("/images/scene-huachuang.svg");
-    background-size: cover, cover;
-    background-position: center, center;
-    background-repeat: no-repeat;
-}
-
-/* 草庐柴门：茅草顶、竹篱笆、暖黄的天 */
-body[data-theme="folk"] {
-    --gold: #8a5f1e;
-    --gold-2: #b8853a;
-    --text: #3a2b14;
-    --text-dim: #6d5a3a;
-    --panel-bg: rgba(255, 252, 240, .55);
-    --panel-line: rgba(90, 60, 20, .16);
-    background-color: #e8d5a8;
-    background-image:
-        linear-gradient(180deg, rgba(250, 240, 214, .35), rgba(224, 202, 154, .55)),
-        url("/images/scene-caolu.svg");
-    background-size: cover, cover;
-    background-position: center, center;
-    background-repeat: no-repeat;
-}
-
-/* 青瓷冰裂：釉色从深到浅，开片纹斜着走 */
-body[data-theme="jade"] {
-    --gold: #d9c48a;
-    --gold-2: #f0e2b6;
-    --text: #e8f4f0;
-    --text-dim: #a3c2ba;
-    background-color: #061513;
-    background-image:
-        repeating-linear-gradient(60deg, rgba(255, 255, 255, .055) 0 1px, transparent 1px 46px),
-        repeating-linear-gradient(-60deg, rgba(255, 255, 255, .045) 0 1px, transparent 1px 62px),
-        radial-gradient(ellipse at 50% 8%, rgba(140, 220, 205, .22), transparent 60%),
-        linear-gradient(170deg, #123d38, #0a2422 65%, #061513);
-    background-size: auto, auto, cover, cover;
-    background-position: center, center, center, center;
-    background-repeat: repeat, repeat, no-repeat, no-repeat;
-}
-
-/* 紫檀梅枝：老枝横斜，几点花 */
-body[data-theme="plum"] {
-    --gold: #e8b7c8;
-    --gold-2: #ffd9e5;
-    --text: #f7e8ee;
-    --text-dim: #c49aab;
-    background-color: #1d0d18;
-    background-image:
-        linear-gradient(180deg, rgba(22, 8, 16, .45), rgba(10, 4, 8, .86)),
-        url("/images/scene-meizhi.svg");
-    background-size: cover, cover;
-    background-position: center, center;
-    background-repeat: no-repeat;
-}
-
-/* 霓虹深蓝：老主题的升级版，两层霓虹光 + 扫描线 */
+/* 03 墨玉暗纹：深蓝夜色 */
 body[data-theme="night"] {
-    --gold: #8fd8ff;
-    --gold-2: #d3f0ff;
-    --text: #e8ecff;
-    --text-dim: #9aa4cc;
-    background-color: #070c18;
-    background-image:
-        radial-gradient(ellipse at 18% 6%, rgba(255, 120, 180, .16), transparent 45%),
-        radial-gradient(ellipse at 82% 10%, rgba(90, 180, 255, .18), transparent 48%),
-        repeating-linear-gradient(180deg, rgba(255, 255, 255, .03) 0 1px, transparent 1px 4px),
-        linear-gradient(160deg, #101a33, #070c18 70%);
-    background-size: auto, auto, auto, cover;
-    background-position: center, center, center, center;
-    background-repeat: no-repeat, no-repeat, repeat, no-repeat;
+    --text: #e8eefc;
+    --text-dim: #9fb0d0;
+    --gold: #e3c37b;
+    --gold-2: #b9913f;
+    background: radial-gradient(circle at 78% 8%, rgba(227, 195, 123, .16), transparent 45%),
+    radial-gradient(circle at 15% 90%, rgba(80, 130, 200, .16), transparent 50%),
+    linear-gradient(160deg, #101a33, #070c18 70%);
+}
+
+/* 04 青瓷玉色：龙泉青瓷那种偏冷的青绿 */
+body[data-theme="jade"] {
+    --text: #e9f6f1;
+    --text-dim: #a3c6bd;
+    --gold: #d9cfa6;
+    --gold-2: #a8935c;
+    background: radial-gradient(circle at 50% 0%, rgba(214, 240, 230, .12), transparent 52%),
+    radial-gradient(circle at 50% 46%, #1b5f5b 0%, #0c2e30 62%, #061a1c 100%);
+}
+
+/* 05 紫檀鎏金：紫黑底 + 暖金，夜里最沉的一档 */
+body[data-theme="plum"] {
+    --text: #f1e9f7;
+    --text-dim: #b3a2c4;
+    --gold: #e6c98d;
+    --gold-2: #b08a3f;
+    background: radial-gradient(circle at 62% 10%, rgba(230, 201, 141, .18), transparent 46%),
+    radial-gradient(140% 120% at 20% 100%, #46203f 0%, #1c0f22 60%, #0b0710 100%);
+}
+
+/* 06 朱漆海棠：大漆红，喜庆 */
+body[data-theme="lacquer"] {
+    --text: #fdeee8;
+    --text-dim: #cfa79c;
+    --gold: #e8c184;
+    --gold-2: #b3763a;
+    background: radial-gradient(circle at 50% 12%, rgba(255, 180, 120, .2), transparent 50%),
+    linear-gradient(160deg, #5c1d18 0%, #2a0d0c 68%, #140605 100%);
+}
+
+/* 07 水墨烟青：黑白灰，棋牌室里最不抢眼的一套 */
+body[data-theme="ink"] {
+    --text: #eef1f3;
+    --text-dim: #a8b0b6;
+    --gold: #dcd0b4;
+    --gold-2: #a89a78;
+    background: radial-gradient(circle at 30% 20%, rgba(255, 255, 255, .1), transparent 48%),
+    radial-gradient(circle at 50% 45%, #2c3238 0%, #14181c 62%, #0a0c0e 100%);
+}
+
+/* 08 胡桃暖棕：木屋暖光 */
+body[data-theme="sand"] {
+    --text: #fdf3e4;
+    --text-dim: #cbb59a;
+    --gold: #e0bf86;
+    --gold-2: #a97f42;
+    background: radial-gradient(circle at 70% 8%, rgba(240, 200, 140, .2), transparent 46%),
+    linear-gradient(165deg, #4a3524 0%, #2a1d12 70%, #150e08 100%);
+}
+
+/* 09 竹影青碧：竹林的青翠 */
+body[data-theme="bamboo"] {
+    --text: #eefaea;
+    --text-dim: #a9c8a4;
+    --gold: #d8c68f;
+    --gold-2: #a48c46;
+    background: radial-gradient(circle at 50% 0%, rgba(220, 240, 200, .14), transparent 52%),
+    radial-gradient(circle at 50% 46%, #2f6b3f 0%, #14301f 62%, #081a10 100%);
+}
+
+/* 10 琥珀金砂：暖金棕，跟朱漆、胡桃区分开 */
+body[data-theme="amber"] {
+    --text: #fdf1dd;
+    --text-dim: #cdb794;
+    --gold: #edc778;
+    --gold-2: #b8873a;
+    background: radial-gradient(circle at 50% 0%, rgba(255, 205, 120, .24), transparent 52%),
+    linear-gradient(160deg, #4a2f10 0%, #2a1908 66%, #120a03 100%);
 }
 
 

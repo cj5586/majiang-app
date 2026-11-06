@@ -178,13 +178,37 @@ function applySkin(kind, value) {
     if (!group) {
         return;
     }
-    var skin = value || group.fallback;
     var list = document.querySelectorAll('#' + group.grid + ' .skin-card');
+    var skin = knownSkin(list, kind, value) ? value : group.fallback;
     for (var i = 0; i < list.length; i++) {
         list[i].classList.toggle('active', list[i].getAttribute('data-' + kind) === skin);
     }
     document.body.setAttribute(group.attr, skin);
     writeStore(group.key, skin);
+}
+
+/**
+ * 这个皮肤名在设置面板里还有没有对应的卡片。
+ *
+ * <p>存档里的值可能是旧版本留下的：主题从十套老配色换成新配色之后，
+ * 老存档里还写着 pier、jiangnan 这类已经没有样式的名字。认不出来就当作没设过、
+ * 走 fallback —— 否则 body 上挂一个 CSS 里不存在的值，页面会变成没有底色的白底。
+ *
+ * @param list  该层的卡片节点
+ * @param kind  皮肤层：theme / desk / face
+ * @param value 存档里的皮肤名
+ * @returns {boolean} 卡片里有这个值就是 true
+ */
+function knownSkin(list, kind, value) {
+    if (!value) {
+        return false;
+    }
+    for (var i = 0; i < list.length; i++) {
+        if (list[i].getAttribute('data-' + kind) === value) {
+            return true;
+        }
+    }
+    return false;
 }
 
 /** 换主题配色（保留旧入口，别处还在用这个名字） */

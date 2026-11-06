@@ -194,6 +194,8 @@
     border: 1px solid rgba(0, 0, 0, .35);
 }
 
+/* 主题缩略图：跟 body[data-theme] 一一对应。十套都得有，
+   少一个那张卡就是白底方块，看着像样式没加载出来 */
 .thumb-sea {
     background: url('/images/qingdao.svg') center 40% / cover no-repeat;
 }
@@ -205,6 +207,169 @@
 .thumb-night {
     background: radial-gradient(circle at 50% 25%, #1d2c56, #070d1c);
 }
+
+.thumb-jade {
+    background: radial-gradient(circle at 50% 25%, #2a7d74, #0a2628);
+}
+
+.thumb-plum {
+    background: radial-gradient(circle at 60% 20%, #6a3560, #180d1f);
+}
+
+.thumb-lacquer {
+    background: radial-gradient(circle at 50% 20%, #8a2b22, #1e0807);
+}
+
+.thumb-ink {
+    background: radial-gradient(circle at 40% 25%, #3a4249, #0b0e10);
+}
+
+.thumb-sand {
+    background: radial-gradient(circle at 55% 20%, #6b4a2f, #170f08);
+}
+
+.thumb-bamboo {
+    background: radial-gradient(circle at 50% 20%, #3d7d4c, #08190f);
+}
+
+.thumb-amber {
+    background: radial-gradient(circle at 50% 20%, #7a4d1a, #120a03);
+}
+
+/* 桌面缩略图：中间一块台面 + 一圈木边，一眼看出桌面长什么样 */
+.thumb-desk {
+    position: relative;
+    overflow: hidden;
+}
+
+.thumb-desk::after {
+    content: "";
+    position: absolute;
+    inset: 20% 16%;
+    border-radius: 6px;
+    box-shadow: 0 0 0 2px rgba(0, 0, 0, .35);
+}
+
+.thumb-desk-felt {
+    background: #241708;
+}
+
+.thumb-desk-felt::after {
+    background: radial-gradient(circle at 50% 40%, #1a8058, #0a3a26);
+}
+
+.thumb-desk-forest {
+    background: #1b1a15;
+}
+
+.thumb-desk-forest::after {
+    background: radial-gradient(circle at 50% 40%, #145842, #062017);
+}
+
+.thumb-desk-wine {
+    background: #35150f;
+}
+
+.thumb-desk-wine::after {
+    background: radial-gradient(circle at 50% 40%, #7d2331, #2c0b12);
+}
+
+.thumb-desk-indigo {
+    background: #16223a;
+}
+
+.thumb-desk-indigo::after {
+    background: radial-gradient(circle at 50% 40%, #234a86, #0b1424);
+}
+
+.thumb-desk-wood {
+    background: repeating-linear-gradient(92deg, #6b4a2a 0 3px, #553a21 3px 9px);
+}
+
+.thumb-desk-wood::after {
+    background: repeating-linear-gradient(92deg, #4a3020 0 4px, #3a2518 4px 10px);
+}
+
+.thumb-desk-onyx {
+    background: #2b2f33;
+}
+
+.thumb-desk-onyx::after {
+    background: radial-gradient(circle at 50% 34%, #2c3337, #0b0e10);
+}
+
+/* 牌面缩略图：一张小牌的样子，底色与花纹跟真正发下去的牌一致 */
+.thumb-face {
+    position: relative;
+    display: block;
+    height: 58px;
+    border-radius: 9px;
+    border: 1px solid rgba(0, 0, 0, .35);
+    overflow: hidden;
+}
+
+.thumb-face::after {
+    content: "發";
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    font-weight: 700;
+    color: #1f7a4d;
+}
+
+.thumb-face-ivory {
+    background: linear-gradient(180deg, #fffef9, #eae1c6);
+}
+
+.thumb-face-jade {
+    background: repeating-linear-gradient(112deg, rgba(120, 175, 150, .16) 0 6px, transparent 6px 17px),
+    linear-gradient(180deg, #fbfffa, #d5e9dc);
+}
+
+.thumb-face-jade::after {
+    color: #1c6b62;
+}
+
+.thumb-face-bamboo {
+    background: repeating-linear-gradient(0deg, rgba(150, 170, 108, .26) 0 2px, transparent 2px 16px),
+    linear-gradient(180deg, #feffef, #e2e3bd);
+}
+
+.thumb-face-bamboo::after {
+    color: #4f6b23;
+}
+
+.thumb-face-silk {
+    background: repeating-linear-gradient(45deg, rgba(198, 176, 138, .2) 0 1px, transparent 1px 7px),
+    repeating-linear-gradient(-45deg, rgba(198, 176, 138, .2) 0 1px, transparent 1px 7px),
+    linear-gradient(180deg, #fffdf6, #ecdcbe);
+}
+
+.thumb-face-silk::after {
+    color: #9a6a24;
+}
+
+.thumb-face-stone {
+    background: repeating-linear-gradient(38deg, rgba(120, 128, 132, .16) 0 2px, transparent 2px 10px),
+    linear-gradient(180deg, #fbfbfa, #dde1e0);
+}
+
+.thumb-face-stone::after {
+    color: #4a5254;
+}
+
+.thumb-face-sandal {
+    background: repeating-linear-gradient(88deg, rgba(180, 132, 78, .2) 0 2px, transparent 2px 10px),
+    linear-gradient(180deg, #fff8ec, #e6cda4);
+}
+
+.thumb-face-sandal::after {
+    color: #8a4a1c;
+}
+
 
 .modal-foot {
     display: flex;
