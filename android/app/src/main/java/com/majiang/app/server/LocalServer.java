@@ -214,6 +214,16 @@ public class LocalServer extends NanoHTTPD {
                 return "image/webp";
             case "ico":
                 return "image/x-icon";
+            case "ogg":
+            case "oga":
+                // 语音包的录音：computer 三副嗓子都是 ogg，给错类型部分 WebView 会拒播
+                return "audio/ogg";
+            case "mp3":
+                return "audio/mpeg";
+            case "wav":
+                return "audio/wav";
+            case "m4a":
+                return "audio/mp4";
             case "woff":
                 return "font/woff";
             case "woff2":

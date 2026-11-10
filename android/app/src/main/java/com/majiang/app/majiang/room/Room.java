@@ -112,6 +112,15 @@ public class Room {
         return p;
     }
 
+    /**
+     * 三个电脑的昵称。
+     * <p>
+     * 名字就是它的嗓子：前端 {@code AI_PERSONAS}（audio.js）照名字挑语速、音高和
+     * 语音包（voices/ 里预录的 ogg），谁出牌就用谁的嗓门喊。所以这串名字和前端
+     * 那张表必须一字不差——改名要两边一起改，否则电脑一开口就退回默认音色。
+     */
+    private static final String[] AI_NICKNAMES = {"低音炮", "亮嗓姐", "慢半拍"};
+
     public synchronized GamePlayer addAi() {
         int seat = freeSeat();
         if (seat < 0) {
@@ -123,11 +132,36 @@ public class Room {
                 index++;
             }
         }
-        GamePlayer p = new GamePlayer(seat, "电脑" + index, "AI-" + seat, true);
+        GamePlayer p = new GamePlayer(seat, aiNickname(index), "AI-" + seat, true);
         p.setTotalScore(settings.getInitialScore());
         seats[seat] = p;
         touch();
         return p;
+    }
+
+    /**
+     * 给这台电脑挑一个还没人用的昵称。
+     * <p>
+     * 按 {@link #AI_NICKNAMES} 的顺序取第一个空着的；三个都被占了（踢掉过电脑又补了新的）
+     * 就退回老写法「电脑N」——宁可名字土一点，也不能两个人同名，同名会让前端拿同一个嗓子喊两家。
+     *
+     * @param index 现有电脑数 + 1，只用来拼兜底昵称
+     * @return 昵称，保证与在座的都不重名
+     */
+    private String aiNickname(int index) {
+        for (String nick : AI_NICKNAMES) {
+            boolean used = false;
+            for (GamePlayer other : seats) {
+                if (other != null && nick.equals(other.getName())) {
+                    used = true;
+                    break;
+                }
+            }
+            if (!used) {
+                return nick;
+            }
+        }
+        return "电脑" + index;
     }
 
     public int freeSeat() {

@@ -65,11 +65,15 @@ var VOICE_TONES = [
  *
  * <p>`sex` 只表达偏好：系统里没有对口性别的中文语音包，就退回默认音色，
  * 角色（音高语速）照样生效，三个人听着还是不重样。
+ *
+ * <p>这三副嗓子都有预生成的录音（voices/ 目录，索引见 voice-pack.js）：
+ * 低音炮是男声、亮嗓姐是清亮女声、慢半拍是说话慢的年轻女声。
+ * `tone` / `sex` 只在录音缺失时才用得上（老版本、或者新加的台词还没配音）。
  */
 var AI_PERSONAS = [
     {name: '低音炮', tone: 'deep', sex: '男'},
     {name: '亮嗓姐', tone: 'lady', sex: '女'},
-    {name: '慢半拍', tone: 'elder', sex: '男'}
+    {name: '慢半拍', tone: 'sweet', sex: '女'}
 ];
 
 /** 音乐再压一道：五声音阶循环本来就比喊牌响，不压会盖住人声 */
@@ -444,6 +448,7 @@ function speakAction(name, action, speaker) {
         opts.tone = spec.tone;
         opts.voice = spec.voice;
     }
+    opts.speaker = speaker || '';
     return speak(text, action.priority, opts, trackLevel('sfx'));
 }
 
@@ -918,6 +923,124 @@ function listVoicesForPicker() {
     });
 }
 
+/* ---------------- 语音包：预生成的录音 ---------------- */
+
+/** 正在放的那段录音、它的优先级和开始时间（规矩跟系统朗读一样：一次一张嘴） */
+var VoiceClip = {audio: null, priority: 0, at: 0};
+
+/**
+ * 查某人设说的某句话有没有现成的录音。
+ *
+ * <p>索引来自 {@code js/core/voice-pack.js}（由 D:\tts\gen_voice_pack.py 生成），
+ * 按「台词原文」查表：文案改了，索引里自然没这一条，就自动回落系统朗读，
+ * 不会出现「字幕写着八万、录音说的是三条」。
+ *
+ * @param speaker 说话人昵称
+ * @param text    要说的话
+ * @returns {string} 音频地址；没这份录音给空串
+ */
+function voiceClipUrl(speaker, text) {
+    var pack = window.VOICE_PACK;
+    var p = aiPersona(speaker);
+    if (!pack || !p || !text) {
+        return '';
+    }
+    var entry = pack[p.name];
+    if (!entry || !entry.clips) {
+        return '';
+    }
+    var file = entry.clips[text];
+    return file ? 'voices/' + entry.dir + '/' + file : '';
+}
+
+/**
+ * 掐掉正在放的录音。
+ *
+ * <p>切后台、把音量拉到 0、或者换成系统朗读时都要先闭嘴，</p>
+ */
+function stopVoiceClip() {
+    var a = VoiceClip.audio;
+    VoiceClip.audio = null;
+    VoiceClip.priority = 0;
+    if (!a) {
+        return;
+    }
+    try {
+        a.pause();
+    } catch (e) {
+        // 老 WebView 暂停一个没加载完的元素会抛，忽略
+    }
+}
+
+/**
+ * 放一段语音包。
+ *
+ * <p>规矩跟 {@link speak} 一致：一次只出一张嘴，刚喊过更重要的动作（胡）时
+ * 这一句低优先级的就让位。好处是录音是离线文件，不碰系统 TTS 引擎——
+ * 安卓上没装中文语音引擎也照样有人声，而且就是生成好的那三副嗓子。
+ *
+ * @param speaker  说话人昵称
+ * @param text     要说的话
+ * @param priority 这一句的优先级
+ * @param level    音量 0~1，跟着声音设置里的那一路走
+ * @returns {boolean} 是否已经处理（播了，或者主动让位）；false 表示没有这份录音
+ */
+function playVoiceClip(speaker, text, priority, level) {
+    var url = voiceClipUrl(speaker, text);
+    if (!url) {
+        return false;
+    }
+    var lv = priority || 0;
+    var now = Date.now();
+    if (VoiceClip.priority > lv && now - VoiceClip.at < SPEECH_HOLD) {
+        return true;
+    }
+    var a;
+    try {
+        a = new Audio(url);
+    } catch (e) {
+        return false;
+    }
+    stopVoiceClip();
+    a.volume = level === undefined ? 1 : Math.max(0, Math.min(1, level));
+    VoiceClip.audio = a;
+    VoiceClip.priority = lv;
+    VoiceClip.at = now;
+    // 让 speak/stopSpeech 那套「有没有人在说话」的判断把录音也算进去
+    SoundBox.speaking = true;
+    SoundBox.speechPriority = lv;
+    SoundBox.speechAt = now;
+    a.onended = function () {
+        if (VoiceClip.audio === a) {
+            VoiceClip.audio = null;
+            SoundBox.speaking = false;
+        }
+    };
+    a.onerror = function () {
+        if (VoiceClip.audio === a) {
+            VoiceClip.audio = null;
+            SoundBox.speaking = false;
+        }
+    };
+    try {
+        var p = a.play();
+        // 新版浏览器 play() 返回 Promise，自动播放被拦时不能算「念过了」
+        if (p && p.catch) {
+            p.catch(function () {
+                if (VoiceClip.audio === a) {
+                    VoiceClip.audio = null;
+                    SoundBox.speaking = false;
+                }
+            });
+        }
+    } catch (e) {
+        VoiceClip.audio = null;
+        SoundBox.speaking = false;
+        return false;
+    }
+    return true;
+}
+
 /**
  * 用系统朗读说一句话。
  *
@@ -931,11 +1054,18 @@ function listVoicesForPicker() {
  * @param text     要说的话
  * @param priority 1 报牌/催促、2 碰吃扭、3 杠、4 胡，数字大的先落地
  * @param opts     可选 {rate, pitch}，喊牌比说话快一点、高一点；加上 {tone, voice}
- *                 就是「指定某个人说这句」（电脑牌搭子），不传就用面板里挑的音色
+ *                 就是「指定某个人说这句」（电脑牌搭子），不传就用面板里挑的音色；
+ *                 给了 {speaker} 且语音包里有这句录音，就整句改用录音，
+ *                 录音听的是人声不是合成腔，也不用管系统有没有中文引擎
  * @param level    这一句的音量 0~1，由对应那一路滑杆决定
  * @returns {boolean} 是否交给系统（或主动让位）；false 表示说不出来，该退回音效
  */
 function speak(text, priority, opts, level) {
+    var tune = opts || {};
+    // 有现成的录音就先放录音：比任何系统合成腔都像人，还不看 TTS 引擎脸色
+    if (tune.speaker && playVoiceClip(tune.speaker, text, priority, level)) {
+        return true;
+    }
     if (!text || !window.speechSynthesis || !window.SpeechSynthesisUtterance) {
         return false;
     }
@@ -948,7 +1078,8 @@ function speak(text, priority, opts, level) {
     if (SoundBox.speechPriority > lv && now - SoundBox.speechAt < SPEECH_HOLD) {
         return true;
     }
-    var tune = opts || {};
+    // 这一句要交给系统朗读了，录音先停：别让两个人同时开口
+    stopVoiceClip();
     try {
         // 上一句还在说：先掐掉，但**不能立刻塞下一句**——Chrome 的语音队列被 cancel
         // 打断后紧接着 speak，新的一句会被吞掉，而且之后整条队列都是哑的，
@@ -989,6 +1120,8 @@ function utter(text, tune, level) {
     if (!synth) {
         return;
     }
+    // 轮到系统朗读了，先把可能还在放的录音掐掉，免得两个人同时开口
+    stopVoiceClip();
     try {
         var u = new SpeechSynthesisUtterance(text);
         // 指定了嗓子（电脑牌搭子）就用它，没指定才跟面板里挑的音色
@@ -1044,6 +1177,7 @@ function stopSpeech() {
     SoundBox.speaking = false;
     clearTimeout(SoundBox.speakTimer);
     clearTimeout(SoundBox.speakWatch);
+    stopVoiceClip();
     if (!window.speechSynthesis) {
         return;
     }
@@ -1137,7 +1271,7 @@ function sayDiscard(raw, speaker) {
         return;
     }
     // 报牌比碰杠胡都轻：刚有人喊了胡，这一声就让它
-    var opts = {rate: 1.0, pitch: 0.94};
+    var opts = {rate: 1.0, pitch: 0.94, speaker: speaker || ''};
     var spec = voiceSpec(speaker);
     if (spec) {
         opts.tone = spec.tone;
@@ -1412,8 +1546,14 @@ function previewAiVoice(name) {
     if (!spec) {
         return;
     }
+    var level = trackLevel('sfx');
+    // 有录音就先放录音：这才是它平时喊牌的那副嗓子，跟系统合成腔比才知道好在哪
+    if (playVoiceClip(name, '我是' + name, 4, level)) {
+        return;
+    }
+    // 没有录音（旧版本没带语音包）才让系统念长一点的那句
     speak('我是' + name + '，' + TONE_SAMPLE, 4,
-        {rate: 1.0, pitch: 0.94, tone: spec.tone, voice: spec.voice}, trackLevel('sfx'));
+        {rate: 1.0, pitch: 0.94, tone: spec.tone, voice: spec.voice}, level);
 }
 
 /**
