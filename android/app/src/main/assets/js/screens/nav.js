@@ -16,6 +16,7 @@ function showScreen(name) {
     if (name !== 'game') {
         hide($('overlay'));
     }
+    // 背景音乐从进页面起就一直放着，切屏幕不停它（要关只能把音乐滑杆拉到 0）
 }
 
 function stopPolling() {
@@ -25,8 +26,71 @@ function stopPolling() {
     }
 }
 
+/**
+ * 座位凭据：房间号 + token 存在 sessionStorage 里。
+ * <p>
+ * 联机打牌时刷一下页面（或者手机锁屏回来浏览器把页面重载了）不用重新输房间号，
+ * 页面起来自己就回到座位；关掉标签页才作废。
+ */
+var SEAT_KEY = 'mj_seat';
+
+function rememberSeat(roomId, token) {
+    try {
+        sessionStorage.setItem(SEAT_KEY, JSON.stringify({roomId: roomId, token: token}));
+    } catch (e) {
+        // 隐私模式下存不了：不影响本局，只是刷新后要重新进
+    }
+}
+
+function forgetSeat() {
+    try {
+        sessionStorage.removeItem(SEAT_KEY);
+    } catch (e) {
+        // 同上
+    }
+}
+
+/**
+ * 页面刚起来时试着回到上次的房间。
+ * <p>
+ * 服务端认 token：token 还在房间里就直接接着打（牌局中也能回），
+ * 房间没了 / 座位被清掉就悄悄清掉凭据，当没这回事。
+ */
+function tryResumeSeat() {
+    var raw = null;
+    try {
+        raw = sessionStorage.getItem(SEAT_KEY);
+    } catch (e) {
+        return;
+    }
+    if (!raw) {
+        return;
+    }
+    var seat;
+    try {
+        seat = JSON.parse(raw);
+    } catch (e) {
+        forgetSeat();
+        return;
+    }
+    if (!seat || !seat.roomId || !seat.token) {
+        forgetSeat();
+        return;
+    }
+    api('/api/rooms/' + seat.roomId + '/state?token=' + encodeURIComponent(seat.token))
+        .then(function (view) {
+            enterRoom(seat.roomId, seat.token);
+            toast('已回到房间 ' + seat.roomId);
+            render(view);
+        })
+        .catch(function () {
+            forgetSeat();
+        });
+}
+
 function leaveToHome(notice) {
     stopPolling();
+    forgetSeat();
     var token = S.token;
     var roomId = S.roomId;
     S.token = null;
@@ -46,24 +110,18 @@ function leaveToHome(notice) {
     }
     showScreen('home');
     $('homeMsg').textContent = notice || '';
-    // 回首页要把角标换成钱包余额：牌局里的座位分只在本局有效，退出来就不算数了
-    refreshWallet(true);
 }
 
 /* ------------------------------------------------------------------ */
 /* 首页绑定                                                            */
 /* ------------------------------------------------------------------ */
 
-/**
- * 现在只剩单机模式，联机入口已经去掉。
- * 函数保留是因为初始化流程还在调它，留着以后要加模式时再扩展。
- */
-function selectMode() {
-    S.mode = 'single';
-    var card = $('modeSingle');
-    if (card) {
-        card.classList.add('active');
-    }
+/** 切换单机 / 网络模式（初始化时也会调用，用来恢复上次的选择） */
+function selectMode(mode) {
+    S.mode = mode === 'online' ? 'online' : 'single';
+    var online = S.mode === 'online';
+    $('modeSingle').classList.toggle('active', !online);
+    $('modeOnline').classList.toggle('active', online);
 }
 
 function enterRoom(roomId, token) {
@@ -71,6 +129,9 @@ function enterRoom(roomId, token) {
     S.token = token;
     S.selectedId = null;
     S.autoDrawnId = null;
+    S.netDown = false;
+    // 记住座位：刷新页面、断网重连都靠它回到原位
+    rememberSeat(roomId, token);
     stopPolling();
     pollOnce();
 }
@@ -83,6 +144,10 @@ async function pollOnce() {
     var delay = POLL_MS;
     try {
         var view = await api('/api/rooms/' + S.roomId + '/state?token=' + encodeURIComponent(S.token));
+        if (S.netDown) {
+            S.netDown = false;
+            toast('已重新连上，牌局继续');
+        }
         S.view = view;
         // 调试出口：自动化脚本靠它读牌墙/座位，不影响界面
         window.__mv = view;
@@ -95,10 +160,18 @@ async function pollOnce() {
             delay = 180;
         }
     } catch (e) {
-        $('homeMsg').textContent = e.message;
         if (/房间|不存在|失效/.test(e.message)) {
             leaveToHome(e.message);
             return;
+        }
+        // 不是服务端拒绝，是网络断了（WiFi 抖、手机切网）：留在房间里自己重试，
+        // 别把玩家踢回首页——局域网打牌难免碰上一两下抖动
+        if (!$('home').classList.contains('hidden')) {
+            $('homeMsg').textContent = e.message;
+        }
+        if (!S.netDown) {
+            S.netDown = true;
+            toast('网络断了，正在重连…', true);
         }
         delay = 1500;
     }

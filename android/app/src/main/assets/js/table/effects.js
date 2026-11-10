@@ -43,6 +43,9 @@ function flashEvents(view) {
         if (EVENT_RE.test(line)) {
             pushEvent(line);
         }
+        // 对手和电脑的动作没有按钮可点，声音只能跟着日志走；
+        // 出牌、摸牌不飘字，但牌名要念、桌子要响，所以不套 EVENT_RE 的条件
+        sfxForLog(line);
     }
     logCursor.len = logs.length;
     logCursor.last = lastLine;

@@ -1,0 +1,1607 @@
+/* 青岛麻将 · 声音：背景音乐、碰吃杠扭胡的喊牌、出牌报牌、出牌催促 */
+
+'use strict';
+
+/*
+ * 一个音频文件都不放：背景音乐和摸打牌的动静全用 Web Audio 现场合成，
+ * 走五声音阶、短方波加噪声，听久了不吵也占不了几 KB。
+ *
+ * 碰、吃、杠、扭、胡这五下要喊出字来（「碰」「吃」「杠」「扭」「胡了」），
+ * 交给系统朗读（speechSynthesis）：光听音效分不出是碰还是杠，喊一声就明白。
+ * 系统没装中文语音包时说不出口，退回原来那套敲桌子的合成音，不能变成哑巴。
+ */
+
+var SOUND_KEY = 'qingdao.mahjong.sound';
+
+/*
+ * 三路音量各一条滑杆，0 就是关掉，不再用开关：
+ * music 背景音乐、sfx 动作播报（碰吃杠扭胡 + 报牌 + 摸牌打牌）、voice 催促说话。
+ * 默认 60 跟老版本那个 0.6 的总音量对齐，老玩家不用重新调。
+ */
+var SOUND_DEFAULTS = {music: 60, sfx: 60, voice: 60};
+
+/**
+ * 朗读音色和出牌报牌的档位另存一个键。
+ *
+ * <p>不跟三路音量挤在一起：那三个是 0~100 的数字，`soundSettings()` 会把
+ * 里面的每一项都按音量折算，掺进字符串和枚举会把存档搅坏。
+ */
+var VOICE_KEY = 'qingdao.mahjong.voice';
+
+/** 出牌报牌的三个档位：关键牌才说话 / 每张都念 / 干脆不念 */
+var REPORT_MODES = ['key', 'all', 'off'];
+
+/**
+ * 音色角色：在系统音色之上叠一层语速和音高，把同一个语音包调出不同的人。
+ *
+ * <p>为什么要有这一层：系统里能装的中文语音包就那么几个（Windows 上通常
+ * 两三个、安卓视引擎而定），光靠名字挑不出什么花样。而语速和音高一动，
+ * 同一个嗓子立刻换个人：压低了是中年男声，抬上去是清亮女声，语速放慢
+ * 就是慢性子。这是浏览器唯一能做的「变声」，比换语音包实在。
+ *
+ * <p>传的是**倍数**不是绝对值：各处朗读本来有自己快慢（喊牌比说话快），
+ * 角色只在这个基础上缩放，两者不打架。
+ *
+ * <p>真人（明星）的声音做不出来：真人音色是有版权的录音，浏览器只能调参数，
+ * 合成不出某个人的嗓子，这一点面板上也跟用户说清楚了。
+ */
+var VOICE_TONES = [
+    {key: 'plain', label: '原声（不加工）', rate: 1, pitch: 1},
+    {key: 'deep', label: '低沉大叔（慢、厚）', rate: 0.9, pitch: 0.72},
+    {key: 'bright', label: '亮嗓门（快、冲）', rate: 1.12, pitch: 1.22},
+    {key: 'lady', label: '清亮女声', rate: 1, pitch: 1.35},
+    {key: 'sweet', label: '软糯小声', rate: 0.96, pitch: 1.52},
+    {key: 'elder', label: '慢性子老头', rate: 0.78, pitch: 0.9},
+    {key: 'kid', label: '小娃娃', rate: 1.05, pitch: 1.75},
+    {key: 'fast', label: '快嘴（赶着打牌）', rate: 1.24, pitch: 1.02}
+];
+
+/**
+ * 三个电脑牌搭子的人设：名字、嗓子、想要男声还是女声。
+ *
+ * <p>名字由服务端给（Room.java 的 {@code AI_NICKNAMES}），这里照名字查嗓子——
+ * 谁出牌、谁喊碰，就用谁的嗓门念，一桌听得出是三个人在打。两边名字必须一字不差，
+ * 改了一边不改另一边，电脑就退回默认音色（功能不坏，只是听着又像一个人）。
+ *
+ * <p>`sex` 只表达偏好：系统里没有对口性别的中文语音包，就退回默认音色，
+ * 角色（音高语速）照样生效，三个人听着还是不重样。
+ */
+var AI_PERSONAS = [
+    {name: '低音炮', tone: 'deep', sex: '男'},
+    {name: '亮嗓姐', tone: 'lady', sex: '女'},
+    {name: '慢半拍', tone: 'elder', sex: '男'}
+];
+
+/** 音乐再压一道：五声音阶循环本来就比喊牌响，不压会盖住人声 */
+var MUSIC_TRIM = 0.5;
+
+/** 拖动滑杆试听时，两声之间至少隔这么久（毫秒），不然会变成机关枪 */
+var PREVIEW_GAP = 200;
+
+/** 催出牌的话，随机挑一句 */
+var URGES = [
+    '快打牌啊，我等着呢',
+    '不出牌，算命呢？',
+    '我等到花儿都谢了',
+    '别想了，出哪张都一样',
+    '快点吧，牌都替你急'
+];
+
+/*
+ * 背景音乐：照着斗地主的味道写的——C 大调、132 BPM、四小节一循环。
+ * 主旋律走「一级→四级→五级→一级」的琶音爬升，底下一层八音盒似的泛音，
+ * 再压「嘭-恰-嘭-恰」的鼓点，听着就是那种轻快又有点滑稽的劲儿。
+ * 全部现场合成，不引外部音频：省体积，也没有版权的事。
+ */
+var BGM_BPM = 132;
+/** 一个八分音符的秒数：四小节 × 八个八分音符就是一轮 */
+var BGM_STEP = 60 / BGM_BPM / 2;
+
+/** 主旋律：四小节 × 八个八分音符，0 是休止 */
+var BGM_MELODY = [
+    [523.25, 659.25, 783.99, 1046.50, 783.99, 659.25, 523.25, 0],
+    [698.46, 880.00, 1046.50, 1396.91, 1046.50, 880.00, 698.46, 0],
+    [783.99, 987.77, 1174.66, 1567.98, 1174.66, 987.77, 783.99, 0],
+    [880.00, 987.77, 1046.50, 1174.66, 1046.50, 987.77, 880.00, 783.99]
+];
+
+/** 每小节的低音根音：C、F、G、C，跟旋律的走向对齐 */
+var BGM_BASS = [130.81, 174.61, 196.00, 130.81];
+
+/** 声音引擎的全部状态 */
+var SoundBox = {
+    ctx: null, master: null, sfxBus: null, musicBus: null,
+    musicTimer: null, bgmOn: false, wantBgm: false, bound: false,
+    lastSfx: {}, timerSec: -1, timerUrged: false,
+    // 朗读排队：上一句的优先级和时间，用来决定新的一句是抢还是让
+    speechPriority: 0, speechAt: 0,
+    // 系统有没有中文音色：null 表示还说不清（voices 是异步加载的）
+    zhVoice: null,
+    // 朗读的实时状态：正在说没有、下次排程的定时器、等它开口的看门狗
+    speaking: false, speakTimer: null, speakWatch: null,
+    // 系统朗读已经明确报过错：这一页面就别再试了，别再往哑巴接口里塞句子
+    ttsBroken: false,
+    // 选中的音色名（空 = 跟随系统挑第一个中文的）、出牌报牌的档位
+    voiceName: '', reportMode: 'key',
+    // 音色角色：在音色之上叠的语速/音高倍数，见 VOICE_TONES
+    voiceTone: 'plain',
+    // 上一句俏皮话的时间，见 banter.js 的冷却
+    banterAt: 0
+};
+
+/**
+ * 读声音设置，缺项补默认值，顺手把老存档折成新样子。
+ *
+ * <p>老存档是「三个开关 + 一个总音量」：开关是 true 的，就用那个总音量顶上，
+ * 免得升级后玩家还得再调一遍。
+ */
+function soundSettings() {
+    var saved = readStore(SOUND_KEY) || {};
+    var legacy = typeof saved.volume === 'number' ? Math.round(saved.volume * 100) : -1;
+    var out = {};
+    for (var key in SOUND_DEFAULTS) {
+        if (SOUND_DEFAULTS.hasOwnProperty(key)) {
+            out[key] = trackVolumeOf(saved[key], SOUND_DEFAULTS[key], legacy);
+        }
+    }
+    return out;
+}
+
+/**
+ * 把一个存档值折成 0~100 的音量。
+ *
+ * @param raw    存档里的原值：可能是 true/false，也可能已经是 0~100
+ * @param dft    这一路的默认音量
+ * @param legacy 老存档里的总音量（0~100），没有就是 -1
+ * @returns {number} 0~100
+ */
+function trackVolumeOf(raw, dft, legacy) {
+    if (raw === undefined || raw === null) {
+        return dft;
+    }
+    if (raw === true) {
+        return legacy >= 0 ? legacy : dft;
+    }
+    if (raw === false) {
+        return 0;
+    }
+    var n = Number(raw);
+    return isNaN(n) ? dft : Math.max(0, Math.min(100, Math.round(n)));
+}
+
+/**
+ * 存声音设置（只改传进来的字段）。
+ *
+ * @param patch 例如 {music: 30}
+ */
+function saveSoundSettings(patch) {
+    var next = soundSettings();
+    for (var key in patch) {
+        if (patch.hasOwnProperty(key)) {
+            next[key] = trackVolumeOf(patch[key], SOUND_DEFAULTS[key], -1);
+        }
+    }
+    writeStore(SOUND_KEY, next);
+    applySoundVolume();
+    if (next.music <= 0) {
+        stopBgm(false);
+    } else {
+        // 音乐是一直在放的：拉到 0 是唯一的关闭方式，拉回来直接续上
+        startBgm();
+    }
+    if (next.sfx <= 0 || next.voice <= 0) {
+        // 刚把音量拉到 0，正在喊的那一声别拖着说完
+        stopSpeech();
+    }
+}
+
+/** 某一路响不响：music / sfx / voice，音量大于 0 就算开 */
+function soundOn(kind) {
+    return soundSettings()[kind] > 0;
+}
+
+/** 某一路的音量，化成 0~1 给总线和朗读用 */
+function trackLevel(kind) {
+    return soundSettings()[kind] / 100;
+}
+
+/** 把三路音量推到总线上；引擎还没建就不用管，建的时候会按存档值配好 */
+function applySoundVolume() {
+    var ctx = SoundBox.ctx;
+    if (!ctx) {
+        return;
+    }
+    var t = ctx.currentTime;
+    if (SoundBox.sfxBus) {
+        SoundBox.sfxBus.gain.setValueAtTime(trackLevel('sfx'), t);
+    }
+    if (SoundBox.musicBus && SoundBox.bgmOn) {
+        // 没在放音乐时 musicBus 是 0.0001，这里别去动它
+        SoundBox.musicBus.gain.setValueAtTime(MUSIC_TRIM * trackLevel('music'), t);
+    }
+}
+
+/**
+ * 建音频引擎（懒建）。
+ *
+ * <p>手机浏览器和安卓 WebView 都要求先被摸一下才许出声，
+ * 这时建出来的 AudioContext 是 suspended，配合 {@link unlockAudio} 解开。
+ *
+ * @returns {AudioContext|null} 不支持时给 null
+ */
+function audioCtx() {
+    if (SoundBox.ctx) {
+        return SoundBox.ctx;
+    }
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) {
+        return null;
+    }
+    var ctx;
+    try {
+        ctx = new AC();
+    } catch (e) {
+        return null;
+    }
+    SoundBox.ctx = ctx;
+    // master 只做收口，具体大小各走各的分轨，这样三路能分开调
+    SoundBox.master = ctx.createGain();
+    SoundBox.master.gain.value = 1;
+    SoundBox.master.connect(ctx.destination);
+    SoundBox.sfxBus = ctx.createGain();
+    SoundBox.sfxBus.gain.value = trackLevel('sfx');
+    SoundBox.sfxBus.connect(SoundBox.master);
+    SoundBox.musicBus = ctx.createGain();
+    SoundBox.musicBus.gain.value = MUSIC_TRIM * trackLevel('music');
+    SoundBox.musicBus.connect(SoundBox.master);
+    return ctx;
+}
+
+/** 解开「先摸一下才出声」的限制；多次调用没有副作用 */
+function unlockAudio() {
+    var ctx = audioCtx();
+    if (ctx && ctx.state === 'suspended') {
+        ctx.resume();
+    }
+    if (SoundBox.wantBgm && !SoundBox.bgmOn) {
+        startBgm();
+    }
+}
+
+/**
+ * 播一个音。
+ *
+ * @param when 相对现在的延迟（秒）
+ * @param freq 起始频率
+ * @param dur  时长（秒）
+ * @param type 波形
+ * @param gain 峰值音量，别超过 .2
+ * @param to   结束频率，给了就是滑音
+ */
+function toneAt(when, freq, dur, type, gain, to, bus) {
+    var ctx = SoundBox.ctx;
+    var osc = ctx.createOscillator();
+    var g = ctx.createGain();
+    osc.type = type || 'triangle';
+    osc.frequency.setValueAtTime(freq, when);
+    if (to) {
+        osc.frequency.exponentialRampToValueAtTime(to, when + dur);
+    }
+    // 极短的上坡代替「咔」的破音，再指数衰减，听着像敲一下木头
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.exponentialRampToValueAtTime(gain, when + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+    osc.connect(g);
+    g.connect(bus || SoundBox.sfxBus);
+    osc.start(when);
+    osc.stop(when + dur + 0.03);
+}
+
+/**
+ * 播一段噪声，做「牌碰桌子」的沙沙声。
+ *
+ * @param when 延迟
+ * @param dur  时长
+ * @param gain 音量
+ * @param freq 带通中心频率，低一点像厚牌
+ * @param bus  接到哪一路（背景音乐的鼓点要进 musicBus，才归音乐滑杆管）
+ */
+function noiseAt(when, dur, gain, freq, bus) {
+    var ctx = SoundBox.ctx;
+    var len = Math.max(1, Math.floor(ctx.sampleRate * dur));
+    var buffer = ctx.createBuffer(1, len, ctx.sampleRate);
+    var data = buffer.getChannelData(0);
+    for (var i = 0; i < len; i++) {
+        // 越往后越小，听感是「啪」不是「嘶」
+        data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    }
+    var src = ctx.createBufferSource();
+    src.buffer = buffer;
+    var filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = freq || 2000;
+    filter.Q.value = 1.1;
+    var g = ctx.createGain();
+    g.gain.value = gain;
+    src.connect(filter);
+    filter.connect(g);
+    g.connect(bus || SoundBox.sfxBus);
+    src.start(when);
+}
+
+/**
+ * 牌桌动作的合成音表。
+ *
+ * <p>每个动作给一条能听出区别的节奏：碰是两声短促、吃是三声上行、
+ * 杠是低沉三连、扭是一道滑音、胡是上行琶音收尾。
+ *
+ * <p>碰吃杠扭胡这五条现在只是**兜底**：正常情况下由 {@link ACTIONS} 喊字，
+ * 只有在系统说不出人话（没语音包、被禁掉）时才退回这几段敲桌声。
+ */
+var SFX = {
+    draw: function (t) {
+        noiseAt(t, 0.06, 0.10, 2800);
+    },
+    discard: function (t) {
+        noiseAt(t, 0.05, 0.17, 1500);
+        toneAt(t, 420, 0.09, 'triangle', 0.10);
+    },
+    peng: function (t) {
+        toneAt(t, 660, 0.10, 'square', 0.10);
+        toneAt(t + 0.10, 880, 0.13, 'square', 0.10);
+        noiseAt(t, 0.05, 0.09, 2200);
+    },
+    chi: function (t) {
+        toneAt(t, 523.25, 0.10, 'triangle', 0.11);
+        toneAt(t + 0.10, 659.25, 0.10, 'triangle', 0.11);
+        toneAt(t + 0.20, 783.99, 0.16, 'triangle', 0.11);
+    },
+    gang: function (t) {
+        toneAt(t, 196, 0.14, 'sawtooth', 0.12);
+        toneAt(t + 0.13, 196, 0.14, 'sawtooth', 0.12);
+        toneAt(t + 0.26, 146.83, 0.26, 'sawtooth', 0.13);
+        noiseAt(t + 0.26, 0.14, 0.12, 800);
+    },
+    niu: function (t) {
+        toneAt(t, 300, 0.34, 'triangle', 0.12, 760);
+        noiseAt(t + 0.30, 0.06, 0.08, 2600);
+    },
+    ting: function (t) {
+        toneAt(t, 880, 0.12, 'sine', 0.10);
+        toneAt(t + 0.13, 659.25, 0.22, 'sine', 0.10);
+    },
+    hu: function (t) {
+        var n = [523.25, 587.33, 659.25, 783.99, 880];
+        for (var i = 0; i < n.length; i++) {
+            toneAt(t + i * 0.09, n[i], 0.22, 'triangle', 0.10);
+        }
+        toneAt(t + 0.46, 1046.5, 0.42, 'triangle', 0.09);
+        toneAt(t + 0.46, 523.25, 0.42, 'sine', 0.07);
+    },
+    huang: function (t) {
+        toneAt(t, 440, 0.18, 'sine', 0.10);
+        toneAt(t + 0.18, 349.23, 0.30, 'sine', 0.10);
+    },
+    tick: function (t) {
+        toneAt(t, 1500, 0.04, 'square', 0.045);
+    },
+    warn: function (t) {
+        toneAt(t, 1200, 0.07, 'square', 0.085);
+        toneAt(t + 0.11, 1200, 0.07, 'square', 0.085);
+    },
+    urge: function (t) {
+        toneAt(t, 700, 0.10, 'square', 0.10);
+        toneAt(t + 0.14, 700, 0.10, 'square', 0.10);
+    }
+};
+
+/**
+ * 要开口的六下：碰、吃、杠、扭、听、胡。
+ *
+ * <p>priority 只在同一瞬间抢话时用：一炮多响、杠上开花这种连着来的时候，
+ * 「胡了」不能被后面跟上的「碰」顶掉，所以数字大的先落地。
+ *
+ * <p>都归「动作播报」那一路滑杆管（存档里还是 sfx 这个键），
+ * 跟「催促说话」分开：嫌催促啰嗦可以把那一路拉到底，别把碰杠胡也一起关了。
+ *
+ * <p>这里的 text 只是没轮到俏皮话时的说法，真正喊什么由 banter.js 决定。
+ */
+var ACTIONS = {
+    peng: {text: '碰', priority: 2},
+    chi: {text: '吃', priority: 2},
+    gang: {text: '杠', priority: 3},
+    niu: {text: '扭', priority: 2},
+    ting: {text: '听牌了', priority: 2},
+    hu: {text: '胡了', priority: 4}
+};
+
+/** 抢话的窗口：上一句说完这么久之内，低优先级的才让它 */
+var SPEECH_HOLD = 700;
+
+/**
+ * 喊一声动作的字。
+ *
+ * <p>朗读是排队的，不能像音效那样叠着响：一炮多响三声「胡了」会一路拖到下回合。
+ * 所以每次都先掐掉正在说的，只让最新这一句落地；唯一例外是刚喊过「胡了」，
+ * 紧接着的「碰」「吃」就让它 700 毫秒，免得胡牌那声被别的动作截断。
+ *
+ * <p>碰、吃每回合都可能来一次，偶尔换成语料里的一句俏皮话；杠、胡、荒庄这种
+ * 大动作一定开口（见 banter.js 的 {@code banterForAction}）。
+ *
+ * @param name    SFX / ACTIONS 里的名字
+ * @param action  {@link ACTIONS} 里的一项
+ * @param speaker 说话人昵称，电脑牌搭子会换成自己那副嗓子；不传就是自己的音色
+ * @returns {boolean} 是否已经交给系统朗读；false 只意味着没念成，音效由调用方照放
+ */
+function speakAction(name, action, speaker) {
+    var text = banterForAction(name) || action.text;
+    // 语速放到正常人说话的位置、音高压低一点：合成腔最刺耳的就是又尖又快，
+    // 原来 1.15 倍速 + 1.12 音高，念出来像导航在报路，不像牌桌上有人开口
+    var opts = {rate: 1.04, pitch: 0.96};
+    var spec = voiceSpec(speaker);
+    if (spec) {
+        // 电脑自己的嗓子：音色按人设挑，角色（语速音高）也换成它的
+        opts.tone = spec.tone;
+        opts.voice = spec.voice;
+    }
+    return speak(text, action.priority, opts, trackLevel('sfx'));
+}
+
+/**
+ * 放一个牌桌动静：碰吃杠扭胡先响再喊字，其余照旧放音效；同名短时间只响一次。
+ *
+ * <p>去重是必需的：本人点「碰」时按钮会响一次，等日志回来又会响一次，
+ * 不去重就变成「碰碰」；而对手出的牌只能靠日志，所以两条路都得留着。
+ *
+ * <p>合成音和喊字现在是**各响各的**，不再「能说话就不响音效」：系统朗读经常是
+ * 假成功——`speak()` 不报错、不出声，队列还堵着，一路哑到底，胡牌那声就跟着没了。
+ * 音效走的是 WebAudio，不看任何人脸色，所以留着它当底，念字叠在上面。
+ *
+ * @param name    SFX / ACTIONS 里的名字
+ * @param gapMs   同名音效的最小间隔（毫秒）
+ * @param speaker 说话人昵称，传了就用那副嗓子喊（电脑牌搭子）；按钮触发的不传
+ */
+function playSfx(name, gapMs, speaker) {
+    if (!soundOn('sfx')) {
+        return;
+    }
+    var now = Date.now();
+    var gap = gapMs || 260;
+    if (SoundBox.lastSfx[name] && now - SoundBox.lastSfx[name] < gap) {
+        return;
+    }
+    var action = ACTIONS[name];
+    if (action) {
+        SoundBox.lastSfx[name] = now;
+        speakAction(name, action, speaker);
+    }
+    var fn = SFX[name];
+    if (!fn) {
+        return;
+    }
+    var ctx = audioCtx();
+    if (!ctx) {
+        return;
+    }
+    if (ctx.state === 'suspended') {
+        ctx.resume();
+    }
+    SoundBox.lastSfx[name] = now;
+    fn(ctx.currentTime + 0.01);
+}
+
+/**
+ * 排下一轮背景音乐：四小节的旋律、低音、鼓点一次全排出去。
+ *
+ * <p>一次排完整轮再挂一个定时器，比一小节一个定时器稳：浏览器把定时器
+ * 拖个几十毫秒，整轮的音也不会散架。定时器比一轮短 80 毫秒，让 Web Audio
+ * 的时间轴接得上，循环处听不出断口。
+ *
+ * <p>所有音都进 musicBus，跟碰杠胡、报牌那些走 sfxBus 的声音互不干扰，
+ * 两边各由自己的滑杆管，谁也不会把谁压掉。
+ */
+function scheduleBar() {
+    if (!SoundBox.bgmOn || !SoundBox.ctx) {
+        return;
+    }
+    var t0 = SoundBox.ctx.currentTime + 0.06;
+    var step = BGM_STEP;
+    for (var bar = 0; bar < BGM_MELODY.length; bar++) {
+        var notes = BGM_MELODY[bar];
+        var base = t0 + bar * 8 * step;
+        for (var i = 0; i < notes.length; i++) {
+            if (!notes[i]) {
+                continue;
+            }
+            var when = base + i * step;
+            toneAt(when, notes[i], step * 0.9, 'triangle', 0.048, 0, SoundBox.musicBus);
+            // 高八度垫一层很轻的正弦，像八音盒的泛音，单音才不至于发干
+            toneAt(when, notes[i] * 2, step * 0.45, 'sine', 0.012, 0, SoundBox.musicBus);
+        }
+        // 低音：头拍和第三拍各一下，把节拍撑住
+        toneAt(base, BGM_BASS[bar], step * 1.7, 'sine', 0.075, 0, SoundBox.musicBus);
+        toneAt(base + 4 * step, BGM_BASS[bar], step * 1.7, 'sine', 0.068, 0, SoundBox.musicBus);
+        // 鼓：一三拍低鼓、二四拍沙锤，就是「嘭-恰-嘭-恰」
+        for (var k = 0; k < 4; k++) {
+            var beat = base + k * 2 * step;
+            if (k % 2 === 0) {
+                toneAt(beat, 150, 0.11, 'sine', 0.085, 55, SoundBox.musicBus);
+            } else {
+                noiseAt(beat, 0.06, 0.028, 2600, SoundBox.musicBus);
+            }
+        }
+    }
+    SoundBox.musicTimer = setTimeout(scheduleBar, BGM_MELODY.length * 8 * step * 1000 - 80);
+}
+
+/**
+ * 开始放背景音乐（页面一启动就调，之后一直放着；重复调用无副作用）。
+ *
+ * <p>浏览器不许没被摸过就出声，所以第一次多半是「记下想放、等手势」：
+ * {@link unlockAudio} 在玩家第一次点下去时会回头接上。
+ */
+function startBgm() {
+    if (!soundOn('music')) {
+        return;
+    }
+    SoundBox.wantBgm = true;
+    var ctx = audioCtx();
+    if (!ctx) {
+        return;
+    }
+    if (ctx.state === 'suspended') {
+        // 还没被玩家摸过（或者刚从后台回来，浏览器把声卡收了）：
+        // 先记着要放，等 resume() 真的成功再排程。
+        // 这里不能同步调 unlockAudio：它会回头调 startBgm，而 resume 是异步的，
+        // 同步互配异步就成了死循环，所以只能在 then 里重来一次。
+        if (ctx.resume) {
+            var p = ctx.resume();
+            if (p && p.then) {
+                p.then(function () {
+                    if (SoundBox.wantBgm && SoundBox.ctx && SoundBox.ctx.state !== 'suspended') {
+                        startBgm();
+                    }
+                }, function () {
+                    // resume 被拒（没手势）：等下次点击，unlockAudio 会再接上
+                });
+            }
+        }
+        return;
+    }
+    if (SoundBox.bgmOn) {
+        return;
+    }
+    SoundBox.bgmOn = true;
+    SoundBox.musicBus.gain.setValueAtTime(MUSIC_TRIM * trackLevel('music'), ctx.currentTime);
+    scheduleBar();
+}
+
+/**
+ * 停背景音乐。
+ *
+ * @param keepWant true 表示「玩家还想听，只是先停一下」（比如切到后台），
+ *                 回来时自动接上；false 表示真的关掉
+ */
+function stopBgm(keepWant) {
+    SoundBox.wantBgm = keepWant === true;
+    if (!SoundBox.bgmOn) {
+        return;
+    }
+    SoundBox.bgmOn = false;
+    if (SoundBox.musicTimer) {
+        clearTimeout(SoundBox.musicTimer);
+        SoundBox.musicTimer = null;
+    }
+    if (SoundBox.musicBus && SoundBox.ctx) {
+        SoundBox.musicBus.gain.cancelScheduledValues(SoundBox.ctx.currentTime);
+        SoundBox.musicBus.gain.setValueAtTime(0.0001, SoundBox.ctx.currentTime);
+    }
+}
+
+/**
+ * 从音色列表里挑一个中文的。
+ *
+ * @param list speechSynthesis.getVoices() 的结果
+ * @returns {SpeechSynthesisVoice|null} 挑不到给 null
+ */
+function zhVoiceFrom(list) {
+    if (!list) {
+        return null;
+    }
+    for (var i = 0; i < list.length; i++) {
+        if (/^zh/i.test(list[i].lang || '')) {
+            return list[i];
+        }
+    }
+    return null;
+}
+
+/**
+ * 探一下系统有没有中文音色。
+ *
+ * <p>getVoices() 头一次多半是空的（异步加载），空列表不能当成「没有」；
+ * 等 voiceschanged 再探一次。探明是「没有」之后，喊牌就干脆退回敲桌声，
+ * 免得交一句中文给英文音色，念出来谁也听不懂。
+ */
+function detectZhVoice() {
+    if (SoundBox.ttsBroken) {
+        // 已经报过错的环境，别被 voiceschanged 又把开关拨回去
+        SoundBox.zhVoice = false;
+        return;
+    }
+    if (!window.speechSynthesis || !window.speechSynthesis.getVoices) {
+        SoundBox.zhVoice = false;
+        return;
+    }
+    var list;
+    try {
+        list = window.speechSynthesis.getVoices() || [];
+    } catch (e) {
+        list = [];
+    }
+    if (!list.length) {
+        return;
+    }
+    SoundBox.zhVoice = !!zhVoiceFrom(list);
+}
+
+/**
+ * 读「朗读音色 + 出牌报牌」这两项设置。
+ *
+ * <p>存档坏了（不是对象、值认不出）就当没设过，回默认值，别让一个脏字段
+ * 把整块面板卡成空白。
+ *
+ * @returns {{name: string, mode: string, tone: string}} name 是音色名，
+ *          空串表示跟随系统；tone 是角色键，见 {@link VOICE_TONES}
+ */
+function readVoiceSettings() {
+    var saved = readStore(VOICE_KEY) || {};
+    var name = typeof saved.name === 'string' ? saved.name : '';
+    var mode = REPORT_MODES.indexOf(saved.mode) >= 0 ? saved.mode : 'key';
+    var tone = 'plain';
+    for (var i = 0; i < VOICE_TONES.length; i++) {
+        if (VOICE_TONES[i].key === saved.tone) {
+            tone = saved.tone;
+        }
+    }
+    return {name: name, mode: mode, tone: tone};
+}
+
+/**
+ * 存「朗读音色 + 出牌报牌 + 音色角色」，改哪项传哪项。
+ *
+ * @param patch 例如 {mode: 'all'} / {tone: 'deep'}
+ */
+function saveVoiceSettings(patch) {
+    var next = readVoiceSettings();
+    if (patch && typeof patch.name === 'string') {
+        next.name = patch.name;
+    }
+    if (patch && REPORT_MODES.indexOf(patch.mode) >= 0) {
+        next.mode = patch.mode;
+    }
+    if (patch && toneOf(patch.tone).key === patch.tone) {
+        next.tone = patch.tone;
+    }
+    writeStore(VOICE_KEY, next);
+    applyVoiceSettings();
+}
+
+/** 把存档里的音色、角色和报牌档位推进 SoundBox，供朗读时取用 */
+function applyVoiceSettings() {
+    var s = readVoiceSettings();
+    SoundBox.voiceName = s.name;
+    SoundBox.reportMode = s.mode;
+    SoundBox.voiceTone = s.tone;
+}
+
+/**
+ * 按角色键取一条角色；认不出的键退回「原声」。
+ *
+ * @param key 角色键，不传就用当前选中的
+ * @returns {{key: string, label: string, rate: number, pitch: number}}
+ */
+function toneOf(key) {
+    var want = key || SoundBox.voiceTone;
+    for (var i = 0; i < VOICE_TONES.length; i++) {
+        if (VOICE_TONES[i].key === want) {
+            return VOICE_TONES[i];
+        }
+    }
+    return VOICE_TONES[0];
+}
+
+/**
+ * 按昵称找人设。
+ *
+ * @param name 服务端给的玩家昵称
+ * @returns {Object|null} {@link AI_PERSONAS} 里的一项；真人或认不出的名字给 null
+ */
+function aiPersona(name) {
+    var want = String(name || '');
+    if (!want) {
+        return null;
+    }
+    for (var i = 0; i < AI_PERSONAS.length; i++) {
+        if (AI_PERSONAS[i].name === want) {
+            return AI_PERSONAS[i];
+        }
+    }
+    return null;
+}
+
+/**
+ * 给人设挑一个中文语音包。
+ *
+ * <p>先按性别找，找不到就返回空串——空串表示这句走默认音色，反正角色
+ * （语速音高）还在，三个人听着也不会变成同一个声音。
+ *
+ * @param sex '男' / '女'
+ * @returns {string} 语音包名；没有对口性别的给空串
+ */
+function voiceNameForSex(sex) {
+    if (!sex) {
+        return '';
+    }
+    var zh = listZhVoices();
+    for (var i = 0; i < zh.length; i++) {
+        if (zh[i].sex === sex) {
+            return zh[i].name;
+        }
+    }
+    return '';
+}
+
+/**
+ * 查出某个说话人该用的嗓子。
+ *
+ * <p>只认电脑牌搭子：真人（包括自己）返回 null，照旧用面板里挑的音色。
+ *
+ * @param speaker 说话人昵称，例如「低音炮」
+ * @returns {{tone: string, voice: string}|null}
+ */
+function voiceSpec(speaker) {
+    var p = aiPersona(speaker);
+    return p ? {tone: p.tone, voice: voiceNameForSex(p.sex)} : null;
+}
+
+/**
+ * 把一个数夹到区间里，给语速音高用。
+ *
+ * <p>角色的倍数叠在原有语速音高上以后可能越界：Web Speech 规定 rate 是
+ * 0.1~10、pitch 是 0~2，越界的行为各浏览器不一样，宁可自己先夹住。
+ *
+ * @param v   原值
+ * @param min 下限
+ * @param max 上限
+ * @returns {number}
+ */
+function clampNum(v, min, max) {
+    return Math.max(min, Math.min(max, v));
+}
+
+/**
+ * 挑一个音色：存档里选过的优先，没选就挑系统第一个中文的。
+ *
+ * <p>选过的那个如果系统里已经没了（换了台机器、卸载了语音包），
+ * 自动退回「第一个中文音色」，不让朗读直接哑掉。
+ *
+ * @returns {SpeechSynthesisVoice|null}
+ */
+function pickVoice() {
+    var synth = window.speechSynthesis;
+    if (!synth || !synth.getVoices) {
+        return null;
+    }
+    var list;
+    try {
+        list = synth.getVoices() || [];
+    } catch (e) {
+        return null;
+    }
+    var want = SoundBox.voiceName;
+    if (want) {
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].name === want) {
+                return list[i];
+            }
+        }
+    }
+    return zhVoiceFrom(list);
+}
+
+/**
+ * 按名字取语音包，给「某个说话人指定嗓子」用。
+ *
+ * @param name 语音包名
+ * @returns {SpeechSynthesisVoice|null} 系统里没这个包给 null
+ */
+function voiceByName(name) {
+    if (!name) {
+        return null;
+    }
+    var synth = window.speechSynthesis;
+    if (!synth || !synth.getVoices) {
+        return null;
+    }
+    var list;
+    try {
+        list = synth.getVoices() || [];
+    } catch (e) {
+        return null;
+    }
+    for (var i = 0; i < list.length; i++) {
+        if (list[i].name === name) {
+            return list[i];
+        }
+    }
+    return null;
+}
+
+/**
+ * 猜一个音色是男是女。
+ *
+ * <p>浏览器不给这个信息，只能照名字猜：微软那套是 Kangkang / Yunxi / Yunyang
+ * 之类男声、Huihui / Yaoyao / Xiaoxiao 之类女声，别的引擎多半带 Male / Female。
+ * 猜不出就给空串，面板上什么都不标，绝不硬贴标签。
+ *
+ * @param name 音色名
+ * @returns {string} '男' / '女' / ''
+ */
+function voiceSex(name) {
+    var n = String(name || '');
+    if (/female|woman|女/i.test(n)) {
+        return '女';
+    }
+    if (/male|man|男/i.test(n)) {
+        return '男';
+    }
+    if (/kangkang|yunxi|yunyang|yunjian|yunfeng|yunhao|yunye|liang|zhiwei/i.test(n)) {
+        return '男';
+    }
+    if (/huihui|yaoyao|xiaoxiao|xiaoyi|yunxia|yunning|lili|meijia/i.test(n)) {
+        return '女';
+    }
+    return '';
+}
+
+/**
+ * 列出所有中文音色，给设置面板做下拉。
+ *
+ * @returns {Array} 每项 {name, lang, sex}
+ */
+function listZhVoices() {
+    return listVoices(function (v) {
+        return /^zh/i.test(v.lang || '');
+    });
+}
+
+/**
+ * 按条件筛音色。
+ *
+ * @param keep 判断函数，收到 getVoices() 的一项
+ * @returns {Array} 每项 {name, lang, sex}
+ */
+function listVoices(keep) {
+    var synth = window.speechSynthesis;
+    if (!synth || !synth.getVoices) {
+        return [];
+    }
+    var out = [];
+    var list;
+    try {
+        list = synth.getVoices() || [];
+    } catch (e) {
+        return out;
+    }
+    for (var i = 0; i < list.length; i++) {
+        if (keep(list[i])) {
+            out.push({name: list[i].name, lang: list[i].lang || '', sex: voiceSex(list[i].name)});
+        }
+    }
+    return out;
+}
+
+/**
+ * 面板里真正要列的音色。
+ *
+ * <p>中文的优先；一个中文音色都没有的时候（安卓上没装中文 TTS 引擎很常见），
+ * 干脆把系统里所有音色都列出来——念中文会含糊，但总比下拉里只有「跟随系统」、
+ * 让人以为功能坏了强。挑完照样会念一句，好不好听当场就知道。
+ *
+ * @returns {Array} 每项 {name, lang, sex}
+ */
+function listVoicesForPicker() {
+    var zh = listZhVoices();
+    return zh.length ? zh : listVoices(function () {
+        return true;
+    });
+}
+
+/**
+ * 用系统朗读说一句话。
+ *
+ * <p>没有 speechSynthesis、或者系统没装中文语音包时返回 false，
+ * 由调用方退回合成音，不让「碰杠胡」和「催出牌」悄无声息。
+ *
+ * <p>朗读是串行的，所以每句开头先掐掉前一句：与其排着队把三声「胡了」念到下回合，
+ * 不如只念最新、最要紧的那一声。刚喊过更重要的动作时，这句低优先级的直接让位，
+ * 也算「处理过了」——返回 true 是为了免得调用方再补一段嘟嘟声。
+ *
+ * @param text     要说的话
+ * @param priority 1 报牌/催促、2 碰吃扭、3 杠、4 胡，数字大的先落地
+ * @param opts     可选 {rate, pitch}，喊牌比说话快一点、高一点；加上 {tone, voice}
+ *                 就是「指定某个人说这句」（电脑牌搭子），不传就用面板里挑的音色
+ * @param level    这一句的音量 0~1，由对应那一路滑杆决定
+ * @returns {boolean} 是否交给系统（或主动让位）；false 表示说不出来，该退回音效
+ */
+function speak(text, priority, opts, level) {
+    if (!text || !window.speechSynthesis || !window.SpeechSynthesisUtterance) {
+        return false;
+    }
+    if (SoundBox.zhVoice === false) {
+        // 探明了系统没有中文音色：别拿英文音色硬念中文，交给音效兜底
+        return false;
+    }
+    var lv = priority || 0;
+    var now = Date.now();
+    if (SoundBox.speechPriority > lv && now - SoundBox.speechAt < SPEECH_HOLD) {
+        return true;
+    }
+    var tune = opts || {};
+    try {
+        // 上一句还在说：先掐掉，但**不能立刻塞下一句**——Chrome 的语音队列被 cancel
+        // 打断后紧接着 speak，新的一句会被吞掉，而且之后整条队列都是哑的，
+        // 表现出来就是「念到一半断了，从此再没声音」。隔一拍再排就绕开了这个坑。
+        if (SoundBox.speaking || window.speechSynthesis.speaking) {
+            window.speechSynthesis.cancel();
+            SoundBox.speaking = false;
+            clearTimeout(SoundBox.speakTimer);
+            SoundBox.speakTimer = setTimeout(function () {
+                utter(text, tune, level);
+            }, 90);
+        } else {
+            utter(text, tune, level);
+        }
+        SoundBox.speechPriority = lv;
+        SoundBox.speechAt = now;
+        return true;
+    } catch (e) {
+        return false;
+    }
+}
+
+/**
+ * 真正交给系统去念一句。
+ *
+ * <p>和 {@link speak} 分开，是因为掐掉上一句之后要隔一拍才轮到这里。
+ *
+ * <p>挂了 onstart / onend / onerror 三个回调：一来 {@link speak} 靠 `speaking`
+ * 判断该不该先 cancel，二来系统报错时能把 `zhVoice` 关掉，让后面全走合成音，
+ * 不至于每句都往一个哑巴接口里塞。
+ *
+ * <p>还有个看门狗：安卓 WebView 和崩了的 Chrome 语音服务既不出声也不报错，
+ * 只等 onstart 会一直等下去。1.5 秒还没开口就把队列清掉——**只清队，不禁用**，
+ * 免得把首次加载慢的正常情况误判成坏掉。
+ */
+function utter(text, tune, level) {
+    var synth = window.speechSynthesis;
+    if (!synth) {
+        return;
+    }
+    try {
+        var u = new SpeechSynthesisUtterance(text);
+        // 指定了嗓子（电脑牌搭子）就用它，没指定才跟面板里挑的音色
+        var v = voiceByName(tune.voice) || pickVoice();
+        if (v) {
+            u.voice = v;
+        }
+        u.lang = 'zh-CN';
+        // 角色的语速音高是倍数：各处原来的快慢（喊牌比说话快）是基准，角色在上面缩放
+        var tone = toneOf(tune.tone);
+        u.rate = clampNum((tune.rate || 1.05) * tone.rate, 0.5, 2.5);
+        u.pitch = clampNum((tune.pitch || 1.05) * tone.pitch, 0, 2);
+        u.volume = level === undefined ? 1 : Math.max(0, Math.min(1, level));
+        u.onstart = function () {
+            SoundBox.speaking = true;
+            SoundBox.speechAt = Date.now();
+            clearTimeout(SoundBox.speakWatch);
+        };
+        u.onend = function () {
+            SoundBox.speaking = false;
+        };
+        u.onerror = function () {
+            SoundBox.speaking = false;
+            // 系统朗读这条路不通（没引擎、被系统关掉）：后面的动作全走合成音
+            SoundBox.zhVoice = false;
+            SoundBox.ttsBroken = true;
+        };
+        if (synth.speaking || synth.pending) {
+            synth.cancel();
+        }
+        synth.speak(u);
+        clearTimeout(SoundBox.speakWatch);
+        SoundBox.speakWatch = setTimeout(function () {
+            if (!SoundBox.speaking) {
+                SoundBox.speaking = false;
+                try {
+                    synth.cancel();
+                } catch (e) {
+                    // 个别 WebView 没初始化语音时 cancel 会抛，忽略
+                }
+            }
+        }, 1500);
+    } catch (e) {
+        SoundBox.zhVoice = false;
+        SoundBox.ttsBroken = true;
+    }
+}
+
+/** 闭嘴：切到后台、或者把播报关掉时用，别让人走了还在念 */
+function stopSpeech() {
+    SoundBox.speechPriority = 0;
+    SoundBox.speechAt = 0;
+    SoundBox.speaking = false;
+    clearTimeout(SoundBox.speakTimer);
+    clearTimeout(SoundBox.speakWatch);
+    if (!window.speechSynthesis) {
+        return;
+    }
+    try {
+        window.speechSynthesis.cancel();
+    } catch (e) {
+        // 个别 WebView 在没初始化语音时 cancel 会抛，忽略
+    }
+}
+
+/** 催一句：优先说人话，实在说不了就「嘟嘟」两声 */
+function urge() {
+    if (!soundOn('voice')) {
+        return;
+    }
+    var text = URGES[Math.floor(Math.random() * URGES.length)];
+    if (speak(text, 1, {rate: 0.98, pitch: 0.95}, trackLevel('voice'))) {
+        return;
+    }
+    var ctx = audioCtx();
+    if (ctx) {
+        SFX.urge(ctx.currentTime + 0.01);
+    }
+}
+
+/** 数字牌的点数念法：日志写「2万」，嘴里说「二万」 */
+var SAY_NUM = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+
+/** 字牌说全名：单念一个「东」容易听成「冬」 */
+var SAY_HONOR = {
+    '东': '东风', '南': '南风', '西': '西风', '北': '北风',
+    '中': '红中', '发': '发财', '白': '白板'
+};
+
+/**
+ * 把日志里的牌名改成能念的说法。
+ *
+ * <p>日志为了排版紧凑写作「2万」「东」，念出来得是「二万」「东风」；
+ * 花牌只有一个字（春、夏），原样念就行。
+ *
+ * @param raw 日志里的牌名
+ * @returns {string} 要说出口的牌名，认不出就原样返回
+ */
+function spokenTile(raw) {
+    if (!raw) {
+        return '';
+    }
+    if (SAY_HONOR[raw]) {
+        return SAY_HONOR[raw];
+    }
+    var m = /^([1-9])([万条筒])$/.exec(raw);
+    return m ? SAY_NUM[Number(m[1])] + m[2] : raw;
+}
+
+/**
+ * 念出刚打出的那张牌。
+ *
+ * <p>出牌是每个回合都有的动作，光敲一下桌子听不出打的是哪一张，
+ * 所以把牌名念出来（「二万」「东风」）。
+ *
+ * <p>敲桌声**无条件先响**，牌名念得出来就叠上去：朗读这条链路靠不住（见
+ * {@link playSfx} 的说明），出牌这种每回合都有的动作不能指望它，否则一旦
+ * 语音哑了，整局打下来就再没有出牌的声音。
+ *
+ * @param raw     日志里的牌名，例如「2万」
+ * @param speaker 说话人昵称，电脑牌搭子用自己的嗓子念
+ */
+function sayDiscard(raw, speaker) {
+    if (!soundOn('sfx')) {
+        return;
+    }
+    var now = Date.now();
+    if (SoundBox.lastSfx.discard && now - SoundBox.lastSfx.discard < 180) {
+        return;
+    }
+    SoundBox.lastSfx.discard = now;
+    var ctx = audioCtx();
+    if (ctx) {
+        SFX.discard(ctx.currentTime + 0.01);
+    }
+    if (SoundBox.reportMode === 'off') {
+        // 只留敲桌声：嫌念牌啰嗦的，一个都不念
+        return;
+    }
+    // 先看这张牌配不配得上一句俏皮话；没有就按档位决定要不要老老实实报牌名
+    var text = banterForTile(raw);
+    if (!text && (SoundBox.reportMode === 'all' || keyTile(raw))) {
+        text = spokenTile(raw);
+    }
+    if (!text) {
+        return;
+    }
+    // 报牌比碰杠胡都轻：刚有人喊了胡，这一声就让它
+    var opts = {rate: 1.0, pitch: 0.94};
+    var spec = voiceSpec(speaker);
+    if (spec) {
+        opts.tone = spec.tone;
+        opts.voice = spec.voice;
+    }
+    speak(text, 1, opts, trackLevel('sfx'));
+}
+
+/**
+ * 这张牌算不算「值得开口」的关键牌。
+ *
+ * <p>默认档位下只念这些：八万和幺鸡是牌桌上的梗，字牌报出来能听清是谁打了什么；
+ * 一二三四五筒条这种一张接一张的，每张都念就成了念经。
+ *
+ * @param raw 日志里的牌名
+ * @returns {boolean}
+ */
+function keyTile(raw) {
+    return !!raw && (raw === '8万' || raw === '1条' || !!SAY_HONOR[raw]);
+}
+
+/**
+ * 从日志里认出这一句是谁说的。
+ *
+ * <p>服务端每条动作日志都以玩家昵称开头（「低音炮 打出「2万」」），取第一个
+ * 空格前那个词跟 {@link AI_PERSONAS} 对一对；对不上（自己、其他真人、结算
+ * 文案）就当没有说话人，照旧用面板里挑的默认音色。
+ *
+ * <p>还要回头看一眼座位表：真人可以自己起名叫「低音炮」，那也得用自己的嗓子，
+ * 不能一听名字就给人换腔调。
+ *
+ * @param line 一条对局日志
+ * @returns {string} 电脑牌搭子的昵称；认不出给空串
+ */
+function speakerOfLine(line) {
+    var m = /^([^\s：:]{1,12})\s/.exec(String(line || ''));
+    if (!m || !aiPersona(m[1])) {
+        return '';
+    }
+    var list = (window.S && window.S.view && window.S.view.players) || [];
+    for (var i = 0; i < list.length; i++) {
+        if (list[i] && list[i].name === m[1]) {
+            // 座位表说得清：不是电脑就是真人借了这名字
+            return list[i].ai ? m[1] : '';
+        }
+    }
+    // 座位表里查不到（刚坐下、日志还没跟上）：名字对得上就当牌搭子
+    return m[1];
+}
+
+/**
+ * 按日志新行配音效：碰、吃、杠、扭、胡、报牌、荒庄都在这一处判断。
+ *
+ * <p>放在日志上而不是放在按钮上，是因为对手和电脑的动作没有按钮可点；
+ * 本人的动作两边都会调，靠 playSfx 的去重兜住。
+ *
+ * <p>电脑牌搭子各有一副嗓子：日志开头认得出是谁，这句就用谁的嗓门喊，
+ * 一桌听得出三家是三个人。
+ *
+ * @param line 一条对局日志
+ */
+function sfxForLog(line) {
+    if (!line) {
+        return;
+    }
+    var who = speakerOfLine(line);
+    // 只认「胡牌」这个说法：局末那句「这一手已经成胡，点「胡」结算」是提示，
+    // 牌还没胡，别抢着喊
+    if (/胡牌/.test(line)) {
+        return playSfx('hu', 500, who);
+    }
+    if (/抢杠|杠/.test(line)) {
+        return playSfx('gang', 300, who);
+    }
+    if (/碰/.test(line)) {
+        return playSfx('peng', 300, who);
+    }
+    if (/吃/.test(line)) {
+        return playSfx('chi', 300, who);
+    }
+    // 「起手拿到 N 张花牌，可以扭花」只是告知能扭，真扭了才喊
+    if (/扭/.test(line) && !/可以扭/.test(line)) {
+        return playSfx('niu', 300, who);
+    }
+    if (/荒庄|流局/.test(line)) {
+        return playSfx('huang', 800, who);
+    }
+    if (/扣听|听/.test(line)) {
+        return playSfx('ting', 500, who);
+    }
+    if (/摸/.test(line)) {
+        return playSfx('draw', 180, who);
+    }
+    // 出牌日志固定写成「低音炮 打出「2万」」，把引号里的牌名念出来
+    var played = /打出「([^」]{1,4})」/.exec(line);
+    if (played) {
+        return sayDiscard(played[1], who);
+    }
+}
+
+/**
+ * 倒计时音：最后 6 秒滴答、3 秒转急；轮到自己还没出牌就催一句。
+ *
+ * <p>只在秒数变化时响（轮询一秒好几次，不去重会变成机关枪）。
+ * 秒数变大说明新回合，把「这回合催过了」的标志清掉。
+ *
+ * @param view   牌桌状态
+ * @param active 计时是否在走
+ * @param sec    剩余秒数
+ */
+function soundOnTimer(view, active, sec) {
+    if (!active) {
+        SoundBox.timerSec = -1;
+        SoundBox.timerUrged = false;
+        return;
+    }
+    if (sec > SoundBox.timerSec) {
+        SoundBox.timerUrged = false;
+    }
+    if (sec === SoundBox.timerSec) {
+        return;
+    }
+    SoundBox.timerSec = sec;
+    if (sec > 0 && sec <= 3) {
+        playSfx('warn', 200);
+    } else if (sec > 0 && sec <= 6) {
+        playSfx('tick', 200);
+    }
+    var mine = view && view.mySeat === view.currentSeat && view.phase === 'TURN';
+    if (mine && sec > 0 && sec <= 6 && !SoundBox.timerUrged) {
+        SoundBox.timerUrged = true;
+        urge();
+    }
+}
+
+/** 三路滑杆：控件 id → 存档键 */
+var SOUND_SLIDERS = {setMusic: 'music', setSfx: 'sfx', setVoice: 'voice'};
+
+/** 报牌档位的中文名，给面板上那个小标签用 */
+var REPORT_LABELS = {key: '关键牌', all: '每张都念', off: '不念'};
+
+/** 把三路滑杆、音色、报牌档位刷成存档里的值 */
+function syncSoundControls() {
+    var s = soundSettings();
+    for (var id in SOUND_SLIDERS) {
+        if (!SOUND_SLIDERS.hasOwnProperty(id)) {
+            continue;
+        }
+        var kind = SOUND_SLIDERS[id];
+        var el = $(id);
+        if (el) {
+            el.value = s[kind];
+        }
+        showVolumePercent(kind, s[kind]);
+    }
+    syncVoiceControls();
+}
+
+/**
+ * 语种的中文名，给音色下拉做后缀。
+ *
+ * @param lang 例如 zh-CN / en-US
+ * @returns {string} 中文 / 英文 / 原样
+ */
+function langLabel(lang) {
+    if (/^zh/i.test(lang || '')) {
+        return '中文';
+    }
+    if (/^en/i.test(lang || '')) {
+        return '英文';
+    }
+    return String(lang || '');
+}
+
+/**
+ * 把「音色角色」「朗读音色」「出牌报牌」三个下拉刷成存档里的值。
+ *
+ * <p>音色列表是系统给的，随环境变（换了台机器、装没装语音包都不一样），
+ * 所以每次打开面板都照着当前列表重建一遍，选过的那个再按名字回填。
+ *
+ * <p>一条音色都没有时下拉里也要有句说明，别让人对着空白框猜是不是坏了。
+ */
+function syncVoiceControls() {
+    var toneSel = $('setVoiceTone');
+    if (toneSel) {
+        var toneHtml = '';
+        for (var t = 0; t < VOICE_TONES.length; t++) {
+            toneHtml += '<option value="' + escapeHtml(VOICE_TONES[t].key) + '">'
+                + escapeHtml(VOICE_TONES[t].label) + '</option>';
+        }
+        toneSel.innerHTML = toneHtml;
+        toneSel.value = toneOf().key;
+        var toneLabel = $('toneNow');
+        if (toneLabel) {
+            toneLabel.textContent = toneOf().label;
+        }
+    }
+
+    var sel = $('setVoiceName');
+    if (sel) {
+        var list = listVoicesForPicker();
+        var html = list.length
+            ? '<option value="">跟随系统</option>'
+            : '<option value="">没找到语音包</option>';
+        for (var i = 0; i < list.length; i++) {
+            var tag = list[i].sex ? langLabel(list[i].lang) + '·' + list[i].sex : langLabel(list[i].lang);
+            html += '<option value="' + escapeHtml(list[i].name) + '">'
+                + escapeHtml(list[i].name) + '（' + escapeHtml(tag) + '）</option>';
+        }
+        sel.innerHTML = html;
+        sel.value = SoundBox.voiceName || '';
+        var label = $('voiceNameNow');
+        if (label) {
+            label.textContent = SoundBox.voiceName || '跟随系统';
+        }
+        var count = $('voiceCount');
+        if (count) {
+            var zh = listZhVoices().length;
+            if (!list.length) {
+                count.textContent = '系统里一个语音包都没有';
+            } else if (zh) {
+                count.textContent = '本机可用 ' + zh + ' 个中文音色';
+            } else {
+                count.textContent = '本机没装中文音色，下面列的是全部 ' + list.length + ' 个';
+            }
+        }
+    }
+
+    var mode = $('setReportMode');
+    if (mode) {
+        mode.value = SoundBox.reportMode;
+    }
+    var modeLabel = $('reportNow');
+    if (modeLabel) {
+        modeLabel.textContent = REPORT_LABELS[SoundBox.reportMode] || REPORT_LABELS.key;
+    }
+    renderAiVoices();
+}
+
+/**
+ * 把三个牌搭子的试听按钮刷出来。
+ *
+ * <p>名字和嗓子只有 {@link AI_PERSONAS} 这张表说得准，按钮也从表里生成，
+ * 改人设不用再动一遍 HTML——两处对不上就会出现「按钮写着低音炮、
+ * 念出来却是亮嗓姐」。
+ */
+function renderAiVoices() {
+    var box = $('aiVoiceList');
+    if (!box) {
+        return;
+    }
+    var html = '';
+    for (var i = 0; i < AI_PERSONAS.length; i++) {
+        var p = AI_PERSONAS[i];
+        html += '<button type="button" class="ai-voice" data-ai="' + escapeHtml(p.name) + '">'
+            + '<b>' + escapeHtml(p.name) + '</b>'
+            + '<span>' + escapeHtml(toneOf(p.tone).label) + '</span>'
+            + '</button>';
+    }
+    box.innerHTML = html;
+}
+
+/**
+ * 用某个牌搭子的嗓子念一句，让人当场听出这个人是什么动静。
+ *
+ * <p>念的是和音色试听同一句，方便跟自己的音色比。
+ *
+ * @param name 牌搭子昵称
+ */
+function previewAiVoice(name) {
+    var spec = voiceSpec(name);
+    if (!spec) {
+        return;
+    }
+    speak('我是' + name + '，' + TONE_SAMPLE, 4,
+        {rate: 1.0, pitch: 0.94, tone: spec.tone, voice: spec.voice}, trackLevel('sfx'));
+}
+
+/**
+ * 把某一路的音量数字写到滑杆旁边（0~100）。
+ *
+ * @param kind    music / sfx / voice
+ * @param percent 百分比，传非数字就当这一路的默认值
+ */
+function showVolumePercent(kind, percent) {
+    var label = $(kind + 'Now');
+    if (!label) {
+        return;
+    }
+    var v = Number(percent);
+    if (isNaN(v)) {
+        v = SOUND_DEFAULTS[kind];
+    }
+    label.textContent = Math.round(Math.max(0, Math.min(100, v))) + '%';
+}
+
+/**
+ * 拖动滑杆时的即时预览：改总线、刷数字，都不写存档。
+ *
+ * <p>拖一次会冒出几十个 input 事件，每个都落盘既没必要，手感也发涩；
+ * 真正的存档等松手（change）再写，那时候 {@link saveSoundSettings} 会按存档值再推一遍。
+ *
+ * @param kind    music / sfx / voice
+ * @param percent 0~100
+ */
+function previewVolume(kind, percent) {
+    var n = Number(percent);
+    if (isNaN(n)) {
+        n = SOUND_DEFAULTS[kind];
+    }
+    n = Math.max(0, Math.min(100, n));
+    showVolumePercent(kind, n);
+    var ctx = SoundBox.ctx;
+    if (!ctx) {
+        return;
+    }
+    var t = ctx.currentTime;
+    if (kind === 'music' && SoundBox.musicBus && SoundBox.bgmOn) {
+        SoundBox.musicBus.gain.setValueAtTime(MUSIC_TRIM * n / 100, t);
+    } else if (kind === 'sfx' && SoundBox.sfxBus) {
+        SoundBox.sfxBus.gain.setValueAtTime(n / 100, t);
+        // 播报没有持续的声源，不滴一声就不知道调到多大了
+        previewTick(n);
+    }
+    // 人声走系统朗读，下一句才会用上新音量，这里没什么可预览的
+}
+
+/**
+ * 拖「动作播报」滑杆时滴一声试听。
+ *
+ * @param percent 0~100，拉到 0 就不响了
+ */
+function previewTick(percent) {
+    if (percent <= 0 || !SoundBox.ctx) {
+        return;
+    }
+    var now = Date.now();
+    if (SoundBox.lastSfx.tick && now - SoundBox.lastSfx.tick < PREVIEW_GAP) {
+        return;
+    }
+    SoundBox.lastSfx.tick = now;
+    SFX.tick(SoundBox.ctx.currentTime + 0.01);
+}
+
+/** 给设置面板里的三路滑杆挂事件（只挂一次） */
+function bindSoundControls() {
+    syncSoundControls();
+    for (var id in SOUND_SLIDERS) {
+        if (!SOUND_SLIDERS.hasOwnProperty(id)) {
+            continue;
+        }
+        var el = $(id);
+        if (!el) {
+            continue;
+        }
+        el.addEventListener('input', function () {
+            previewVolume(SOUND_SLIDERS[this.id], this.value);
+        });
+        el.addEventListener('change', function () {
+            var patch = {};
+            patch[SOUND_SLIDERS[this.id]] = Number(this.value);
+            saveSoundSettings(patch);
+        });
+    }
+    bindVoiceControls();
+}
+
+/** 试听用的固定一句：换音色、换角色都念它，才好比出差别 */
+var TONE_SAMPLE = '八万出手，心里踏实，不会打了就打八万';
+
+/**
+ * 给「音色角色」「朗读音色」「出牌报牌」三个下拉挂事件。
+ *
+ * <p>选完立刻念同一句：音色和角色光看名字挑不出来，得听见才知道对不对味；
+ * 两处念同一句还有个好处——换角色时能听出是调子变了，还是嗓子变了。
+ *
+ * <p>报牌档位同理，选「不念」就什么都不响，当场就能确认。
+ */
+function bindVoiceControls() {
+    var toneSel = $('setVoiceTone');
+    if (toneSel) {
+        toneSel.addEventListener('change', function () {
+            saveVoiceSettings({tone: this.value});
+            syncVoiceControls();
+            speak(TONE_SAMPLE, 4, {rate: 1.0, pitch: 0.94}, trackLevel('sfx'));
+        });
+    }
+    var voiceSel = $('setVoiceName');
+    if (voiceSel) {
+        voiceSel.addEventListener('change', function () {
+            saveVoiceSettings({name: this.value});
+            syncVoiceControls();
+            speak(TONE_SAMPLE, 4, {rate: 1.0, pitch: 0.94}, trackLevel('sfx'));
+        });
+    }
+    var modeSel = $('setReportMode');
+    if (modeSel) {
+        modeSel.addEventListener('change', function () {
+            saveVoiceSettings({mode: this.value});
+            syncVoiceControls();
+            if (this.value === 'off') {
+                return;
+            }
+            speak(banterForTile('8万') || '八万', 4, {rate: 1.0, pitch: 0.94}, trackLevel('sfx'));
+        });
+    }
+    // 牌搭子试听：按钮是 renderAiVoices 现生成的，所以事件挂在容器上，
+    // 点哪个用哪个名字找人设（不用 closest，老 WebView 上也稳）
+    var aiBox = $('aiVoiceList');
+    if (aiBox) {
+        aiBox.addEventListener('click', function (ev) {
+            var el = ev && ev.target;
+            while (el && el !== aiBox && !(el.getAttribute && el.getAttribute('data-ai'))) {
+                el = el.parentNode;
+            }
+            if (!el || el === aiBox) {
+                return;
+            }
+            previewAiVoice(el.getAttribute('data-ai'));
+        });
+    }
+}
+
+/** 恢复默认声音设置，并把面板上的控件拨回去（不重复挂事件） */
+function resetSound() {
+    saveSoundSettings(SOUND_DEFAULTS);
+    saveVoiceSettings({name: '', mode: 'key', tone: 'plain'});
+    syncSoundControls();
+}
+
+/**
+ * 启动声音：等第一次触摸解锁、切到后台暂停、把面板同步成存档值。
+ *
+ * <p>在启动流程里调一次就够，之后各处只用 startBgm / playSfx / urge。
+ */
+function initAudio() {
+    if (SoundBox.bound) {
+        return;
+    }
+    SoundBox.bound = true;
+    document.addEventListener('pointerdown', unlockAudio, {passive: true});
+    document.addEventListener('keydown', unlockAudio);
+    // 选过的音色和报牌档位先读出来，后面念牌都按这个走
+    applyVoiceSettings();
+    // 音色列表是异步来的：先探一次，等 voiceschanged 再探，探明了才敢判断能不能喊
+    detectZhVoice();
+    if (window.speechSynthesis && window.speechSynthesis.addEventListener) {
+        window.speechSynthesis.addEventListener('voiceschanged', function () {
+            detectZhVoice();
+            // 列表晚到时设置面板已经铺好了，下拉得再填一次，不然里面只有「跟随系统」
+            syncVoiceControls();
+        });
+    }
+    document.addEventListener('visibilitychange', function () {
+        if (document.hidden) {
+            // 切到后台只是先停下来：浏览器本来就会把后台的声卡收走，
+            // 这里主动停掉排程，回来才不会一口气补出一串过期音符
+            stopBgm(true);
+            stopSpeech();
+        } else if (SoundBox.wantBgm) {
+            startBgm();
+        }
+    });
+    bindSoundControls();
+    // 首页一进来就开始放：先记下「要放」，玩家第一次点下去（解锁音频）就响
+    startBgm();
+}

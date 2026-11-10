@@ -11,17 +11,18 @@ var VIEW_MODALS = `
             <button class="icon-btn close" id="btnCloseSettings" title="关闭">✕</button>
         </header>
 
-        <div class="modal-body">
-            <nav class="set-tabs" id="setTabs">
-                <button class="set-tab active" type="button" data-tab="player">玩家</button>
-                <button class="set-tab" type="button" data-tab="rules">规则</button>
-                <button class="set-tab" type="button" data-tab="round">对局</button>
-                <button class="set-tab" type="button" data-tab="set">整套图</button>
-                <button class="set-tab" type="button" data-tab="theme">配色</button>
-                <button class="set-tab" type="button" data-tab="desk">桌面</button>
-                <button class="set-tab" type="button" data-tab="face">牌面</button>
-            </nav>
+        <!-- 设置项多，一屏塞不下，改成横向 tab：点哪个只显示哪一组，不用上下找 -->
+        <nav class="set-tabs" id="setTabs">
+            <button class="set-tab active" type="button" data-tab="player">玩家</button>
+            <button class="set-tab" type="button" data-tab="rules">规则</button>
+            <button class="set-tab" type="button" data-tab="sound">声音</button>
+            <button class="set-tab" type="button" data-tab="set">整套图</button>
+            <button class="set-tab" type="button" data-tab="theme">配色</button>
+            <button class="set-tab" type="button" data-tab="desk">桌面</button>
+            <button class="set-tab" type="button" data-tab="face">牌面</button>
+        </nav>
 
+        <div class="modal-body">
             <div class="set-panel" data-tab="player">
             <section class="set-group">
                 <h3>玩家</h3>
@@ -33,6 +34,7 @@ var VIEW_MODALS = `
                 <p class="hint" id="nameHint">昵称只存在本机浏览器，随时可以在这里改。</p>
             </section>
 
+            <!-- 首页顶栏只留「充值 + 分数」和设置：规则、日志收进设置里，想看的自然会进来找 -->
             <section class="set-group">
                 <h3>帮助</h3>
                 <p class="hint">规则以项目根目录的 README.md 为准，更新日志记着每一次改动。</p>
@@ -41,8 +43,7 @@ var VIEW_MODALS = `
                     <button class="btn ghost" id="btnOpenChangelog" type="button">更新日志</button>
                 </div>
             </section>
-
-            </div>
+            </div><!-- /panel player -->
 
             <div class="set-panel hidden" data-tab="rules">
             <section class="set-group">
@@ -58,9 +59,6 @@ var VIEW_MODALS = `
                 </div>
             </section>
 
-            </div>
-
-            <div class="set-panel hidden" data-tab="round">
             <section class="set-group">
                 <h3>对局</h3>
                 <div class="set-row">
@@ -80,13 +78,61 @@ var VIEW_MODALS = `
                 <p class="hint">超时未出牌会自动打出一张；超时未响应吃碰杠胡则自动过。</p>
             </section>
 
-            </div>
+            </div><!-- /panel rules -->
+
+            <div class="set-panel hidden" data-tab="sound">
+            <section class="set-group">
+                <h3>声音</h3>
+                <p class="hint">三路各有自己的音量，拖到 0 就是关掉；调好会记在本机，下次打开还是这个样子。</p>
+                <div class="field">
+                    <label>背景音乐 <b class="vol-now" id="musicNow">60%</b></label>
+                    <input class="vol-slider" id="setMusic" data-sound="1" type="range" min="0" max="100" step="1" value="60"/>
+                </div>
+                <div class="field">
+                    <label>动作播报 <b class="vol-now" id="sfxNow">60%</b></label>
+                    <input class="vol-slider" id="setSfx" data-sound="1" type="range" min="0" max="100" step="1" value="60"/>
+                </div>
+                <div class="field">
+                    <label>催促说话 <b class="vol-now" id="voiceNow">60%</b></label>
+                    <input class="vol-slider" id="setVoice" data-sound="1" type="range" min="0" max="100" step="1" value="60"/>
+                </div>
+                <p class="hint">背景音乐一进页面就响，一直放到你把它拉到 0 为止；动作播报会把碰、吃、杠、扭、胡和打出去的牌念出来（比如「二万」「东风」），跟音乐各响各的；催促说话是催你快出牌的那几句。</p>
+                <p class="hint">拖动滑杆时当场就能听出大小，松手才记住。</p>
+            </section>
+            <section class="set-group">
+                <h3>嗓子和嘴</h3>
+                <p class="hint">念牌用的是系统自带的语音包，<b class="vol-now" id="voiceCount">检测中</b>。选完立刻念同一句试听，换来换去比一比就知道了。</p>
+                <div class="field">
+                    <label>音色角色 <b class="vol-now" id="toneNow">原声（不加工）</b></label>
+                    <select id="setVoiceTone"></select>
+                </div>
+                <div class="field">
+                    <label>朗读音色 <b class="vol-now" id="voiceNameNow">跟随系统</b></label>
+                    <select id="setVoiceName"></select>
+                </div>
+                <div class="field">
+                    <label>出牌报牌 <b class="vol-now" id="reportNow">关键牌</b></label>
+                    <select id="setReportMode">
+                        <option value="key">关键牌 + 俏皮话</option>
+                        <option value="all">每张都念</option>
+                        <option value="off">不念，只留响声</option>
+                    </select>
+                </div>
+                <p class="hint">角色是在系统音色上面叠的语速和音高：同一个嗓子，压低了是中年男声，抬上去是清亮女声，语速一放慢就成了慢性子。两个一起挑，挑到听着像牌桌上有人开口为止。</p>
+                <p class="hint">系统里音色少的话：Windows 走「设置 → 时间和语言 → 语音 → 管理语音」加中文语音包，安卓看系统的「文字转语音」引擎，装完刷新页面就出现在下拉里。明星真人的声音是版权录音，浏览器合不出来，只能用角色把调子调近一点。</p>
+                <p class="hint">默认只在打八万、幺鸡和字牌时开口，外加碰杠胡那些大动作，中间还会插几句俏皮话；嫌啰嗦就选「不念」，牌桌照样有敲桌声。</p>
+            </section>
+            <section class="set-group">
+                <h3>三个牌搭子</h3>
+                <p class="hint">人机对战里那三家电脑各有一副自己的嗓子：出牌、碰杠胡都用自己的嗓门喊，听声音就知道该谁了。点名字听一句。</p>
+                <div class="ai-voices" id="aiVoiceList"></div>
+            </section>
+            </div><!-- /panel sound -->
 
             <div class="set-panel hidden" data-tab="set">
             <section class="set-group">
-                <h3>整套图</h3>
-                <p class="hint">一整套图：首页背景、台面、牌面、牌背一次全换，省得一层层点；
-                    点完想单改某一层，再去「配色」「桌面」「牌面」里点，那会自动退出整套。</p>
+                <h3>图片套系</h3>
+                <p class="hint">一整套图：首页背景、台面、牌面、牌背一起换，省得一层层点。</p>
                 <div class="skin-grid" id="skinSetGrid"></div>
             </section>
             </div><!-- /panel set -->
@@ -126,13 +172,9 @@ var VIEW_MODALS = `
                     <button class="skin-card" type="button" data-theme="amber">
                         <span class="theme-thumb thumb-amber"></span><span>琥珀金砂</span>
                     </button>
-                    <button class="skin-card" type="button" data-theme="stack">
-                        <span class="theme-thumb thumb-stack"></span><span>栈桥实拍</span>
-                    </button>
                 </div>
             </section>
-
-            </div>
+            </div><!-- /panel theme -->
 
             <div class="set-panel hidden" data-tab="desk">
             <section class="set-group">
@@ -157,13 +199,9 @@ var VIEW_MODALS = `
                     <button class="skin-card" type="button" data-desk="onyx">
                         <span class="theme-thumb thumb-desk thumb-desk-onyx"></span><span>黑檀光面</span>
                     </button>
-                    <button class="skin-card" type="button" data-desk="stack">
-                        <span class="theme-thumb thumb-desk thumb-desk-stack"></span><span>栈桥实拍</span>
-                    </button>
                 </div>
             </section>
-
-            </div>
+            </div><!-- /panel desk -->
 
             <div class="set-panel hidden" data-tab="face">
             <section class="set-group">
@@ -188,16 +226,10 @@ var VIEW_MODALS = `
                     <button class="skin-card" type="button" data-face="sandal">
                         <span class="theme-thumb thumb-face thumb-face-sandal"></span><span>檀木纹</span>
                     </button>
-                    <button class="skin-card" type="button" data-face="crown">
-                        <span class="theme-thumb thumb-face thumb-face-crown"></span><span>帝王花纹</span>
-                    </button>
                 </div>
             </section>
 
-            <!-- 首页顶栏挤不下四个按钮：规则和日志收进设置里，想看的自然会进来找 -->
-
-            </div>
-
+            </div><!-- /panel face -->
         </div>
 
         <footer class="modal-foot">

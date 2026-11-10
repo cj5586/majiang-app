@@ -12,6 +12,8 @@ function init() {
         stamp.textContent = BUILD;
     }
     initSettings();
+    // 声音要等玩家摸一下才许出声，绑定放在最前面，越早解锁越好
+    initAudio();
     bindRules();
     // 先把上次的分数摆上，再去认人查分：占位是 "--"，不能让人先看到假的数
     paintCachedBalance();

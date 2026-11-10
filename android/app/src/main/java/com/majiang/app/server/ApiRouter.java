@@ -10,6 +10,7 @@ import com.majiang.app.majiang.engine.GamePlayer;
 import com.majiang.app.majiang.room.ApiException;
 import com.majiang.app.majiang.room.GameView;
 import com.majiang.app.majiang.room.Room;
+import com.majiang.app.majiang.room.ScoreArchive;
 import com.majiang.app.majiang.rule.GameSettings;
 import com.majiang.app.majiang.wallet.OrderStore;
 import com.majiang.app.majiang.wallet.PayConfig;
@@ -455,7 +456,8 @@ public class ApiRouter {
     private Result walletInfo(String playerName, String roomId, String token) {
         String name = WalletStore.cleanName(playerName);
         int seat = seatBalance(roomId, token);
-        int balance = seat >= 0 ? seat : walletStore.balance(name);
+        // 房间没了（关过 App、散过场）不能退回开局分：先看本机账本记的上一场
+        int balance = seat >= 0 ? seat : archivedBalance(name);
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("playerName", name);
         data.put("balance", balance);
@@ -612,9 +614,29 @@ public class ApiRouter {
         Room room = order.roomId == null ? null : gameService.find(order.roomId);
         GamePlayer me = room == null ? null : room.findByToken(order.token);
         if (me != null && room.recharge(order.token, order.points) == null) {
-            return me.getTotalScore();
+            int now = me.getTotalScore();
+            archiveScore(order.playerName, now);
+            return now;
         }
-        return walletStore.recharge(order.playerName, order.points);
+        int now = walletStore.recharge(order.playerName, order.points);
+        // 充完立刻记账：不然下次查分先看账本的旧数，刚充的分就被盖住了
+        archiveScore(order.playerName, now);
+        return now;
+    }
+
+    /**
+     * 往本机账本里记一笔分。
+     *
+     * <p>账本按昵称认人，名字统一按钱包那套规则清洗，免得同一个玩家记成两份。
+     *
+     * @param playerName 昵称
+     * @param score      要记的分
+     */
+    private void archiveScore(String playerName, int score) {
+        ScoreArchive archive = gameService.scoreArchive();
+        if (archive != null) {
+            archive.put(playerName, score);
+        }
     }
 
     /**
@@ -648,10 +670,31 @@ public class ApiRouter {
         }
         String from = WalletStore.cleanName(req.from);
         String to = WalletStore.cleanName(req.to);
+        // 账本也要跟着搬：只搬钱包不搬账本，改名之后首页的分照样退回开局分
+        ScoreArchive archive = gameService.scoreArchive();
+        if (archive != null) {
+            archive.rename(from, to);
+        }
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("playerName", to);
         data.put("balance", walletStore.rename(from, to));
         return json(ok(data));
+    }
+
+    /**
+     * 不在牌局里时报哪个分：账本记过就用账本，没记过才用钱包余额。
+     *
+     * <p>顺序不能反：钱包里是「充进来还没上桌」的分，上桌之后的分归账本管。
+     * 玩家打完一局退出来，账本里记着他剩 35 分，这时候报钱包的 20 分
+     * 就成了「赢的分白赢了」。
+     *
+     * @param name 已清洗的昵称
+     * @return 首页和充值弹窗上显示的分
+     */
+    private int archivedBalance(String name) {
+        ScoreArchive archive = gameService.scoreArchive();
+        int archived = archive == null ? -1 : archive.peek(name);
+        return archived >= 0 ? archived : walletStore.balance(name);
     }
 
     /**
@@ -690,6 +733,8 @@ public class ApiRouter {
         String token = req == null ? null : req.token;
         Room room = gameService.find(roomId);
         if (room != null) {
+            // 退房这一刻的分先记账：quit 之后这个座位就没人了，分数再也找不回来
+            room.persistScores();
             // 牌局中也要能真退：这一家转电脑托管，别家不用干等（removeByToken 在牌局中会直接拒绝）
             room.quitByToken(token);
             if (!room.hasHuman()) {

@@ -7,46 +7,33 @@
 
 var STORE_KEY = 'qingdao.mahjong.settings';
 var THEME_KEY = 'qingdao.mahjong.theme';
-/* 桌面材质、牌面花纹、牌背花纹各有各的开关：换桌面不动主题配色，换牌背也不动牌面 */
+/* 桌面材质与牌面花纹各有各的开关：换桌面不动主题配色，换牌面也不动桌面 */
 var DESK_KEY = 'qingdao.mahjong.desk';
 var FACE_KEY = 'qingdao.mahjong.face';
-var BACK_KEY = 'qingdao.mahjong.back';
-/*
- * 设置另外存一份到本机服务端（一个 json 文件）。
- * localStorage 是按 origin 分的，APK 的页面跑在 127.0.0.1:8888，
- * 端口被占用时会顺延成 8889，origin 一变这里就读不到了——
- * 玩家看到的就是「设好的 30 秒，下次启动又变回 15 秒」。存文件跟端口无关。
- */
-var SETTINGS_API = '/api/local/settings';
-/* 皮肤存档接口：跟设置一样存文件，跟端口无关 */
-var SKINS_API = '/api/local/skins';
+/* 整套图片：目录里有几套，设置里就出几张卡片，值就是套系名 */
+var SET_KEY = 'qingdao.mahjong.skinSet';
 /* 本地玩家档案：昵称 / 上次玩的模式 / 上次的房间名，下次打开自动带出来 */
 var PROFILE_KEY = 'qingdao.mahjong.profile';
+/* 皮肤也存服务端一份：本地存储会随端口、清缓存丢掉，玩家不想每次重选 */
+var SKINS_API = '/api/skins';
 
 /**
- * 四层皮肤：配色（theme）、桌面（desk）、牌面（face）、牌背（back）。
+ * 四层皮肤：整套图（set）、配色（theme）、桌面（desk）、牌面（face）。
  *
  * <p>每层都只做三件事——记住 localStorage 里的值、给 body 挂一个 data-* 属性、
  * 把设置面板里对应的卡片点亮。样式表按属性选值（见 base.css 与 skins.css），
  * JS 不碰具体颜色，加新皮肤只要补一条 CSS + 一个按钮。
+ *
+ * <p>set 这层不一样：它的卡片和样式都是启动时按图片目录现生成的（见 skin-sets.js），
+ * 选择器写成 {@code html body[data-set="..."]}，特异性压过另外三层。
+ * 所以选了整套就整套生效；反过来，一旦在下面三层里点了任何一张，
+ * 就把 set 收回 none，回到自己配的组合——不用维护什么联动表。
  */
 var SKINS = {
+    set: {key: SET_KEY, attr: 'data-set', grid: 'skinSetGrid', fallback: 'none'},
     theme: {key: THEME_KEY, attr: 'data-theme', grid: 'themeGrid', fallback: 'sea'},
     desk: {key: DESK_KEY, attr: 'data-desk', grid: 'deskGrid', fallback: 'felt'},
-    face: {key: FACE_KEY, attr: 'data-face', grid: 'faceGrid', fallback: 'ivory'},
-    back: {key: BACK_KEY, attr: 'data-back', grid: 'backGrid', fallback: 'jade'}
-};
-
-/**
- * 图片套系：有些主题是一整套图（首页背景 + 台面 + 牌面 + 牌背），
- * 选这一套就该四处一起换，让玩家点四次不合适。
- *
- * <p>值里只写要联动的层，不写 theme —— 写了就成了自己调自己。
- * 联动只在「从主题那组点」的时候发生；玩家想单独换台面或牌面，
- * 直接去下面几组点，那一次只改那一层。
- */
-var SKIN_BUNDLES = {
-    stack: {desk: 'stack', face: 'crown', back: 'stack'}
+    face: {key: FACE_KEY, attr: 'data-face', grid: 'faceGrid', fallback: 'ivory'}
 };
 
 var DEFAULTS = {
@@ -77,13 +64,14 @@ function writeStore(key, value) {
     }
 }
 
-/** 把昵称存到本地，下次打开直接带出来 */
+/** 把昵称、模式、房间名存到本地，下次打开直接带出来 */
 function saveProfile() {
     var name = ($('inputName').value || '').trim();
     var oldName = S.playerName;
     writeStore(PROFILE_KEY, {
         name: name,
-        mode: 'single'
+        mode: S.mode || 'single',
+        roomName: ($('inputRoomName').value || '').trim()
     });
     rememberPlayerName(name);
     syncPlayerLabel();
@@ -116,18 +104,22 @@ function restoreProfile() {
     if (typeof p.name === 'string' && p.name) {
         $('inputName').value = p.name;
     }
-    selectMode();
+    if (typeof p.roomName === 'string' && p.roomName) {
+        $('inputRoomName').value = p.roomName;
+    }
+    selectMode(p.mode === 'online' ? 'online' : 'single');
     syncPlayerLabel();
     // 认下「我是谁」：之后首页查分、开桌、充值都按这个名字，不再临时去读输入框
     rememberPlayerName(($('inputName').value || '').trim());
     $('inputName').addEventListener('change', saveProfile);
     $('inputName').addEventListener('input', syncPlayerLabel);
+    $('inputRoomName').addEventListener('change', saveProfile);
 
     // 第一次玩：直接弹设置，把昵称填了再开局
     if (!(typeof p.name === 'string' && p.name.trim())) {
         openNameSetting(true);
     }
-    // 名字定了再查分：反过来的话，首页会先拿恢复出来的旧值查一次
+    // 名字定了再查分：反过来的话，首页会先拿浏览器恢复出来的表单值查一次
     refreshWallet(true);
 }
 
@@ -138,34 +130,6 @@ function loadSettings() {
         out[k] = saved[k] === undefined ? DEFAULTS[k] : saved[k];
     }
     return out;
-}
-
-/** 存设置：本地一份 + 服务端一份，服务端那份换端口也读得到 */
-function saveSettings(s) {
-    writeStore(STORE_KEY, s);
-    api(SETTINGS_API, {body: s}).catch(function () {
-        /* 老版本后端没有这个接口，忽略即可，本地那份已经存好了 */
-    });
-}
-
-/**
- * 启动时把服务端存的设置接回来。
- * 服务端有记录就以它为准：换过端口时 localStorage 是空的，只有它还是上次那份。
- */
-function syncSettingsFromServer() {
-    api(SETTINGS_API).then(function (remote) {
-        if (!remote || typeof remote !== 'object' || !Object.keys(remote).length) {
-            return;
-        }
-        var merged = {};
-        for (var k in DEFAULTS) {
-            merged[k] = remote[k] === undefined ? DEFAULTS[k] : remote[k];
-        }
-        writeStore(STORE_KEY, merged);
-        fillForm(merged);
-    }).catch(function () {
-        /* 读不到就沿用本地那份 */
-    });
 }
 
 function settingsFromForm() {
@@ -197,8 +161,9 @@ function fillForm(s) {
 /**
  * 应用某一层皮肤：点亮卡片、挂到 body 上、记进 localStorage。
  *
- * @param kind  皮肤层：theme / desk / face
- * @param value 皮肤标识，跟 CSS 里的属性值一一对应
+ * @param kind    皮肤层：theme / desk / face
+ * @param value   皮肤标识，跟 CSS 里的属性值一一对应
+ * @param persist 是否顺手存到服务端；从服务端读回来的那份不用再存一遍
  */
 function applySkin(kind, value, persist) {
     var group = SKINS[kind];
@@ -212,19 +177,6 @@ function applySkin(kind, value, persist) {
     }
     document.body.setAttribute(group.attr, skin);
     writeStore(group.key, skin);
-    // 图片套系：主题挑了带图的这套，台面、牌面、牌背一起换；递归传 false 让最外层统一存一次
-    var bundle = kind === 'theme' ? SKIN_BUNDLES[skin] : null;
-    if (bundle) {
-        for (var layer in bundle) {
-            if (bundle.hasOwnProperty(layer)) {
-                applySkin(layer, bundle[layer], false);
-            }
-        }
-    }
-    // 「整套图」那张卡跟着亮/灭（套系模块没加载时就没有这组卡，跳过）
-    if (typeof syncSkinSetCards === 'function') {
-        syncSkinSetCards();
-    }
     if (persist !== false) {
         saveSkinsToServer();
     }
@@ -241,7 +193,7 @@ function applySkin(kind, value, persist) {
  * 存档会被重置成默认值、再写回去，等于每次启动都把玩家的选择抹掉。
  *
  * @param list  该层的卡片节点
- * @param kind  皮肤层：theme / desk / face / back
+ * @param kind  皮肤层：theme / desk / face
  * @param value 存档里的皮肤名
  * @returns {boolean} 卡片里有这个值就是 true
  */
@@ -263,16 +215,17 @@ function knownSkin(list, kind, value) {
 /**
  * 当前这一套皮肤：存服务端时整份带上，缺哪层按默认值补。
  *
- * @returns {Object} {theme, desk, face, back}
+ * @returns {Object} {theme, desk, face}
  */
 function currentSkins() {
     var out = {};
     for (var kind in SKINS) {
-        out[kind] = readStore(SKINS[kind].key) || SKINS[kind].fallback;
-    }
-    // 整套图那层不在 SKINS 里（它没有写死的 CSS，值是清单里的套系名），单独带上
-    if (typeof SKIN_SET_KEY !== 'undefined') {
-        out.set = readStore(SKIN_SET_KEY) || 'none';
+        var value = readStore(SKINS[kind].key) || SKINS[kind].fallback;
+        // 没选整套图就别存这个字段，省得服务端留一堆 none
+        if (kind === 'set' && value === SKINS.set.fallback) {
+            continue;
+        }
+        out[kind] = value;
     }
     return out;
 }
@@ -280,8 +233,8 @@ function currentSkins() {
 /**
  * 把玩家挑的皮肤存一份到服务端。
  *
- * <p>WebView 的 localStorage 是按端口分的，本地服务换个端口（8888 被占用时）
- * 玩家的选择就全没了；服务端这份存在文件里，跟端口无关。
+ * <p>localStorage 是按 origin 分的，端口一变或者清一次缓存就没了；
+ * 服务端这份跟这些无关，下次打开照样是玩家挑的那套。
  */
 async function saveSkinsToServer() {
     try {
@@ -311,10 +264,6 @@ async function syncSkinsFromServer() {
         if (value && value !== readStore(SKINS[kind].key)) {
             applySkin(kind, value, false);
         }
-    }
-    // 整套图也恢复：这套可能是换端口之前选的，本机那份已经丢了
-    if (saved.set && typeof applySkinSet === 'function') {
-        applySkinSet(saved.set, false);
     }
 }
 
@@ -359,50 +308,50 @@ function bindSettingsTabs() {
     }
 }
 
-/**
- * 把设置面板里几组皮肤卡片都挂上点击。
- *
- * <p>单点某一层就等于「不要整套图了」：套系是四层一起锁住的，
- * 留着 data-set 再去点台面，注入的样式特异性更高，点了会像没反应。
- * 所以这里先退套系，再换这一层 —— 卡片灭掉，玩家看得见自己拆开了。
- */
+/** 把设置面板里各组皮肤卡片都挂上点击 */
 function bindSkinGrids() {
     Object.keys(SKINS).forEach(function (kind) {
         var group = SKINS[kind];
         var cards = document.querySelectorAll('#' + group.grid + ' .skin-card');
         for (var i = 0; i < cards.length; i++) {
             cards[i].addEventListener('click', function () {
-                if (typeof applySkinSet === 'function'
-                    && document.body.getAttribute('data-set') !== 'none') {
-                    applySkinSet('none', false);
+                var value = this.getAttribute('data-' + kind);
+                // 在下面三层里挑东西，意思是「这套图我不想要了」：
+                // 先把 set 收回 none，再套这一层，不然整套图的样式压在上面看着像没反应
+                if (kind !== 'set' && document.body.getAttribute(SKINS.set.attr) !== SKINS.set.fallback) {
+                    applySkin('set', SKINS.set.fallback, false);
                 }
-                applySkin(kind, this.getAttribute('data-' + kind));
+                applySkin(kind, value);
             });
         }
     });
 }
 
-/** 恢复默认：配色、桌面、牌面、牌背一起回默认那套，整套图也退掉 */
+/** 恢复默认：整套图、配色、桌面、牌面一起回默认那套 */
 function resetSkins() {
-    Object.keys(SKINS).forEach(function (kind) {
-        applySkin(kind, SKINS[kind].fallback);
-    });
-    if (typeof applySkinSet === 'function') {
-        applySkinSet('none', false);
-    }
+    applySkin('set', SKINS.set.fallback);
+    applySkin('theme', SKINS.theme.fallback);
+    applySkin('desk', SKINS.desk.fallback);
+    applySkin('face', SKINS.face.fallback);
 }
 
 function initSettings() {
     fillForm(loadSettings());
-    syncSettingsFromServer();
-    Object.keys(SKINS).forEach(function (kind) {
-        applySkin(kind, readStore(SKINS[kind].key) || SKINS[kind].fallback);
-    });
+    // 启动这一遍只认本机存的那份，不回写服务端：否则本机刚清过缓存时，
+    // 会拿默认值把服务端记着的那套盖掉，syncSkinsFromServer 就再也读不回来了
+    applySkin('theme', readStore(THEME_KEY) || SKINS.theme.fallback, false);
+    applySkin('desk', readStore(DESK_KEY) || SKINS.desk.fallback, false);
+    applySkin('face', readStore(FACE_KEY) || SKINS.face.fallback, false);
+    applySkin('set', readStore(SET_KEY) || SKINS.set.fallback, false);
 
     $('btnOpenSettings').addEventListener('click', function () {
         show($('settingsModal'));
         // 上次看的是哪组，这次还停在哪组
         switchSettingsTab(settingsTab);
+        // 朗读音色是系统给的，可能开机后才陆续到齐：每次开面板照当前列表重填一遍
+        if (typeof syncSoundControls === 'function') {
+            syncSoundControls();
+        }
     });
     $('btnCloseSettings').addEventListener('click', function () {
         hide($('settingsModal'));
@@ -412,7 +361,7 @@ function initSettings() {
     });
     $('btnSaveSettings').addEventListener('click', function () {
         var s = settingsFromForm();
-        saveSettings(s);
+        writeStore(STORE_KEY, s);
         if (!($('inputName').value || '').trim()) {
             $('inputName').value = '玩家';
         }
@@ -423,24 +372,19 @@ function initSettings() {
     });
     $('btnResetSettings').addEventListener('click', function () {
         fillForm(DEFAULTS);
-        saveSettings(DEFAULTS);
+        writeStore(STORE_KEY, DEFAULTS);
         resetSkins();
+        // 声音也是设置的一部分，「恢复默认」不能只把牌面拨回去
+        if (typeof resetSound === 'function') {
+            resetSound();
+        }
     });
-    // 改一项就存一项：很多人改完出牌时限直接关弹窗，不会去点「保存设置」
-    var fields = document.querySelectorAll('#settingsModal input, #settingsModal select');
-    for (var k = 0; k < fields.length; k++) {
-        fields[k].addEventListener('change', function () {
-            saveSettings(settingsFromForm());
-        });
-    }
     bindSkinGrids();
     bindSettingsTabs();
-    // 整套图：清单是本机服务扫目录出来的，卡片也由它画（没加载到就只当没有这套功能）
-    if (typeof initSkinSets === 'function') {
-        initSkinSets();
-    }
-    // 本机存的先顶上，再去服务端把玩家上次挑的那套读回来（换了端口也不丢）
+    // 本机存的先顶上，再去服务端把玩家上次挑的那套读回来（换了端口、清过缓存也不丢）
     syncSkinsFromServer();
+    // 图片套系：拉清单、注入样式、画卡片；接口不通就当没有，其它皮肤照常用
+    initSkinSets();
     window.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') {
             hide($('settingsModal'));

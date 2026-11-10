@@ -3,6 +3,7 @@ package com.majiang.app.server;
 import com.majiang.app.majiang.engine.GamePlayer;
 import com.majiang.app.majiang.room.ApiException;
 import com.majiang.app.majiang.room.Room;
+import com.majiang.app.majiang.room.ScoreArchive;
 import com.majiang.app.majiang.rule.GameSettings;
 
 import java.util.Map;
@@ -33,6 +34,25 @@ public class GameService {
     private final Map<String, Room> rooms = new ConcurrentHashMap<>();
     private final Random random = new Random();
     private volatile ScheduledExecutorService scheduler;
+    /** 本机积分账本：房间创建时交给 Room，入座恢复、分数变动落盘 */
+    private final ScoreArchive scoreArchive;
+
+    /** 不带账本也能建（单元测试、临时对局）；正式运行时用下面那个构造 */
+    public GameService() {
+        this(null);
+    }
+
+    /**
+     * @param scoreArchive 本机积分账本，可为 null
+     */
+    public GameService(ScoreArchive scoreArchive) {
+        this.scoreArchive = scoreArchive;
+    }
+
+    /** 账本对外可见：查分、充值、改名都要用它 */
+    public ScoreArchive scoreArchive() {
+        return scoreArchive;
+    }
 
     /** 替代 @PostConstruct：创建定时器线程池并挂上房间清理任务 */
     public void start() {
@@ -77,6 +97,8 @@ public class GameService {
         String name = roomName == null || roomName.trim().isEmpty()
                 ? (single ? "单机对局" : playerName + " 的房间") : roomName.trim();
         Room room = new Room(id, name, st, single, scheduler, single ? AI_DELAY_SINGLE_MS : AI_DELAY_MS);
+        // 账本要在 addHuman 之前挂上：入座那一下就要把上次的分读回来
+        room.setScoreArchive(scoreArchive);
         GamePlayer host = room.addHuman(playerName);
         if (host == null) {
             throw new ApiException("房间创建失败");

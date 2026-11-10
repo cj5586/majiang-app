@@ -244,6 +244,8 @@ function renderTimer(view) {
     bar.classList.toggle('low', active && sec <= Math.max(8, total * 0.45));
     $('pool').classList.toggle('urgent', urgent);
     $('centerTurn').classList.toggle('urgent', urgent);
+    // 滴答、最后三秒的急响、轮到自己没出牌时催一句，都在这里挂
+    soundOnTimer(view, active, sec);
 }
 
 function renderGame(view) {

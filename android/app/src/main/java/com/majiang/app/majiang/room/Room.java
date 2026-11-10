@@ -78,6 +78,8 @@ public class Room {
      * 点一下不能把三段一起摇完——谁的那一颗就谁摇。
      */
     private volatile int rollStage;
+    /** 本机积分账本：入座时恢复、分数变动时落盘（由 GameService 注入，测试里可以为空） */
+    private ScoreArchive scoreArchive;
     private long lastActive = System.currentTimeMillis();
     private String lastEvent = "";
 
@@ -98,7 +100,10 @@ public class Room {
         }
         String token = UUID.randomUUID().toString().replace("-", "");
         GamePlayer p = new GamePlayer(seat, playerName, token, false);
-        p.setTotalScore(settings.getInitialScore());
+        // 上次下桌时剩多少分就接着用（没记录、或者已经输光，才回开局分）
+        p.setTotalScore(scoreArchive == null
+                ? settings.getInitialScore()
+                : scoreArchive.restore(playerName, settings.getInitialScore()));
         seats[seat] = p;
         if (ownerToken == null) {
             ownerToken = token;
@@ -218,8 +223,9 @@ public class Room {
         return false;
     }
 
-    /** 房间散场：把牌局摁停（安卓侧没有服务端账本，分数由本机的存档管） */
+    /** 房间散场：先把分记账再摁停牌局，散场之后玩家回首页看到的还是刚才的分 */
     public synchronized void close() {
+        persistScores();
         if (game != null) {
             game.abort();
         }
@@ -721,11 +727,44 @@ public class Room {
 
     public synchronized void touch() {
         lastActive = System.currentTimeMillis();
+        persistScores();
+    }
+
+    /**
+     * 注入本机积分账本。
+     *
+     * <p>必须在 {@link #addHuman} 之前调：入座那一下就要按昵称把上次的分读回来，
+     * 晚一步注入，玩家已经被按开局分填过了。
+     *
+     * @param scoreArchive 账本；给 null 表示不记账（单元测试用）
+     */
+    public void setScoreArchive(ScoreArchive scoreArchive) {
+        this.scoreArchive = scoreArchive;
+    }
+
+    /**
+     * 把四家的分写进本机账本（只记真人，电脑不占名字）。
+     *
+     * <p>凡是改动分数的地方最后都会调 {@link #touch()}，所以挂在这儿一处就够：
+     * 结算、借分、充值、退房、散场全都能落盘。账本自己会比对内容，
+     * 分数没变时不重复写文件，轮询再勤也不心疼磁盘。
+     */
+    public synchronized void persistScores() {
+        if (scoreArchive == null) {
+            return;
+        }
+        for (GamePlayer p : seats) {
+            if (p != null && !p.isAi()) {
+                scoreArchive.put(p.getName(), p.getTotalScore());
+            }
+        }
     }
 
     public synchronized void checkFinished() {
         if (status == Status.PLAYING && game != null && game.getPhase() == Game.Phase.FINISHED) {
             status = Status.FINISHED;
+            // 结算这一下落盘：玩家看完结算页直接关 App，分也不能丢
+            persistScores();
         }
     }
 
