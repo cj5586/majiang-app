@@ -120,8 +120,16 @@ function leaveToHome(notice) {
 function selectMode(mode) {
     S.mode = mode === 'online' ? 'online' : 'single';
     var online = S.mode === 'online';
-    $('modeSingle').classList.toggle('active', !online);
-    $('modeOnline').classList.toggle('active', online);
+    // 首页现在只摆一张「单机对战」卡片：modeOnline 不存在时不能直接解引用，
+    // 否则 selectMode 一炸，init 里后面的 bindHome 就再也执行不到，整页按钮全哑
+    var single = $('modeSingle');
+    if (single) {
+        single.classList.toggle('active', !online);
+    }
+    var onlineCard = $('modeOnline');
+    if (onlineCard) {
+        onlineCard.classList.toggle('active', online);
+    }
 }
 
 function enterRoom(roomId, token) {

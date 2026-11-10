@@ -68,10 +68,12 @@ function writeStore(key, value) {
 function saveProfile() {
     var name = ($('inputName').value || '').trim();
     var oldName = S.playerName;
+    // 首页已经没有房间名输入框了，这里读到空元素就存空串，别让 null.value 把开局流程打断
+    var roomEl = $('inputRoomName');
     writeStore(PROFILE_KEY, {
         name: name,
         mode: S.mode || 'single',
-        roomName: ($('inputRoomName').value || '').trim()
+        roomName: roomEl ? (roomEl.value || '').trim() : ''
     });
     rememberPlayerName(name);
     syncPlayerLabel();
@@ -104,8 +106,11 @@ function restoreProfile() {
     if (typeof p.name === 'string' && p.name) {
         $('inputName').value = p.name;
     }
-    if (typeof p.roomName === 'string' && p.roomName) {
-        $('inputRoomName').value = p.roomName;
+    // 房间名输入框只在上线版本的首页里存在，安卓这项是空的：有元素才回填、才挂事件，
+    // 不然这里抛 TypeError，init 后面的 bindHome 直接跳过，首页按钮全部按不动
+    var roomEl = $('inputRoomName');
+    if (roomEl && typeof p.roomName === 'string' && p.roomName) {
+        roomEl.value = p.roomName;
     }
     selectMode(p.mode === 'online' ? 'online' : 'single');
     syncPlayerLabel();
@@ -113,7 +118,9 @@ function restoreProfile() {
     rememberPlayerName(($('inputName').value || '').trim());
     $('inputName').addEventListener('change', saveProfile);
     $('inputName').addEventListener('input', syncPlayerLabel);
-    $('inputRoomName').addEventListener('change', saveProfile);
+    if (roomEl) {
+        roomEl.addEventListener('change', saveProfile);
+    }
 
     // 第一次玩：直接弹设置，把昵称填了再开局
     if (!(typeof p.name === 'string' && p.name.trim())) {

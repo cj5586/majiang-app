@@ -12,6 +12,8 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.webkit.ConsoleMessage;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -197,6 +199,17 @@ public class MainActivity extends AppCompatActivity {
             s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         }
         applyPageScale(webView);
+
+        // 页面里抛的 JS 异常默认只留在 WebView 内部，logcat 里什么都看不到。
+        // 打出来（tag=WVConsole）才能在用户说「点了没反应」时直接看到是哪一行炸的。
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onConsoleMessage(ConsoleMessage msg) {
+                String where = msg.sourceId() == null ? "" : msg.sourceId() + ":" + msg.lineNumber();
+                Log.i("WVConsole", where + " " + msg.message());
+                return true;
+            }
+        });
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
