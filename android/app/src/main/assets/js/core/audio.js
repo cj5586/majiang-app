@@ -79,6 +79,17 @@ var AI_PERSONAS = [
 /** 音乐再压一道：五声音阶循环本来就比喊牌响，不压会盖住人声 */
 var MUSIC_TRIM = 0.5;
 
+/**
+ * 背景音乐文件（相对 index.html）。
+ *
+ * <p>有就用这首曲子循环放；文件不在、编码不支持，才退回下面代码合成的五声音阶。
+ * 换曲子只换这个文件，不用动代码。
+ */
+var BGM_FILE = 'audio/bgm.mp3';
+
+/** 曲子文件的响度：成品 mp3 是混过音的，比代码合成的鼓点响，再压一点才压得住牌桌音效 */
+var BGM_FILE_TRIM = 0.55;
+
 /** 拖动滑杆试听时，两声之间至少隔这么久（毫秒），不然会变成机关枪 */
 var PREVIEW_GAP = 200;
 
@@ -116,6 +127,8 @@ var BGM_BASS = [130.81, 174.61, 196.00, 130.81];
 var SoundBox = {
     ctx: null, master: null, sfxBus: null, musicBus: null,
     musicTimer: null, bgmOn: false, wantBgm: false, bound: false,
+    // 曲子文件的播放器；bgmBroken 表示文件放不了（缺文件/编码不认识），之后别再试，直接用合成曲
+    bgmAudio: null, bgmBroken: false,
     lastSfx: {}, timerSec: -1, timerUrged: false,
     // 朗读排队：上一句的优先级和时间，用来决定新的一句是抢还是让
     speechPriority: 0, speechAt: 0,
@@ -213,6 +226,10 @@ function trackLevel(kind) {
 
 /** 把三路音量推到总线上；引擎还没建就不用管，建的时候会按存档值配好 */
 function applySoundVolume() {
+    // 曲子文件自己管音量（没走 musicBus），得单独推一次
+    if (SoundBox.bgmAudio) {
+        SoundBox.bgmAudio.volume = bgmFileLevel();
+    }
     var ctx = SoundBox.ctx;
     if (!ctx) {
         return;
@@ -587,8 +604,101 @@ function startBgm() {
         return;
     }
     SoundBox.bgmOn = true;
+    // 优先放现成的曲子；没有文件或者放不了，才走下面代码合成的兜底曲
+    if (playBgmFile()) {
+        return;
+    }
     SoundBox.musicBus.gain.setValueAtTime(MUSIC_TRIM * trackLevel('music'), ctx.currentTime);
     scheduleBar();
+}
+
+/**
+ * 曲子文件该用多大音量：跟着音乐滑杆走，再乘一道响度补偿。
+ *
+ * @returns {number} 0~1
+ */
+function bgmFileLevel() {
+    return Math.max(0, Math.min(1, BGM_FILE_TRIM * trackLevel('music')));
+}
+
+/**
+ * 放曲子文件（{@link BGM_FILE}），一直循环。
+ *
+ * <p>只在 {@link startBgm} 里调。文件放不了（本地被删了、浏览器不认这个编码）
+ * 就把 {@code bgmBroken} 记上，之后一律走合成曲，免得每次进牌桌都白试一遍。
+ * 被浏览器的自动播放策略拦下不算放不了：那时候把手势解锁的机会留到下一次。
+ *
+ * @returns {boolean} 曲子接手了返回 true；没有文件/放不了返回 false，由调用方兜底
+ */
+function playBgmFile() {
+    if (SoundBox.bgmBroken) {
+        return false;
+    }
+    if (SoundBox.bgmAudio) {
+        // 之前停过（切到后台、音乐拉到 0）：接着放就是了，不用重新加载
+        SoundBox.bgmAudio.volume = bgmFileLevel();
+        resumeBgmFile();
+        return true;
+    }
+    var a;
+    try {
+        a = new Audio(BGM_FILE);
+    } catch (e) {
+        SoundBox.bgmBroken = true;
+        return false;
+    }
+    // 循环播放：一曲放完从头接上，牌桌上一坐一下午也不会没声
+    a.loop = true;
+    a.preload = 'auto';
+    a.volume = bgmFileLevel();
+    a.addEventListener('error', function () {
+        // 文件不在、或者这个浏览器解不了：改用合成曲，并把这条路记死
+        SoundBox.bgmBroken = true;
+        SoundBox.bgmAudio = null;
+        SoundBox.bgmOn = false;
+        if (SoundBox.wantBgm) {
+            startBgm();
+        }
+    });
+    SoundBox.bgmAudio = a;
+    try {
+        var p = a.play();
+        if (p && p.catch) {
+            p.catch(function () {
+                // 自动播放被拦（还没人点过页面）：不算坏，等解锁那次再来
+                SoundBox.bgmAudio = null;
+                SoundBox.bgmOn = false;
+            });
+        }
+    } catch (e) {
+        SoundBox.bgmAudio = null;
+        SoundBox.bgmBroken = true;
+        return false;
+    }
+    return true;
+}
+
+/**
+ * 接着放已经停下的曲子（不重新加载）。
+ *
+ * <p>自动播放策略可能拒绝恢复，那就把播放器留着，下一轮 startBgm 再试。
+ */
+function resumeBgmFile() {
+    var a = SoundBox.bgmAudio;
+    if (!a) {
+        return;
+    }
+    try {
+        var p = a.play();
+        if (p && p.catch) {
+            p.catch(function () {
+                // 没手势，等下次
+            });
+        }
+    } catch (e) {
+        SoundBox.bgmAudio = null;
+        SoundBox.bgmOn = false;
+    }
 }
 
 /**
@@ -606,6 +716,14 @@ function stopBgm(keepWant) {
     if (SoundBox.musicTimer) {
         clearTimeout(SoundBox.musicTimer);
         SoundBox.musicTimer = null;
+    }
+    // 曲子文件：只是暂停，播放器留着，切回来能接着放
+    if (SoundBox.bgmAudio) {
+        try {
+            SoundBox.bgmAudio.pause();
+        } catch (e) {
+            // 老 WebView 暂停一个还没加载完的元素会抛，忽略
+        }
     }
     if (SoundBox.musicBus && SoundBox.ctx) {
         SoundBox.musicBus.gain.cancelScheduledValues(SoundBox.ctx.currentTime);
@@ -980,10 +1098,37 @@ function stopVoiceClip() {
         } catch (e) {
             // 老 WebView 暂停一个没加载完的元素会抛，忽略
         }
+        releaseClip(a);
     }
     // 被掐掉的这一句也算说完了，队列不能停在这儿（见 pumpSay）
     if (end) {
         end();
+    }
+}
+
+/**
+ * 把一段放完（或者被掐掉）的录音归还给浏览器。
+ *
+ * <p>牌桌上一局要说上百句，每句都是一个新建的 `Audio`。如果只是把它丢给垃圾回收，
+ * 元素仍挂着解码器和缓冲区——攒到几百个以后，新创建的元素 `play()` 会假成功
+ * （Promise resolve 但没有声音），听起来就是「打着打着没人说话了」。
+ *
+ * <p>清 src 再 load，是让浏览器把这副解码器还回去的标准做法；老 WebView 上
+ * 这一步可能抛异常，吞掉即可，不影响已经放完的那句。
+ *
+ * @param a 要归还的音频元素
+ */
+function releaseClip(a) {
+    if (!a) {
+        return;
+    }
+    try {
+        a.onended = null;
+        a.onerror = null;
+        a.removeAttribute('src');
+        a.load();
+    } catch (e) {
+        // 个别 WebView 对没有 src 的元素 load() 会抛，忽略
     }
 }
 
@@ -1040,6 +1185,7 @@ function playVoiceClip(speaker, text, priority, level, done) {
             VoiceClip.onEnd = null;
             SoundBox.speaking = false;
         }
+        releaseClip(a);
         if (done) {
             done();
         }
@@ -1206,6 +1352,7 @@ function utter(text, tune, level, done) {
         }
         fired = true;
         SoundBox.speaking = false;
+        SoundBox.utterNow = null;
         if (done) {
             done();
         }
@@ -1229,22 +1376,45 @@ function utter(text, tune, level, done) {
             clearTimeout(SoundBox.speakWatch);
         };
         u.onend = finished;
-        u.onerror = function () {
-            // 系统朗读这条路不通（没引擎、被系统关掉）：后面的动作全走合成音
+        u.onerror = function (e) {
+            // 被打断不是故障：换页、试听、把音量拉到 0 都会 cancel 掉正在说的那句，
+            // 浏览器给被 cancel 的那句报的就是 interrupted（Chrome）或 canceled
+            // （Safari、安卓 WebView）。要是也当故障处理，一次打断就把整页系统朗读
+            // 判死，后面只靠朗读的句子（催牌、骰子口诀、真人自己报牌）就全哑了，
+            // 玩家听到的就是「打着打着没人说话了」。
+            var why = (e && e.error) || '';
+            if (why === 'interrupted' || why === 'canceled') {
+                finished();
+                return;
+            }
+            // 真故障（没引擎、被系统关掉、合成失败）：后面的动作全走音效
             SoundBox.zhVoice = false;
             SoundBox.ttsBroken = true;
             finished();
         };
         if (synth.speaking || synth.pending) {
+            // 队列里还有上一句，先摘它的 onerror 再掐，顺序不能反：
+            // 摘早了会把刚挂好的这一句一起摘掉
+            muteUtter();
+            SoundBox.sayCancelAt = Date.now();
             synth.cancel();
         }
+        SoundBox.utterNow = u;
         synth.speak(u);
         clearTimeout(SoundBox.speakWatch);
         SoundBox.speakWatch = setTimeout(function () {
             // 既没出声也没报错（安卓 WebView 常见）：放行下一句，但不禁用语音，
             // 免得首次加载慢的正常情况被误判成坏掉
+            if (!SoundBox.speaking) {
+                muteUtter();
+                try {
+                    synth.cancel();
+                } catch (e) {
+                    // 个别 WebView 没初始化语音时 cancel 会抛，忽略
+                }
+            }
             finished();
-        }, 4000);
+        }, 1500);
     } catch (e) {
         SoundBox.zhVoice = false;
         SoundBox.ttsBroken = true;
@@ -1267,10 +1437,29 @@ function stopSpeech() {
     if (!window.speechSynthesis) {
         return;
     }
+    // 同理：这里 cancel 也是主动掐话，别让被打断那句的 onerror 把引擎判死
+    muteUtter();
     try {
         window.speechSynthesis.cancel();
     } catch (e) {
         // 个别 WebView 在没初始化语音时 cancel 会抛，忽略
+    }
+}
+
+/**
+ * 把自己正要掐掉的那句话从「会报错」的名单里摘出来。
+ *
+ * <p>浏览器对被打断的朗读一律走 onerror，错误名是 interrupted / canceled，
+ * 跟真正的引擎故障（synthesis-failed、not-allowed）混在一起。主动 cancel 之前
+ * 先把回调摘掉，{@link utter} 里就不必去猜这一声到底是谁打断的。
+ *
+ * <p>摘掉也能顺带解掉事件对闭包的引用，长局下来不至于攒一堆没人管的回调。
+ */
+function muteUtter() {
+    var u = SoundBox.utterNow;
+    SoundBox.utterNow = null;
+    if (u) {
+        u.onerror = null;
     }
 }
 

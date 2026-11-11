@@ -10,6 +10,9 @@ public final class HandAnalyzer {
 
     private static final int[] ORPHANS = Tile.THIRTEEN_ORPHANS_KINDS;
 
+    /** 四混满贯：手里 4 张混牌 */
+    private static final int FOUR_HUN = 4;
+
     private HandAnalyzer() {
     }
 
@@ -169,8 +172,11 @@ public final class HandAnalyzer {
         if (st.isPingDu8() && maxSuitCount < 8) {
             return WinInfo.noWin("平度8张：需要有一门花色达到 8 张");
         }
-        // 花牌作将视为特殊牌型，不受 258 约束
-        boolean bigHand = pureSuit || mixedSuit || allTripletsWin || flowerPairWin || specialHand;
+        // 花牌作将、清一色、混一色、碰碰胡这类大牌不受 258 约束，只有小胡才要求 2/5/8 做将。
+        // 天胡（20 分）、地胡（15 分）、四混满贯（20 分）本身就是独立牌型，
+        // 漏掉它们会让「起手天胡、将牌不是 2/5/8」这种牌被 258 直接判死。
+        boolean bigHand = pureSuit || mixedSuit || allTripletsWin || flowerPairWin || specialHand
+                || hun >= FOUR_HUN || ctx.isTianHu() || ctx.isDiHu();
         if (st.isRequire258() && !bigHand && !win258) {
             return WinInfo.noWin("小胡必须以 2/5/8 做将");
         }

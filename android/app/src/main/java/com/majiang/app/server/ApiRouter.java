@@ -177,6 +177,13 @@ public class ApiRouter {
         /* ---------------------- 皮肤存档 ------------------------------ */
         // 主题、桌面、牌面是玩家一张张点出来的，跟设置一样得存在文件里：
         // WebView 的 localStorage 按端口分，端口一变玩家的选择就没了
+        // 路径跟网页版保持一致（SkinsController 的 /api/skins），前端 settings.js 调的就是这个
+        if ("skins".equals(p[2]) && p.length == 3) {
+            if ("POST".equals(method)) {
+                return saveLocalSkins(body);
+            }
+            return loadLocalSkins();
+        }
         if ("local".equals(p[2]) && p.length == 4 && "skins".equals(p[3])) {
             if ("POST".equals(method)) {
                 return saveLocalSkins(body);

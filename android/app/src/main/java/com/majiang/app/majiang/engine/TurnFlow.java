@@ -58,8 +58,9 @@ class TurnFlow {
             }
         }
         p.setDrawnOnce(true);
-        // 扣听玩家：摸到什么打什么
-        if (p.isTingLocked() && p.getHand().size() == 14) {
+        // 扣听玩家：摸到什么打什么。手牌张数按副露组数折算，有吃碰杠时手上不是 14 张，
+        // 但摸完一定是 3n+2，所以这里用 % 3 判断而不是写死 14。
+        if (p.isTingLocked() && p.getHand().size() % 3 == 2) {
             WinInfo selfWin = g.checkWinWith(seat, null, true, false);
             if (selfWin.isWin()) {
                 g.settleFlow.settleHu(g.single(seat), -1, null, false);

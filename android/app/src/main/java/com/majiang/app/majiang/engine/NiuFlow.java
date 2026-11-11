@@ -233,7 +233,8 @@ class NiuFlow {
         }
         p.getHand().remove(tile);
         target.getTiles().add(tile);
-        p.setFirstDraw(false);
+        // 续扭不消耗「第一手」：整局只有打出第一张牌之前才能开新组，但续扭是接回已经扭出去的组，
+        // master 在这里不动 firstDraw，接线保持一致
         g.log(p.getName() + " 又摸到扭出去的「" + tile.name() + "」，继续扭牌");
         g.turnToken++;
         if (!niuTailDraw(p)) {

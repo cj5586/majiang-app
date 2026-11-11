@@ -102,7 +102,9 @@ public final class Ai {
             }
             int[] after = counts.clone();
             after[t.getCode()]--;
-            List<Integer> ting = HandAnalyzer.tingTiles(after, flowers, p.getMelds(), hun, game.getSettings());
+            // 打出去的要是混牌，混的张数得跟着减一，不然按多一张混去算，听牌会算错
+            int afterHun = hun - (t.getCode() == game.getHunCode() ? 1 : 0);
+            List<Integer> ting = HandAnalyzer.tingTiles(after, flowers, p.getMelds(), afterHun, game.getSettings());
             if (ting.size() >= 2) {
                 Action a = Action.of(Action.Type.TING);
                 a.setTileId(t.getId());

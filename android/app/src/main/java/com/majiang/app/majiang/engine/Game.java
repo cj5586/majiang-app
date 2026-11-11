@@ -508,6 +508,10 @@ public class Game {
             return codes;
         }
         GamePlayer p = players.get(seat);
+        // 扣听的玩家手牌已经扣倒锁死，不能再杠
+        if (p.isTingLocked()) {
+            return codes;
+        }
         for (int code = 0; code < Tile.KIND_COUNT; code++) {
             if (isHunCode(code)) {
                 continue;
@@ -525,6 +529,10 @@ public class Game {
             return codes;
         }
         GamePlayer p = players.get(seat);
+        // 扣听的玩家手牌已经扣倒锁死，不能再杠
+        if (p.isTingLocked()) {
+            return codes;
+        }
         for (int code = 0; code < Tile.KIND_COUNT; code++) {
             if (isHunCode(code)) {
                 continue;

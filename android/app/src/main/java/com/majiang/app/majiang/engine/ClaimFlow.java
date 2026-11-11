@@ -90,9 +90,7 @@ class ClaimFlow {
             g.lastDiscardTile = null;
         }
         g.log(p.getName() + " 碰「" + Tile.name(code) + "」");
-        if (settleIfClaimWin(p, fromSeat)) {
-            return;
-        }
+        hintClaimWin(p);
         g.settleFlow.enterClaimTurn(p.getSeat());
     }
 
@@ -122,28 +120,19 @@ class ClaimFlow {
             sb.append(t.name()).append(" ");
         }
         g.log(p.getName() + " 吃「" + sb.toString().trim() + "」");
-        if (settleIfClaimWin(p, fromSeat)) {
-            return;
-        }
+        hintClaimWin(p);
         g.settleFlow.enterClaimTurn(p.getSeat());
     }
 
     /**
-     * 碰 / 吃 完这一手正好凑成胡牌牌型：直接判胡，别让人「先碰一下、再点一次胡」。
+     * 碰 / 吃 完这一手正好凑成胡牌牌型：不替玩家直接结算，只在日志里点一句。
      * <p>
-     * 按点炮结算（钱由打这张牌的人出）：这两张是从他打出的牌上碰/吃过来的，
-     * 也就是说那张牌打出来的时候本来就能胡，只是选了碰。以前这里传 {@code -1}（当成自摸）又传
-     * {@code selfDraw=false}，两边对不上，判定通过结算却查不到赢家，一路掉进荒庄。
+     * 有人碰牌是想接着做牌，不是想胡，自动跳结算太突兀；牌留在手上，由他自己点牌桌中间那个大「胡」结算。
      */
-    private boolean settleIfClaimWin(GamePlayer p, int fromSeat) {
-        // 判定和结算必须用同一套参数，否则「判胡通过、结算查不到人」就会掉荒庄
-        boolean selfDraw = fromSeat < 0;
-        if (!g.checkWinWith(p.getSeat(), null, selfDraw, false).isWin()) {
-            return false;
+    private void hintClaimWin(GamePlayer p) {
+        if (g.checkWinWith(p.getSeat(), null, true, false).isWin()) {
+            g.log(p.getName() + " 这一手已经成胡，点「胡」结算");
         }
-        g.log(p.getName() + " 碰吃之后已经成胡，直接判胡");
-        g.settleFlow.settleHu(Collections.singletonList(p.getSeat()), fromSeat, null, false);
-        return true;
     }
 
     void doMingGang(GamePlayer p, TileItem tile, int fromSeat) {
