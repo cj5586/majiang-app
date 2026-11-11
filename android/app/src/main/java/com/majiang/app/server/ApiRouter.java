@@ -84,6 +84,31 @@ public class ApiRouter {
         this.orderStore = new OrderStore(this.context);
         // 不要序列化 null，和 Spring 的 Jackson 默认行为保持一致，省流量也更干净
         this.gson = new GsonBuilder().serializeNulls().create();
+        dedupeWalletAgainstArchive();
+    }
+
+    /**
+     * 老存档对账：以前的版本充值时会把同一笔分同时写进钱包和账本，
+     * 下次坐进牌桌再 {@code mergeWallet} 一次，等于加了两遍。
+     *
+     * <p>两个数完全一样，说明钱包那份是当初重复写的，清掉；不一样（比如打完牌
+     * 账本是 35、钱包里另充了 100）就说明是两笔钱，留着不动。
+     */
+    private void dedupeWalletAgainstArchive() {
+        ScoreArchive archive = gameService.scoreArchive();
+        if (archive == null) {
+            return;
+        }
+        for (Map.Entry<String, Integer> e : walletStore.snapshot().entrySet()) {
+            Integer pending = e.getValue();
+            if (pending == null || pending <= 0) {
+                continue;
+            }
+            if (archive.peek(e.getKey()) == pending) {
+                walletStore.clear(e.getKey());
+                Log.i(TAG, "钱包与账本重复记账，清掉钱包里的 " + e.getKey() + " " + pending);
+            }
+        }
     }
 
     /** 路由结果：正文 + MIME 类型 */
@@ -566,13 +591,15 @@ public class ApiRouter {
         if (order == null || !name.equals(order.playerName)) {
             throw new ApiException("订单不存在");
         }
+        // 轮询回来的是「总积分」，不是钱包里那一截：在牌局里就报座位分
+        int seat = seatBalance(order.roomId, order.token);
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("orderNo", order.orderNo);
         data.put("status", order.status);
         data.put("points", order.points);
         data.put("yuan", order.yuanText());
         data.put("paidAt", order.paidAt);
-        data.put("balance", walletStore.balance(name));
+        data.put("balance", seat >= 0 ? seat : archivedBalance(name));
         return json(ok(data));
     }
 
@@ -607,8 +634,13 @@ public class ApiRouter {
     /**
      * 到账加分：牌局里加在座位上，不在牌局里加进钱包，两条路只走一条。
      *
+     * <p>不在牌局里的时候只记钱包，<b>不要再往积分账本里写一份</b>：
+     * 账本是他「下桌时的总分」，钱包是「充进来还没上桌的分」，两者相加才是总积分。
+     * 以前这里两边都写，下次坐进牌桌时 {@code mergeWallet} 又把钱包那份加到账本分上，
+     * 同一笔充值被算了两遍 —— 局内分数和首页分数就是这么岔开的。
+     *
      * @param order 已经确认到账的订单
-     * @return 加完之后的余额
+     * @return 加完之后的总积分
      */
     private int settleOrder(PayOrder order) {
         Room room = order.roomId == null ? null : gameService.find(order.roomId);
@@ -618,10 +650,8 @@ public class ApiRouter {
             archiveScore(order.playerName, now);
             return now;
         }
-        int now = walletStore.recharge(order.playerName, order.points);
-        // 充完立刻记账：不然下次查分先看账本的旧数，刚充的分就被盖住了
-        archiveScore(order.playerName, now);
-        return now;
+        walletStore.recharge(order.playerName, order.points);
+        return archivedBalance(order.playerName);
     }
 
     /**
@@ -675,26 +705,33 @@ public class ApiRouter {
         if (archive != null) {
             archive.rename(from, to);
         }
+        walletStore.rename(from, to);
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("playerName", to);
-        data.put("balance", walletStore.rename(from, to));
+        data.put("balance", archivedBalance(to));
         return json(ok(data));
     }
 
     /**
-     * 不在牌局里时报哪个分：账本记过就用账本，没记过才用钱包余额。
+     * 玩家的总积分 = 账本里的分（下桌时剩的）+ 钱包余额（充了还没上桌的）。
      *
-     * <p>顺序不能反：钱包里是「充进来还没上桌」的分，上桌之后的分归账本管。
-     * 玩家打完一局退出来，账本里记着他剩 35 分，这时候报钱包的 20 分
-     * 就成了「赢的分白赢了」。
+     * <p>只有这一处合成，首页、充值弹窗、支付轮询都调它，局内显示的座位分也是同一笔：
+     * 入座时 {@code Room.addHuman} 从账本里读分、{@code mergeWallet} 把钱包余额带上去，
+     * 退房时再把座位分写回账本。三个数始终是同一个数。
      *
-     * @param name 已清洗的昵称
+     * <p>账本没记过（第一次打开 App）才按开局分 {@link WalletStore#OPENING_SCORE} 打底，
+     * 这样首页不会显示 0，也不会像以前那样把开局分和余额重复相加。
+     *
+     * @param name 昵称（内部会清洗）
      * @return 首页和充值弹窗上显示的分
      */
     private int archivedBalance(String name) {
         ScoreArchive archive = gameService.scoreArchive();
-        int archived = archive == null ? -1 : archive.peek(name);
-        return archived >= 0 ? archived : walletStore.balance(name);
+        int archived = archive == null ? -1 : archive.peek(WalletStore.cleanName(name));
+        // 跟 ScoreArchive.restore 一个规矩：没记过、记成 0 或负分，都按开局分打底，
+        // 免得首页显示 0、坐进牌桌却又有 20，两个数又对不上
+        int base = archived > 0 ? archived : WalletStore.OPENING_SCORE;
+        return base + walletStore.balance(name);
     }
 
     /**

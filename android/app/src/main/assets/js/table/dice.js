@@ -22,12 +22,13 @@ function dieHTML(value) {
 
 function renderHunChip(view) {
     var box = $('hunChip');
-    if (!view.hunEnabled || view.hunCode < 0) {
+    if (!view.hunEnabled || view.hunIndicatorCode < 0) {
         box.innerHTML = '';
         return;
     }
-    // 牌面在中间的牌堆里（#hunPile），这里只留一行字，别把顶栏挤满
-    box.innerHTML = '<span>混牌</span><b>' + escapeHtml(tileName(view.hunCode)) + '</b>';
+    // 只报翻开的这张牌，混牌是哪张由玩家自己数；牌面在中间的牌堆里（#hunPile）
+    var name = view.hunIndicator || tileName(view.hunIndicatorCode);
+    box.innerHTML = '<span>翻牌</span><b>' + escapeHtml(name) + '</b>';
 }
 
 var diceTimers = [];
@@ -109,7 +110,7 @@ function playDealerDice(view, rolls, done) {
                 + (maxCount > 1 ? '，同点由前位坐庄' : '')
                 + (view.tableNo > 1
                     ? '<br>第 <b>' + view.tableNo + '</b> 桌开桌，重新摇骰定庄（第 1 圈东风）'
-                    : '<br>首局庄家就是东家；庄家连庄不换庄，输了换下家坐庄（东→南→西→北），4 圈打完换新桌');
+                    : '<br>确认庄家（东风）后，庄家连庄不换庄，输了换下家，4 圈打完换新桌');
             if (done) {
                 done();
             }
@@ -140,8 +141,9 @@ function playDealerDice(view, rolls, done) {
 
 /** 每一局只播一次的动画：定庄（一桌一次）、摇骰开门（每局）、摇骰定混（每局） */
 var dealerDiceShown = null;
+/** 开门第一把（庄家摇）播过没有 */
 var dealDiceShown = null;
-/** 开门第二把（数到的那家摇的）播过没有：两把骰子分开播，各记各的 */
+/** 开门第二把（数到的那家摇）播过没有 */
 var dealDice2Shown = null;
 var hunDiceShown = null;
 
@@ -195,10 +197,15 @@ function playHunDiceOverlay(view) {
     later(function () {
         clearInterval(spin);
         $('hunDiceBox').innerHTML = dieHTML(h.a) + dieHTML(h.b);
-        $('hunNote').innerHTML = '骰子 ' + h.a + ' + ' + h.b + ' = <b>' + h.total
+        // 只报翻开的这张牌；混牌是哪张留给玩家自己数，别直接写出来
+        // 翻到花牌时后端会重摇（花牌不能定混），这里把这件事说出来
+        var rerolls = h.rerolls | 0;
+        $('hunNote').innerHTML = (rerolls > 0
+                ? '<span class="hun-reroll">翻到花牌，花牌不能定混，重新摇骰 ' + rerolls + ' 次</span><br>'
+                : '')
+            + '骰子 ' + h.a + ' + ' + h.b + ' = <b>' + h.total
             + '</b>，从牌尾往回数第 <b>' + h.total + '</b> 墩，翻开「<b>'
-            + escapeHtml(view.hunIndicator || '无') + '</b>」，混牌为 <b>'
-            + escapeHtml(view.hunName || '无') + '</b>';
+            + escapeHtml(view.hunIndicator || '无') + '</b>」';
         later(hideDice, 1600);
     }, 620);
 }
@@ -217,7 +224,8 @@ function dealDiceRowHTML(name) {
  * 庄家念一句，四家就知道留几叠作牌尾、这几叠要抓几把。
  * <p>
  * 两家各投两颗：一家最少 1+1=2、最多 6+6=12，两把合计只会在 **4~24** 之间，就按这个合计查：
- * 4~8 没口诀只能数；9~17 一档一句；18 起念「过几」——合计减 17 就是过几（18 过一 … 24 过七）。
+ * 4~8 没口诀只能数；9~17 一档一句；18 起念「过几」——一段墙是 18 叠，数满一整段才叫「过」，
+ * 所以**合计减 18** 就是过几（19 过一 … 24 过六）；**18 正好一段，不用过**。
  * 同一个合计不管哪两颗骰子凑的，念的都是同一句：7+6、8+5、9+4 只要合 13，一律「十三，两把抓干」。
  * <p>
  * 例外是第一把摇出 **5 或 9**：这两个点数从庄家自己数起正好转回自家门口，庄家连投，
@@ -262,10 +270,18 @@ function dealRhymeOf(d) {
         }
     }
     if (s >= 18) {
-        var over = cnNum(s - 17);
+        // 一段墙 18 叠：数满一整段才算「过」，剩几叠才念过几。
+        // 二十一是 18 + 3，念「过三」；减 17 会念成「过四」，多算了一叠。
+        if (s === 18) {
+            return {
+                text: '十八，正好一段',
+                plain: '留 18 叠作牌尾，正好数满一整段墙，牌头从下一家开头起抓'
+            };
+        }
+        var over = cnNum(s - 18);
         return {
             text: cnNum(s) + '，过' + over,
-            plain: '留 ' + s + ' 叠作牌尾，过' + over + '叠，牌头从第 ' + (s + 1) + ' 叠起'
+            plain: '留 ' + s + ' 叠作牌尾，数满一段 18 叠，再过' + over + '叠，牌头从第 ' + (s + 1) + ' 叠起'
         };
     }
     return DEAL_RHYMES[s] || null;
@@ -325,15 +341,26 @@ function spokenDeal(d, r) {
 /**
  * 顺口溜整句：两把得数 + 合计 + 口诀——「六五十一，三把干」，不是干巴巴一句「十一，三把干」；
  * 4~8 没口诀就念「二六八，数数吧」。这时骰子层已经收了，话是在牌桌上说的。
+ *
+ * <p>气泡弹出来的时候顺带念出声（见 audio.js 的 {@code sayDealRhyme}），
+ * 牌桌上这句话就不再只有眼睛看得见。
+ *
+ * @param view   牌桌视图
+ * @param d      两把骰子的点数与合计
+ * @param dealer 庄家玩家对象，取名字和「是不是电脑」两样
  */
-function speakDealRhyme(view, d, dealerName) {
+function speakDealRhyme(view, d, dealer) {
     var r = dealRhymeOf(d);
+    var dealerName = (dealer && dealer.name) || '庄家';
+    var say = spokenDeal(d, r);
     var plain = r ? r.plain
         : '这两把合计 ' + d.sum + '，没有对应的口诀，只能数：' + d.sum
-            + ' 叠留作牌尾，牌头从第 ' + (d.sum + 1) + ' 叠起';
-    showDealerSay(view, '<em>庄家 ' + escapeHtml(dealerName || '庄家') + ' 念</em>'
-        + '<b>「' + escapeHtml(spokenDeal(d, r)) + '」</b>'
+        + ' 叠留作牌尾，牌头从第 ' + (d.sum + 1) + ' 叠起';
+    showDealerSay(view, '<em>庄家 ' + escapeHtml(dealerName) + ' 念</em>'
+        + '<b>「' + escapeHtml(say) + '」</b>'
         + '<span>' + escapeHtml(plain) + '</span>', 3000);
+    // 电脑坐庄用他自己那副嗓子，真人坐庄就用玩家音色
+    sayDealRhyme(say, dealer && dealer.ai ? dealerName : '');
 }
 
 /** 弹出说话框，ms 毫秒后自己收（先淡出再清） */
@@ -483,7 +510,7 @@ function playDealDiceOverlay(view) {
             speakDealRhyme(view, {
                 a: d1.a, b: d1.b, total: d1.total, seat2: d1.seat2,
                 a2: d2.a2, b2: d2.b2, total2: d2.total2, sum: d2.sum
-            }, dealer.name);
+            }, dealer);
         });
     }
 }
@@ -571,8 +598,8 @@ var hunRollPromptKey = null;
 
 /**
  * 抓完牌轮到真人庄家摇骰定混：先弹提示 + 「摇骰子」按钮，点了才摇。
- * 原来是只在操作栏里放个小按钮，人一没留意，超时骰子自己就滚了，看着像「自己直接摇」。
- * 电脑坐庄的局不进这里（服务端自己摇）。谁做庄谁摇，别的家只看得到「等庄家摇」。
+ * 原来是只在操作栏里放个小按钮，人一没留意，超时（15 秒）骰子自己就滚了，看着像「自己直接摇」。
+ * 电脑坐庄的局不进这里（服务端自己摇）。
  */
 function showHunRollPrompt(view) {
     // 同一局只开一次层，但按钮状态每轮都刷一下（上一下没点动也能再点）
@@ -603,7 +630,7 @@ function showHunRollPrompt(view) {
     rollMode = 'HUN';
 }
 
-/** 点了「投骰子」：告诉服务端可以摇骰子了，骰子动画随之滚起来 */
+/** 点了「投骰子」/「摇骰子」：告诉服务端可以摇骰子了，骰子动画随之滚起来 */
 function rollDiceNow() {
     var btn = $('btnRollDice');
     if (!btn || btn.disabled) {

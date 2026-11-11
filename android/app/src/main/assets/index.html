@@ -17,57 +17,57 @@
 
     <!-- 样式按职责拆分，加载顺序就是层叠顺序：
          响应式放最后，才能盖掉前面的基础尺寸；改动只动对应那一个文件 -->
-    <link rel="stylesheet" href="/css/base.css?v=20261110b"/>
-    <link rel="stylesheet" href="/css/home.css?v=20261110b"/>
-    <link rel="stylesheet" href="/css/modal.css?v=20261110b"/>
-    <link rel="stylesheet" href="/css/lobby.css?v=20261110b"/>
-    <link rel="stylesheet" href="/css/table.css?v=20261110b"/>
-    <link rel="stylesheet" href="/css/river.css?v=20261110b"/>
-    <link rel="stylesheet" href="/css/wall.css?v=20261110b"/>
-    <link rel="stylesheet" href="/css/tile.css?v=20261110b"/>
-    <link rel="stylesheet" href="/css/me.css?v=20261110b"/>
-    <link rel="stylesheet" href="/css/panels.css?v=20261110b"/>
-    <link rel="stylesheet" href="/css/dice.css?v=20261110b"/>
-    <link rel="stylesheet" href="/css/skins.css?v=20261110b"/>
-    <link rel="stylesheet" href="/css/responsive.css?v=20261110b"/>
+    <link rel="stylesheet" href="/css/base.css?v=20261111a"/>
+    <link rel="stylesheet" href="/css/home.css?v=20261111a"/>
+    <link rel="stylesheet" href="/css/modal.css?v=20261111a"/>
+    <link rel="stylesheet" href="/css/lobby.css?v=20261111a"/>
+    <link rel="stylesheet" href="/css/table.css?v=20261111a"/>
+    <link rel="stylesheet" href="/css/river.css?v=20261111a"/>
+    <link rel="stylesheet" href="/css/wall.css?v=20261111a"/>
+    <link rel="stylesheet" href="/css/tile.css?v=20261111a"/>
+    <link rel="stylesheet" href="/css/me.css?v=20261111a"/>
+    <link rel="stylesheet" href="/css/panels.css?v=20261111a"/>
+    <link rel="stylesheet" href="/css/dice.css?v=20261111a"/>
+    <link rel="stylesheet" href="/css/skins.css?v=20261111a"/>
+    <link rel="stylesheet" href="/css/responsive.css?v=20261111a"/>
 </head>
 <body data-theme="sea">
 <!--
     页面结构不写在这里：各块放在 js/views/*.js，由 mountViews() 插到 body 开头。
     脚本共享同一个全局作用域，顺序即依赖顺序，别在文件里重复声明同名变量。
 -->
-<script src="/js/core/util.js?v=20261110b"></script>
-<script src="/js/core/net.js?v=20261110b"></script>
-<script src="/js/core/tiles.js?v=20261110b"></script>
-<script src="/js/core/settings.js?v=20261110b"></script>
-<script src="/js/core/audio.js?v=20261110b"></script>
+<script src="/js/core/util.js?v=20261111a"></script>
+<script src="/js/core/net.js?v=20261111a"></script>
+<script src="/js/core/tiles.js?v=20261111a"></script>
+<script src="/js/core/settings.js?v=20261111a"></script>
+<script src="/js/core/audio.js?v=20261111a"></script>
 <!-- 语音包索引：三副嗓子逐句录好的 ogg 文件清单，脚本生成，见 D:\tts\gen_voice_pack.py -->
-<script src="/js/core/voice-pack.js?v=20261110b"></script>
+<script src="/js/core/voice-pack.js?v=20261111a"></script>
 <!-- 牌桌嘴替：出牌、碰杠胡时插的那几句俏皮话，语料跟声音引擎分开放 -->
-<script src="/js/core/banter.js?v=20261110b"></script>
-<script src="/js/core/skin-sets.js?v=20261110b"></script>
-<script src="/js/core/wallet.js?v=20261110b"></script>
-<script src="/js/core/markdown.js?v=20261110b"></script>
+<script src="/js/core/banter.js?v=20261111a"></script>
+<script src="/js/core/skin-sets.js?v=20261111a"></script>
+<script src="/js/core/wallet.js?v=20261111a"></script>
+<script src="/js/core/markdown.js?v=20261111a"></script>
 
-<script src="/js/views/home.js?v=20261110b"></script>
-<script src="/js/views/modals.js?v=20261110b"></script>
-<script src="/js/views/lobby.js?v=20261110b"></script>
-<script src="/js/views/table.js?v=20261110b"></script>
-<script src="/js/views/dice.js?v=20261110b"></script>
-<script src="/js/views/result.js?v=20261110b"></script>
-<script src="/js/views/mount.js?v=20261110b"></script>
+<script src="/js/views/home.js?v=20261111a"></script>
+<script src="/js/views/modals.js?v=20261111a"></script>
+<script src="/js/views/lobby.js?v=20261111a"></script>
+<script src="/js/views/table.js?v=20261111a"></script>
+<script src="/js/views/dice.js?v=20261111a"></script>
+<script src="/js/views/result.js?v=20261111a"></script>
+<script src="/js/views/mount.js?v=20261111a"></script>
 
-<script src="/js/screens/nav.js?v=20261110b"></script>
-<script src="/js/screens/home.js?v=20261110b"></script>
-<script src="/js/screens/lobby.js?v=20261110b"></script>
-<script src="/js/table/table.js?v=20261110b"></script>
-<script src="/js/table/hand.js?v=20261110b"></script>
-<script src="/js/table/wall.js?v=20261110b"></script>
-<script src="/js/table/effects.js?v=20261110b"></script>
-<script src="/js/table/dice.js?v=20261110b"></script>
-<script src="/js/screens/result.js?v=20261110b"></script>
-<script src="/js/table/bind.js?v=20261110b"></script>
+<script src="/js/screens/nav.js?v=20261111a"></script>
+<script src="/js/screens/home.js?v=20261111a"></script>
+<script src="/js/screens/lobby.js?v=20261111a"></script>
+<script src="/js/table/table.js?v=20261111a"></script>
+<script src="/js/table/hand.js?v=20261111a"></script>
+<script src="/js/table/wall.js?v=20261111a"></script>
+<script src="/js/table/effects.js?v=20261111a"></script>
+<script src="/js/table/dice.js?v=20261111a"></script>
+<script src="/js/screens/result.js?v=20261111a"></script>
+<script src="/js/table/bind.js?v=20261111a"></script>
 
-<script src="/js/main.js?v=20261110b"></script>
+<script src="/js/main.js?v=20261111a"></script>
 </body>
 </html>

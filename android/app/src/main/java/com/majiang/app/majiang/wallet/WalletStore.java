@@ -32,6 +32,10 @@ import java.util.Map;
  *       不再记进余额，不然会重复上分。</li>
  * </ul>
  *
+ * <p>注意：余额只记「还没上桌」的那部分，下线后的总分在 {@code ScoreArchive} 里，
+ * 两者相加才是玩家看到的那一个数。以前充值时会顺手把同一个数也写进账本，
+ * 上桌时余额再被 {@link #take(String)} 加到账本分上，等于同一笔钱加了两遍。
+ *
  * @author PC
  */
 public class WalletStore {
@@ -76,17 +80,19 @@ public class WalletStore {
     }
 
     /**
-     * 查余额。
+     * 查「还没上桌」的余额。
      *
-     * <p>没记过的昵称（第一次打开、还没充过也没上过桌）按开局分 {@link #OPENING_SCORE} 算：
-     * 他坐进牌桌本来就有 20 分，首页显示 0 会让人以为分丢了。
+     * <p>这里只算待上桌的那部分，不含开局分、也不含账本里已经记着的分。
+     * 玩家的总积分统一由 {@code ApiRouter.archivedBalance} 合成：
+     * 桌上下来的分 + 这里的余额。以前这个方法没记过账就返回开局分 20，
+     * 充值又在这个 20 上累加，跟账本一叠加就多出 20 分，首页和局内两个数对不上。
      *
      * @param rawName 昵称（未清洗）
-     * @return 余额（分），没记过就是开局分
+     * @return 待上桌余额（分），没记过就是 0
      */
     public synchronized int balance(String rawName) {
         Integer v = balances.get(cleanName(rawName));
-        return v == null ? OPENING_SCORE : v;
+        return v == null ? 0 : Math.max(0, v);
     }
 
     /**
@@ -102,6 +108,26 @@ public class WalletStore {
         balances.put(name, next);
         flush();
         return next;
+    }
+
+    /**
+     * 清掉某个昵称的待上桌余额（老存档去重用）。
+     *
+     * @param rawName 昵称
+     */
+    public synchronized void clear(String rawName) {
+        if (balances.remove(cleanName(rawName)) != null) {
+            flush();
+        }
+    }
+
+    /**
+     * 只读快照，供启动时跟积分账本对账用。
+     *
+     * @return 昵称 -> 待上桌余额
+     */
+    public synchronized Map<String, Integer> snapshot() {
+        return new LinkedHashMap<>(balances);
     }
 
     /**

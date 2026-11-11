@@ -123,10 +123,12 @@ var SoundBox = {
     zhVoice: null,
     // 朗读的实时状态：正在说没有、下次排程的定时器、等它开口的看门狗
     speaking: false, speakTimer: null, speakWatch: null,
+    // 报牌排队：等着说的句子、有没有正在说、上一次主动掐话的时间
+    sayQueue: [], sayBusy: false, sayCancelAt: 0, utterNow: null,
     // 系统朗读已经明确报过错：这一页面就别再试了，别再往哑巴接口里塞句子
     ttsBroken: false,
     // 选中的音色名（空 = 跟随系统挑第一个中文的）、出牌报牌的档位
-    voiceName: '', reportMode: 'key',
+    voiceName: '', reportMode: 'all',
     // 音色角色：在音色之上叠的语速/音高倍数，见 VOICE_TONES
     voiceTone: 'plain',
     // 上一句俏皮话的时间，见 banter.js 的冷却
@@ -423,6 +425,14 @@ var ACTIONS = {
 var SPEECH_HOLD = 700;
 
 /**
+ * 报牌队列最多排几句。
+ *
+ * <p>连着出牌时声音本来就追不上手速，排太多只会让听到的牌跟屏幕上的牌差出老远。
+ * 排满了就丢队尾那条最不要紧的，宁可少报一张。
+ */
+var SAY_QUEUE_MAX = 6;
+
+/**
  * 喊一声动作的字。
  *
  * <p>朗读是排队的，不能像音效那样叠着响：一炮多响三声「胡了」会一路拖到下回合。
@@ -662,7 +672,7 @@ function detectZhVoice() {
 function readVoiceSettings() {
     var saved = readStore(VOICE_KEY) || {};
     var name = typeof saved.name === 'string' ? saved.name : '';
-    var mode = REPORT_MODES.indexOf(saved.mode) >= 0 ? saved.mode : 'key';
+    var mode = REPORT_MODES.indexOf(saved.mode) >= 0 ? saved.mode : 'all';
     var tone = 'plain';
     for (var i = 0; i < VOICE_TONES.length; i++) {
         if (VOICE_TONES[i].key === saved.tone) {
@@ -926,7 +936,7 @@ function listVoicesForPicker() {
 /* ---------------- 语音包：预生成的录音 ---------------- */
 
 /** 正在放的那段录音、它的优先级和开始时间（规矩跟系统朗读一样：一次一张嘴） */
-var VoiceClip = {audio: null, priority: 0, at: 0};
+var VoiceClip = {audio: null, priority: 0, at: 0, onEnd: null};
 
 /**
  * 查某人设说的某句话有没有现成的录音。
@@ -960,41 +970,46 @@ function voiceClipUrl(speaker, text) {
  */
 function stopVoiceClip() {
     var a = VoiceClip.audio;
+    var end = VoiceClip.onEnd;
     VoiceClip.audio = null;
     VoiceClip.priority = 0;
-    if (!a) {
-        return;
+    VoiceClip.onEnd = null;
+    if (a) {
+        try {
+            a.pause();
+        } catch (e) {
+            // 老 WebView 暂停一个没加载完的元素会抛，忽略
+        }
     }
-    try {
-        a.pause();
-    } catch (e) {
-        // 老 WebView 暂停一个没加载完的元素会抛，忽略
+    // 被掐掉的这一句也算说完了，队列不能停在这儿（见 pumpSay）
+    if (end) {
+        end();
     }
 }
 
 /**
  * 放一段语音包。
  *
- * <p>规矩跟 {@link speak} 一致：一次只出一张嘴，刚喊过更重要的动作（胡）时
- * 这一句低优先级的就让位。好处是录音是离线文件，不碰系统 TTS 引擎——
- * 安卓上没装中文语音引擎也照样有人声，而且就是生成好的那三副嗓子。
+ * <p>录音是离线文件，不碰系统 TTS 引擎——安卓上没装中文语音引擎也照样有人声，
+ * 而且就是生成好的那几副嗓子。
+ *
+ * <p>播完（或被掐掉、或卡住不动）都要走 {@code done}：录音和朗读共用一条队列，
+ * 见 {@link pumpSay}。不回调的话整桌人从此就不说话了。
  *
  * @param speaker  说话人昵称
  * @param text     要说的话
  * @param priority 这一句的优先级
  * @param level    音量 0~1，跟着声音设置里的那一路走
- * @returns {boolean} 是否已经处理（播了，或者主动让位）；false 表示没有这份录音
+ * @param done     说完这句的回调
+ * @returns {boolean} 有这份录音并开始放了；false 表示没有录音，调用方该走合成音
  */
-function playVoiceClip(speaker, text, priority, level) {
+function playVoiceClip(speaker, text, priority, level, done) {
     var url = voiceClipUrl(speaker, text);
     if (!url) {
         return false;
     }
     var lv = priority || 0;
     var now = Date.now();
-    if (VoiceClip.priority > lv && now - VoiceClip.at < SPEECH_HOLD) {
-        return true;
-    }
     var a;
     try {
         a = new Audio(url);
@@ -1010,28 +1025,36 @@ function playVoiceClip(speaker, text, priority, level) {
     SoundBox.speaking = true;
     SoundBox.speechPriority = lv;
     SoundBox.speechAt = now;
-    a.onended = function () {
+    var watchdog = null;
+    var fired = false;
+    // 放完（或被掐掉）就把话让给下一句；用 fired 兜一下，
+    // 免得 onended 和 stopVoiceClip 里的回调各走一遍，把下一句顶掉
+    var finished = function () {
+        if (fired) {
+            return;
+        }
+        fired = true;
+        clearTimeout(watchdog);
         if (VoiceClip.audio === a) {
             VoiceClip.audio = null;
+            VoiceClip.onEnd = null;
             SoundBox.speaking = false;
         }
-    };
-    a.onerror = function () {
-        if (VoiceClip.audio === a) {
-            VoiceClip.audio = null;
-            SoundBox.speaking = false;
+        if (done) {
+            done();
         }
     };
+    // 保险：录音卡住不动（解码器抽风）时别让整条队堵死在这一句上
+    watchdog = setTimeout(finished, 8000);
+    a.onended = finished;
+    a.onerror = finished;
+    VoiceClip.onEnd = finished;
     try {
         var p = a.play();
-        // 新版浏览器 play() 返回 Promise，自动播放被拦时不能算「念过了」
+        // 新版浏览器 play() 返回 Promise，自动播放被拦时不能算「念过了」，
+        // 但也不能把队列停在这儿，照 finished 往下走
         if (p && p.catch) {
-            p.catch(function () {
-                if (VoiceClip.audio === a) {
-                    VoiceClip.audio = null;
-                    SoundBox.speaking = false;
-                }
-            });
+            p.catch(finished);
         }
     } catch (e) {
         VoiceClip.audio = null;
@@ -1042,64 +1065,114 @@ function playVoiceClip(speaker, text, priority, level) {
 }
 
 /**
- * 用系统朗读说一句话。
+ * 排一句话，等着说出口。
  *
- * <p>没有 speechSynthesis、或者系统没装中文语音包时返回 false，
- * 由调用方退回合成音，不让「碰杠胡」和「催出牌」悄无声息。
+ * <p>牌桌上一回合可能连着好几声：这家报牌、下家碰、再下家出牌。以前的做法是
+ * 「新的一句掐掉旧的一句」，听着利索，可被掐掉的那句就永远听不到了——出牌报牌
+ * 每回合都有，这样一局下来缺失大半。现在改成排队：一句说完再说下一句，谁也不掐谁。
  *
- * <p>朗读是串行的，所以每句开头先掐掉前一句：与其排着队把三声「胡了」念到下回合，
- * 不如只念最新、最要紧的那一声。刚喊过更重要的动作时，这句低优先级的直接让位，
- * 也算「处理过了」——返回 true 是为了免得调用方再补一段嘟嘟声。
+ * <p>排的是先后，不是等待：胡、杠这类高优先级插到队首，报牌排在后面，但都在
+ * 当前这句之后。插队也不打断正在说的那一声。
+ *
+ * <p>队列有上限，见 {@link SAY_QUEUE_MAX}。
  *
  * @param text     要说的话
- * @param priority 1 报牌/催促、2 碰吃扭、3 杠、4 胡，数字大的先落地
+ * @param priority 1 报牌/催促、2 碰吃扭、3 杠、4 胡，数字大的先开口
  * @param opts     可选 {rate, pitch}，喊牌比说话快一点、高一点；加上 {tone, voice}
  *                 就是「指定某个人说这句」（电脑牌搭子），不传就用面板里挑的音色；
  *                 给了 {speaker} 且语音包里有这句录音，就整句改用录音，
  *                 录音听的是人声不是合成腔，也不用管系统有没有中文引擎
  * @param level    这一句的音量 0~1，由对应那一路滑杆决定
- * @returns {boolean} 是否交给系统（或主动让位）；false 表示说不出来，该退回音效
+ * @param urgent   试听这类必须马上听见的：清空队列、掐掉正在说的，插到最前面
+ * @returns {boolean} 是否排上了；false 表示这句话说不出来，调用方该退回音效
  */
-function speak(text, priority, opts, level) {
+function speak(text, priority, opts, level, urgent) {
     var tune = opts || {};
-    // 有现成的录音就先放录音：比任何系统合成腔都像人，还不看 TTS 引擎脸色
-    if (tune.speaker && playVoiceClip(tune.speaker, text, priority, level)) {
-        return true;
-    }
-    if (!text || !window.speechSynthesis || !window.SpeechSynthesisUtterance) {
+    if (!text) {
         return false;
     }
-    if (SoundBox.zhVoice === false) {
-        // 探明了系统没有中文音色：别拿英文音色硬念中文，交给音效兜底
-        return false;
-    }
-    var lv = priority || 0;
-    var now = Date.now();
-    if (SoundBox.speechPriority > lv && now - SoundBox.speechAt < SPEECH_HOLD) {
-        return true;
-    }
-    // 这一句要交给系统朗读了，录音先停：别让两个人同时开口
-    stopVoiceClip();
-    try {
-        // 上一句还在说：先掐掉，但**不能立刻塞下一句**——Chrome 的语音队列被 cancel
-        // 打断后紧接着 speak，新的一句会被吞掉，而且之后整条队列都是哑的，
-        // 表现出来就是「念到一半断了，从此再没声音」。隔一拍再排就绕开了这个坑。
-        if (SoundBox.speaking || window.speechSynthesis.speaking) {
-            window.speechSynthesis.cancel();
-            SoundBox.speaking = false;
-            clearTimeout(SoundBox.speakTimer);
-            SoundBox.speakTimer = setTimeout(function () {
-                utter(text, tune, level);
-            }, 90);
-        } else {
-            utter(text, tune, level);
+    // 语音包里有这句录音就不用看系统朗读的脸色；没有录音才要求系统有中文引擎
+    var hasClip = !!(tune.speaker && voiceClipUrl(tune.speaker, text));
+    if (!hasClip) {
+        if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
+            return false;
         }
-        SoundBox.speechPriority = lv;
-        SoundBox.speechAt = now;
-        return true;
-    } catch (e) {
-        return false;
+        if (SoundBox.zhVoice === false) {
+            // 探明了系统没有中文音色：别拿英文音色硬念中文，交给音效兜底
+            return false;
+        }
     }
+    var item = {text: text, priority: priority || 0, tune: tune, level: level};
+    if (urgent) {
+        // 试听：此刻就想听见，不等前面那几句
+        stopSpeech();
+        SoundBox.sayQueue.push(item);
+        pumpSay();
+        return true;
+    }
+    var q = SoundBox.sayQueue;
+    // 从队尾往前找第一个比自己优先级低的，插在它前面；同级之间保持先来后到
+    var at = q.length;
+    while (at > 0 && q[at - 1].priority < item.priority) {
+        at--;
+    }
+    q.splice(at, 0, item);
+    while (q.length > SAY_QUEUE_MAX) {
+        q.pop();
+    }
+    pumpSay();
+    return true;
+}
+
+/**
+ * 从头取一句说出来，说完自己叫下一句。
+ *
+ * <p>整个牌桌只有这一处开口，{@link speak} 只负责排队。录音和朗读都在这里分派：
+ * 有录音就放录音，没有才交给 {@link utter}。
+ *
+ * <p>「说完了」靠回调：录音的 onended、朗读的 onend / onerror / 看门狗，最后都会
+ * 走到同一个 done；用 fired 兜一下，免得同一句报两次把下一句顶掉。
+ */
+function pumpSay() {
+    if (SoundBox.sayBusy) {
+        return;
+    }
+    var q = SoundBox.sayQueue;
+    if (!q.length) {
+        return;
+    }
+    // 刚掐过话：Chrome 在 cancel 之后紧接着 speak 会把新的一句吞掉（而且之后整条
+    // 队列都是哑的），隔一拍再开口绕开这个坑。试听、切页面之后最容易撞上
+    var since = Date.now() - SoundBox.sayCancelAt;
+    if (since < 90) {
+        clearTimeout(SoundBox.speakTimer);
+        SoundBox.speakTimer = setTimeout(pumpSay, 90 - since);
+        return;
+    }
+    var item = q.shift();
+    SoundBox.sayBusy = true;
+    var fired = false;
+    var done = function () {
+        if (fired) {
+            return;
+        }
+        fired = true;
+        SoundBox.sayBusy = false;
+        SoundBox.speaking = false;
+        pumpSay();
+    };
+    // 电脑牌搭子有自己的录音，就放录音；没有这份录音才落到系统合成
+    if (item.tune && item.tune.speaker) {
+        var said = item.text;
+        if (!voiceClipUrl(item.tune.speaker, said) && item.tune.fallback) {
+            // 外号那句没录进语音包：改放「二万」这种最朴素的念法，别整声丢掉
+            said = item.tune.fallback;
+        }
+        if (playVoiceClip(item.tune.speaker, said, item.priority, item.level, done)) {
+            return;
+        }
+    }
+    utter(item.text, item.tune, item.level, done);
 }
 
 /**
@@ -1115,13 +1188,28 @@ function speak(text, priority, opts, level) {
  * 只等 onstart 会一直等下去。1.5 秒还没开口就把队列清掉——**只清队，不禁用**，
  * 免得把首次加载慢的正常情况误判成坏掉。
  */
-function utter(text, tune, level) {
+function utter(text, tune, level, done) {
     var synth = window.speechSynthesis;
     if (!synth) {
+        if (done) {
+            done();
+        }
         return;
     }
     // 轮到系统朗读了，先把可能还在放的录音掐掉，免得两个人同时开口
     stopVoiceClip();
+    var fired = false;
+    // 说完/失败都要回到队列，不然整桌人只说得出口头一句
+    var finished = function () {
+        if (fired) {
+            return;
+        }
+        fired = true;
+        SoundBox.speaking = false;
+        if (done) {
+            done();
+        }
+    };
     try {
         var u = new SpeechSynthesisUtterance(text);
         // 指定了嗓子（电脑牌搭子）就用它，没指定才跟面板里挑的音色
@@ -1133,21 +1221,19 @@ function utter(text, tune, level) {
         // 角色的语速音高是倍数：各处原来的快慢（喊牌比说话快）是基准，角色在上面缩放
         var tone = toneOf(tune.tone);
         u.rate = clampNum((tune.rate || 1.05) * tone.rate, 0.5, 2.5);
-        u.pitch = clampNum((tune.pitch || 1.05) * tone.pitch, 0, 2);
+        u.pitch = clampNum((tune.pitch || 1.05) * tone.pitch, 0, 1.9);
         u.volume = level === undefined ? 1 : Math.max(0, Math.min(1, level));
         u.onstart = function () {
             SoundBox.speaking = true;
             SoundBox.speechAt = Date.now();
             clearTimeout(SoundBox.speakWatch);
         };
-        u.onend = function () {
-            SoundBox.speaking = false;
-        };
+        u.onend = finished;
         u.onerror = function () {
-            SoundBox.speaking = false;
             // 系统朗读这条路不通（没引擎、被系统关掉）：后面的动作全走合成音
             SoundBox.zhVoice = false;
             SoundBox.ttsBroken = true;
+            finished();
         };
         if (synth.speaking || synth.pending) {
             synth.cancel();
@@ -1155,18 +1241,14 @@ function utter(text, tune, level) {
         synth.speak(u);
         clearTimeout(SoundBox.speakWatch);
         SoundBox.speakWatch = setTimeout(function () {
-            if (!SoundBox.speaking) {
-                SoundBox.speaking = false;
-                try {
-                    synth.cancel();
-                } catch (e) {
-                    // 个别 WebView 没初始化语音时 cancel 会抛，忽略
-                }
-            }
-        }, 1500);
+            // 既没出声也没报错（安卓 WebView 常见）：放行下一句，但不禁用语音，
+            // 免得首次加载慢的正常情况被误判成坏掉
+            finished();
+        }, 4000);
     } catch (e) {
         SoundBox.zhVoice = false;
         SoundBox.ttsBroken = true;
+        finished();
     }
 }
 
@@ -1175,6 +1257,10 @@ function stopSpeech() {
     SoundBox.speechPriority = 0;
     SoundBox.speechAt = 0;
     SoundBox.speaking = false;
+    // 排队等着说的也一并倒掉：人已经走了，不该回去再听见几句
+    SoundBox.sayQueue.length = 0;
+    SoundBox.sayBusy = false;
+    SoundBox.sayCancelAt = Date.now();
     clearTimeout(SoundBox.speakTimer);
     clearTimeout(SoundBox.speakWatch);
     stopVoiceClip();
@@ -1203,6 +1289,29 @@ function urge() {
     }
 }
 
+/**
+ * 念一句开门口诀（庄家掷骰子之后那句「十二开，抓十六」之类）。
+ *
+ * <p>口诀是牌桌上真实存在的念白，光写在日志里没味道，念出来才有开局那股劲儿。
+ * 优先级跟报牌一样低：真有人同时在喊胡，先让胡。
+ *
+ * @param text    口诀
+ * @param speaker 谁念的（庄家的嗓子）
+ * @returns {boolean} 排上队了没有
+ */
+function sayDealRhyme(text, speaker) {
+    if (!text || !soundOn('voice')) {
+        return false;
+    }
+    var opts = {rate: 0.98, pitch: 0.95, speaker: speaker || ''};
+    var spec = voiceSpec(speaker);
+    if (spec) {
+        opts.tone = spec.tone;
+        opts.voice = spec.voice;
+    }
+    return speak(text, 1, opts, trackLevel('voice'));
+}
+
 /** 数字牌的点数念法：日志写「2万」，嘴里说「二万」 */
 var SAY_NUM = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
 
@@ -1222,6 +1331,24 @@ var SAY_HONOR = {
  * @returns {string} 要说出口的牌名，认不出就原样返回
  */
 function spokenTile(raw) {
+    if (!raw) {
+        return '';
+    }
+    // 牌桌上有外号就说外号（「大饼」）；这张牌没外号才照牌名念（「二万」）
+    var say = tileSayFor(raw);
+    return say || plainTileName(raw);
+}
+
+/**
+ * 照牌名念的那种说法：「2万」→「二万」，「东」→「东风」。
+ *
+ * <p>报牌说外号时（「大饼」），语音包里不一定录了这句；这时候退回这种最朴素的
+ * 念法，好歹让人知道打的是哪张。两条都念不出来才算这句说不出口。
+ *
+ * @param raw 日志里的牌名
+ * @returns {string} 朴素念法，认不出就原样返回
+ */
+function plainTileName(raw) {
     if (!raw) {
         return '';
     }
@@ -1262,16 +1389,23 @@ function sayDiscard(raw, speaker) {
         // 只留敲桌声：嫌念牌啰嗦的，一个都不念
         return;
     }
-    // 先看这张牌配不配得上一句俏皮话；没有就按档位决定要不要老老实实报牌名
-    var text = banterForTile(raw);
-    if (!text && (SoundBox.reportMode === 'all' || keyTile(raw))) {
-        text = spokenTile(raw);
+    // 报牌只说这一张牌：有外号说外号，没有就念牌名（见 spokenTile）。
+    // 以前这里让俏皮话先插一嘴，结果「北风那个吹啊」念完，没人知道打的是哪张
+    if (SoundBox.reportMode !== 'all' && !keyTile(raw)) {
+        // 「关键牌」档位：不是这几张就不开口，只留敲桌声
+        return;
     }
+    var text = spokenTile(raw);
     if (!text) {
         return;
     }
-    // 报牌比碰杠胡都轻：刚有人喊了胡，这一声就让它
+    // 报牌比碰杠胡都轻：碰杠胡插到它前面先喊，但这一句不会被丢掉，排着队也会说完
     var opts = {rate: 1.0, pitch: 0.94, speaker: speaker || ''};
+    var plain = plainTileName(raw);
+    if (plain && plain !== text) {
+        // 外号没录进语音包时退回念牌名，别让这一声凭空消失
+        opts.fallback = plain;
+    }
     var spec = voiceSpec(speaker);
     if (spec) {
         opts.tone = spec.tone;
@@ -1506,7 +1640,7 @@ function syncVoiceControls() {
     }
     var modeLabel = $('reportNow');
     if (modeLabel) {
-        modeLabel.textContent = REPORT_LABELS[SoundBox.reportMode] || REPORT_LABELS.key;
+        modeLabel.textContent = REPORT_LABELS[SoundBox.reportMode] || REPORT_LABELS.all;
     }
     renderAiVoices();
 }
@@ -1547,13 +1681,16 @@ function previewAiVoice(name) {
         return;
     }
     var level = trackLevel('sfx');
-    // 有录音就先放录音：这才是它平时喊牌的那副嗓子，跟系统合成腔比才知道好在哪
-    if (playVoiceClip(name, '我是' + name, 4, level)) {
+    // 有录音就先放录音：这才是它平时喊牌的那副嗓子，跟系统合成腔比才知道好在哪。
+    // 走 speak 的 urgent 通道，别跟牌桌上排着的话抢队，也别被它们挡在后面
+    if (voiceClipUrl(name, '我是' + name)) {
+        speak('我是' + name, 4,
+            {rate: 1.0, pitch: 0.94, tone: spec.tone, voice: spec.voice, speaker: name}, level, true);
         return;
     }
     // 没有录音（旧版本没带语音包）才让系统念长一点的那句
     speak('我是' + name + '，' + TONE_SAMPLE, 4,
-        {rate: 1.0, pitch: 0.94, tone: spec.tone, voice: spec.voice}, level);
+        {rate: 1.0, pitch: 0.94, tone: spec.tone, voice: spec.voice}, level, true);
 }
 
 /**
