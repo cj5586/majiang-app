@@ -429,3 +429,127 @@
     min-height: 0;
 }
 
+/* ---------------------------- 看广告借分 ---------------------------- */
+
+/* 盖在结算面板（z-index 95）上面，倒计时没走完连点都点不到别处 */
+.ad-mask {
+    z-index: 130;
+}
+
+.ad-box {
+    width: 100%;
+    max-width: 420px;
+    border-radius: 20px;
+    padding: 14px 16px 18px;
+    background: linear-gradient(180deg, rgba(12, 30, 24, .99), rgba(5, 15, 12, .99));
+    border: 1px solid rgba(227, 195, 123, .3);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .6);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.ad-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.ad-tag {
+    font-size: 10.5px;
+    letter-spacing: 2px;
+    padding: 2px 8px;
+    border-radius: 5px;
+    color: rgba(226, 240, 232, .7);
+    background: rgba(255, 255, 255, .08);
+    border: 1px solid rgba(255, 255, 255, .1);
+}
+
+.ad-count {
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-size: 12px;
+    color: var(--gold);
+    font-variant-numeric: tabular-nums;
+}
+
+/* 广告画面占位：真 SDK 接进来以后就是那块视频，这里先给个能看的东西 */
+.ad-screen {
+    aspect-ratio: 16 / 9;
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    text-align: center;
+    background:
+        radial-gradient(circle at 50% 30%, rgba(227, 195, 123, .22), transparent 62%),
+        linear-gradient(160deg, rgba(24, 48, 38, .95), rgba(8, 20, 15, .98));
+    border: 1px solid rgba(227, 195, 123, .18);
+    position: relative;
+    overflow: hidden;
+}
+
+.ad-logo {
+    width: 52px;
+    height: 52px;
+    border-radius: 13px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: "STKaiti", "KaiTi", serif;
+    font-size: 28px;
+    color: #3a1c07;
+    background: linear-gradient(160deg, #f6e2b0, var(--gold) 50%, #a87f33);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, .45);
+}
+
+.ad-line {
+    font-size: 15px;
+    letter-spacing: 3px;
+    color: #f7e9c6;
+}
+
+.ad-sub {
+    font-size: 11.5px;
+    letter-spacing: 1px;
+    color: rgba(226, 240, 232, .6);
+}
+
+/* 进度条：每过一秒长一点，30 秒走满 */
+.ad-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 4px;
+    background: rgba(255, 255, 255, .08);
+}
+
+.ad-bar i {
+    display: block;
+    width: 0;
+    height: 100%;
+    background: linear-gradient(90deg, #d9a63c, #ffe9a8);
+    transition: width .9s linear;
+}
+
+.ad-tip {
+    font-size: 12px;
+    line-height: 1.6;
+    text-align: center;
+    color: rgba(226, 240, 232, .7);
+}
+
+#btnAdClose {
+    width: 100%;
+}
+
+@media (max-height: 520px) {
+    /* 横屏矮屏：广告画面别把按钮顶出视口 */
+    .ad-screen {
+        aspect-ratio: auto;
+        min-height: 120px;
+    }
+}
+

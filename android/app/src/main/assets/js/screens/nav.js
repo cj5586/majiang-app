@@ -13,6 +13,10 @@ function showScreen(name) {
             hide($(id));
         }
     });
+    // 每次回首页都按当前设置重写牌匾下面那行规则：设置里改过开关，回来就是新的
+    if (name === 'home' && typeof refreshHomeRules === 'function') {
+        refreshHomeRules();
+    }
     if (name !== 'game') {
         hide($('overlay'));
     }
@@ -104,6 +108,10 @@ function leaveToHome(notice) {
     }
     hide($('overlay'));
     hide($('diceLayer'));
+    // 广告页和它的倒计时一起收掉：留着的话，人在首页，计时器还在后面数
+    if (typeof stopRewardedAd === 'function') {
+        stopRewardedAd();
+    }
     hideLogDrawer();
     if (typeof diceShownKey === 'string') {
         diceShownKey = null;

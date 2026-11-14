@@ -126,6 +126,8 @@ function renderResult(view) {
     var meBroke = broke.indexOf(view.mySeat) >= 0
         || balanceOf(playerBySeat(view, view.mySeat)) <= 0;
     var loanAmount = view.loanScore || 20;
+    // 广告页上「领取 N 分」要写这个数，按钮点下去读同一份
+    S.loanAmount = loanAmount;
     $('btnLoan').classList.toggle('hidden', !meBroke);
     $('btnLoan').textContent = '看广告借 ' + loanAmount + ' 分';
     $('btnNextHand').disabled = meBroke;

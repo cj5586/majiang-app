@@ -25,4 +25,23 @@ var VIEW_RESULT = `
         </div>
     </div>
 </div>
+
+<!-- ============================ 看广告借分 ============================ -->
+<!-- 盖在结算面板上面：30 秒里只有倒计时，走完才长出关闭按钮，点了才加分 -->
+<div class="overlay ad-mask hidden" id="adMask">
+    <div class="ad-box">
+        <div class="ad-top">
+            <span class="ad-tag">广告</span>
+            <span class="ad-count" id="adCount">30s</span>
+        </div>
+        <div class="ad-screen" aria-hidden="true">
+            <div class="ad-logo">雀</div>
+            <div class="ad-line">看完整段广告</div>
+            <div class="ad-sub">即可借分，继续这一桌</div>
+            <div class="ad-bar"><i id="adBar"></i></div>
+        </div>
+        <p class="ad-tip" id="adTip">广告播放中，看完才能领取借分</p>
+        <button class="btn gold hidden" id="btnAdClose">关闭广告，领取借分</button>
+    </div>
+</div>
 `;

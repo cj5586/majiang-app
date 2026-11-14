@@ -5,6 +5,7 @@ function bindHome() {
     // 充值弹窗与首页分数角标：进首页先静默读一次，后端没起来也不弹错
     bindWallet();
     refreshWallet(true);
+    refreshHomeRules();
 
     $('btnSingleStart').addEventListener('click', async function () {
         var name = ($('inputName').value || '').trim() || '玩家';
@@ -88,7 +89,14 @@ function bindHome() {
         leaveToHome();
     });
 
-    $('btnLoan').addEventListener('click', async function () {
+    // 借分：先放一段 30 秒的广告，看完了才给关闭按钮，点了才真正加分。
+    // 以前点一下就直接借到手，跟「看了广告」没有半点关系
+    $('btnLoan').addEventListener('click', function () {
+        startRewardedAd(S.loanAmount || 20);
+    });
+
+    $('btnAdClose').addEventListener('click', async function () {
+        stopRewardedAd();
         this.disabled = true;
         try {
             await api('/api/rooms/' + S.roomId + '/loan', {body: {token: S.token}});
@@ -113,6 +121,121 @@ function bindHome() {
             this.disabled = false;
         }
     });
+}
+
+/* ------------------------------------------------------------------ */
+/* 首页规则与版本                                                      */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 牌匾下面那行规则：按当前设置现拼。
+ *
+ * <p>关掉的不写（不是写成「不可吃」），玩家一眼看到的就是这桌实际怎么打；
+ * 花牌作将、字牌可扭是这套牌的基本盘，没有开关，永远写上。
+ *
+ * @returns {string} 用「 · 」连起来的规则串
+ */
+function homeRulesText() {
+    var s = loadSettings();
+    var list = [];
+    if (s.require258) {
+        list.push('258 做将');
+    }
+    list.push('花牌作将');
+    if (s.hunEnabled) {
+        list.push('混牌');
+    }
+    if (s.allowChi) {
+        list.push('可吃');
+    }
+    if (s.selfDrawOnly) {
+        list.push('只准自摸');
+    }
+    if (s.pingDu8) {
+        list.push('平胡 8 分');
+    }
+    if (s.kouTing) {
+        list.push('可扣听');
+    }
+    if (s.huangZhuangDouble) {
+        list.push('荒庄翻倍');
+    }
+    if (s.multiWinMode === 'ALL') {
+        list.push('一炮多响全算');
+    } else if (s.multiWinMode === 'FIRST') {
+        list.push('一炮多响算第一家');
+    }
+    list.push('字牌可扭');
+    return list.join(' · ');
+}
+
+/** 规则行和版本号都刷一遍：进首页、改完设置回首页都要调 */
+function refreshHomeRules() {
+    var rules = $('homeRules');
+    if (rules) {
+        rules.textContent = homeRulesText();
+    }
+    var ver = $('homeVersion');
+    if (ver) {
+        ver.textContent = 'v' + APP_VERSION;
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* 看广告借分                                                          */
+/* ------------------------------------------------------------------ */
+
+/** 广告要看满多少秒，走完这一整段才给关闭按钮 */
+var AD_SECONDS = 30;
+var adTicker = 0;
+var adLeft = 0;
+
+/**
+ * 放一段广告占位页。
+ *
+ * <p>真广告 SDK 还没接，这里先把「看广告」做成真要花时间的事：
+ * 30 秒里只有倒计时和进度条、没有关闭按钮，走完才放人；
+ * 点了关闭才去调借分接口。以前点一下立刻到账，和「看了广告」没有半点关系。
+ *
+ * @param {number} amount 这次借多少分，写在按钮上
+ */
+function startRewardedAd(amount) {
+    var close = $('btnAdClose');
+    var count = $('adCount');
+    var tip = $('adTip');
+    var bar = $('adBar');
+    adLeft = AD_SECONDS;
+    clearInterval(adTicker);
+    close.classList.add('hidden');
+    close.disabled = false;
+    close.textContent = '关闭广告，领取 ' + amount + ' 分';
+    count.textContent = adLeft + 's';
+    tip.textContent = '广告播放中，看完才能领取借分';
+    bar.style.width = '0%';
+    show($('adMask'));
+    adTicker = setInterval(function () {
+        adLeft--;
+        if (adLeft <= 0) {
+            clearInterval(adTicker);
+            adTicker = 0;
+            count.textContent = '已看完';
+            tip.textContent = '广告已看完，点下面领取借分';
+            bar.style.width = '100%';
+            close.classList.remove('hidden');
+            return;
+        }
+        count.textContent = adLeft + 's';
+        bar.style.width = ((AD_SECONDS - adLeft) / AD_SECONDS * 100).toFixed(1) + '%';
+    }, 1000);
+}
+
+/** 收起广告页、停掉倒计时（退桌时也要收，别让计时器在后台空转） */
+function stopRewardedAd() {
+    if (adTicker) {
+        clearInterval(adTicker);
+        adTicker = 0;
+    }
+    hide($('adMask'));
 }
 
 /* ------------------------------------------------------------------ */

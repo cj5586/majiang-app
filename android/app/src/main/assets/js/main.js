@@ -1,8 +1,11 @@
 /* 青岛麻将 · 启动：版本戳与初始化 */
 'use strict';
 
+/* 版本号：每改一次就往上加一格，首页牌匾下面显示，装完机一眼认出是不是新包 */
+var APP_VERSION = '1.5.0';
+
 /* 前端版本戳：改了脚本就在首页页脚看到新号，一眼分辨是不是浏览器还在用旧缓存 */
-var BUILD = '2026-11-14 · 报牌不哑 + 退桌即结算';
+var BUILD = '2026-11-14 · 首页规则 + 30 秒广告';
 
 function init() {
     // 先把页面结构铺上（结构在 js/views/*.js），下面这些绑定才找得到元素
@@ -11,6 +14,7 @@ function init() {
     if (stamp) {
         stamp.textContent = BUILD;
     }
+    refreshHomeRules();
     initSettings();
     // 声音要等玩家摸一下才许出声，绑定放在最前面，越早解锁越好
     initAudio();

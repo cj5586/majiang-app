@@ -10,7 +10,9 @@ var VIEW_HOME = `
             <div class="seal">雀</div>
             <div class="brand-text">
                 <h1>青岛麻将</h1>
-                <p>258 将 · 花牌作将 · 混牌 · 扭牌 · 吃碰杠</p>
+                <!-- 牌匾下面这行规则由 JS 按当前设置生成：开着的才写，关掉的不提 -->
+                <p class="brand-rules" id="homeRules"></p>
+                <p class="brand-ver"><span id="homeVersion">v1.0.0</span></p>
             </div>
         </div>
         <div class="brand-actions">
