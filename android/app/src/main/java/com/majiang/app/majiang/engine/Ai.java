@@ -40,6 +40,14 @@ public final class Ai {
     }
 
     private static Action decideTurn(Game game, GamePlayer p, Set<Action.Type> opts) {
+        // 扣听了就是「摸什么打什么」，不挑牌：只有极端情况（比如刚扣听那一下）
+        // 才会走到这里，照着规矩打刚摸的那张
+        if (p.isTingLocked()) {
+            TileItem last = game.getLastDrawTile();
+            if (last != null && p.getHand().indexOf(last) >= 0) {
+                return Action.discard(last.getId());
+            }
+        }
         int[] counts = p.counts();
         int meldCount = p.getMelds().size();
         int hun = p.hunCount(game.getHunCode());

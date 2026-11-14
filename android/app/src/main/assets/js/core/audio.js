@@ -1784,9 +1784,9 @@ function sfxForLog(line) {
         return;
     }
     var who = speakerOfLine(line);
-    // 只认「胡牌」这个说法：局末那句「这一手已经成胡，点「胡」结算」是提示，
-    // 牌还没胡，别抢着喊
-    if (/胡牌/.test(line)) {
+    // 只认结算那句「胡牌！牌型…」：别的句子顺带提到「胡」字不算胡了。
+    // 比如扣听那条日志、碰完凑成型的提示，牌都还没胡，别抢着喊「胡了给钱」
+    if (/胡牌！/.test(line)) {
         return playSfx('hu', 500, who);
     }
     if (/抢杠|杠/.test(line)) {

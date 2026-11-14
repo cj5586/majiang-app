@@ -190,8 +190,17 @@ class AiFlow {
             return;
         }
         Action a = Ai.decide(g, seat);
-        if (a != null) {
-            g.act(seat, a);
+        if (a != null && g.act(seat, a)) {
+            return;
+        }
+        // 兜底：电脑没给出能执行的动作时，别把牌局晾在这儿等十几秒超时
+        if (g.phase == Phase.TURN && seat == g.currentSeat) {
+            for (TileItem t : g.players.get(seat).getHand()) {
+                if (!com.majiang.app.majiang.rule.Tile.isFlower(t.getCode())) {
+                    g.turnFlow.doDiscard(seat, t, true);
+                    return;
+                }
+            }
         }
     }
 }

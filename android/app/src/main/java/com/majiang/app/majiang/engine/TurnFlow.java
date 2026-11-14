@@ -7,6 +7,8 @@ import com.majiang.app.majiang.rule.Tile;
 import com.majiang.app.majiang.rule.TileItem;
 import com.majiang.app.majiang.rule.WinInfo;
 
+import java.util.concurrent.TimeUnit;
+
 /**
  * 摸牌 / 出牌 / 本人能做的动作（打牌、胡、杠、扣听、扭花扭牌）。
  * <p>
@@ -41,9 +43,22 @@ class TurnFlow {
         g.lastDrawTile = t;
         p.addTile(t);
         if (Tile.isFlower(t.getCode())) {
-            // 摸到花牌：它就占这一张手牌，不再另补一张（以前补了又补，一手牌越摸越多，反而胡不了）。
-            // 想拿花分就点「扭花」亮出去，亮出去才补牌。
-            g.log(p.getName() + " 摸到花牌「" + t.name() + "」，可以扭花");
+            if (p.getFlowers().size() > 1) {
+                // 手上攒到两张花就是一对将，留着有用，让玩家自己决定扭不扭
+                g.log(p.getName() + " 摸到花牌「" + t.name() + "」，可以扭花");
+            } else {
+                // 单张花牌进不了牌型：既凑不成将，又占着一张手牌的位置，
+                // 攥在手里就是死牌（整局听不了、也胡不了）。这里直接亮出去补一张
+                g.log(p.getName() + " 摸到花牌「" + t.name() + "」，亮花补一张");
+                g.niuFlow.doNiuHua(p);
+                if (g.result != null) {
+                    return;
+                }
+                // 补进来的那张才是这一手真正摸到的牌
+                if (!p.getHand().isEmpty()) {
+                    g.lastDrawTile = p.getHand().get(p.getHand().size() - 1);
+                }
+            }
         }
         p.sortHand();
         g.phase = Phase.TURN;
@@ -66,23 +81,45 @@ class TurnFlow {
                 g.settleFlow.settleHu(g.single(seat), -1, null, false);
                 return;
             }
-            TileItem discard = p.findById(t.getId());
-            if (discard != null && Tile.isFlower(discard.getCode())) {
-                // 扣听的玩家摸到花牌：花牌打不出去，直接扭掉再补一张
-                g.niuFlow.doNiuHua(p);
-                return;
-            }
+            TileItem discard = g.lastDrawTile == null ? null : p.findById(g.lastDrawTile.getId());
             if (discard == null) {
                 discard = firstPlayable(p);
             }
             if (discard == null) {
-                discard = p.getHand().get(0);
+                return;
             }
-            doDiscard(seat, discard, true);
+            scheduleTingDiscard(seat, discard);
             return;
         }
         g.aiFlow.scheduleTimeout();
         g.aiFlow.maybeTriggerAi();
+    }
+
+    /**
+     * 扣听玩家「摸什么打什么」，隔一小会儿再打。
+     * <p>
+     * 以前是在这里直接同步出牌：打完下一家又摸牌，摸完再回到这里，
+     * 一个请求里就能把好几张牌连着打完。前端每次轮询一回来，牌河上一下冒出好几张，
+     * 报牌声也叠成一团——玩家看到的就是「一次出了好几张牌」。
+     * 现在每张之间留一个间隔，前端每一帧只看到一张。
+     */
+    private void scheduleTingDiscard(int seat, TileItem tile) {
+        final int token = g.turnToken;
+        final long gap = g.players.get(seat).isAi() ? Game.DRAW_PAUSE_MS : Game.TING_DISCARD_GAP_MS;
+        Runnable task = () -> {
+            synchronized (g) {
+                if (g.turnToken != token || g.phase != Phase.TURN || g.currentSeat != seat
+                        || g.players.get(seat).getHand().indexOf(tile) < 0) {
+                    return;
+                }
+                g.turnFlow.doDiscard(seat, tile, true);
+            }
+        };
+        if (g.scheduler == null) {
+            task.run();
+            return;
+        }
+        g.scheduler.schedule(task, gap, TimeUnit.MILLISECONDS);
     }
 
     /** 手牌里第一张能打出去的牌（花牌打不出去，只能扭） */
@@ -203,7 +240,9 @@ class TurnFlow {
                 }
                 p.setTing(true);
                 p.setTingLocked(true);
-                g.log(p.getName() + " 扣听！整手牌扣倒，此后摸什么打什么，胡牌算双");
+                // 这句话里别出现「胡」字：前端会把含「胡」的日志当成胡牌事件，
+                // 牌桌中间飘一个「胡」、还喊一声「胡了给钱」，可牌根本还没胡
+                g.log(p.getName() + " 扣听！整手牌扣倒，此后摸什么打什么");
                 p.setFirstDraw(false);
                 g.turnToken++;
                 doDiscard(p.getSeat(), tile, action.isAuto());

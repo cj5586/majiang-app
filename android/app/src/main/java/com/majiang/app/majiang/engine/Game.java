@@ -54,6 +54,14 @@ public class Game {
     public static final int WALL_TOTAL_STACKS = WALL_STACKS_DEALER_SIDE + WALL_STACKS_PER_SIDE * 3;
     /** 电脑摸完牌后额外停一下（毫秒）：界面上看得见牌墙少一张、手上多一张，再出牌 */
     static final long DRAW_PAUSE_MS = 620;
+    /**
+     * 扣听玩家「摸什么打什么」的出手间隔（毫秒）。
+     * <p>
+     * 扣听之后是服务端替玩家出牌。以前是同步递归：摸牌→打→下一家摸牌→打…
+     * 全在同一个请求里跑完，牌桌上一口气冒出一排牌，语音也叠成一团。
+     * 现在按这个节奏一张一张来，前端每一帧只看到一张。
+     */
+    static final long TING_DISCARD_GAP_MS = 520;
 
     final GameSettings settings;
     final List<GamePlayer> players = new ArrayList<>(4);
@@ -581,6 +589,11 @@ public class Game {
         }
         GamePlayer p = players.get(seat);
         if (p.isTing()) {
+            return false;
+        }
+        // 手里只剩一张花牌时怎么打都胡不了（花牌进不了牌型，又没有第二张配成将），
+        // 别把「扣听」亮给这种手牌；两张花是一对将，照常能听
+        if (p.getFlowers().size() == 1) {
             return false;
         }
         // 14-3n 张才谈得上扣听（摸完牌、还没出牌的那一刻）
