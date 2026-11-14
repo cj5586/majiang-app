@@ -98,9 +98,9 @@ function leaveToHome(notice) {
     S.view = null;
     S.selectedId = null;
     S.autoDrawnId = null;
+    var leaving = null;
     if (roomId && token) {
-        api('/api/rooms/' + roomId + '/leave', {body: {token: token}}).catch(function () {
-        });
+        leaving = api('/api/rooms/' + roomId + '/leave', {body: {token: token}});
     }
     hide($('overlay'));
     hide($('diceLayer'));
@@ -110,6 +110,16 @@ function leaveToHome(notice) {
     }
     showScreen('home');
     $('homeMsg').textContent = notice || '';
+    // 首页角标要跟着这一局的结果走：退房请求是异步的，等它把座位分落进账本
+    // 再查一次分，否则首页显示的还是进桌之前那个数
+    var sync = function () {
+        refreshWallet(true);
+    };
+    if (leaving && leaving.then) {
+        leaving.then(sync).catch(sync);
+    } else {
+        sync();
+    }
 }
 
 /* ------------------------------------------------------------------ */

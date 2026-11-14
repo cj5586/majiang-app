@@ -323,9 +323,11 @@ public final class HandAnalyzer {
             if (counts[code] >= 4) {
                 continue;
             }
-            if (settings.isHunEnabled() && code == settings.getHunCode()) {
-                continue;
-            }
+            // 混牌也要算进听口：混牌是万能牌，摸到它等于补上缺的那张。
+            // 以前这里把混牌跳过（当成「不可能摸到」），结果听牌张数少算，
+            // 而且只在摸混时才能成的手牌会被判成「没听」，扣听都点不了。
+            // buildContext 会把 counts[hunCode] 认成混牌张数，所以这里加一张
+            // 就等于「多一张万能牌」，判定口径和真摸到混牌完全一样
             counts[code]++;
             WinInfo info = evaluate(buildContext(counts, flowers, hun, melds, settings, true));
             counts[code]--;

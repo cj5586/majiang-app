@@ -38,6 +38,27 @@ function flashEvents(view) {
     // 刚进桌/刚重连/开新局：只从最后一条开始，不要把整份历史全飘出来
     var from = (logCursor.len < 0 || logs.length < logCursor.len)
         ? logs.length - 1 : logCursor.len;
+    if (logs.length === logCursor.len) {
+        // 服务端日志只留最近 300 条：满了以后长度不再变，整体往前挤。
+        // 这时候按长度算差分会以为没有新行，报牌声就一局再也不响（直到开新局日志清空）。
+        // 所以改成按上一行内容定位：找到它现在的位置，从它后面接着念。
+        from = -1;
+        if (logCursor.last) {
+            for (var k = logs.length - 1; k >= 0; k--) {
+                if (logs[k] === logCursor.last) {
+                    from = k + 1;
+                    break;
+                }
+            }
+        }
+        // 上一行已经被挤出去了：只念最新的一条，补上缺口
+        if (from < 0) {
+            from = logs.length - 1;
+        }
+        if (from >= logs.length) {
+            return;
+        }
+    }
     for (var i = Math.max(0, from); i < logs.length; i++) {
         var line = logs[i] || '';
         if (EVENT_RE.test(line)) {

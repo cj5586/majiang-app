@@ -136,8 +136,8 @@ var SoundBox = {
     zhVoice: null,
     // 朗读的实时状态：正在说没有、下次排程的定时器、等它开口的看门狗
     speaking: false, speakTimer: null, speakWatch: null,
-    // 报牌排队：等着说的句子、有没有正在说、上一次主动掐话的时间
-    sayQueue: [], sayBusy: false, sayCancelAt: 0, utterNow: null,
+    // 报牌排队：等着说的句子、有没有正在说、这一句是什么时候开口的、上一次主动掐话的时间
+    sayQueue: [], sayBusy: false, sayBusyAt: 0, sayCancelAt: 0, utterNow: null,
     // 系统朗读已经明确报过错：这一页面就别再试了，别再往哑巴接口里塞句子
     ttsBroken: false,
     // 选中的音色名（空 = 跟随系统挑第一个中文的）、出牌报牌的档位
@@ -1132,6 +1132,114 @@ function releaseClip(a) {
     }
 }
 
+/** 正在放的报牌录音：每一句各占一个元素，谁也不掐谁，几个人一起喊也听得见 */
+var TileClips = [];
+
+/** 同时最多放几声报牌：超过就把最早的那声收掉，别让解码器无限攒下去 */
+var TILE_CLIP_MAX = 6;
+
+/**
+ * 立刻放一声报牌录音，不排队、不打断别人。
+ *
+ * <p>牌桌上出牌是一轮接一轮的，排队说完再开口，报的往往是二十秒前打的那张；
+ * 而「新的一句掐掉旧的一句」又会把前一个人的牌名吃掉。这里干脆每条报牌自己
+ * 开一路音频：说完就还，说不完到点也还，谁都不影响谁。
+ *
+ * <p>只有录音能这么放（系统朗读天生只有一张嘴），所以真人报牌也借牌搭子的嗓子
+ * 念牌名，见 {@link playerClipSpeaker}。
+ *
+ * @param speaker 说话人昵称（电脑牌搭子或借来的嗓子）
+ * @param text    要说的话，必须在语音包里有录音
+ * @param level   音量 0~1
+ * @returns {boolean} 开始放了；false 表示没有这份录音，调用方该退回系统朗读
+ */
+function playTileClip(speaker, text, level) {
+    var url = voiceClipUrl(speaker, text);
+    if (!url) {
+        return false;
+    }
+    var a;
+    try {
+        a = new Audio(url);
+    } catch (e) {
+        return false;
+    }
+    a.volume = level === undefined ? 1 : Math.max(0, Math.min(1, level));
+    var over = false;
+    var finish = function () {
+        if (over) {
+            return;
+        }
+        over = true;
+        var at = TileClips.indexOf(a);
+        if (at >= 0) {
+            TileClips.splice(at, 1);
+        }
+        releaseClip(a);
+    };
+    a.onended = finish;
+    a.onerror = finish;
+    // 音频卡住不给 onended 时（安卓 WebView 偶尔如此）到点也把这路收回来
+    setTimeout(finish, 6000);
+    while (TileClips.length >= TILE_CLIP_MAX) {
+        var old = TileClips.shift();
+        if (old) {
+            try {
+                old.pause();
+            } catch (e) {
+                // 没加载完就 pause 的老 WebView 会抛，忽略
+            }
+            releaseClip(old);
+        }
+    }
+    TileClips.push(a);
+    try {
+        var p = a.play();
+        if (p && p.catch) {
+            p.catch(finish);
+        }
+    } catch (e) {
+        finish();
+        return false;
+    }
+    return true;
+}
+
+/** 掐掉所有并发报牌：切页面、关语音、拉到 0 的时候用 */
+function stopTileClips() {
+    var list = TileClips.splice(0, TileClips.length);
+    for (var i = 0; i < list.length; i++) {
+        try {
+            list[i].pause();
+        } catch (e) {
+            // 同上
+        }
+        releaseClip(list[i]);
+    }
+}
+
+/**
+ * 真人报牌借谁的嗓子。
+ *
+ * <p>语音包里只有三个电脑牌搭子的录音，真人没有自己的录音；系统朗读在安卓上
+ * 又不一定有中文引擎（没有的时候整句就没了）。所以真人出牌也拿一副现成的嗓子
+ * 念牌名——至少「谁打了什么都听得见」，比按牌名念到一半哑掉强。
+ *
+ * <p>挑哪副看面板里选的角色：女声角色配亮嗓姐，其余配第一副。
+ *
+ * @returns {string} 牌搭子昵称；语音包没加载就给空串
+ */
+function playerClipSpeaker() {
+    var list = (typeof AI_PERSONAS !== 'undefined' && AI_PERSONAS) || [];
+    if (!list.length) {
+        return '';
+    }
+    var tone = SoundBox.voiceTone || 'plain';
+    var want = (tone === 'lady' || tone === 'sweet') ? 1 : 0;
+    var p = list[Math.min(want, list.length - 1)];
+    return p && p.name ? p.name : '';
+}
+
 /**
  * 放一段语音包。
  *
@@ -1280,6 +1388,12 @@ function speak(text, priority, opts, level, urgent) {
  * 走到同一个 done；用 fired 兜一下，免得同一句报两次把下一句顶掉。
  */
 function pumpSay() {
+    // 保险：某一句的「说完了」回调真丢过一次（旧 WebView 上偶发），
+    // sayBusy 就会一直挂在那儿，整桌从此不再开口。一句话最长也就几秒，
+    // 12 秒还卡着就强制放行
+    if (SoundBox.sayBusy && Date.now() - SoundBox.sayBusyAt > 12000) {
+        SoundBox.sayBusy = false;
+    }
     if (SoundBox.sayBusy) {
         return;
     }
@@ -1297,6 +1411,7 @@ function pumpSay() {
     }
     var item = q.shift();
     SoundBox.sayBusy = true;
+    SoundBox.sayBusyAt = Date.now();
     var fired = false;
     var done = function () {
         if (fired) {
@@ -1342,8 +1457,6 @@ function utter(text, tune, level, done) {
         }
         return;
     }
-    // 轮到系统朗读了，先把可能还在放的录音掐掉，免得两个人同时开口
-    stopVoiceClip();
     var fired = false;
     // 说完/失败都要回到队列，不然整桌人只说得出口头一句
     var finished = function () {
@@ -1392,13 +1505,8 @@ function utter(text, tune, level, done) {
             SoundBox.ttsBroken = true;
             finished();
         };
-        if (synth.speaking || synth.pending) {
-            // 队列里还有上一句，先摘它的 onerror 再掐，顺序不能反：
-            // 摘早了会把刚挂好的这一句一起摘掉
-            muteUtter();
-            SoundBox.sayCancelAt = Date.now();
-            synth.cancel();
-        }
+        // 不再掐上一句：牌桌上一句没说完下一句就该接上，掐了就是「话说一半没了」。
+        // 系统朗读本来就只有一张嘴，speak 自己会往后排
         SoundBox.utterNow = u;
         synth.speak(u);
         clearTimeout(SoundBox.speakWatch);
@@ -1430,10 +1538,13 @@ function stopSpeech() {
     // 排队等着说的也一并倒掉：人已经走了，不该回去再听见几句
     SoundBox.sayQueue.length = 0;
     SoundBox.sayBusy = false;
+    SoundBox.sayBusyAt = 0;
     SoundBox.sayCancelAt = Date.now();
     clearTimeout(SoundBox.speakTimer);
     clearTimeout(SoundBox.speakWatch);
     stopVoiceClip();
+    // 并发报牌是另一路，也要一起收掉
+    stopTileClips();
     if (!window.speechSynthesis) {
         return;
     }
@@ -1566,7 +1677,8 @@ function sayDiscard(raw, speaker) {
         return;
     }
     var now = Date.now();
-    if (SoundBox.lastSfx.discard && now - SoundBox.lastSfx.discard < 180) {
+    // 只是防一次渲染把同一条日志念两遍：掐得比出牌间隔短得多，四个人连着打也不会漏
+    if (SoundBox.lastSfx.discard && now - SoundBox.lastSfx.discard < 80) {
         return;
     }
     SoundBox.lastSfx.discard = now;
@@ -1588,11 +1700,22 @@ function sayDiscard(raw, speaker) {
     if (!text) {
         return;
     }
-    // 报牌比碰杠胡都轻：碰杠胡插到它前面先喊，但这一句不会被丢掉，排着队也会说完
-    var opts = {rate: 1.0, pitch: 0.94, speaker: speaker || ''};
     var plain = plainTileName(raw);
+    var level = trackLevel('sfx');
+    // 报牌一律「各喊各的」：录音各开一路，不排队也不掐别人的话。
+    // 这样四个人连着出牌时，前一声还没说完后一声照样喊得出来。
+    // 真人（自己、其他真人）没有录音，借牌搭子的一副嗓子念牌名
+    var who = speaker || playerClipSpeaker();
+    if (who && playTileClip(who, text, level)) {
+        return;
+    }
+    if (who && plain && plain !== text && playTileClip(who, plain, level)) {
+        // 外号没录进语音包：退回念牌名，别让这一声凭空消失
+        return;
+    }
+    // 实在没有录音（语音包没加载出来）才用系统朗读，仍排在自己那条队列里，不掐别人
+    var opts = {rate: 1.0, pitch: 0.94, speaker: speaker || ''};
     if (plain && plain !== text) {
-        // 外号没录进语音包时退回念牌名，别让这一声凭空消失
         opts.fallback = plain;
     }
     var spec = voiceSpec(speaker);
@@ -1600,7 +1723,7 @@ function sayDiscard(raw, speaker) {
         opts.tone = spec.tone;
         opts.voice = spec.voice;
     }
-    speak(text, 1, opts, trackLevel('sfx'));
+    speak(text, 1, opts, level);
 }
 
 /**
