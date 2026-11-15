@@ -55,6 +55,11 @@ public class Game {
     /** 电脑摸完牌后额外停一下（毫秒）：界面上看得见牌墙少一张、手上多一张，再出牌 */
     static final long DRAW_PAUSE_MS = 620;
     /**
+     * 摇完混后电脑额外要等的毫秒数：前端那段过场是「转骰子约 1.2 秒 → 亮出点数 → 停 1.6 秒翻混牌」，
+     * 等它走完再让电脑出手，不然玩家看到的是骰子还在转、电脑已经开始扭牌/出牌了。
+     */
+    static final long HUN_ANIM_MS = 2000;
+    /**
      * 扣听玩家「摸什么打什么」的出手间隔（毫秒）。
      * <p>
      * 扣听之后是服务端替玩家出牌。以前是同步递归：摸牌→打→下一家摸牌→打…
@@ -95,6 +100,21 @@ public class Game {
     int hunDiceB;
     /** 定混重摇了几次（翻到花牌不算，要放回去重摇） */
     int hunRerolls;
+    /**
+     * 本局摇骰定混走完了没有——扭牌的前置条件。
+     * <p>
+     * 抓完牌到摇完混之间是 {@link Phase#ROLL_HUN}，庄家还没把骰子摇完、混牌还没翻出来，
+     * 牌局不算正式开打，这时候谁（包括电脑）都不能扭牌、不能续扭。
+     * 没启用混牌时不用摇，进了庄家回合就等于定过混了。
+     */
+    boolean hunRolled;
+    /**
+     * 电脑动手前额外要等的毫秒数（一次性的，等完就清）。
+     * <p>
+     * 摇完混那一下前端还要播「转骰子 → 亮点数 → 翻混牌」的过场，后端不等就会
+     * 出现骰子还在转、电脑已经把四风扭出去了。所以这一手给 AI 加一点等待。
+     */
+    long aiDelayBoostMs;
 
     /** 开门：庄家先摇骰，按出牌顺序数到的那一家（它再摇一次），牌墙从这家的墙开始抓 */
     int openSeat = -1;
@@ -235,6 +255,9 @@ public class Game {
         hunIndicator = null;
         hunCode = -1;
         hunSlot = -1;
+        // 摇混是抓完牌以后的事：这之前不许扭牌（见 hunRolled 的说明）
+        hunRolled = false;
+        aiDelayBoostMs = 0;
         settings.setHunCode(-1);
         lastDrawTile = null;
         lastDrawFromGang = false;
@@ -310,6 +333,9 @@ public class Game {
         pending = null;
         lastGangSeat = -1;
         lastDrawFromGang = false;
+        // 走到这里牌局才算正式开打：混牌已经翻出来了（没启用混牌就不用摇），
+        // 从这一手起才允许扭牌
+        hunRolled = true;
         p.sortHand();
         phase = Phase.TURN;
         turnToken++;
@@ -372,6 +398,9 @@ public class Game {
                 + (rerolls > 0 ? "（花牌不作数，重摇了 " + rerolls + " 次）" : ""));
         phase = Phase.TURN;
         pending = null;
+        // 前端还要播「转骰子 → 亮出点数 → 翻混牌」这段过场（转约 1.2 秒、亮了再停 1.6 秒），
+        // 电脑等它播完再动手，不然骰子还在转，四风已经扭出门前了
+        aiDelayBoostMs = HUN_ANIM_MS;
         // 庄家起手已经是 14 张，摇完混直接开牌，不再摸牌
         enterDealerTurn();
     }

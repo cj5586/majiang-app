@@ -92,7 +92,9 @@ class AiFlow {
             return;
         }
         if (g.aiDelayMs <= 0) {
-            // 同步模式（测试/无延迟）：用循环驱动，避免递归过深
+            // 同步模式（测试/无延迟）：用循环驱动，避免递归过深。
+            // 没有动画可等，摇完混那笔等待直接作废
+            g.aiDelayBoostMs = 0;
             if (g.aiPumping) {
                 return;
             }
@@ -122,7 +124,15 @@ class AiFlow {
         if (g.phase == Phase.TURN && g.lastDrawTile != null && g.players.get(g.currentSeat).isAi()) {
             delay += Game.DRAW_PAUSE_MS;
         }
-        for (Integer s : waitingAiSeats()) {
+        // 刚摇完混那一下：等前端的骰子、翻混过场播完再让电脑出手。
+        // 只有确实有电脑要动时才等、才清：庄家是真人时这笔等待用不上，
+        // 留着会把下一手电脑的出牌也一起拖慢
+        List<Integer> aiSeats = waitingAiSeats();
+        if (!aiSeats.isEmpty() && g.aiDelayBoostMs > 0) {
+            delay += g.aiDelayBoostMs;
+            g.aiDelayBoostMs = 0;
+        }
+        for (Integer s : aiSeats) {
             final int seat = s;
             final int token = g.turnToken;
             g.scheduler.schedule(() -> {
