@@ -1968,7 +1968,10 @@ function sfxForLog(line) {
     // 只认结算那句「胡牌！牌型…」：别的句子顺带提到「胡」字不算胡了。
     // 比如扣听那条日志、碰完凑成型的提示，牌都还没胡，别抢着喊「胡了给钱」
     if (/胡牌！/.test(line)) {
-        return playSfx('hu', 500, who);
+        var hu = playSfx('hu', 500, who);
+        // 紧跟着补一声这把是怎么胡的：摸来的、别人打的、还是抢的杠
+        sayHuWay(line, who);
+        return hu;
     }
     if (/抢杠|杠/.test(line)) {
         return playSfx('gang', 300, who);
@@ -1997,6 +2000,50 @@ function sfxForLog(line) {
     if (played) {
         return sayDiscard(played[1], who);
     }
+}
+
+/**
+ * 胡牌那一声是哪种胡法：自摸、吃胡、还是碰胡。
+ *
+ * <p>结算日志里已经写明来路：摸来的写「自摸，各家付…」，别人打出来的写
+ * 「张三 点炮，付…」，抢别人补杠的牌则牌型里带「抢杠胡」。光喊一句「胡了」，
+ * 听不出是摸的还是别人喂的——桌上最关心的恰恰是这个。
+ *
+ * <p>牌桌上的说法：别人打出来的叫「吃胡」，抢杠那张是别人碰、杠出来的，叫「碰胡」。
+ *
+ * @param line 结算日志那一行
+ * @returns {string} 「自摸」「吃胡」或「碰胡」
+ */
+function huWayOf(line) {
+    if (/自摸/.test(line)) {
+        return '自摸';
+    }
+    if (/抢杠/.test(line)) {
+        return '碰胡';
+    }
+    return '吃胡';
+}
+
+/**
+ * 补一句这把是怎么胡的，排在「胡了」后面说。
+ *
+ * <p>走队列而不是直接开口：喊完「胡了」（或那句俏皮话）再接这三个字，
+ * 才像一个人连着说的话；直接 playVoiceClip 会把刚喊到一半的「胡了」掐掉。
+ *
+ * @param line    结算日志那一行
+ * @param speaker 谁胡的（电脑牌搭子用自己的嗓子）
+ */
+function sayHuWay(line, speaker) {
+    if (!soundOn('sfx')) {
+        return;
+    }
+    var opts = {rate: 1.04, pitch: 0.96, speaker: speaker || ''};
+    var spec = voiceSpec(speaker);
+    if (spec) {
+        opts.tone = spec.tone;
+        opts.voice = spec.voice;
+    }
+    speak(huWayOf(line), 4, opts, trackLevel('sfx'));
 }
 
 /**
