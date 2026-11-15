@@ -1130,6 +1130,10 @@ function voiceClipUrl(speaker, text) {
         // 而安卓 WebView 的系统朗读基本是哑的，口诀就只剩屏幕上那个气泡
         file = tailClip(dv.clips, text);
     }
+    if (!file && dv.digits) {
+        // 两把骰子的点数（「六五」里的「六」「五」）：整句没录，一个数一条
+        file = dv.digits[text] || '';
+    }
     return file ? 'voices/' + dv.dir + '/' + file : '';
 }
 
@@ -1694,13 +1698,15 @@ function urge() {
  * 念一句开门口诀（庄家掷骰子之后那句「十二开，抓十六」之类）。
  *
  * <p>口诀是牌桌上真实存在的念白，光写在日志里没味道，念出来才有开局那股劲儿。
- * 优先级跟报牌一样低：真有人同时在喊胡，先让胡。
+ * 念的是整句：「六五十一，三把干」——两把骰子的点数先念，再念合计那句口诀，
+ * 见 {@link dealSpeakParts}。优先级抬到「杠」这一档：真有人同时在喊胡，先让胡。
  *
- * @param text    口诀
+ * @param text    完整的一句口诀（含两把点数）
  * @param speaker 谁念的（庄家的嗓子）
+ * @param dice    两把骰子的点数念法，如 ['六', '五']；不给就只念口诀那半句
  * @returns {boolean} 排上队了没有
  */
-function sayDealRhyme(text, speaker) {
+function sayDealRhyme(text, speaker, dice) {
     if (!text || !soundOn('voice')) {
         return false;
     }
@@ -1714,20 +1720,77 @@ function sayDealRhyme(text, speaker) {
         opts.voice = spec.voice;
     }
     var level = trackLevel('voice');
-    // 有现成的录音就先放录音：系统朗读在安卓 WebView 里基本是空的，
-    // 光指着 TTS，牌桌上就只有气泡没有声音
-    if (playVoiceClip(who, text, 3, level, function () {})) {
-        return true;
-    }
+    // 一句一句排进同一条队列：先两把骰子的点数（「六」「五」），最后才是口诀。
+    // 这里不能用 playVoiceClip 直接放——它一进去就 stopVoiceClip，
+    // 刚开口的「六」当场被后面的「五」掐掉，只剩最后半句
     // 一局就这一句，优先级抬到「杠」这一档：不能让连着报的几张牌把它挤到队尾，
     // 等轮到它时牌都抓完了，念出来也没人接得上
-    var ok = speak(text, 3, opts, level);
+    var parts = dealSpeakParts(dice, text);
+    var ok = false;
+    for (var i = 0; i < parts.length; i++) {
+        if (speak(parts[i], 3, opts, level)) {
+            ok = true;
+        }
+    }
     if (!ok) {
         // 系统朗读开不了口（安卓 WebView 多半没装中文 TTS）：敲一下桌面，
         // 至少有个「庄家开口了」的动静，不至于只剩一行字自己在屏幕上摆着
         playSfx('tick', 0);
     }
     return ok;
+}
+
+/**
+ * 两把骰子的点数之间垫的那一小段空。
+ *
+ * <p>索引键就用顿号本身（deal-voice.js 的 {@code digits['、']}）：停顿也是一句要排队的话，
+ * 只有这样它才能跟前后两段排在同一条队列里，不会插队也不会被掐。
+ */
+var DEAL_PAUSE = '、';
+
+/**
+ * 口诀拆成几句念：两把骰子的点数各一句，最后一句是口诀本身。
+ *
+ * <p>整句「六五十一，三把干」只有后半截录了音——合计那 21 种说法各一条（rNN.ogg）；
+ * 前面的点数两把凑起来有 11×11 种，整句录不现实，所以点数一条一条拼（nNN.ogg）。
+ * 三句用同一副嗓子、同一档音量排进同一条队列，听着仍是一个人一口气念下来的。
+ *
+ * @param {Array<string>} dice 两把骰子的点数念法（dice.js 的 cnNum：6 → 「六」）
+ * @param {string} text 完整的一句口诀
+ * @returns {Array<string>} 排着念的几句；dice 没给就只剩口诀那一句
+ */
+function dealSpeakParts(dice, text) {
+    var nums = [];
+    if (dice && dice.length) {
+        for (var i = 0; i < dice.length; i++) {
+            if (dice[i]) {
+                nums.push(dice[i]);
+            }
+        }
+    }
+    // 两把都是单位数（「六五」）就紧挨着念；有一把是两位数（「十、七」）得垫一下，
+    // 否则「十」+「七」听起来是「十七」，后面还接着「十五，抱着一头哭」，整句就串了
+    var gap = false;
+    for (var j = 0; j < nums.length; j++) {
+        if (nums[j].length > 1) {
+            gap = true;
+        }
+    }
+    var parts = [];
+    for (var k = 0; k < nums.length; k++) {
+        if (gap && k > 0) {
+            parts.push(DEAL_PAUSE);
+        }
+        parts.push(nums[k]);
+    }
+    // 数字和口诀之间也留一小段空，念的节奏才跟纸上那句「十、七，十五…」对得上
+    if (gap && nums.length) {
+        parts.push(DEAL_PAUSE);
+    }
+    if (text) {
+        parts.push(text);
+    }
+    return parts;
 }
 
 /** 数字牌的点数念法：日志写「2万」，嘴里说「二万」 */

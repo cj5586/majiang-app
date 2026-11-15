@@ -366,8 +366,10 @@ function speakDealRhyme(view, d, dealer) {
     showDealerSay(view, '<em>开门口诀</em>'
         + '<b>「' + escapeHtml(say) + '」</b>'
         + '<span>' + escapeHtml(plain) + '</span>', 3600);
-    // 谁坐庄就由谁开口：电脑用它自己那副嗓子，真人坐庄用玩家音色
-    sayDealRhyme(say, dealer && dealer.ai ? dealer.name : '');
+    // 谁坐庄就由谁开口：电脑用它自己那副嗓子，真人坐庄用玩家音色。
+    // 两把点数另外给一份：整句录音只有合计那半句，「六五」得一个一个念
+    sayDealRhyme(say, dealer && dealer.ai ? dealer.name : '',
+        [cnNum(d.total), cnNum(d.total2)]);
 }
 
 /** 弹出说话框，ms 毫秒后自己收（先淡出再清） */
