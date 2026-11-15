@@ -34,14 +34,20 @@ function renderLobby(view) {
     var meBroke = !!me && (me.totalScore || 0) <= 0;
     $('lobbyLoanRow').classList.toggle('hidden', !meBroke);
     if (meBroke) {
-        $('lobbyLoanText').textContent = '你的分数已见底（' + (me.totalScore || 0)
-            + ' 分），借 ' + loanAmount + ' 分才能开局';
         $('btnLobbyLoan').textContent = '看广告借 ' + loanAmount + ' 分';
+    }
+    // 0 分就没什么可点的了：直接把广告拉起来，不再先摆一行提示让人自己找按钮。
+    // 只自动弹一次——玩家关掉没看完/没领，按钮还留着，自己再点
+    if (meBroke && !S.loanAdShown) {
+        S.loanAdShown = true;
+        startRewardedAd(loanAmount);
+    } else if (!meBroke && S.loanAdShown) {
+        S.loanAdShown = false;
     }
     $('btnStart').disabled = !view.isOwner || meBroke;
     $('btnAddAi').disabled = !view.isOwner || (view.playerCount || 0) >= 4;
     $('lobbyHint').textContent = meBroke
-        ? '分数见底不能开局：看完一段广告借分，分数到账就能开。'
+        ? ''
         : (view.isOwner
             ? '四人到齐后点击「开始游戏」，空位可用电脑补齐。'
             : '等待房主开始游戏…');

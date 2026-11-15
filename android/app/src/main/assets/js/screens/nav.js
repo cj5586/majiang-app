@@ -112,6 +112,8 @@ function leaveToHome(notice) {
     if (typeof stopRewardedAd === 'function') {
         stopRewardedAd();
     }
+    // 出了房间就把「借分广告已经自动弹过」忘掉：下次进房还是 0 分的话要再弹一次
+    S.loanAdShown = false;
     hideLogDrawer();
     if (typeof diceShownKey === 'string') {
         diceShownKey = null;

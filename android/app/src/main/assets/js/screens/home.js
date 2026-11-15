@@ -49,7 +49,12 @@ function bindHome() {
             await api('/api/rooms/' + S.roomId + '/start', {body: {token: S.token}});
             pollOnce();
         } catch (e) {
-            $('lobbyMsg').textContent = e.message;
+            // 分数见底不写提示：直接把借分广告拉起来，看完点领取就开得了局
+            if (isBrokeMessage(e.message)) {
+                startRewardedAd(S.loanAmount || 20);
+            } else {
+                $('lobbyMsg').textContent = e.message;
+            }
         } finally {
             this.disabled = false;
         }
@@ -122,7 +127,12 @@ function bindHome() {
             hide($('overlay'));
             pollOnce();
         } catch (e) {
-            toast(e.message, true);
+            // 同上：分数见底直接进广告，别弹一句「请先借分」让人自己去找按钮
+            if (isBrokeMessage(e.message)) {
+                startRewardedAd(S.loanAmount || 20);
+            } else {
+                toast(e.message, true);
+            }
         } finally {
             this.disabled = false;
         }
@@ -190,6 +200,21 @@ function refreshHomeRules() {
 /* ------------------------------------------------------------------ */
 /* 看广告借分                                                          */
 /* ------------------------------------------------------------------ */
+
+/**
+ * 服务端说的是不是「分数见底」。
+ *
+ * <p>见底了只能靠看广告借分，而提示语本身没有地方可以点，所以碰到这种错
+ * （「你的分数已见底，看一段广告借 20 分再开局」「请先借分或结束牌局」）
+ * 一律不写提示，直接把广告拉起来。
+ *
+ * @param {string} message 接口报的错
+ * @returns {boolean}
+ */
+function isBrokeMessage(message) {
+    var m = message || '';
+    return m.indexOf('见底') >= 0 || m.indexOf('先借分') >= 0;
+}
 
 /** 广告要看满多少秒，走完这一整段才给关闭按钮 */
 var AD_SECONDS = 30;

@@ -110,8 +110,9 @@ function renderResult(view) {
     $('btnNextHand').textContent = over ? '开新桌（重新摇骰定庄）' : '继续下一局';
     var hint = $('resultHint');
     if (meBroke) {
-        hint.textContent = '分数已经见底了，借分后可以继续，或者结束牌局。';
-        hint.classList.remove('hidden');
+        // 借分按钮就在下面一行，「看广告借 N 分」已经把话说完了，不再多写一行提示
+        hint.textContent = '';
+        hint.classList.add('hidden');
     } else if (broke.length) {
         hint.textContent = '有玩家分数见底，需要先借分才能继续。';
         hint.classList.remove('hidden');

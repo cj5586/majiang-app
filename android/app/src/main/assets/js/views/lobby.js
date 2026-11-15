@@ -37,9 +37,9 @@ var VIEW_LOBBY = `
             <button class="btn" id="btnAddAi">添加电脑</button>
             <button class="btn danger ghost-red" id="btnLeaveLobby">离开房间</button>
         </div>
-        <!-- 分数见底时挡在开局前面：0 分开不了局，先看广告借分 -->
+        <!-- 分数见底时挡在开局前面：0 分开不了局，进来直接把广告拉起来，
+             这里只留一个再次观看的入口，不再摆一行「分数已见底」的提示 -->
         <div class="loan-row hidden" id="lobbyLoanRow">
-            <span id="lobbyLoanText">分数已见底，看一段广告借分再开局</span>
             <button class="btn gold" id="btnLobbyLoan">看广告借分</button>
         </div>
         <div class="hint" id="lobbyHint">四人到齐后由房主开始，空位可用电脑补齐。</div>

@@ -108,10 +108,13 @@ public class GameService {
             room.addAi();
             room.addAi();
             String err = room.start(host.getToken());
-            if (err != null) {
+            // 分数见底不算建房失败：房间留在等待状态，前端一进来就把借分广告拉起来。
+            // 借分接口挂在房间上（/api/rooms/{id}/loan），在建房这一步把人挡回去就没地方记账了，
+            // 玩家只能对着首页一行提示发愣
+            if (err != null && !err.contains("见底")) {
                 throw new ApiException(err);
             }
-            room.setLastEvent("单机对局开始");
+            room.setLastEvent(err == null ? "单机对局开始" : err);
         }
         rooms.put(id, room);
         return room;

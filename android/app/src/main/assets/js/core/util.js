@@ -15,7 +15,10 @@ var S = {
     autoDrawnId: null,
     pollTimer: null,
     polling: false,
-    busy: false
+    busy: false,
+    /* 借分数额（见各面板的 loanScore），以及「0 分进房时借分广告已经自动弹过」的标记 */
+    loanAmount: 20,
+    loanAdShown: false
 };
 
 /* ------------------------------------------------------------------ */
