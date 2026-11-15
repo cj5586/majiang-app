@@ -26,14 +26,19 @@ class NiuFlow {
         this.g = game;
     }
 
-    /** 扭花：手里的花牌亮出门前，按明花 1 分 / 暗花（两张以上）每家 2 分算，再从牌尾补牌 */
+    /**
+     * 扭花：手里的花牌亮出门前，明花每家 1 分、暗花（同时扭两张）每家 2 分，当场结清，再从牌尾补牌。
+     *
+     * <p>{@code gain} 是**每家**要付的分，不是总数：扭一张收三家共 3 分，
+     * 同时扭两张收三家共 6 分（原来乘了张数，两张花每家要付 4 分，跟规矩对不上）。
+     */
     void doNiuHua(GamePlayer p) {
         int n = p.getFlowers().size();
         if (n == 0) {
             return;
         }
         int per = n >= 2 ? 2 : 1;
-        int gain = per * n;
+        int gain = per;
         StringBuilder names = new StringBuilder();
         // 扭出去的花牌：从手牌里拿出来亮在门前，一直留到本局结束（看得见谁扭了什么），
         // 亮出去几张就从牌墙补回几张，手牌张数始终不变
@@ -51,7 +56,8 @@ class NiuFlow {
                 p.setFlowerScore(p.getFlowerScore() + gain);
             }
         }
-        g.log(p.getName() + " 扭花「" + names + "」，" + (per >= 2 ? "暗花 " : "明花 ") + gain + " 分");
+        g.log(p.getName() + " 扭花「" + names + "」，"
+                + (per >= 2 ? "暗花，每家 " : "明花，每家 ") + gain + " 分");
         // 扭花补牌一律从**牌尾**摸（跟杠、扭牌一个规矩），从正面补就等于占了别人的牌，
         // 手牌张数、牌墙顺序都会乱，最后就成了打不成牌的相公
         for (int i = 0; i < n; i++) {

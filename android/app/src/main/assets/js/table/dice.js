@@ -55,6 +55,12 @@ function every(fn, ms) {
 
 /** 有骰子动画在播时别的动画排队等，别互相打断（定庄 → 开门 → 定混 依次来） */
 var diceBusy = false;
+/**
+ * diceBusy 是什么时候立起来的。
+ * <p>手牌那边拿它挡出牌，动画万一半路断了没人复位，玩家就整局出不了牌——
+ * 所以挡的时候还看一眼时长，超过几秒就当它已经播完了。
+ */
+var diceBusyAt = 0;
 
 function hideDice() {
     clearDiceTimers();
@@ -351,16 +357,17 @@ function spokenDeal(d, r) {
  */
 function speakDealRhyme(view, d, dealer) {
     var r = dealRhymeOf(d);
-    var dealerName = (dealer && dealer.name) || '庄家';
     var say = spokenDeal(d, r);
     var plain = r ? r.plain
         : '这两把合计 ' + d.sum + '，没有对应的口诀，只能数：' + d.sum
         + ' 叠留作牌尾，牌头从第 ' + (d.sum + 1) + ' 叠起';
-    showDealerSay(view, '<em>庄家 ' + escapeHtml(dealerName) + ' 念</em>'
+    // 气泡里只留口诀本身：谁坐庄看「庄」徽章、看气泡尾巴指着谁就够了，
+    // 再写一行「庄家 XX 念」只是把嘴里要说的话又抄在纸上
+    showDealerSay(view, '<em>开门口诀</em>'
         + '<b>「' + escapeHtml(say) + '」</b>'
-        + '<span>' + escapeHtml(plain) + '</span>', 3000);
-    // 电脑坐庄用他自己那副嗓子，真人坐庄就用玩家音色
-    sayDealRhyme(say, dealer && dealer.ai ? dealerName : '');
+        + '<span>' + escapeHtml(plain) + '</span>', 3600);
+    // 谁坐庄就由谁开口：电脑用它自己那副嗓子，真人坐庄用玩家音色
+    sayDealRhyme(say, dealer && dealer.ai ? dealer.name : '');
 }
 
 /** 弹出说话框，ms 毫秒后自己收（先淡出再清） */
@@ -478,6 +485,7 @@ function playDealDiceOverlay(view) {
     if (d1.total > 0 && dealDiceShown !== handKeyOf(view)) {
         dealDiceShown = handKeyOf(view);
         diceBusy = true;
+        diceBusyAt = Date.now();
         var rows = prepare();
         $('dealerNote').innerHTML = '每局都重摇，两把骰子两个人摇：庄家先摇两颗，数到谁家就由谁家再摇';
         roll(rows[0], d1.a, d1.b, function () {
@@ -494,6 +502,7 @@ function playDealDiceOverlay(view) {
     if (d2.total2 > 0 && dealDice2Shown !== handKeyOf(view)) {
         dealDice2Shown = handKeyOf(view);
         diceBusy = true;
+        diceBusyAt = Date.now();
         var rows2 = prepare();
         // 第一把已经摇过了：直接摆结果，不再抖一次
         rows2[0].classList.remove('rolling');
@@ -703,6 +712,7 @@ function syncDice(view) {
     if (view.diceDecide && dealerDiceShown !== key) {
         dealerDiceShown = key;
         diceBusy = true;
+        diceBusyAt = Date.now();
         playDealerDiceOverlay(view);
         return;
     }
@@ -716,6 +726,7 @@ function syncDice(view) {
     if (view.hunEnabled && view.hunCode >= 0 && hunDiceShown !== key) {
         hunDiceShown = key;
         diceBusy = true;
+        diceBusyAt = Date.now();
         playHunDiceOverlay(view);
     }
 }

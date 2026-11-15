@@ -267,6 +267,33 @@
     border-color: rgba(227, 195, 123, .24);
 }
 
+/* 胡牌那家整行铺金：结算一屏亮四手牌，谁是胡的得一眼撞见 */
+.reveal-row.hu,
+.reveal-row.hu.me {
+    background: linear-gradient(160deg, rgba(255, 226, 150, .34), rgba(227, 195, 123, .16));
+    border-color: rgba(255, 219, 130, .8);
+    box-shadow: 0 0 0 1px rgba(255, 219, 130, .4) inset, 0 6px 18px rgba(0, 0, 0, .3);
+}
+
+.reveal-row.hu .rv-who {
+    background: #f7d173;
+    color: #3a2405;
+    font-weight: 700;
+}
+
+.rv-hu {
+    flex: none;
+    font-style: normal;
+    font-size: 10.5px;
+    line-height: 1.2;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: linear-gradient(160deg, #ffe9a8, #d9a63c);
+    color: #3a1c07;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
 .reveal-row .rv-who {
     flex: none;
     font-size: 11px;

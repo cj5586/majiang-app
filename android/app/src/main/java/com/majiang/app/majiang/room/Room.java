@@ -100,7 +100,8 @@ public class Room {
         }
         String token = UUID.randomUUID().toString().replace("-", "");
         GamePlayer p = new GamePlayer(seat, playerName, token, false);
-        // 上次下桌时剩多少分就接着用（没记录、或者已经输光，才回开局分）
+        // 上次下桌时剩多少分就接着用；只有新玩家（账本里没这个名字）才给开局分，
+        // 输光就是 0 分——退出去再进来不白送分，否则看广告借分这条就形同虚设
         p.setTotalScore(scoreArchive == null
                 ? settings.getInitialScore()
                 : scoreArchive.restore(playerName, settings.getInitialScore()));
@@ -113,13 +114,16 @@ public class Room {
     }
 
     /**
-     * 三个电脑的昵称。
+     * 电脑的昵称：老头、小孩、老太太，外加一副留给玩家自己借嗓子的「妞妞」。
      * <p>
-     * 名字就是它的嗓子：前端 {@code AI_PERSONAS}（audio.js）照名字挑语速、音高和
-     * 语音包（voices/ 里预录的 ogg），谁出牌就用谁的嗓门喊。所以这串名字和前端
+     * 名字就是它的嗓子：前端 {@code AI_PERSONAS} / {@code SELF_PERSONA}（audio.js）
+     * 照名字挑语音包和变速变调，谁出牌就用谁的嗓门喊。所以这串名字和前端
      * 那张表必须一字不差——改名要两边一起改，否则电脑一开口就退回默认音色。
+     * <p>
+     * 单机一桌只加三个电脑，取前三个；第四个「妞妞」是玩家自己出牌时借的嗓子，
+     * 让四个人一开口就分得出谁是谁（真人没有自己的录音）。
      */
-    private static final String[] AI_NICKNAMES = {"低音炮", "亮嗓姐", "慢半拍"};
+    private static final String[] AI_NICKNAMES = {"张大爷", "小豆子", "王奶奶", "妞妞"};
 
     public synchronized GamePlayer addAi() {
         int seat = freeSeat();

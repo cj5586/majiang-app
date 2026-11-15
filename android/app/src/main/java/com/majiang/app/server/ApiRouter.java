@@ -735,9 +735,10 @@ public class ApiRouter {
     private int archivedBalance(String name) {
         ScoreArchive archive = gameService.scoreArchive();
         int archived = archive == null ? -1 : archive.peek(WalletStore.cleanName(name));
-        // 跟 ScoreArchive.restore 一个规矩：没记过、记成 0 或负分，都按开局分打底，
-        // 免得首页显示 0、坐进牌桌却又有 20，两个数又对不上
-        int base = archived > 0 ? archived : WalletStore.OPENING_SCORE;
+        // 跟 ScoreArchive.restore 一个规矩：只有「压根没记过账」（-1）才按开局分打底。
+        // 记过 0 分就是 0：原来 0 分也回落到 20，玩家一发现「输光退出重进又满血」，
+        // 看广告借分那条路就白搭了
+        int base = archived >= 0 ? archived : WalletStore.OPENING_SCORE;
         return base + walletStore.balance(name);
     }
 

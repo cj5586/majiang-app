@@ -52,29 +52,43 @@ var VOICE_TONES = [
     {key: 'lady', label: '清亮女声', rate: 1, pitch: 1.35},
     {key: 'sweet', label: '软糯小声', rate: 0.96, pitch: 1.52},
     {key: 'elder', label: '慢性子老头', rate: 0.78, pitch: 0.9},
+    {key: 'granny', label: '慢悠悠老太太', rate: 0.86, pitch: 1.16},
     {key: 'kid', label: '小娃娃', rate: 1.05, pitch: 1.75},
     {key: 'fast', label: '快嘴（赶着打牌）', rate: 1.24, pitch: 1.02}
 ];
 
 /**
- * 三个电脑牌搭子的人设：名字、嗓子、想要男声还是女声。
+ * 三个电脑牌搭子的人设：名字、借哪副嗓子、变速多少、想要男声还是女声。
  *
  * <p>名字由服务端给（Room.java 的 {@code AI_NICKNAMES}），这里照名字查嗓子——
  * 谁出牌、谁喊碰，就用谁的嗓门念，一桌听得出是三个人在打。两边名字必须一字不差，
  * 改了一边不改另一边，电脑就退回默认音色（功能不坏，只是听着又像一个人）。
  *
- * <p>`sex` 只表达偏好：系统里没有对口性别的中文语音包，就退回默认音色，
- * 角色（音高语速）照样生效，三个人听着还是不重样。
+ * <p>{@code pack} 是预录音的包名（voices/ 目录，索引见 voice-pack.js）：
+ * 语音包只做了三副嗓子 —— 低音炮（男声）、亮嗓姐（清亮女声）、慢半拍（慢一点的年轻女声）。
+ * 老头、小孩、老太太、小女孩这四种人，靠「同一副嗓子 + 变速变调」分开：
+ * 压低放慢是老头，抬高加快是小孩，慢慢说话的是老太太，快一点的是小女孩。
  *
- * <p>这三副嗓子都有预生成的录音（voices/ 目录，索引见 voice-pack.js）：
- * 低音炮是男声、亮嗓姐是清亮女声、慢半拍是说话慢的年轻女声。
+ * <p>{@code rate} 同时改语速和音高（播放录音时关掉「保持音高」，见 {@link playVoiceClip}）：
+ * 0.84 听着就是个上了岁数的男声，1.3 就细成了孩子。
  * `tone` / `sex` 只在录音缺失时才用得上（老版本、或者新加的台词还没配音）。
  */
 var AI_PERSONAS = [
-    {name: '低音炮', tone: 'deep', sex: '男'},
-    {name: '亮嗓姐', tone: 'lady', sex: '女'},
-    {name: '慢半拍', tone: 'sweet', sex: '女'}
+    {name: '张大爷', pack: '低音炮', tone: 'elder', sex: '男', rate: 0.84},
+    {name: '小豆子', pack: '亮嗓姐', tone: 'kid', sex: '男', rate: 1.28},
+    {name: '王奶奶', pack: '亮嗓姐', tone: 'granny', sex: '女', rate: 0.88}
 ];
+
+/**
+ * 玩家自己的报牌借谁的嗓子。
+ *
+ * <p>语音包里只有三副嗓子、没有真人的录音，系统朗读在安卓上又常常是空的，
+ * 真人出牌干脆也借一副现成的：第四个人设「妞妞」，不跟桌上三台电脑重样，
+ * 四个人一开口就分得出谁是谁。
+ *
+ * <p>{@code pack} 是录音包名，跟 {@link AI_PERSONAS} 一样按「同一副嗓子 + 变速变调」区分。
+ */
+var SELF_PERSONA = {name: '妞妞', pack: '慢半拍', tone: 'sweet', sex: '女', rate: 1.18};
 
 /** 音乐再压一道：五声音阶循环本来就比喊牌响，不压会盖住人声 */
 var MUSIC_TRIM = 0.5;
@@ -864,6 +878,26 @@ function aiPersona(name) {
 }
 
 /**
+ * 按昵称取人设，连玩家自己借的那副嗓子一起认。
+ *
+ * <p>{@link aiPersona} 只管三台电脑（判断「这句是谁说的」用它，玩家不能算电脑），
+ * 查录音和变调参数得把第四个人设也认上，否则玩家报牌就只能干念或者没声。
+ *
+ * @param name 昵称
+ * @returns {Object|null} 带 pack / rate 的人设；认不出给 null
+ */
+function personaOf(name) {
+    var want = String(name || '');
+    if (!want) {
+        return null;
+    }
+    if (typeof SELF_PERSONA !== 'undefined' && SELF_PERSONA && SELF_PERSONA.name === want) {
+        return SELF_PERSONA;
+    }
+    return aiPersona(want);
+}
+
+/**
  * 给人设挑一个中文语音包。
  *
  * <p>先按性别找，找不到就返回空串——空串表示这句走默认音色，反正角色
@@ -889,8 +923,9 @@ function voiceNameForSex(sex) {
  * 查出某个说话人该用的嗓子。
  *
  * <p>只认电脑牌搭子：真人（包括自己）返回 null，照旧用面板里挑的音色。
+ * 自己那一副在 {@link playerClipSpeaker} 里单独给。
  *
- * @param speaker 说话人昵称，例如「低音炮」
+ * @param speaker 说话人昵称，例如「张大爷」
  * @returns {{tone: string, voice: string}|null}
  */
 function voiceSpec(speaker) {
@@ -1069,11 +1104,13 @@ var VoiceClip = {audio: null, priority: 0, at: 0, onEnd: null};
  */
 function voiceClipUrl(speaker, text) {
     var pack = window.VOICE_PACK;
-    var p = aiPersona(speaker);
+    var p = personaOf(speaker);
     if (!pack || !p || !text) {
         return '';
     }
-    var entry = pack[p.name];
+    // 认的是「借哪副嗓子」（pack），不是人设名字：语音包只有三副嗓子，
+    // 四个人是「三副嗓子 + 不同的播放速率」凑出来的，靠变速变调分开
+    var entry = pack[p.pack || p.name];
     if (!entry || !entry.clips) {
         return '';
     }
@@ -1165,6 +1202,7 @@ function playTileClip(speaker, text, level) {
         return false;
     }
     a.volume = level === undefined ? 1 : Math.max(0, Math.min(1, level));
+    applyPersonaTune(a, speaker);
     var over = false;
     var finish = function () {
         if (over) {
@@ -1230,14 +1268,34 @@ function stopTileClips() {
  * @returns {string} 牌搭子昵称；语音包没加载就给空串
  */
 function playerClipSpeaker() {
-    var list = (typeof AI_PERSONAS !== 'undefined' && AI_PERSONAS) || [];
-    if (!list.length) {
-        return '';
+    // 固定借第四副嗓子（妞妞）：三台电脑已经占了老头、小孩、老太太，
+    // 自己再用其中一副，一桌就有两个人听起来一样了
+    return (typeof SELF_PERSONA !== 'undefined' && SELF_PERSONA && SELF_PERSONA.name) || '';
+}
+
+/**
+ * 把人设的说话快慢套到录音上。
+ *
+ * <p>同一副嗓子要分给四种人：关掉「保持音高」再动 {@code playbackRate}，
+ * 音高和语速一起变——压低放慢是老头，抬高加快是小孩。
+ * 老内核不认 preservingPitch 就只变语速，至少还听得出快慢不同。
+ *
+ * @param a       正在放的音频元素
+ * @param speaker 说话人昵称
+ */
+function applyPersonaTune(a, speaker) {
+    var p = personaOf(speaker);
+    if (!a || !p || !p.rate || p.rate === 1) {
+        return;
     }
-    var tone = SoundBox.voiceTone || 'plain';
-    var want = (tone === 'lady' || tone === 'sweet') ? 1 : 0;
-    var p = list[Math.min(want, list.length - 1)];
-    return p && p.name ? p.name : '';
+    try {
+        a.playbackRate = p.rate;
+        a.preservesPitch = false;
+        a.mozPreservesPitch = false;
+        a.webkitPreservesPitch = false;
+    } catch (e) {
+        // 设不了就按原速放，别为了变声把这句话整个吞掉
+    }
 }
 
 /**
@@ -1271,6 +1329,7 @@ function playVoiceClip(speaker, text, priority, level, done) {
     }
     stopVoiceClip();
     a.volume = level === undefined ? 1 : Math.max(0, Math.min(1, level));
+    applyPersonaTune(a, speaker);
     VoiceClip.audio = a;
     VoiceClip.priority = lv;
     VoiceClip.at = now;
@@ -1609,7 +1668,21 @@ function sayDealRhyme(text, speaker) {
         opts.tone = spec.tone;
         opts.voice = spec.voice;
     }
-    return speak(text, 1, opts, trackLevel('voice'));
+    var level = trackLevel('voice');
+    // 有现成的录音就先放录音：系统朗读在安卓 WebView 里基本是空的，
+    // 光指着 TTS，牌桌上就只有气泡没有声音
+    if (playVoiceClip(speaker || '', text, 3, level, function () {})) {
+        return true;
+    }
+    // 一局就这一句，优先级抬到「杠」这一档：不能让连着报的几张牌把它挤到队尾，
+    // 等轮到它时牌都抓完了，念出来也没人接得上
+    var ok = speak(text, 3, opts, level);
+    if (!ok) {
+        // 系统朗读开不了口（安卓 WebView 多半没装中文 TTS）：敲一下桌面，
+        // 至少有个「庄家开口了」的动静，不至于只剩一行字自己在屏幕上摆着
+        playSfx('tick', 0);
+    }
+    return ok;
 }
 
 /** 数字牌的点数念法：日志写「2万」，嘴里说「二万」 */
@@ -1994,9 +2067,13 @@ function previewAiVoice(name) {
     }
     var level = trackLevel('sfx');
     // 有录音就先放录音：这才是它平时喊牌的那副嗓子，跟系统合成腔比才知道好在哪。
-    // 走 speak 的 urgent 通道，别跟牌桌上排着的话抢队，也别被它们挡在后面
-    if (voiceClipUrl(name, '我是' + name)) {
-        speak('我是' + name, 4,
+    // 走 speak 的 urgent 通道，别跟牌桌上排着的话抢队，也别被它们挡在后面。
+    // 人设换了名字（老头、小孩这些）以后「我是XX」老录音对不上号，
+    // 退一句三个包都有的台词，照样听得出是哪个人
+    var hello = '我是' + name;
+    var line = voiceClipUrl(name, hello) ? hello : '碰一个，别拦着';
+    if (voiceClipUrl(name, line)) {
+        speak(line, 4,
             {rate: 1.0, pitch: 0.94, tone: spec.tone, voice: spec.voice, speaker: name}, level, true);
         return;
     }

@@ -111,9 +111,19 @@ function renderResult(view) {
                 + '<span class="rv-fscore ' + (fscore >= 0 ? 'up' : 'down') + '">'
                 + fmtScore(fscore) + ' 分</span></div>';
         }
-        handRows += '<div class="reveal-row' + (p.isMe ? ' me' : '') + '">'
+        // 胡牌那家整行铺金 + 名字后面盖个「胡」：四家亮牌一屏看下来，
+        // 谁胡的不用再从头数牌型
+        var huRow = false;
+        for (var wi = 0; wi < winners.length; wi++) {
+            if (winners[wi].seat === p.seat) {
+                huRow = true;
+                break;
+            }
+        }
+        handRows += '<div class="reveal-row' + (p.isMe ? ' me' : '') + (huRow ? ' hu' : '') + '">'
             + '<span class="rv-who">' + escapeHtml(p.wind || '') + ' '
             + escapeHtml(p.name) + '</span>'
+            + (huRow ? '<i class="rv-hu">胡</i>' : '')
             + '<div class="rv-hand">' + tiles + '</div>'
             + (p.melds && p.melds.length
                 ? '<div class="rv-melds">' + meldsHTML(p.melds, 'small', p.seat) + '</div>'

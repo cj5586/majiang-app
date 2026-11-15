@@ -124,7 +124,7 @@ var VIEW_MODALS = `
             </section>
             <section class="set-group">
                 <h3>三个牌搭子</h3>
-                <p class="hint">人机对战里那三家电脑各有一副自己的嗓子：出牌、碰杠胡都用自己的嗓门喊，听声音就知道该谁了。点名字听一句。</p>
+                <p class="hint">人机对战里那三家电脑各有一副自己的嗓子：一个老头、一个小孩、一个老太太，出牌、碰杠胡都用自己的嗓门喊。你自己出牌借的是第四副（小女孩），四个人一开口就分得清谁是谁。点名字听一句。</p>
                 <div class="ai-voices" id="aiVoiceList"></div>
             </section>
             </div><!-- /panel sound -->

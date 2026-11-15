@@ -73,6 +73,11 @@ function renderHand(view) {
     // 点一张打一张，不再有「默认选中刚摸的牌」这一步，牌也不会被抬起来
     // 能扣听的那几张角上有金色「听」，点它就是「出这张 + 整手扣倒」
     var tingIds = view.tingDiscardIds || [];
+    // 只有轮到自己、服务端也把出牌权交出来了，手牌才画成可点：
+    // 定庄、摇骰、定混、等别人出牌这些时候牌是「死」的，不留手型光标，
+    // 免得看着像能出、点了没反应
+    var touchCls = (view.phase === 'TURN' && view.currentSeat === view.mySeat)
+        ? ' clickable' : '';
     var html = '';
     for (var j = 0; j < list.length; j++) {
         var t = list[j];
@@ -83,7 +88,7 @@ function renderHand(view) {
         }
         html += tileHTML(t.code, {
             id: t.id,
-            cls: 'clickable' + (t.code >= 34 ? ' in-hand-flower' : '')
+            cls: (touchCls || '') + (t.code >= 34 ? ' in-hand-flower' : '')
                 + (tingIds.indexOf(t.id) >= 0 ? ' can-ting' : ''),
             title: t.code >= 34 ? '花牌，点一下扭花' : (t.name || tileName(t.code))
         });
@@ -92,7 +97,7 @@ function renderHand(view) {
         // 扣听时唯一看得见的就是刚摸进来的这张：摸什么打什么，不用挑
         html += tileHTML(drawn.code, {
             id: drawn.id,
-            cls: 'clickable just-drawn' + (drawn.code >= 34 ? ' in-hand-flower' : '')
+            cls: 'just-drawn' + touchCls + (drawn.code >= 34 ? ' in-hand-flower' : '')
                 + (tingIds.indexOf(drawn.id) >= 0 ? ' can-ting' : ''),
             title: drawn.code >= 34 ? '花牌，点一下扭花' : (drawn.name || tileName(drawn.code))
         });

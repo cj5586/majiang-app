@@ -79,8 +79,9 @@ public class ScoreArchive {
     /**
      * 取上次记下的分（坐进牌桌时用）。
      *
-     * <p>记过 0 分或负分的按开局分给：这是「输光回开局分」的老规矩，
-     * 网页版 {@code ScoreArchive.restore} 也是这么做的，两端别打成两个样。
+     * <p>只有「压根没记过账」的新玩家才给开局分。输光就是 0 分：
+     * 原来 0 分也回落到开局分，玩家一发现「没分退出重进又满血」，
+     * 借分那条路（看广告拿 20 分）就没人走了。
      *
      * @param rawName  昵称
      * @param fallback 没记录时给的分（开局分）
@@ -88,7 +89,7 @@ public class ScoreArchive {
      */
     public synchronized int restore(String rawName, int fallback) {
         Integer v = scores.get(cleanName(rawName));
-        return v == null || v <= 0 ? fallback : v;
+        return v == null ? fallback : Math.max(0, v);
     }
 
     /**

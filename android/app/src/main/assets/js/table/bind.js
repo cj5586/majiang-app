@@ -13,15 +13,28 @@ function bindTable() {
             return;
         }
         var code = parseInt(tile.getAttribute('data-code'), 10);
+        // 骰子/翻混动画还在播就按住手牌（带个时长上限：动画万一半路断了，别把人卡死）
+        var diceAnimating = diceBusy && Date.now() - (diceBusyAt || 0) < 8000;
         if (code >= 34) {
             // 花牌打不出去：点它一下就是「扭花」，亮出门前算分
+            // 定混那串动画没播完时先按住：那时候服务端还没进 TURN，点了也是白点
+            if (diceAnimating) {
+                return;
+            }
             if (((S.view && S.view.options) || []).indexOf('NIU_HUA') >= 0) {
                 act('NIU_HUA');
             }
             return;
         }
         var view = S.view || {};
-        var canDiscard = view.phase === 'TURN' && view.currentSeat === view.mySeat
+        // 还没摇骰定混就点牌：明说一句，别让玩家以为牌坏了
+        if (view.phase === 'ROLL_HUN') {
+            toast('先摇骰定混，定下来才能出牌');
+            return;
+        }
+        // 定混动画（摇骰 → 翻混 → 补花）没走完之前一张都不许出：
+        // 服务端这会儿可能刚进 TURN，但玩家眼睛还停在骰子上，抢这一下只会乱
+        var canDiscard = !diceAnimating && view.phase === 'TURN' && view.currentSeat === view.mySeat
             && (view.options || []).indexOf('DISCARD') >= 0;
         if (!canDiscard) {
             return;

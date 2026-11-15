@@ -38,7 +38,7 @@ class SettleFlow {
     /* 结算                                                                 */
     /* ------------------------------------------------------------------ */
 
-    /** 局末还没扭的花牌：自动按明花结算，分不能漏 */
+    /** 局末还没扭的花牌：自动按明花结算，分不能漏（口径跟手动扭花一致：gain 是每家付多少） */
     void settleLeftFlowers() {
         for (GamePlayer p : g.players) {
             int n = p.getFlowers().size();
@@ -46,7 +46,7 @@ class SettleFlow {
                 continue;
             }
             int per = n >= 2 ? 2 : 1;
-            int gain = per * n;
+            int gain = per;
             for (GamePlayer other : g.players) {
                 if (other.getSeat() != p.getSeat()) {
                     other.addScore(-gain);
@@ -55,7 +55,8 @@ class SettleFlow {
                     p.setFlowerScore(p.getFlowerScore() + gain);
                 }
             }
-            g.log(p.getName() + " 局末清花 " + n + " 张，" + (per >= 2 ? "暗花 " : "明花 ") + gain + " 分");
+            g.log(p.getName() + " 局末清花 " + n + " 张，"
+                    + (per >= 2 ? "暗花，每家 " : "明花，每家 ") + gain + " 分");
             for (TileItem t : new ArrayList<>(p.getFlowers())) {
                 // 清花是「亮出来」，手牌里那张也一并拿掉；局已结束不再补牌
                 p.getHand().remove(t);
