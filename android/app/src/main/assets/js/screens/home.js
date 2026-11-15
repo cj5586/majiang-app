@@ -67,6 +67,12 @@ function bindHome() {
         }
     });
 
+    // 等待房间里借分：0 分开不了局，先把广告看完再落到座位上。
+    // 加分的仍是 btnAdClose 那条路（借完 poll 一次，lobby 里的分数跟着变）
+    $('btnLobbyLoan').addEventListener('click', function () {
+        startRewardedAd(S.loanAmount || 20);
+    });
+
     $('btnLeaveLobby').addEventListener('click', function () {
         leaveToHome();
     });

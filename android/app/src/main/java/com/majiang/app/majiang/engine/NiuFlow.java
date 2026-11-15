@@ -29,6 +29,9 @@ class NiuFlow {
     /**
      * 扭花：手里的花牌亮出门前，明花每家 1 分、暗花（同时扭两张）每家 2 分，当场结清，再从牌尾补牌。
      *
+     * <p>只有玩家点「扭花」才走到这里，摸牌、发牌都不替人扭：手里攥着一张花可以先不扭，
+     * 等第二张凑成暗花一起亮，这个账让玩家自己算。
+     *
      * <p>{@code gain} 是**每家**要付的分，不是总数：扭一张收三家共 3 分，
      * 同时扭两张收三家共 6 分（原来乘了张数，两张花每家要付 4 分，跟规矩对不上）。
      */
@@ -101,6 +104,10 @@ class NiuFlow {
      * 幺鸡东南 / 中发白 三张：扭出后直接出牌。
      */
     boolean doNiu(GamePlayer p, int[] need, Meld.Type type) {
+        // 摇骰定混都没走完，牌局还没开打，扭什么扭（前端旧状态也挡得住）
+        if (!g.hunRolled) {
+            return false;
+        }
         // 扭牌只在「自己还没打出过第一张牌」之前能开新组：
         // 吃、碰、杠都不算出牌，所以摸完第一手、或者刚吃碰完那一手，都还扭得了；
         // 一旦打出过牌就只能续扭（NIU_MORE），不能再另起一组
@@ -141,7 +148,9 @@ class NiuFlow {
     /** 当前可以扭牌的组合（手牌凑齐就能扭，可以反复扭；牌海里有牌后就不能再扭） */
     List<Action.Type> niuOptions(int seat) {
         List<Action.Type> list = new ArrayList<>();
-        if (g.phase != Phase.TURN || seat != g.currentSeat) {
+        // 轮到本人出牌、而且摇骰定混已经走完了才谈得上扭牌：
+        // 抓完牌到摇完混之间（ROLL_HUN）牌局还没开打，谁都不能先扭
+        if (g.phase != Phase.TURN || seat != g.currentSeat || !g.hunRolled) {
             return list;
         }
         GamePlayer p = g.players.get(seat);
@@ -175,7 +184,7 @@ class NiuFlow {
      */
     List<Integer> niuMoreCodes(int seat) {
         List<Integer> list = new ArrayList<>();
-        if (g.phase != Phase.TURN || seat != g.currentSeat) {
+        if (g.phase != Phase.TURN || seat != g.currentSeat || !g.hunRolled) {
             return list;
         }
         GamePlayer p = g.players.get(seat);
@@ -197,15 +206,58 @@ class NiuFlow {
         for (TileItem t : p.getHand()) {
             int c = t.getCode();
             // 混牌是万能牌，留着顶别的牌，不拿来续扭
-            if (c != hun && niuCodes.contains(c) && !list.contains(c)) {
-                list.add(c);
+            if (c == hun || !niuCodes.contains(c) || list.contains(c)) {
+                continue;
             }
+            // 别家明摆着能碰（两个东）、能杠的牌，轮不到自己扭：
+            // 续扭到底是从手里出去一张牌，跟打出这张牌一样得先让别家要
+            if (claimableByOthers(p, t)) {
+                continue;
+            }
+            list.add(c);
         }
         return list;
     }
 
+    /**
+     * 这张牌要是当弃牌打出去，有没有别家能碰 / 杠走。
+     *
+     * <p>续扭是把摸到的那张重复字牌亮到门前再补一张，可它终究是从手里出去的一张牌：
+     * 别家明摆着两个东等着碰，这张东就得先让人碰走，自己扭不成——碰优先。
+     * 吃的路子不算（续扭出来的都是字牌 / 幺鸡，扭牌本来也不许吃）。
+     *
+     * <p>判据只用「手里同牌够两张」，够两张就能碰、够三张连带能杠，
+     * 不必真去跑一遍胡牌分析：每次轮询都会问这个，别为几张候选牌把
+     * 三家手牌各拆一遍。
+     *
+     * @param p    要扭牌的人
+     * @param tile 打算扭出去的那张
+     * @return 有别家能要这张牌就给 true，这时候不许扭
+     */
+    private boolean claimableByOthers(GamePlayer p, TileItem tile) {
+        int code = tile.getCode();
+        // 花牌、混牌没人碰得动（跟 ResponseFlow.optionsForDiscard 一个口径）
+        if (Tile.isFlower(code) || g.isHunCode(code)) {
+            return false;
+        }
+        for (GamePlayer o : g.players) {
+            // 扣了听的人只等胡，不碰不杠
+            if (o.getSeat() == p.getSeat() || o.isTingLocked()) {
+                continue;
+            }
+            if (o.countCode(code) >= 2) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** 续扭：把手里这张（此前扭出去过的牌）接着扭出去，再从牌尾补一张 */
     boolean doNiuMore(GamePlayer p, int code) {
+        // 摇骰定混没走完就没有续扭可言（niuMoreCodes 里也挡了一道，这里明写出来）
+        if (!g.hunRolled) {
+            return false;
+        }
         if (code <= 0 || !niuMoreCodes(p.getSeat()).contains(code)) {
             return false;
         }
@@ -217,6 +269,10 @@ class NiuFlow {
             }
         }
         if (tile == null) {
+            return false;
+        }
+        // 前端拿的是旧状态时再拦一道：别家能碰 / 杠这张，碰优先，扭不成
+        if (claimableByOthers(p, tile)) {
             return false;
         }
         Meld target = null;

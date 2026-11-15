@@ -293,6 +293,21 @@ public class Room {
         if (playerCount() < 4) {
             return "人数不足，需要 4 位玩家（可添加电脑补位）";
         }
+        // 分数见底开不了局：花分杠分当场就结，兜里 0 分上桌第一把连本都押不上。
+        // 口径跟 nextHand 一样——电脑自动借分，真人得自己看广告借分
+        for (GamePlayer p : seats) {
+            if (p == null || p.getTotalScore() > 0) {
+                continue;
+            }
+            if (p.isAi()) {
+                p.setTotalScore(p.getTotalScore() + settings.getLoanScore());
+                lastEvent = p.getName() + " 借分 " + settings.getLoanScore();
+            } else if (p.getToken().equals(token)) {
+                return "你的分数已见底，看一段广告借 " + settings.getLoanScore() + " 分再开局";
+            } else {
+                return p.getName() + " 分数已见底，需要先借分才能开局";
+            }
+        }
         startHand();
         return null;
     }

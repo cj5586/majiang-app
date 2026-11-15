@@ -43,21 +43,13 @@ class TurnFlow {
         g.lastDrawTile = t;
         p.addTile(t);
         if (Tile.isFlower(t.getCode())) {
+            // 扭花得玩家自己点：手里攥着单张花时可以不扭，等再摸一张凑成暗花
+            // （每家 2 分）一起亮出去。替玩家自动扭，等于替他放弃了这个选择
             if (p.getFlowers().size() > 1) {
-                // 手上攒到两张花就是一对将，留着有用，让玩家自己决定扭不扭
-                g.log(p.getName() + " 摸到花牌「" + t.name() + "」，可以扭花");
+                g.log(p.getName() + " 摸到花牌「" + t.name() + "」，现在 " + p.getFlowers().size()
+                        + " 张花可以一起扭（暗花，每家 2 分）");
             } else {
-                // 单张花牌进不了牌型：既凑不成将，又占着一张手牌的位置，
-                // 攥在手里就是死牌（整局听不了、也胡不了）。这里直接亮出去补一张
-                g.log(p.getName() + " 摸到花牌「" + t.name() + "」，亮花补一张");
-                g.niuFlow.doNiuHua(p);
-                if (g.result != null) {
-                    return;
-                }
-                // 补进来的那张才是这一手真正摸到的牌
-                if (!p.getHand().isEmpty()) {
-                    g.lastDrawTile = p.getHand().get(p.getHand().size() - 1);
-                }
+                g.log(p.getName() + " 摸到花牌「" + t.name() + "」，可以扭花（明花，每家 1 分）");
             }
         }
         p.sortHand();
@@ -73,6 +65,14 @@ class TurnFlow {
             }
         }
         p.setDrawnOnce(true);
+        // 扣了听是自动打法，玩家没机会点「扭花」：摸到花就替他扭掉。
+        // 花牌打不出去，压着又占一张手牌的位置，扣听的人会卡死在这张花上
+        if (p.isTingLocked() && !p.getFlowers().isEmpty()) {
+            g.niuFlow.doNiuHua(p);
+            if (g.result != null) {
+                return;
+            }
+        }
         // 扣听玩家：摸到什么打什么。手牌张数按副露组数折算，有吃碰杠时手上不是 14 张，
         // 但摸完一定是 3n+2，所以这里用 % 3 判断而不是写死 14。
         if (p.isTingLocked() && p.getHand().size() % 3 == 2) {

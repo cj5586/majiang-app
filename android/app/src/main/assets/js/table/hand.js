@@ -148,7 +148,14 @@ function renderActions(view) {
                 + tileName(bl[k]) + '</button>';
         }
     }
-    ['NIU_HUA', 'NIU_WIND', 'NIU_JI_DONG_NAN', 'NIU_ZFB'].forEach(function (t) {
+    // 扭花得自己点，所以按钮上写清手里几张、能拿多少分：
+    // 单张是明花（每家 1 分），攒到两张一起扭是暗花（每家 2 分），扭不扭玩家自己算
+    if (has('NIU_HUA')) {
+        var nf = (((playerBySeat(view, view.mySeat) || {}).flowers) || []).length;
+        html += '<button class="act niu" data-act="NIU_HUA">扭花 ×' + nf
+            + (nf >= 2 ? '（暗花，每家 2 分）' : '（明花，每家 1 分）') + '</button>';
+    }
+    ['NIU_WIND', 'NIU_JI_DONG_NAN', 'NIU_ZFB'].forEach(function (t) {
         if (has(t)) {
             html += '<button class="act niu" data-act="' + t + '">' + ACT_LABEL[t] + '</button>';
         }

@@ -1103,19 +1103,30 @@ var VoiceClip = {audio: null, priority: 0, at: 0, onEnd: null};
  * @returns {string} 音频地址；没这份录音给空串
  */
 function voiceClipUrl(speaker, text) {
-    var pack = window.VOICE_PACK;
     var p = personaOf(speaker);
-    if (!pack || !p || !text) {
+    if (!p || !text) {
         return '';
     }
     // 认的是「借哪副嗓子」（pack），不是人设名字：语音包只有三副嗓子，
     // 四个人是「三副嗓子 + 不同的播放速率」凑出来的，靠变速变调分开
-    var entry = pack[p.pack || p.name];
-    if (!entry || !entry.clips) {
+    var which = p.pack || p.name;
+    var pack = window.VOICE_PACK;
+    var entry = pack ? pack[which] : null;
+    var file = entry && entry.clips ? entry.clips[text] : '';
+    if (file) {
+        return 'voices/' + entry.dir + '/' + file;
+    }
+    // 开门口诀是骰子点数凑出来的一句（「十三，两把抓干」），组合太多，
+    // 单独录在 deal-voice.js 里；4~8 没口诀时那句「数数吧」就从尾巴上取
+    var dv = window.DEAL_VOICES ? window.DEAL_VOICES[which] : null;
+    if (!dv || !dv.clips) {
         return '';
     }
-    var file = entry.clips[text];
-    return file ? 'voices/' + entry.dir + '/' + file : '';
+    file = dv.clips[text];
+    if (!file && text.indexOf('，') >= 0) {
+        file = dv.clips[text.slice(text.lastIndexOf('，') + 1)];
+    }
+    return file ? 'voices/' + dv.dir + '/' + file : '';
 }
 
 /**
@@ -1663,8 +1674,11 @@ function sayDealRhyme(text, speaker) {
     if (!text || !soundOn('voice')) {
         return false;
     }
-    var opts = {rate: 0.98, pitch: 0.95, speaker: speaker || ''};
-    var spec = voiceSpec(speaker);
+    // 真人坐庄没有名字可用，借玩家自己那副嗓子（跟报牌是同一副）。
+    // 传空串的话录音查不到、系统朗读在安卓上又常常是哑的，口诀就只剩气泡
+    var who = speaker || playerClipSpeaker();
+    var opts = {rate: 0.98, pitch: 0.95, speaker: who};
+    var spec = voiceSpec(who);
     if (spec) {
         opts.tone = spec.tone;
         opts.voice = spec.voice;
@@ -1672,7 +1686,7 @@ function sayDealRhyme(text, speaker) {
     var level = trackLevel('voice');
     // 有现成的录音就先放录音：系统朗读在安卓 WebView 里基本是空的，
     // 光指着 TTS，牌桌上就只有气泡没有声音
-    if (playVoiceClip(speaker || '', text, 3, level, function () {})) {
+    if (playVoiceClip(who, text, 3, level, function () {})) {
         return true;
     }
     // 一局就这一句，优先级抬到「杠」这一档：不能让连着报的几张牌把它挤到队尾，

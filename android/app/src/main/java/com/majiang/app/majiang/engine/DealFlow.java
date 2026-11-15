@@ -249,22 +249,16 @@ class DealFlow {
         for (GamePlayer p : g.players) {
             p.sortHand();
         }
-        // 起手花牌：两张是一对将，留着有用；只有一张的话它进不了牌型，
-        // 攥在手里就是死牌（整局听不了也胡不了），这里替玩家亮出去补一张
+        // 起手花牌一律留在手里，扭不扭玩家自己点「扭花」决定：
+        // 单张扭是明花（每家 1 分），攥着等第二张凑暗花（每家 2 分）也是他的账。
+        // 以前单张花替玩家自动亮出去补一张，等于替他做了「现在就换分」这个决定
         for (GamePlayer p : g.players) {
             int flowers = p.getFlowers().size();
-            if (flowers > 1) {
-                g.log(p.getName() + " 起手拿到 " + flowers + " 张花牌，可以扭花");
-                continue;
-            }
             if (flowers == 1) {
-                g.log(p.getName() + " 起手只有一张花牌「" + p.getFlowers().get(0).name()
-                        + "」，亮花补一张");
-                g.niuFlow.doNiuHua(p);
-                if (g.result != null) {
-                    return;
-                }
-                p.sortHand();
+                g.log(p.getName() + " 起手拿到花牌「" + p.getFlowers().get(0).name()
+                        + "」，可以扭花（再摸一张凑暗花，每家 2 分）");
+            } else if (flowers > 1) {
+                g.log(p.getName() + " 起手拿到 " + flowers + " 张花牌，可以扭花");
             }
         }
         g.log("抓牌结束：庄家 14 张、闲家各 13 张，牌墙剩余 " + g.wall.remaining() + " 张");

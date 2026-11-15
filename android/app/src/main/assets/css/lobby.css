@@ -37,6 +37,30 @@
     margin-top: 18px;
 }
 
+/* 分数见底时挡在开局前面：一句话 + 一个借分按钮，别再让人点了开始又被弹回来 */
+.loan-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 14px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: rgba(220, 120, 70, .12);
+    border: 1px solid rgba(255, 170, 120, .34);
+}
+
+.loan-row span {
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: #ffd2b4;
+}
+
+.loan-row .btn {
+    flex: none;
+}
+
 .seat {
     display: flex;
     align-items: center;

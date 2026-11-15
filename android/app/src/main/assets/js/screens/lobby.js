@@ -21,9 +21,28 @@ function renderLobby(view) {
         }
     }
     $('lobbySeats').innerHTML = html;
-    $('btnStart').disabled = !view.isOwner;
+    // 自己还剩多少分：见底了就把借分入口顶出来，别等点了「开始游戏」才被服务端打回来
+    var me = null;
+    for (var k = 0; k < seats.length; k++) {
+        if (seats[k] && !seats[k].empty && seats[k].isMe) {
+            me = seats[k];
+            break;
+        }
+    }
+    var loanAmount = view.loanScore || 20;
+    S.loanAmount = loanAmount;
+    var meBroke = !!me && (me.totalScore || 0) <= 0;
+    $('lobbyLoanRow').classList.toggle('hidden', !meBroke);
+    if (meBroke) {
+        $('lobbyLoanText').textContent = '你的分数已见底（' + (me.totalScore || 0)
+            + ' 分），借 ' + loanAmount + ' 分才能开局';
+        $('btnLobbyLoan').textContent = '看广告借 ' + loanAmount + ' 分';
+    }
+    $('btnStart').disabled = !view.isOwner || meBroke;
     $('btnAddAi').disabled = !view.isOwner || (view.playerCount || 0) >= 4;
-    $('lobbyHint').textContent = view.isOwner
-        ? '四人到齐后点击「开始游戏」，空位可用电脑补齐。'
-        : '等待房主开始游戏…';
+    $('lobbyHint').textContent = meBroke
+        ? '分数见底不能开局：看完一段广告借分，分数到账就能开。'
+        : (view.isOwner
+            ? '四人到齐后点击「开始游戏」，空位可用电脑补齐。'
+            : '等待房主开始游戏…');
 }
