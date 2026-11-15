@@ -1123,10 +1123,40 @@ function voiceClipUrl(speaker, text) {
         return '';
     }
     file = dv.clips[text];
-    if (!file && text.indexOf('，') >= 0) {
-        file = dv.clips[text.slice(text.lastIndexOf('，') + 1)];
+    if (!file) {
+        // 说到嘴上的口诀前面还挂着两把骰子的点数（「六五十一，三把干」），
+        // 录音只按合计那半句录（「十一，三把干」）。整句对不上就挑一条
+        // 落在句尾的、最长的——以前只试最后一个逗号后面那三个字，对不上就一声不响，
+        // 而安卓 WebView 的系统朗读基本是哑的，口诀就只剩屏幕上那个气泡
+        file = tailClip(dv.clips, text);
     }
     return file ? 'voices/' + dv.dir + '/' + file : '';
+}
+
+/**
+ * 从一批录音里挑一条正好落在句尾的，最长的那条优先。
+ *
+ * <p>「六五十一，三把干」要落到「十一，三把干」上；「二六八，数数吧」落到「数数吧」上。
+ * 取最长是防短句抢戏：表里同时有「十三，两把抓干」和「三把抓干」时，必须挑前者。
+ *
+ * @param clips 文本 → 文件名
+ * @param text  要说的话
+ * @returns {string} 文件名；一条都对不上给空串
+ */
+function tailClip(clips, text) {
+    if (!clips || !text) {
+        return '';
+    }
+    var best = '';
+    for (var key in clips) {
+        if (!clips.hasOwnProperty(key) || key.length <= best.length) {
+            continue;
+        }
+        if (text.length >= key.length && text.slice(text.length - key.length) === key) {
+            best = key;
+        }
+    }
+    return best ? clips[best] : '';
 }
 
 /**

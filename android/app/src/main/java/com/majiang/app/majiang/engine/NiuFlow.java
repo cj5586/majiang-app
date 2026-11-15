@@ -177,10 +177,17 @@ class NiuFlow {
     }
 
     /**
-     * 续扭：本局已经出过牌（牌海里有牌），但手里又摸到了**之前扭出去的那组牌里的任意一张**，
-     * 可以把这一张也扭出去，再从牌尾补一张，然后出牌。
+     * 可以「再扭」的牌面（去重，按手牌的先后）。
      *
-     * @return 手里能续扭的牌面（去重，按手牌顺序）
+     * <p>两种都算：
+     * <ul>
+     *     <li><b>续扭</b>：手里摸到了之前扭出去的那组里的某一张，把它也亮出去，再从牌尾补一张；</li>
+     *     <li><b>换回混牌</b>：扭出去的组里有混牌顶着的位（比如用混牌顶白板扭「中发白」），
+     *         现在摸到真白板了，就把混牌换回手里、真牌亮进副露。以前只认前一种，
+     *         混牌顶过的那张真牌再摸到手也没有按钮，只能干看着。</li>
+     * </ul>
+     *
+     * @return 手里能再扭的牌面（去重，按手牌顺序）
      */
     List<Integer> niuMoreCodes(int seat) {
         List<Integer> list = new ArrayList<>();
@@ -190,6 +197,7 @@ class NiuFlow {
         GamePlayer p = g.players.get(seat);
         int hun = g.settings.isHunEnabled() ? g.hunCode : -1;
         Set<Integer> niuCodes = new LinkedHashSet<>();
+        Set<Integer> hunFilled = new LinkedHashSet<>();
         for (Meld m : p.getMelds()) {
             if (!m.isNiu()) {
                 continue;
@@ -199,9 +207,7 @@ class NiuFlow {
                     niuCodes.add(t.getCode());
                 }
             }
-        }
-        if (niuCodes.isEmpty()) {
-            return list;
+            hunFilled.addAll(hunFilledCodes(m, hun));
         }
         for (TileItem t : p.getHand()) {
             int c = t.getCode();
@@ -216,7 +222,76 @@ class NiuFlow {
             }
             list.add(c);
         }
+        // 混牌顶着的位：摸到真牌就能换回来，混牌落回手里。
+        // 这一步不是打出一张牌，别家碰不着，所以不看 claimableByOthers
+        for (int want : hunFilled) {
+            if (list.contains(want)) {
+                continue;
+            }
+            for (TileItem t : p.getHand()) {
+                if (t.getCode() == want) {
+                    list.add(want);
+                    break;
+                }
+            }
+        }
         return list;
+    }
+
+    /**
+     * 这副扭牌里被混牌顶掉的牌。
+     *
+     * <p>混牌本身不带「我顶的是哪一张」的信息，只能对着组合反推：
+     * 组合该有的牌里，哪几张副露中没有真牌，那就是混牌顶着的。
+     *
+     * @param m   一副扭牌
+     * @param hun 混牌编码，没启用混牌时传 -1
+     * @return 被顶掉的牌编码（按组合顺序）；没有混牌或缺牌时给空集合
+     */
+    private Set<Integer> hunFilledCodes(Meld m, int hun) {
+        Set<Integer> out = new LinkedHashSet<>();
+        if (hun < 0 || m == null || !m.isNiu()) {
+            return out;
+        }
+        boolean hasHun = false;
+        Set<Integer> real = new LinkedHashSet<>();
+        for (TileItem t : m.getTiles()) {
+            if (t.getCode() == hun) {
+                hasHun = true;
+            } else {
+                real.add(t.getCode());
+            }
+        }
+        if (!hasHun) {
+            return out;
+        }
+        int[] need = needOf(m.getType());
+        if (need == null) {
+            return out;
+        }
+        for (int c : need) {
+            if (!real.contains(c) && c != hun) {
+                out.add(c);
+            }
+        }
+        return out;
+    }
+
+    /** 扭牌组合对应的牌编码表；不是扭牌给 null */
+    private static int[] needOf(Meld.Type type) {
+        if (type == null) {
+            return null;
+        }
+        switch (type) {
+            case NIU_WIND:
+                return NiuRules.WIND4;
+            case NIU_JI_DONG_NAN:
+                return NiuRules.JI_DONG_NAN;
+            case NIU_ZFB:
+                return NiuRules.ZFB;
+            default:
+                return null;
+        }
     }
 
     /**
@@ -260,6 +335,11 @@ class NiuFlow {
         }
         if (code <= 0 || !niuMoreCodes(p.getSeat()).contains(code)) {
             return false;
+        }
+        int hun = g.settings.isHunEnabled() ? g.hunCode : -1;
+        // 混牌顶着的位摸到真牌了：换进副露、混牌回手，先从这条路上走
+        if (hun >= 0 && code != hun && swapHunBack(p, code, hun)) {
+            return true;
         }
         TileItem tile = null;
         for (TileItem t : p.getHand()) {
@@ -309,6 +389,87 @@ class NiuFlow {
         g.aiFlow.scheduleTimeout();
         g.aiFlow.maybeTriggerAi();
         return true;
+    }
+
+    /**
+     * 把扭牌里顶着的混牌换回手里，摸到的那张真牌亮进副露。
+     *
+     * <p>用混牌顶白板扭出「中发白」，之后又摸到真白板：混牌落回手里，白板顶上那一格，
+     * 组里就全是真的了。真牌出去、混牌进来，**手牌张数没变**，所以不像续扭那样从牌尾补一张：
+     * 补了手牌就比该有的多一张，打到最后就是相公。
+     *
+     * @param p    换牌的人
+     * @param code 摸到的真牌
+     * @param hun  混牌编码
+     * @return 换成了没有（没有顶着的位、或者手里没这张真牌，给 false 让续扭接着处理）
+     */
+    private boolean swapHunBack(GamePlayer p, int code, int hun) {
+        Meld target = null;
+        for (Meld m : p.getMelds()) {
+            if (m.isNiu() && hunFilledCodes(m, hun).contains(code)) {
+                target = m;
+                break;
+            }
+        }
+        if (target == null) {
+            return false;
+        }
+        TileItem real = null;
+        for (TileItem t : p.getHand()) {
+            if (t.getCode() == code) {
+                real = t;
+                break;
+            }
+        }
+        TileItem hunTile = null;
+        for (TileItem t : target.getTiles()) {
+            if (t.getCode() == hun) {
+                hunTile = t;
+                break;
+            }
+        }
+        if (real == null || hunTile == null) {
+            return false;
+        }
+        p.getHand().remove(real);
+        target.getTiles().remove(hunTile);
+        target.getTiles().add(real);
+        p.getHand().add(hunTile);
+        p.sortHand();
+        // 换进来的真牌按组合顺序摆好，别让「中发白」摆成「中白发」
+        sortByNeed(target);
+        g.log(p.getName() + " 摸到「" + real.name() + "」，把扭牌里顶着的混牌换回手里");
+        g.turnToken++;
+        g.currentSeat = p.getSeat();
+        g.phase = Phase.TURN;
+        g.lastGangSeat = -1;
+        // 跟续扭一样：这一手打出的牌别人只能碰/杠/胡，不能吃
+        g.noChiOnDiscard = true;
+        g.aiFlow.scheduleTimeout();
+        g.aiFlow.maybeTriggerAi();
+        return true;
+    }
+
+    /** 按组合规定的顺序摆副露里的牌：中、发、白，而不是谁先换进来谁排最后 */
+    private void sortByNeed(Meld m) {
+        int[] need = needOf(m.getType());
+        if (need == null) {
+            return;
+        }
+        List<TileItem> pool = new ArrayList<>(m.getTiles());
+        List<TileItem> ordered = new ArrayList<>(pool.size());
+        for (int c : need) {
+            for (int i = 0; i < pool.size(); i++) {
+                if (pool.get(i).getCode() == c) {
+                    ordered.add(pool.remove(i));
+                    break;
+                }
+            }
+        }
+        // 还顶着位的混牌留在队尾（它不对应组合里的任何一张真牌）
+        ordered.addAll(pool);
+        m.getTiles().clear();
+        m.getTiles().addAll(ordered);
     }
 
     /** 扭牌后从牌尾补一张（摸到花牌按明花处理再补），牌墙摸空则荒庄 */
