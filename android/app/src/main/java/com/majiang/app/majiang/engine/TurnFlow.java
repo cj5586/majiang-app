@@ -141,6 +141,9 @@ class TurnFlow {
         if (!p.removeTileById(tile.getId())) {
             return;
         }
+        // 第一张牌一落地，东南西北 / 幺鸡东南 / 中发白 就再也开不了新组了（之后只剩续扭）。
+        // 放在这里而不是动作入口：扣听、超时自动出牌也走这条路
+        p.setFirstDraw(false);
         p.getDiscards().add(tile);
         // 同时记进公共牌河：前端只画这一条，不区分是谁打的
         g.discardLine.add(tile);
@@ -197,7 +200,8 @@ class TurnFlow {
             }
             case AN_GANG: {
                 int code = action.getTileCode();
-                if (g.isHunCode(code) || p.countCode(code) < 4) {
+                // 扣听之后手牌锁死：不能换、不能吃、不能碰、不能杠
+                if (p.isTingLocked() || g.isHunCode(code) || p.countCode(code) < 4) {
                     return false;
                 }
                 g.turnToken++;
@@ -206,7 +210,8 @@ class TurnFlow {
             }
             case BU_GANG: {
                 int code = action.getTileCode();
-                if (g.isHunCode(code) || !g.hasPeng(p, code) || p.countCode(code) < 1) {
+                // 扣听之后手牌锁死，续杠也要拦掉
+                if (p.isTingLocked() || g.isHunCode(code) || !g.hasPeng(p, code) || p.countCode(code) < 1) {
                     return false;
                 }
                 g.turnToken++;

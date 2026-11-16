@@ -2,7 +2,6 @@ package com.majiang.app;
 
 import android.annotation.SuppressLint;
 import android.graphics.Color;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -23,7 +22,11 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.majiang.app.server.GameService;
 import com.majiang.app.server.LocalServer;
@@ -68,6 +71,14 @@ public class MainActivity extends AppCompatActivity {
         }
         createWebView();
         webView.loadUrl(server.baseUrl() + "/index.html");
+        // 返回键走 OnBackPressedDispatcher：onBackPressed() 从 API 33 起废弃，
+        // 而 dispatcher 的回调跟着 Activity 生命周期自动注销，不用自己管引用
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                handleBack();
+            }
+        });
         // 兜底：万一页面加载失败，启动画面也不能一直挂着
         webView.postDelayed(new Runnable() {
             @Override
@@ -93,9 +104,14 @@ public class MainActivity extends AppCompatActivity {
      * 去掉之后系统栏收起后保持收起，从边缘滑动才会唤出，不会干扰正常点击。
      */
     private void applyImmersiveMode() {
-        getWindow().getDecorView().setSystemUiVisibility(
-                View.SYSTEM_UI_FLAG_FULLSCREEN
-                        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION);
+        // 老写法 setSystemUiVisibility + SYSTEM_UI_FLAG_* 从 API 30 起废弃，
+        // 换成 WindowInsetsController（核心库向下兼容到 minSdk 26，不用自己分版本）
+        WindowInsetsControllerCompat controller =
+                WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        // BEHAVIOR_SHOW_BARS_BY_SWIPE：从边缘滑一下把系统栏叫出来，叫出来就留着，
+        // 不是滑一下就自己缩回去那种（那正是会吃掉一次触摸的 sticky 行为）
+        controller.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_BARS_BY_SWIPE);
+        controller.hide(WindowInsetsCompat.Type.systemBars());
     }
 
     @Override
@@ -178,7 +194,6 @@ public class MainActivity extends AppCompatActivity {
         s.setJavaScriptEnabled(true);
         // localStorage：设置项、昵称、主题都靠它持久化
         s.setDomStorageEnabled(true);
-        s.setDatabaseEnabled(true);
         // 页面全部走 http://127.0.0.1，不需要也不应该开放文件访问
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
@@ -195,9 +210,8 @@ public class MainActivity extends AppCompatActivity {
         s.setTextZoom(100);
         // 缓存策略：本地资源，每次校验，改了前端不用清数据
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        }
+        // minSdk 26，不用再判版本
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         applyPageScale(webView);
 
         // 页面里抛的 JS 异常默认只留在 WebView 内部，logcat 里什么都看不到。
@@ -323,10 +337,10 @@ public class MainActivity extends AppCompatActivity {
     /* 返回键：优先让玩家退回首页，而不是直接退出 App                        */
     /* ------------------------------------------------------------------ */
 
-    @Override
-    public void onBackPressed() {
+    private void handleBack() {
         if (webView == null) {
-            super.onBackPressed();
+            // 页面都没起来，没什么可退的，直接关掉
+            finish();
             return;
         }
         if (webView.canGoBack()) {

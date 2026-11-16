@@ -1,6 +1,7 @@
 package com.majiang.app.majiang.engine;
 
 import com.majiang.app.majiang.engine.Game.Phase;
+import com.majiang.app.majiang.rule.NiuRules;
 import com.majiang.app.majiang.rule.TileItem;
 import com.majiang.app.majiang.rule.WinInfo;
 
@@ -45,7 +46,8 @@ class SettleFlow {
             if (n <= 0) {
                 continue;
             }
-            int per = n >= 2 ? 2 : 1;
+            // 一张算明花、两张及以上一起算暗花；per 是「每家」付的分，不是单价
+            int per = n >= 2 ? NiuRules.DARK_FLOWER_PER : NiuRules.FLOWER_PER;
             int gain = per;
             for (GamePlayer other : g.players) {
                 if (other.getSeat() != p.getSeat()) {
@@ -56,7 +58,7 @@ class SettleFlow {
                 }
             }
             g.log(p.getName() + " 局末清花 " + n + " 张，"
-                    + (per >= 2 ? "暗花，每家 " : "明花，每家 ") + gain + " 分");
+                    + (per >= NiuRules.DARK_FLOWER_PER ? "暗花，每家 " : "明花，每家 ") + gain + " 分");
             for (TileItem t : new ArrayList<>(p.getFlowers())) {
                 // 清花是「亮出来」，手牌里那张也一并拿掉；局已结束不再补牌
                 p.getHand().remove(t);

@@ -40,7 +40,7 @@ class NiuFlow {
         if (n == 0) {
             return;
         }
-        int per = n >= 2 ? 2 : 1;
+        int per = n >= 2 ? NiuRules.DARK_FLOWER_PER : NiuRules.FLOWER_PER;
         int gain = per;
         StringBuilder names = new StringBuilder();
         // 扭出去的花牌：从手牌里拿出来亮在门前，一直留到本局结束（看得见谁扭了什么），
@@ -60,7 +60,7 @@ class NiuFlow {
             }
         }
         g.log(p.getName() + " 扭花「" + names + "」，"
-                + (per >= 2 ? "暗花，每家 " : "明花，每家 ") + gain + " 分");
+                + (per >= NiuRules.DARK_FLOWER_PER ? "暗花，每家 " : "明花，每家 ") + gain + " 分");
         // 扭花补牌一律从**牌尾**摸（跟杠、扭牌一个规矩），从正面补就等于占了别人的牌，
         // 手牌张数、牌墙顺序都会乱，最后就成了打不成牌的相公
         for (int i = 0; i < n; i++) {
@@ -195,6 +195,10 @@ class NiuFlow {
             return list;
         }
         GamePlayer p = g.players.get(seat);
+        // 扣听之后手牌锁死，续扭属于「换牌」，一律不给
+        if (p.isTingLocked()) {
+            return list;
+        }
         int hun = g.settings.isHunEnabled() ? g.hunCode : -1;
         Set<Integer> niuCodes = new LinkedHashSet<>();
         Set<Integer> hunFilled = new LinkedHashSet<>();

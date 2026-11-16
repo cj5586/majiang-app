@@ -17,6 +17,12 @@ import java.util.List;
  */
 public final class NiuRules {
 
+    /** 明花（单张）每家付 1 分 */
+    public static final int FLOWER_PER = 1;
+
+    /** 暗花（两张及以上一起扭）每家付 2 分——不是每张 2 分，不按张数翻倍 */
+    public static final int DARK_FLOWER_PER = 2;
+
     /** 东 南 西 北 */
     public static final int[] WIND4 = {27, 28, 29, 30};
 
