@@ -183,7 +183,11 @@ public class LocalServer extends NanoHTTPD {
     }
 
     private Response NotFound() {
-        return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain; charset=utf-8", "404 Not Found");
+        Response res = newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain; charset=utf-8", "404 Not Found");
+        // 404 也要明确禁止缓存。之前缺这两张花牌切图时，WebView 把那条 404 记住了，
+        // 后来图补进包里，同一个 URL 还是先命中旧 404，牌面一直空着。
+        res.addHeader("Cache-Control", "no-store");
+        return res;
     }
 
     /** MIME 类型：自己维护一份，避免不同 NanoHTTPD 版本表现不一致 */

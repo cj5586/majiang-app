@@ -23,6 +23,17 @@ function flowerFace(code) {
 }
 
 /**
+ * 花牌切图单独带一个版本参数。
+ * 旧版包里没有这两个文件，那一版请求 images/tiles/34.png 收到的是 404，
+ * WebView 把这条失败结果缓存住了：后来图补进包里，同一个 URL 还是先命中旧 404，
+ * 牌面就一直是空的。换个 URL 才能绕开那条记录。
+ */
+var FLOWER_SRC = {
+    34: 'images/tiles/34.png?v=3',
+    35: 'images/tiles/35.png?v=3'
+};
+
+/**
  * 牌面切图的内容左右留白并不一致（条子、筒子明显偏左），直接用会看着歪。
  * 这里一次性把每张图的图案平移到画布正中，结果缓存在 FACE_SRC 里。
  */
@@ -36,7 +47,7 @@ function faceHTML(code) {
     if (code >= 34) {
         // 花牌也有切图了（34 春、35 夏，跟其它牌一样是 images/tiles 下的单张图）；
         // 图万一没加载出来才退回文字牌面，免得牌面空成一块底色
-        return '<img class="face" src="' + faceSrc(code) + '" alt="' + tileName(code)
+        return '<img class="face" src="' + (FLOWER_SRC[code] || faceSrc(code)) + '" alt="' + tileName(code)
             + '" draggable="false" onerror="this.outerHTML=flowerFace(' + code + ')">';
     }
     return '<img class="face" src="' + faceSrc(code) + '" alt="' + tileName(code)
