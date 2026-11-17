@@ -29,9 +29,33 @@ function flowerFace(code) {
  * 牌面就一直是空的。换个 URL 才能绕开那条记录。
  */
 var FLOWER_SRC = {
-    34: 'images/tiles/34.png?v=5',
-    35: 'images/tiles/35.png?v=5'
+    34: 'images/tiles/34.png?v=6',
+    35: 'images/tiles/35.png?v=6'
 };
+
+/**
+ * 花牌图加载失败：先带清缓存参数重试两次，还是不行才退回文字牌面。
+ * 注意别用 `this.outerHTML=...` 直接换掉 img —— 手牌那块 DOM 有「内容没变就不重画」
+ * 的缓存，一旦 img 被换成 SVG，HTML 字符串没变就永远不再重画，牌面就卡在兜底图上不走了。
+ */
+/** 已经彻底加载不出来的花牌：记住它，之后直接画文字兜底，不再反复请求 */
+var FLOWER_FAILED = {};
+
+function flowerImgError(img, code) {
+    var n = parseInt(img.getAttribute('data-retry') || '0', 10);
+    if (n < 2) {
+        img.setAttribute('data-retry', String(n + 1));
+        img.src = (FLOWER_SRC[code] || faceSrc(code)) + '&r=' + (n + 1);
+        return;
+    }
+    FLOWER_FAILED[code] = true;
+    if (img.parentNode) {
+        img.parentNode.innerHTML = flowerFace(code);
+    }
+    if (typeof invalidateHandCache === 'function') {
+        invalidateHandCache();
+    }
+}
 
 /**
  * 牌面切图的内容左右留白并不一致（条子、筒子明显偏左），直接用会看着歪。
@@ -47,8 +71,11 @@ function faceHTML(code) {
     if (code >= 34) {
         // 花牌也有切图了（34 春、35 夏，跟其它牌一样是 images/tiles 下的单张图）；
         // 图万一没加载出来才退回文字牌面，免得牌面空成一块底色
+        if (FLOWER_FAILED[code]) {
+            return flowerFace(code);
+        }
         return '<img class="face" src="' + (FLOWER_SRC[code] || faceSrc(code)) + '" alt="' + tileName(code)
-            + '" draggable="false" onerror="this.outerHTML=flowerFace(' + code + ')">';
+            + '" draggable="false" onerror="flowerImgError(this,' + code + ')">';
     }
     return '<img class="face" src="' + faceSrc(code) + '" alt="' + tileName(code)
         + '" draggable="false">';

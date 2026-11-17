@@ -110,6 +110,17 @@ function renderHand(view) {
     }
 }
 
+/**
+ * 牌面图出问题时清掉手牌缓存，逼下一轮轮询把整手重画一遍。
+ * 手牌有「内容没变就不重画」的缓存，图换了 URL 也照样跳过，牌面就会一直卡在旧图上。
+ */
+function invalidateHandCache() {
+    var box = $('myHand');
+    if (box) {
+        box.__html = '';
+    }
+}
+
 function renderActions(view) {
     var opts = view.options || [];
     var html = '';
