@@ -187,11 +187,6 @@ public class LocalServer extends NanoHTTPD {
             path = "index.html";
         }
 
-        // 防目录穿越：assets 里的资源只允许正常相对路径
-        if (path.contains("..")) {
-            return NotFound();
-        }
-
         // 中文文件名（images/skins/宫廷麻将-bg.png）浏览器发过来是 %E5%AE%AB… 这种，
         // assets 里存的是真中文，不解码就一律 404；没有 % 的路径原样不动，避免再多解一次
         if (path.indexOf('%') >= 0) {
@@ -200,6 +195,11 @@ public class LocalServer extends NanoHTTPD {
             } catch (Exception e) {
                 Log.w(TAG, "静态资源路径解码失败: " + path, e);
             }
+        }
+
+        // 防目录穿越：解码之后再校验，%2e%2e / ..\ 这类编码变体也挡住
+        if (path.contains("..") || path.indexOf('\\') >= 0 || path.startsWith("/")) {
+            return NotFound();
         }
 
         try {

@@ -17,8 +17,9 @@ android {
 
     buildTypes {
         release {
-            // 先不混淆：游戏逻辑有反射（Gson 序列化），混淆容易踩坑
-            minifyEnabled false
+            // 代码压缩 + 资源压缩；Gson 反射所需的字段名/枚举在 proguard-rules.pro 里保留
+            minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
         debug {
