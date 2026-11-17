@@ -1,6 +1,8 @@
 package com.majiang.app.server;
 
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.util.Log;
 
 import com.google.gson.Gson;
@@ -68,6 +70,9 @@ public class ApiRouter {
 
     /** 部位清单，顺序就是返回时的顺序 */
     private static final List<String> SKIN_ROLES = Arrays.asList("bg", "desk", "face", "back");
+
+    /** 缩略图最长边：卡片在横屏只有 38~58px 高，按 3 倍屏给到 320 已经够用 */
+    private static final int SKIN_THUMB_MAX = 320;
 
     private final GameService gameService;
     private final Context context;
@@ -945,6 +950,9 @@ public class ApiRouter {
                 if (file != null) {
                     // 路径照原样带中文，前端拿去做 CSS 之前会自己 encodeURI
                     item.put(role, "/" + SKIN_DIR + "/" + file);
+                    // 缩略图走本机缩图接口：几百 KB 的原图缩到 320px 再给卡片用，
+                    // 设置一打开不用解码十几张原图，也不会把内存顶爆
+                    item.put(role + "Thumb", "/thumbs/" + file);
                     layers++;
                 }
             }
@@ -952,6 +960,99 @@ public class ApiRouter {
             out.add(item);
         }
         return json(ok(out));
+    }
+
+    /**
+     * 皮肤缩略图：把 assets 里的原图缩到 320px，缓存在 cacheDir，给设置面板的小卡片用。
+     *
+     * <p>原图动辄几百 KB 到 1MB，十二套拆进三组后一屏要几十张，直接拿原图解码会把
+     * 低端机的内存顶爆。缩略图第一次请求时生成，之后读缓存。
+     *
+     * <p>缓存文件名带上原图字节数：换了图自然生成新文件，不会一直吃旧缓存；
+     * 旧文件留在缓存目录里由系统按空间回收，不值得为它加清理逻辑。
+     *
+     * @param name assets/images/skins 下的纯文件名，不含路径
+     * @return 生成好的 JPEG；文件名不合法、图读不出来时返回 null
+     */
+    public File skinThumbFile(String name) {
+        if (name == null || name.isEmpty()
+                || name.indexOf('/') >= 0 || name.indexOf('\\') >= 0
+                || !SKIN_FILE.matcher(name).matches()) {
+            return null;
+        }
+        File dir = new File(context.getCacheDir(), "skin-thumbs");
+        if (!dir.isDirectory() && !dir.mkdirs()) {
+            return null;
+        }
+
+        byte[] raw;
+        try (InputStream in = context.getAssets().open(SKIN_DIR + "/" + name)) {
+            ByteArrayOutputStream buf = new ByteArrayOutputStream();
+            byte[] chunk = new byte[8192];
+            int n;
+            while ((n = in.read(chunk)) > 0) {
+                buf.write(chunk, 0, n);
+            }
+            raw = buf.toByteArray();
+        } catch (IOException e) {
+            Log.w(TAG, "缩略图读原图失败：" + name, e);
+            return null;
+        }
+
+        File out = new File(dir, name + "-" + raw.length + ".jpg");
+        if (out.isFile() && out.length() > 0) {
+            return out;
+        }
+
+        Bitmap src = null;
+        Bitmap scaled = null;
+        try {
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(raw, 0, raw.length, bounds);
+            int sample = 1;
+            int longest = Math.max(bounds.outWidth, bounds.outHeight);
+            while (longest / (sample * 2) >= SKIN_THUMB_MAX) {
+                sample *= 2;
+            }
+            BitmapFactory.Options opts = new BitmapFactory.Options();
+            opts.inSampleSize = sample;
+            src = BitmapFactory.decodeByteArray(raw, 0, raw.length, opts);
+            if (src == null) {
+                return null;
+            }
+            int w = src.getWidth();
+            int h = src.getHeight();
+            float scale = Math.min(1f, SKIN_THUMB_MAX / (float) Math.max(w, h));
+            scaled = scale < 1f
+                    ? Bitmap.createScaledBitmap(src, Math.max(1, Math.round(w * scale)),
+                    Math.max(1, Math.round(h * scale)), true)
+                    : src;
+            File tmp = new File(dir, out.getName() + ".tmp");
+            try (FileOutputStream fo = new FileOutputStream(tmp)) {
+                if (!scaled.compress(Bitmap.CompressFormat.JPEG, 82, fo)) {
+                    //noinspection ResultOfMethodCallIgnored
+                    tmp.delete();
+                    return null;
+                }
+            }
+            if (!tmp.renameTo(out)) {
+                //noinspection ResultOfMethodCallIgnored
+                tmp.delete();
+                return null;
+            }
+            return out;
+        } catch (Exception e) {
+            Log.w(TAG, "生成皮肤缩略图失败：" + name, e);
+            return null;
+        } finally {
+            if (scaled != null && scaled != src) {
+                scaled.recycle();
+            }
+            if (src != null) {
+                src.recycle();
+            }
+        }
     }
 
     /**

@@ -319,6 +319,270 @@
     border: 1px solid rgba(0, 0, 0, .35);
 }
 
+/* 每组皮肤标题旁的小按钮：只重置这一层，跟底部那个总重置区分开 */
+.skin-reset {
+    margin-left: 6px;
+    padding: 0 6px;
+    border: 1px solid rgba(227, 195, 123, .4);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--gold);
+    font-family: inherit;
+    font-size: 11px;
+    line-height: 1.7;
+    vertical-align: baseline;
+    cursor: pointer;
+}
+
+/* 图片套系的缩略图：懒加载的 img，跟 .theme-thumb 一样高，图没到之前不撑高 */
+.thumb-img {
+    display: block;
+    width: 100%;
+    height: 58px;
+    object-fit: cover;
+    border-radius: 9px;
+    border: 1px solid rgba(0, 0, 0, .35);
+    background: rgba(0, 0, 0, .28);
+}
+
+/* 牌面卡：正面 + 反面并排，左上角写「正 / 反」 */
+.thumb-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+}
+
+.thumb-slot {
+    position: relative;
+    display: block;
+    min-width: 0;
+}
+
+.thumb-slot .theme-thumb,
+.thumb-slot .thumb-img {
+    height: 58px;
+}
+
+.thumb-tag {
+    position: absolute;
+    left: 3px;
+    top: 3px;
+    padding: 0 3px;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, .58);
+    color: #fdf3e2;
+    font-size: 9px;
+    font-style: normal;
+    line-height: 1.5;
+}
+
+/* ---------------------------- 配色缩略图 ---------------------------- */
+
+.thumb-sea {
+    background: radial-gradient(ellipse at 50% 28%, rgba(241, 209, 147, .22), transparent 55%),
+        linear-gradient(170deg, #17435a, #0a2431 62%, #04121a);
+}
+
+.thumb-felt {
+    background: radial-gradient(circle at 50% 40%, #147052, #0a3a26 62%, #051d14);
+}
+
+.thumb-night {
+    background: radial-gradient(circle at 50% 35%, #232a44, #0d1122 60%, #05070f);
+}
+
+.thumb-jade {
+    background: radial-gradient(circle at 50% 35%, rgba(255, 255, 255, .65), transparent 58%),
+        linear-gradient(165deg, #eaf7f0, #cfe6da 58%, #a9cbbb);
+}
+
+.thumb-plum {
+    background: radial-gradient(circle at 50% 35%, #4b2a4d, #2a1230 62%, #120714);
+}
+
+.thumb-lacquer {
+    background: radial-gradient(circle at 50% 35%, #a33224, #5c1710 62%, #2a0704);
+}
+
+.thumb-ink {
+    background: radial-gradient(circle at 50% 35%, #e4e9e6, transparent 55%),
+        linear-gradient(170deg, #cfd6d3, #8f9b98 58%, #5c6865);
+}
+
+.thumb-sand {
+    background: linear-gradient(170deg, #6b5136, #42301e 60%, #251a10);
+}
+
+.thumb-bamboo {
+    background: linear-gradient(170deg, #e9f3d8, #b9d39a 58%, #7fa564);
+}
+
+.thumb-amber {
+    background: radial-gradient(circle at 50% 35%, #8a5a1e, #4a2c0c 62%, #221304);
+}
+
+/* ---------------------------- 桌面缩略图 ---------------------------- */
+
+.thumb-desk {
+    box-shadow: inset 0 0 0 4px rgba(70, 44, 24, .85), inset 0 0 18px rgba(0, 0, 0, .45);
+}
+
+.thumb-desk-felt {
+    background: radial-gradient(circle at 50% 46%, #146b4a, #0b3f2a 62%, #062318);
+}
+
+.thumb-desk-forest {
+    background: radial-gradient(circle at 50% 46%, #1d6b3a, #0f4426 60%, #062414);
+}
+
+.thumb-desk-wine {
+    background: radial-gradient(circle at 50% 46%, #6d2331, #3a1018 62%, #1a0609);
+}
+
+.thumb-desk-indigo {
+    background: radial-gradient(circle at 50% 46%, #1d3f6b, #0e2544 62%, #051226);
+}
+
+.thumb-desk-wood {
+    background: radial-gradient(circle at 50% 46%, #6b4a2a, #442c17 62%, #231608);
+}
+
+.thumb-desk-onyx {
+    background: radial-gradient(circle at 50% 46%, #24262b, #101115 62%, #050506);
+}
+
+.thumb-desk-palace {
+    background: radial-gradient(circle at 50% 46%, #8a2b1e, #4a120c 62%, #200503);
+    box-shadow: inset 0 0 0 4px rgba(190, 150, 60, .85), inset 0 0 18px rgba(0, 0, 0, .45);
+}
+
+.thumb-desk-folk {
+    background: radial-gradient(circle at 50% 46%, #8a7448, #5a4626 62%, #2e2311);
+}
+
+.thumb-desk-jiangnan {
+    background: radial-gradient(circle at 50% 46%, #2f6b5a, #164235 62%, #08231c);
+}
+
+.thumb-desk-dunhuang {
+    background: radial-gradient(circle at 50% 46%, #a8763a, #6b451d 62%, #3a220b);
+}
+
+/* ---------------------------- 牌面缩略图（正） ---------------------------- */
+
+.thumb-face-ivory {
+    background: linear-gradient(180deg, #fffef9, #fdf9ec 58%, #eae1c6);
+}
+
+.thumb-face-jade {
+    background: repeating-linear-gradient(112deg, rgba(120, 175, 150, .18) 0 5px, transparent 5px 14px),
+        linear-gradient(180deg, #fbfffa, #eef8ef 56%, #d5e9dc);
+}
+
+.thumb-face-bamboo {
+    background: repeating-linear-gradient(0deg, rgba(150, 170, 108, .32) 0 2px, transparent 2px 14px),
+        linear-gradient(180deg, #feffef, #f5f6db 58%, #e2e3bd);
+}
+
+.thumb-face-silk {
+    background: repeating-linear-gradient(45deg, rgba(198, 176, 138, .26) 0 1px, transparent 1px 6px),
+        repeating-linear-gradient(-45deg, rgba(198, 176, 138, .26) 0 1px, transparent 1px 6px),
+        linear-gradient(180deg, #fffdf6, #faf0dc 58%, #ecdcbe);
+}
+
+.thumb-face-stone {
+    background: repeating-linear-gradient(38deg, rgba(120, 128, 132, .25) 0 2px, transparent 2px 9px),
+        linear-gradient(180deg, #fbfbfa, #eef0ef 58%, #dde1e0);
+}
+
+.thumb-face-sandal {
+    background: repeating-linear-gradient(88deg, rgba(180, 132, 78, .28) 0 2px, transparent 2px 9px),
+        linear-gradient(180deg, #fff8ec, #f7e6c9 58%, #e6cda4);
+}
+
+.thumb-face-lotus {
+    background: radial-gradient(ellipse at 50% 50%, transparent 0 52%, rgba(178, 140, 66, .45) 52% 58%, transparent 58%),
+        linear-gradient(180deg, #fffdf7, #fdf6e6 60%, #f2e6c9);
+}
+
+.thumb-face-anime {
+    background: radial-gradient(circle at 30% 30%, rgba(140, 170, 255, .5) 0 1.5px, transparent 2px),
+        linear-gradient(160deg, #fdf7ff, #eef3ff 50%, #ffe8f3);
+    background-size: 9px 9px, auto;
+}
+
+.thumb-face-diva {
+    background: radial-gradient(circle at 72% 22%, rgba(255, 170, 210, .8), transparent 45%),
+        linear-gradient(165deg, #fff6fb, #ffe9f4 48%, #f3dcf0);
+}
+
+.thumb-face-palace {
+    background: radial-gradient(ellipse at 50% 50%, transparent 0 50%, rgba(170, 60, 30, .45) 50% 57%, transparent 57%),
+        linear-gradient(180deg, #fff6ee, #ffe6d4 58%, #f3c9ad);
+}
+
+/* ---------------------------- 牌面缩略图（反） ---------------------------- */
+
+.thumb-back-ivory {
+    background: repeating-linear-gradient(90deg, rgba(150, 120, 70, .28) 0 1px, transparent 1px 5px),
+        linear-gradient(180deg, #fdf6e6, #d9c9a6);
+}
+
+.thumb-back-jade {
+    background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, .3) 0 1px, transparent 1.6px),
+        linear-gradient(180deg, #37a874, #0e4530);
+    background-size: 6px 6px, auto;
+}
+
+.thumb-back-bamboo {
+    background: repeating-linear-gradient(115deg, rgba(255, 255, 255, .26) 0 1px, transparent 1px 6px),
+        repeating-linear-gradient(65deg, rgba(10, 40, 15, .3) 0 1px, transparent 1px 9px),
+        linear-gradient(180deg, #6fae63, #2b5f34);
+}
+
+.thumb-back-silk {
+    background: repeating-linear-gradient(45deg, rgba(120, 80, 40, .22) 0 1px, transparent 1px 6px),
+        repeating-linear-gradient(-45deg, rgba(120, 80, 40, .22) 0 1px, transparent 1px 6px),
+        linear-gradient(180deg, #f7e7c8, #c9a97c);
+}
+
+.thumb-back-stone {
+    background: repeating-linear-gradient(45deg, rgba(227, 195, 123, .45) 0 1px, transparent 1px 7px),
+        repeating-linear-gradient(-45deg, rgba(227, 195, 123, .32) 0 1px, transparent 1px 7px),
+        linear-gradient(180deg, #2b2b33, #0b0b10);
+}
+
+.thumb-back-sandal {
+    background: repeating-radial-gradient(circle at 50% 45%, rgba(255, 210, 150, .28) 0 2px, transparent 2px 9px),
+        linear-gradient(180deg, #6b4526, #2a1a0d);
+}
+
+.thumb-back-lotus {
+    background: radial-gradient(circle at 50% 42%, rgba(255, 215, 150, .6) 0 2px, transparent 2.6px),
+        repeating-linear-gradient(45deg, rgba(255, 215, 150, .22) 0 1px, transparent 1px 8px),
+        linear-gradient(180deg, #c33b4a, #7a1622);
+    background-size: 10px 10px, auto, auto;
+}
+
+.thumb-back-anime {
+    background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, .9) 0 1px, transparent 1.5px),
+        radial-gradient(circle at 30% 30%, rgba(140, 170, 255, .6) 0 1.5px, transparent 2px),
+        linear-gradient(160deg, #cfe0ff, #ffd9ec);
+    background-size: 8px 8px, 12px 12px, auto;
+}
+
+.thumb-back-diva {
+    background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, .7) 0 1.2px, transparent 1.8px),
+        linear-gradient(180deg, #fbd6e3, #cf6d90);
+    background-size: 7px 7px, auto;
+}
+
+.thumb-back-palace {
+    background: repeating-linear-gradient(90deg, rgba(255, 215, 150, .4) 0 1px, transparent 1px 9px),
+        repeating-linear-gradient(0deg, rgba(255, 215, 150, .32) 0 1px, transparent 1px 9px),
+        linear-gradient(180deg, #8f1f1f, #3d0a0a);
+}
+
 .modal-foot {
     display: flex;
     justify-content: space-between;

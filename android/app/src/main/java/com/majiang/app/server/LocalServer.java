@@ -4,6 +4,8 @@ import android.content.Context;
 import android.util.Log;
 
 import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URLDecoder;
@@ -75,7 +77,37 @@ public class LocalServer extends NanoHTTPD {
         if (uri.startsWith("/api/")) {
             return serveApi(session, uri);
         }
+        // 皮肤缩略图：本机现缩、缓存在 cacheDir，卡片只拉这张小图
+        if (uri.startsWith("/thumbs/")) {
+            return serveSkinThumb(uri.substring("/thumbs/".length()));
+        }
         return serveStatic(uri);
+    }
+
+    /**
+     * 皮肤缩略图：文件名里带中文，浏览器发过来是 %E5%AE%AB… 这种，先解码再交给路由器。
+     * 原图不在、名字不合法都按 404 处理，前端会退回原图兜底。
+     */
+    private Response serveSkinThumb(String raw) {
+        String name = raw;
+        if (name.indexOf('%') >= 0) {
+            try {
+                name = URLDecoder.decode(name.replace("+", "%2B"), StandardCharsets.UTF_8.name());
+            } catch (Exception e) {
+                Log.w(TAG, "缩略图路径解码失败: " + raw, e);
+            }
+        }
+        File f = router.skinThumbFile(name);
+        if (f == null) {
+            return NotFound();
+        }
+        try {
+            return newFixedLengthResponse(Response.Status.OK, "image/jpeg",
+                    new FileInputStream(f), f.length());
+        } catch (IOException e) {
+            Log.w(TAG, "缩略图读取失败: " + name, e);
+            return NotFound();
+        }
     }
 
     /* ------------------------------------------------------------------ */

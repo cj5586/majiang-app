@@ -1,36 +1,27 @@
-/* 青岛麻将 · 图片套系（安卓版）：assets/images/skins 里有几套图，设置里就出几张卡 */
+/* 青岛麻将 · 图片套系：按部位拆进「配色 / 桌面 / 牌面」三组，不再单独占一层 */
 
 'use strict';
 
-/* ------------------------------------------------------------------ */
-/* 图片套系                                                            */
-/* ------------------------------------------------------------------ */
-
 /**
- * 套系清单接口。
- *
- * <p>本机服务扫 assets/images/skins 目录，按「套系名-部位.扩展名」分组返回，
- * 前端拿到什么就画什么 —— 以后加一套图只放文件，不用改 CSS、不用改面板、不用改联动表。
- *
- * <p>网页版是后端扫磁盘，这边是 ApiRouter 扫 assets，返回体一样，前端写法也就一样。
+ * 套系清单接口：本机服务扫 assets/images/skins，按「套系名-部位.扩展名」分组。
+ * 以后加图只放文件，配电色、桌面、牌面三组里会自动多出对应卡片。
  */
 var SKIN_SETS_API = '/api/skin-sets';
 
 /**
- * 整套图存哪：跟另外四层一样只存一个套系名，'none' 表示不用整套
+ * 图片套系存的值统一加前缀：跟 skins.css 里手写的 felt / jade / ivory 分开，
+ * 存档里一眼能看出这是哪来的图。
  */
-var SKIN_SET_KEY = 'qingdao.mahjong.set';
+var SKIN_SET_PREFIX = 'img-';
 
-/**
- * 当前清单，启动时拉一次
- */
+/** 当前清单，启动时拉一次 */
 var SKIN_SETS = [];
 
+/** 清单是否已经拉过：用来区分「还没拉」和「拉回来是空的」——存档校验要靠它 */
+var SKIN_SETS_LOADED = false;
+
 /**
- * 一套图里各部位退回什么底色。
- *
- * <p>图是铺在渐变上面的：万一某张图没加载出来（路径写错、文件太大被跳过），
- * 自动露出这层，页面还是完整的一套配色，不会出现白块。
+ * 一套图里各部位退回什么底色：图没加载出来时露出这层，页面不会出现白块。
  */
 var SKIN_SET_FALLBACK = {
     bg: 'radial-gradient(circle at 50% 24%, rgba(241, 209, 147, .18), transparent 54%),' +
@@ -42,13 +33,10 @@ var SKIN_SET_FALLBACK = {
 };
 
 /**
- * 把图片地址转成能塞进 CSS 的样子。
+ * 把图片地址转成能塞进 CSS / img.src 的样子。
  *
- * <p>图名允许用中文（images/skins/宫廷麻将-bg.png），原样写进 url() 各家浏览器
+ * <p>图名允许中文（images/skins/宫廷麻将-bg.jpg），原样写进 url() 各家浏览器
  * 处理不一致，统一先 encode 一次最稳。
- *
- * @param url 接口给的路径
- * @returns {string} 编码后的路径，空值给空串
  */
 function skinSetUrl(url) {
     if (!url) {
@@ -61,61 +49,60 @@ function skinSetUrl(url) {
     }
 }
 
+/** 图片套系在 data-* 里的值：img-套系名 */
+function skinSetValue(id) {
+    return SKIN_SET_PREFIX + id;
+}
+
 /**
- * 拼一套图的样式。
+ * 拼一套图在三层里的样式。
  *
- * <p>选择器前面加了 {@code html}，是为了压过 skins.css 里按 data-theme / data-desk /
- * data-face / data-back 写的规则：两者特异性一样高的时候，谁在后面写谁生效，
- * 那样太依赖加载顺序。加一层后人手点哪套图都稳赢；退出套系（data-set=none）时
- * 旧的几层规则又原样露出来。
+ * <p>选择器前面加 {@code html}，是为了压过 skins.css 里按 data-theme / data-desk /
+ * data-face 写的规则：特异性打平时太依赖加载顺序，加一层以后手写皮肤和图片套系
+ * 混着选也稳。
  *
- * <p>用的变量名跟 skins.css 里那套一模一样（--desk-art / --face-bg / --back-bg），
- * 所以套系图和手点出来的皮肤走的是同一条渲染路径。
- *
- * @param set 清单里的一项：{id, name, bg, desk, face, back}
- * @returns {string} 这一段 CSS
+ * <p>牌背不再单独挂一层：它只在选中这张牌面时生效，正反成套，
+ * 玩家在牌面里挑一张就把正面和反面一起换了。
  */
 function skinSetCss(set) {
-    var sel = 'html body[data-set="' + set.id + '"]';
+    var value = skinSetValue(set.id);
+    var themeSel = 'html body[data-theme="' + value + '"]';
+    var deskSel = 'html body[data-desk="' + value + '"] .table';
+    var faceSel = 'html body[data-face="' + value + '"]';
     var css = [];
 
     if (set.bg) {
-        css.push(sel + '{' +
+        css.push(themeSel + '{' +
             '--text:#fdf3e2;--text-dim:#d9c8a8;--gold:#f1d193;--gold-2:#b1803d;' +
             'background:url("' + skinSetUrl(set.bg) + '") center / cover no-repeat fixed,' +
             SKIN_SET_FALLBACK.bg + ';}');
     }
     if (set.desk) {
-        css.push(sel + ' .table{' +
+        css.push(deskSel + '{' +
             '--desk-core:#146b4a;--desk-mid:#0b3f2a;--desk-edge:#062318;' +
             '--desk-glow:rgba(38,160,110,.34);--desk-rim:#5b3a1d;' +
             '--desk-art:url("' + skinSetUrl(set.desk) + '"),' + SKIN_SET_FALLBACK.desk + ';' +
             '--desk-art-size:cover,cover,auto;}');
     }
     if (set.face) {
-        css.push(sel + ' .tile{' +
+        css.push(faceSel + ' .tile{' +
             '--face-bg:url("' + skinSetUrl(set.face) + '") center / cover no-repeat,' +
             SKIN_SET_FALLBACK.face + ';' +
             '--face-ground:' + SKIN_SET_FALLBACK.face + ';' +
             '--face-border:#d8b56a;--face-3d:#bb9852;--face-hi:#fffdf6;}');
     }
-    if (set.back) {
-        // 牌背只挂成一个变量 --back-bg：牌墙、对手那排背牌、扣听扣倒的牌、飞行的摸牌
-        // 都认这一个变量，挂上去四处一起换
-        css.push(sel + '{--back-bg:url("' + skinSetUrl(set.back) + '") center / cover no-repeat,' +
-            SKIN_SET_FALLBACK.back + ';--back-art:none;--back-edge:rgba(255,255,255,.3);}');
+    if (set.face && set.back) {
+        // 牌墙、对手那排背牌、扣听扣倒的牌、飞行的摸牌都认 --back-bg，
+        // 挂在这张牌面的选择器上，四处一起换
+        css.push(faceSel + '{' +
+            '--back-bg:url("' + skinSetUrl(set.back) + '") center / cover no-repeat,' +
+            SKIN_SET_FALLBACK.back + ';' +
+            '--back-art:none;--back-edge:rgba(255,255,255,.3);}');
     }
     return css.join('\n');
 }
 
-/**
- * 把清单里每一套的样式塞进页面。
- *
- * <p>只注入一次：重名就整块换掉，避免反复打开设置把 style 越堆越多。
- * 放在 body 末尾，保证就算特异性打平也是最后一份生效。
- *
- * @param sets 清单
- */
+/** 把清单里每一套的样式塞进页面；只注入一次，重名整块换掉 */
 function injectSkinSetStyle(sets) {
     var old = $('skinSetStyle');
     if (old && old.parentNode) {
@@ -135,135 +122,156 @@ function injectSkinSetStyle(sets) {
 }
 
 /**
- * 把套系卡片画到设置面板里。
+ * 一张缩略图：走 img 的懒加载，藏在别的 tab 里的套系不会一开机就全部解码。
  *
- * <p>缩略图直接拿背景那张大图缩，玩家点之前就能看到这套长什么样；
- * 一套图连背景都没有（只传了牌面）时，缩略图退回渐变，卡片照样能点。
- *
- * <p>用 DOM 接口一个个建节点，不拼 HTML 字符串：套系名允许是中文，
- * 拼字符串就得自己转义，少一处都可能在名字里出现尖括号时把面板弄坏。
- *
- * @param sets 清单
+ * <p>本机缩图接口万一生图失败（缓存目录写不进去），退回原图，
+ * 卡片上至少还有画面，不会留个破图标。
  */
-function renderSkinSetGrid(sets) {
-    var grid = $('skinSetGrid');
-    if (!grid) {
-        return;
+function thumbImage(src, fallbackSrc) {
+    var img = document.createElement('img');
+    img.className = 'thumb-img';
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.alt = '';
+    img.src = skinSetUrl(src);
+    if (fallbackSrc && fallbackSrc !== src) {
+        img.onerror = function () {
+            this.onerror = null;
+            this.src = skinSetUrl(fallbackSrc);
+        };
     }
-    while (grid.firstChild) {
-        grid.removeChild(grid.firstChild);
+    return img;
+}
+
+/** 正 / 反一格的壳：图 + 左上角的小标签 */
+function thumbSlot(src, tag, fallback, fallbackSrc) {
+    var slot = document.createElement('span');
+    slot.className = 'thumb-slot';
+    if (src) {
+        slot.appendChild(thumbImage(src, fallbackSrc));
+    } else {
+        var box = document.createElement('span');
+        box.className = 'theme-thumb';
+        box.style.background = fallback;
+        slot.appendChild(box);
     }
-    if (!sets.length) {
-        var empty = document.createElement('p');
-        empty.className = 'hint';
-        empty.textContent = '还没有图片套系。把四张图按「套系名-bg / 套系名-desk / ' +
-            '套系名-face / 套系名-back」放进 assets/images/skins 目录，重新打包就会出现在这里。';
-        grid.appendChild(empty);
-        return;
+    if (tag) {
+        var mark = document.createElement('i');
+        mark.className = 'thumb-tag';
+        mark.textContent = tag;
+        slot.appendChild(mark);
     }
-    for (var i = 0; i < sets.length; i++) {
-        grid.appendChild(skinSetCard(sets[i]));
-    }
+    return slot;
+}
+
+/** 卡片文字 */
+function skinCardLabel(text) {
+    var label = document.createElement('span');
+    label.textContent = text;
+    return label;
 }
 
 /**
- * 造一张套系卡。
+ * 造一张单层卡（配色 / 桌面）。
  *
- * @param set 清单里的一项
- * @returns {Element} 按钮节点，点击即换整套
+ * @param kind  theme / desk
+ * @param set   清单里的一项
+ * @param src   这一层的图
  */
-function skinSetCard(set) {
+function skinSetLayerCard(kind, set, src, original) {
     var card = document.createElement('button');
     card.className = 'skin-card';
     card.type = 'button';
-    card.setAttribute('data-set', set.id);
-
-    var thumb = document.createElement('span');
-    thumb.className = 'theme-thumb';
-    var cover = set.bg || set.desk || set.face || set.back;
-    if (cover) {
-        thumb.style.background = 'url("' + skinSetUrl(cover) + '") center 40% / cover no-repeat,' +
-            'linear-gradient(180deg, #1b4a5e, #0a1f2b)';
-    }
-
-    var label = document.createElement('span');
-    label.textContent = set.name || set.id;
-
-    card.appendChild(thumb);
-    card.appendChild(label);
+    card.setAttribute('data-' + kind, skinSetValue(set.id));
+    card.appendChild(thumbImage(src, original));
+    card.appendChild(skinCardLabel(set.name || set.id));
     card.addEventListener('click', function () {
-        applySkinSet(set.id);
+        applySkin(kind, skinSetValue(set.id));
+    });
+    return card;
+}
+
+/** 造一张牌面卡：正面 + 反面两张缩略图，点一下成套换 */
+function skinSetFaceCard(set) {
+    var card = document.createElement('button');
+    card.className = 'skin-card face-card';
+    card.type = 'button';
+    card.setAttribute('data-face', skinSetValue(set.id));
+
+    var pair = document.createElement('span');
+    pair.className = 'thumb-pair';
+    // 卡片用本机缩图接口给的小图，点选后整副牌才用原图（见 skinSetCss）
+    pair.appendChild(thumbSlot(set.faceThumb || set.face, '正', SKIN_SET_FALLBACK.face, set.face));
+    pair.appendChild(thumbSlot(set.backThumb || set.back, '反', SKIN_SET_FALLBACK.back, set.back));
+
+    card.appendChild(pair);
+    card.appendChild(skinCardLabel(set.name || set.id));
+    card.addEventListener('click', function () {
+        applySkin('face', skinSetValue(set.id));
     });
     return card;
 }
 
 /**
- * 换一整张套系。
+ * 把图片卡片分到三个格子里。
  *
- * <p>只记一个套系名，挂到 body 的 data-set 上；具体每一层长什么样由注入的 CSS 决定，
- * 所以清单里有新套系时这里一行都不用改。
- *
- * <p>清单里没有这个名字（图被删了、存档是别的版本留下的）就当作不用整套：
- * 挂一个断掉的 data-set 只会让页面看着像坏了。清单还没拉回来时不校验，
- * 免得开机那一下把玩家存好的选择抹成 none。
- *
- * @param id    套系名，'none' 表示不用整套
- * @param persist 传 false 表示只是恢复存档，不回写服务端
+ * <p>一套图可能只有其中一两张（比如只画了牌面）：有哪张就进哪一组，
+ * 缺的部位不占位，玩家手选的另外两层保持不动。
  */
-function applySkinSet(id, persist) {
-    var value = id && id !== 'none' ? id : 'none';
-    if (value !== 'none' && SKIN_SETS.length) {
-        var found = false;
-        for (var i = 0; i < SKIN_SETS.length; i++) {
-            if (SKIN_SETS[i].id === value) {
-                found = true;
-                break;
-            }
-        }
-        if (!found) {
-            value = 'none';
-        }
-    }
-    document.body.setAttribute('data-set', value);
-    writeStore(SKIN_SET_KEY, value);
-    syncSkinSetCards();
-    if (persist !== false && typeof saveSkinsToServer === 'function') {
-        saveSkinsToServer();
-    }
-}
-
-/**
- * 点亮「整套图」里当前生效的那张卡。
- *
- * <p>判据只看 body 上的 data-set：玩家去「桌面」「牌面」单点了某一层，
- * bindSkinGrids 会顺手把套系退掉，卡片自然就灭了 —— 不会亮着却只换了一半。
- */
-function syncSkinSetCards() {
-    var cards = document.querySelectorAll('#skinSetGrid .skin-card');
-    if (!cards.length) {
+function renderSkinSetCards(sets) {
+    var themeGrid = $('themeGrid');
+    var deskGrid = $('deskGrid');
+    var faceGrid = $('faceGrid');
+    if (!themeGrid || !deskGrid || !faceGrid) {
         return;
     }
-    var current = document.body.getAttribute('data-set') || 'none';
-    for (var i = 0; i < cards.length; i++) {
-        cards[i].classList.toggle('active', cards[i].getAttribute('data-set') === current);
+    for (var i = 0; i < sets.length; i++) {
+        var set = sets[i];
+        if (set.bg) {
+            themeGrid.appendChild(skinSetLayerCard('theme', set, set.bgThumb || set.bg, set.bg));
+        }
+        if (set.desk) {
+            deskGrid.appendChild(skinSetLayerCard('desk', set, set.deskThumb || set.desk, set.desk));
+        }
+        if (set.face) {
+            faceGrid.appendChild(skinSetFaceCard(set));
+        }
     }
 }
 
 /**
- * 拉清单、注入样式、画卡片，最后把玩家上次选的那套点亮。
+ * 旧版本的「整套图」存档清理：data-set / data-back 不再有人用，
+ * 留着只会让样式表里翻出过期的规则。只清一次，顺手把旧键删掉。
+ */
+function cleanLegacySkinStore() {
+    document.body.removeAttribute('data-set');
+    document.body.removeAttribute('data-back');
+    try {
+        localStorage.removeItem('qingdao.mahjong.set');
+        localStorage.removeItem('qingdao.mahjong.skinSet');
+    } catch (e) {
+        /* 隐私模式里删不掉就算了，属性已经摘掉，不影响显示 */
+    }
+}
+
+/**
+ * 拉清单、注入样式、把卡片分到三组，最后按存档把选中的卡片点亮。
  *
- * <p>接口不通（老版本、目录空）就当没有图片套系：设置里显示一行提示，
- * 其余几层皮肤照常用，不影响开局。
+ * <p>接口不通（老版本、目录空）就当没有图片套系，手写皮肤照常用，不影响开局。
  */
 async function initSkinSets() {
+    cleanLegacySkinStore();
     try {
         var list = await api(SKIN_SETS_API);
         SKIN_SETS = list instanceof Array ? list : [];
     } catch (e) {
         SKIN_SETS = [];
     }
+    SKIN_SETS_LOADED = true;
     injectSkinSetStyle(SKIN_SETS);
-    renderSkinSetGrid(SKIN_SETS);
-    // 卡片画出来了再点一次亮：启动时卡片还是空的，存的那套只挂到了 body 上
-    applySkinSet(readStore(SKIN_SET_KEY) || 'none', false);
+    renderSkinSetCards(SKIN_SETS);
+    // 卡片画出来了再按存档点一次亮：启动时格子里还没这些卡，存的那张只挂到了 body 上
+    applySkin('theme', readStore(THEME_KEY) || SKINS.theme.fallback, false);
+    applySkin('desk', readStore(DESK_KEY) || SKINS.desk.fallback, false);
+    applySkin('face', readStore(FACE_KEY) || SKINS.face.fallback, false);
 }

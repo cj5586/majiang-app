@@ -16,7 +16,6 @@ var VIEW_MODALS = `
             <button class="set-tab active" type="button" data-tab="player">玩家</button>
             <button class="set-tab" type="button" data-tab="rules">规则</button>
             <button class="set-tab" type="button" data-tab="sound">声音</button>
-            <button class="set-tab" type="button" data-tab="set">整套图</button>
             <button class="set-tab" type="button" data-tab="theme">配色</button>
             <button class="set-tab" type="button" data-tab="desk">桌面</button>
             <button class="set-tab" type="button" data-tab="face">牌面</button>
@@ -121,18 +120,11 @@ var VIEW_MODALS = `
             </section>
             </div><!-- /panel sound -->
 
-            <div class="set-panel hidden" data-tab="set">
-            <section class="set-group">
-                <h3>图片套系</h3>
-                <p class="hint">一整套图：首页背景、台面、牌面、牌背一起换，省得一层层点。</p>
-                <div class="skin-grid" id="skinSetGrid"></div>
-            </section>
-            </div><!-- /panel set -->
-
             <div class="set-panel hidden" data-tab="theme">
             <section class="set-group">
                 <h3>主题配色</h3>
-                <p class="hint">管的是页面底色和金色调子，一共 10 套，随便点，点完立刻生效。</p>
+                <p class="hint">管的是页面底色和金色调子，点完立刻生效；图片套系的背景也收在这一组里。
+                    <button class="skin-reset" type="button" data-reset-skin="theme">本组恢复默认</button></p>
                 <div class="skin-grid" id="themeGrid">
                     <button class="skin-card" type="button" data-theme="sea">
                         <span class="theme-thumb thumb-sea"></span><span>栈桥夜色</span>
@@ -171,7 +163,8 @@ var VIEW_MODALS = `
             <div class="set-panel hidden" data-tab="desk">
             <section class="set-group">
                 <h3>桌面</h3>
-                <p class="hint">只管牌桌那圈台面，页面底色不受影响；跟下面的牌面花纹也能分开选。</p>
+                <p class="hint">只管牌桌那圈台面，页面底色不受影响；跟牌面花纹分开选，图片套系的桌面也会出现在这里。
+                    <button class="skin-reset" type="button" data-reset-skin="desk">本组恢复默认</button></p>
                 <div class="skin-grid" id="deskGrid">
                     <button class="skin-card" type="button" data-desk="felt">
                         <span class="theme-thumb thumb-desk thumb-desk-felt"></span><span>翡翠绒布</span>
@@ -191,6 +184,18 @@ var VIEW_MODALS = `
                     <button class="skin-card" type="button" data-desk="onyx">
                         <span class="theme-thumb thumb-desk thumb-desk-onyx"></span><span>黑檀光面</span>
                     </button>
+                    <button class="skin-card" type="button" data-desk="palace">
+                        <span class="theme-thumb thumb-desk thumb-desk-palace"></span><span>金銮殿</span>
+                    </button>
+                    <button class="skin-card" type="button" data-desk="folk">
+                        <span class="theme-thumb thumb-desk thumb-desk-folk"></span><span>市井草庐</span>
+                    </button>
+                    <button class="skin-card" type="button" data-desk="jiangnan">
+                        <span class="theme-thumb thumb-desk thumb-desk-jiangnan"></span><span>江南园林</span>
+                    </button>
+                    <button class="skin-card" type="button" data-desk="dunhuang">
+                        <span class="theme-thumb thumb-desk thumb-desk-dunhuang"></span><span>敦煌沙丘</span>
+                    </button>
                 </div>
             </section>
             </div><!-- /panel desk -->
@@ -198,25 +203,78 @@ var VIEW_MODALS = `
             <div class="set-panel hidden" data-tab="face">
             <section class="set-group">
                 <h3>牌面</h3>
-                <p class="hint">换的是牌身底色和花纹，牌上的字和花色不动，牌面只是更好认。</p>
+                <p class="hint">正反成套换，不能分开挑：左边是正面，右边是反面。牌上的字和花色不动，图片套系的牌面也会出现在这里。
+                    <button class="skin-reset" type="button" data-reset-skin="face">本组恢复默认</button></p>
                 <div class="skin-grid" id="faceGrid">
-                    <button class="skin-card" type="button" data-face="ivory">
-                        <span class="theme-thumb thumb-face thumb-face-ivory"></span><span>象牙素面</span>
+                    <button class="skin-card face-card" type="button" data-face="ivory">
+                        <span class="thumb-pair">
+                            <span class="thumb-slot"><span class="theme-thumb thumb-face thumb-face-ivory"></span><i class="thumb-tag">正</i></span>
+                            <span class="thumb-slot"><span class="theme-thumb thumb-back thumb-back-ivory"></span><i class="thumb-tag">反</i></span>
+                        </span>
+                        <span>象牙素面</span>
                     </button>
-                    <button class="skin-card" type="button" data-face="jade">
-                        <span class="theme-thumb thumb-face thumb-face-jade"></span><span>青玉纹</span>
+                    <button class="skin-card face-card" type="button" data-face="jade">
+                        <span class="thumb-pair">
+                            <span class="thumb-slot"><span class="theme-thumb thumb-face thumb-face-jade"></span><i class="thumb-tag">正</i></span>
+                            <span class="thumb-slot"><span class="theme-thumb thumb-back thumb-back-jade"></span><i class="thumb-tag">反</i></span>
+                        </span>
+                        <span>青玉纹</span>
                     </button>
-                    <button class="skin-card" type="button" data-face="bamboo">
-                        <span class="theme-thumb thumb-face thumb-face-bamboo"></span><span>竹节纹</span>
+                    <button class="skin-card face-card" type="button" data-face="bamboo">
+                        <span class="thumb-pair">
+                            <span class="thumb-slot"><span class="theme-thumb thumb-face thumb-face-bamboo"></span><i class="thumb-tag">正</i></span>
+                            <span class="thumb-slot"><span class="theme-thumb thumb-back thumb-back-bamboo"></span><i class="thumb-tag">反</i></span>
+                        </span>
+                        <span>竹节纹</span>
                     </button>
-                    <button class="skin-card" type="button" data-face="silk">
-                        <span class="theme-thumb thumb-face thumb-face-silk"></span><span>绢帛暗纹</span>
+                    <button class="skin-card face-card" type="button" data-face="silk">
+                        <span class="thumb-pair">
+                            <span class="thumb-slot"><span class="theme-thumb thumb-face thumb-face-silk"></span><i class="thumb-tag">正</i></span>
+                            <span class="thumb-slot"><span class="theme-thumb thumb-back thumb-back-silk"></span><i class="thumb-tag">反</i></span>
+                        </span>
+                        <span>绢帛暗纹</span>
                     </button>
-                    <button class="skin-card" type="button" data-face="stone">
-                        <span class="theme-thumb thumb-face thumb-face-stone"></span><span>青石纹</span>
+                    <button class="skin-card face-card" type="button" data-face="stone">
+                        <span class="thumb-pair">
+                            <span class="thumb-slot"><span class="theme-thumb thumb-face thumb-face-stone"></span><i class="thumb-tag">正</i></span>
+                            <span class="thumb-slot"><span class="theme-thumb thumb-back thumb-back-stone"></span><i class="thumb-tag">反</i></span>
+                        </span>
+                        <span>青石纹</span>
                     </button>
-                    <button class="skin-card" type="button" data-face="sandal">
-                        <span class="theme-thumb thumb-face thumb-face-sandal"></span><span>檀木纹</span>
+                    <button class="skin-card face-card" type="button" data-face="sandal">
+                        <span class="thumb-pair">
+                            <span class="thumb-slot"><span class="theme-thumb thumb-face thumb-face-sandal"></span><i class="thumb-tag">正</i></span>
+                            <span class="thumb-slot"><span class="theme-thumb thumb-back thumb-back-sandal"></span><i class="thumb-tag">反</i></span>
+                        </span>
+                        <span>檀木纹</span>
+                    </button>
+                    <button class="skin-card face-card" type="button" data-face="lotus">
+                        <span class="thumb-pair">
+                            <span class="thumb-slot"><span class="theme-thumb thumb-face thumb-face-lotus"></span><i class="thumb-tag">正</i></span>
+                            <span class="thumb-slot"><span class="theme-thumb thumb-back thumb-back-lotus"></span><i class="thumb-tag">反</i></span>
+                        </span>
+                        <span>缠枝莲</span>
+                    </button>
+                    <button class="skin-card face-card" type="button" data-face="anime">
+                        <span class="thumb-pair">
+                            <span class="thumb-slot"><span class="theme-thumb thumb-face thumb-face-anime"></span><i class="thumb-tag">正</i></span>
+                            <span class="thumb-slot"><span class="theme-thumb thumb-back thumb-back-anime"></span><i class="thumb-tag">反</i></span>
+                        </span>
+                        <span>动漫</span>
+                    </button>
+                    <button class="skin-card face-card" type="button" data-face="diva">
+                        <span class="thumb-pair">
+                            <span class="thumb-slot"><span class="theme-thumb thumb-face thumb-face-diva"></span><i class="thumb-tag">正</i></span>
+                            <span class="thumb-slot"><span class="theme-thumb thumb-back thumb-back-diva"></span><i class="thumb-tag">反</i></span>
+                        </span>
+                        <span>女伶</span>
+                    </button>
+                    <button class="skin-card face-card" type="button" data-face="palace">
+                        <span class="thumb-pair">
+                            <span class="thumb-slot"><span class="theme-thumb thumb-face thumb-face-palace"></span><i class="thumb-tag">正</i></span>
+                            <span class="thumb-slot"><span class="theme-thumb thumb-back thumb-back-palace"></span><i class="thumb-tag">反</i></span>
+                        </span>
+                        <span>宫廷</span>
                     </button>
                 </div>
             </section>

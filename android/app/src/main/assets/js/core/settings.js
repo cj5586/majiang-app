@@ -10,27 +10,22 @@ var THEME_KEY = 'qingdao.mahjong.theme';
 /* 桌面材质与牌面花纹各有各的开关：换桌面不动主题配色，换牌面也不动桌面 */
 var DESK_KEY = 'qingdao.mahjong.desk';
 var FACE_KEY = 'qingdao.mahjong.face';
-/* 整套图片：目录里有几套，设置里就出几张卡片，值就是套系名 */
-var SET_KEY = 'qingdao.mahjong.skinSet';
 /* 本地玩家档案：昵称 / 上次玩的模式 / 上次的房间名，下次打开自动带出来 */
 var PROFILE_KEY = 'qingdao.mahjong.profile';
 /* 皮肤也存服务端一份：本地存储会随端口、清缓存丢掉，玩家不想每次重选 */
 var SKINS_API = '/api/skins';
 
 /**
- * 四层皮肤：整套图（set）、配色（theme）、桌面（desk）、牌面（face）。
+ * 三层皮肤：配色（theme）、桌面（desk）、牌面（face）。
  *
  * <p>每层都只做三件事——记住 localStorage 里的值、给 body 挂一个 data-* 属性、
  * 把设置面板里对应的卡片点亮。样式表按属性选值（见 base.css 与 skins.css），
  * JS 不碰具体颜色，加新皮肤只要补一条 CSS + 一个按钮。
  *
- * <p>set 这层不一样：它的卡片和样式都是启动时按图片目录现生成的（见 skin-sets.js），
- * 选择器写成 {@code html body[data-set="..."]}，特异性压过另外三层。
- * 所以选了整套就整套生效；反过来，一旦在下面三层里点了任何一张，
- * 就把 set 收回 none，回到自己配的组合——不用维护什么联动表。
+ * <p>图片套系（skin-sets.js）现在也按部位拆进这三层：
+ * 背景图进配色、台面图进桌面、牌面图连同牌背进牌面，玩家各挑各的。
  */
 var SKINS = {
-    set: {key: SET_KEY, attr: 'data-set', grid: 'skinSetGrid', fallback: 'none'},
     theme: {key: THEME_KEY, attr: 'data-theme', grid: 'themeGrid', fallback: 'sea'},
     desk: {key: DESK_KEY, attr: 'data-desk', grid: 'deskGrid', fallback: 'felt'},
     face: {key: FACE_KEY, attr: 'data-face', grid: 'faceGrid', fallback: 'ivory'}
@@ -205,6 +200,19 @@ function knownSkin(list, kind, value) {
     if (!value) {
         return false;
     }
+    // 图片套系的卡片是启动后异步补进来的：清单还没到就先认下来，
+    // 等清单到了再按实际有图的套系校验，免得服务端那份选择被默认值顶掉
+    if (typeof SKIN_SET_PREFIX === 'string' && value.indexOf(SKIN_SET_PREFIX) === 0) {
+        if (!SKIN_SETS_LOADED) {
+            return true;
+        }
+        for (var s = 0; s < SKIN_SETS.length; s++) {
+            if (skinSetValue(SKIN_SETS[s].id) === value) {
+                return true;
+            }
+        }
+        return false;
+    }
     if (!list || list.length === 0) {
         return true;
     }
@@ -224,12 +232,7 @@ function knownSkin(list, kind, value) {
 function currentSkins() {
     var out = {};
     for (var kind in SKINS) {
-        var value = readStore(SKINS[kind].key) || SKINS[kind].fallback;
-        // 没选整套图就别存这个字段，省得服务端留一堆 none
-        if (kind === 'set' && value === SKINS.set.fallback) {
-            continue;
-        }
-        out[kind] = value;
+        out[kind] = readStore(SKINS[kind].key) || SKINS[kind].fallback;
     }
     return out;
 }
@@ -319,21 +322,27 @@ function bindSkinGrids() {
         var cards = document.querySelectorAll('#' + group.grid + ' .skin-card');
         for (var i = 0; i < cards.length; i++) {
             cards[i].addEventListener('click', function () {
-                var value = this.getAttribute('data-' + kind);
-                // 在下面三层里挑东西，意思是「这套图我不想要了」：
-                // 先把 set 收回 none，再套这一层，不然整套图的样式压在上面看着像没反应
-                if (kind !== 'set' && document.body.getAttribute(SKINS.set.attr) !== SKINS.set.fallback) {
-                    applySkin('set', SKINS.set.fallback, false);
-                }
-                applySkin(kind, value);
+                applySkin(kind, this.getAttribute('data-' + kind));
             });
         }
     });
+
+    // 每组标题旁的小按钮：只把这一组退回默认，另外两层保持玩家挑好的样子
+    var resets = document.querySelectorAll('[data-reset-skin]');
+    for (var r = 0; r < resets.length; r++) {
+        resets[r].addEventListener('click', function () {
+            var kind = this.getAttribute('data-reset-skin');
+            if (!SKINS[kind]) {
+                return;
+            }
+            applySkin(kind, SKINS[kind].fallback);
+            toast('这一组已恢复默认');
+        });
+    }
 }
 
-/** 恢复默认：整套图、配色、桌面、牌面一起回默认那套 */
+/** 恢复默认：配色、桌面、牌面一起回默认那套 */
 function resetSkins() {
-    applySkin('set', SKINS.set.fallback);
     applySkin('theme', SKINS.theme.fallback);
     applySkin('desk', SKINS.desk.fallback);
     applySkin('face', SKINS.face.fallback);
@@ -346,7 +355,6 @@ function initSettings() {
     applySkin('theme', readStore(THEME_KEY) || SKINS.theme.fallback, false);
     applySkin('desk', readStore(DESK_KEY) || SKINS.desk.fallback, false);
     applySkin('face', readStore(FACE_KEY) || SKINS.face.fallback, false);
-    applySkin('set', readStore(SET_KEY) || SKINS.set.fallback, false);
 
     $('btnOpenSettings').addEventListener('click', function () {
         show($('settingsModal'));

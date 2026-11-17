@@ -343,5 +343,32 @@
         padding-top: 0;
         border-top: 0;
     }
+
+    /*
+     * 图片套系拆进三组后卡片翻了一倍，矮横屏把每张卡压低：
+     * 五列、牌面正反并排的情况下，配色/桌面/牌面也都能一屏看完，不滚。
+     */
+    #settingsModal .skin-grid {
+        gap: 6px;
+    }
+
+    #settingsModal .skin-card {
+        gap: 4px;
+        padding: 5px;
+        font-size: 10.5px;
+    }
+
+    #settingsModal .theme-thumb,
+    #settingsModal .thumb-img,
+    #settingsModal .thumb-slot .theme-thumb,
+    #settingsModal .thumb-slot .thumb-img {
+        height: 38px;
+    }
+
+    #settingsModal .thumb-tag {
+        left: 2px;
+        top: 2px;
+        font-size: 8px;
+    }
 }
 
