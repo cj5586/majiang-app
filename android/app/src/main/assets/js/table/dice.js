@@ -55,12 +55,6 @@ function every(fn, ms) {
 
 /** 有骰子动画在播时别的动画排队等，别互相打断（定庄 → 开门 → 定混 依次来） */
 var diceBusy = false;
-/**
- * diceBusy 是什么时候立起来的。
- * <p>手牌那边拿它挡出牌，动画万一半路断了没人复位，玩家就整局出不了牌——
- * 所以挡的时候还看一眼时长，超过几秒就当它已经播完了。
- */
-var diceBusyAt = 0;
 
 function hideDice() {
     clearDiceTimers();
@@ -230,8 +224,8 @@ function dealDiceRowHTML(name) {
  * 庄家念一句，四家就知道留几叠作牌尾、这几叠要抓几把。
  * <p>
  * 两家各投两颗：一家最少 1+1=2、最多 6+6=12，两把合计只会在 **4~24** 之间，就按这个合计查：
- * 4~8 没口诀只能数；9~17 一档一句；18 起念「过几」——一段墙是 18 叠，数满一整段才叫「过」，
- * 所以**合计减 18** 就是过几（19 过一 … 24 过六）；**18 正好一段，不用过**。
+ * 4~8 没口诀只能数；9~17 一档一句；18 起念「过几」——一段墙 18 叠留作牌尾，
+ * 牌头越过整段还要再数一叠，所以**合计减 17** 就是过几（十八过一 … 二十四过七）。
  * 同一个合计不管哪两颗骰子凑的，念的都是同一句：7+6、8+5、9+4 只要合 13，一律「十三，两把抓干」。
  * <p>
  * 例外是第一把摇出 **5 或 9**：这两个点数从庄家自己数起正好转回自家门口，庄家连投，
@@ -276,18 +270,12 @@ function dealRhymeOf(d) {
         }
     }
     if (s >= 18) {
-        // 一段墙 18 叠：数满一整段才算「过」，剩几叠才念过几。
-        // 二十一是 18 + 3，念「过三」；减 17 会念成「过四」，多算了一叠。
-        if (s === 18) {
-            return {
-                text: '十八，正好一段',
-                plain: '留 18 叠作牌尾，正好数满一整段墙，牌头从下一家开头起抓'
-            };
-        }
-        var over = cnNum(s - 18);
+        // 一段墙 18 叠留作牌尾，牌头越过整段还要再数一叠，所以过几 = 合计 - 17：
+        // 十八过一、二十过三、二十四过七。十八这一档不单列「正好一段」，跟后面几档一个口径
+        var over = cnNum(s - 17);
         return {
             text: cnNum(s) + '，过' + over,
-            plain: '留 ' + s + ' 叠作牌尾，数满一段 18 叠，再过' + over + '叠，牌头从第 ' + (s + 1) + ' 叠起'
+            plain: '留 ' + s + ' 叠作牌尾，数满一段 18 叠再过' + over + '叠，牌头从第 ' + (s + 1) + ' 叠起'
         };
     }
     return DEAL_RHYMES[s] || null;
@@ -357,18 +345,17 @@ function spokenDeal(d, r) {
  */
 function speakDealRhyme(view, d, dealer) {
     var r = dealRhymeOf(d);
+    var dealerName = (dealer && dealer.name) || '庄家';
     var say = spokenDeal(d, r);
     var plain = r ? r.plain
         : '这两把合计 ' + d.sum + '，没有对应的口诀，只能数：' + d.sum
         + ' 叠留作牌尾，牌头从第 ' + (d.sum + 1) + ' 叠起';
-    // 气泡里只留口诀本身：谁坐庄看「庄」徽章、看气泡尾巴指着谁就够了，
-    // 再写一行「庄家 XX 念」只是把嘴里要说的话又抄在纸上
-    showDealerSay(view, '<em>开门口诀</em>'
+    showDealerSay(view, '<em>庄家 ' + escapeHtml(dealerName) + ' 念</em>'
         + '<b>「' + escapeHtml(say) + '」</b>'
-        + '<span>' + escapeHtml(plain) + '</span>', 3600);
-    // 谁坐庄就由谁开口：电脑用它自己那副嗓子，真人坐庄用玩家音色。
+        + '<span>' + escapeHtml(plain) + '</span>', 3000);
+    // 电脑坐庄用他自己那副嗓子，真人坐庄就用玩家音色。
     // 两把点数另外给一份：整句录音只有合计那半句，「六五」得一个一个念
-    sayDealRhyme(say, dealer && dealer.ai ? dealer.name : '',
+    sayDealRhyme(say, dealer && dealer.ai ? dealerName : '',
         [cnNum(d.total), cnNum(d.total2)]);
 }
 
@@ -487,7 +474,6 @@ function playDealDiceOverlay(view) {
     if (d1.total > 0 && dealDiceShown !== handKeyOf(view)) {
         dealDiceShown = handKeyOf(view);
         diceBusy = true;
-        diceBusyAt = Date.now();
         var rows = prepare();
         $('dealerNote').innerHTML = '每局都重摇，两把骰子两个人摇：庄家先摇两颗，数到谁家就由谁家再摇';
         roll(rows[0], d1.a, d1.b, function () {
@@ -504,7 +490,6 @@ function playDealDiceOverlay(view) {
     if (d2.total2 > 0 && dealDice2Shown !== handKeyOf(view)) {
         dealDice2Shown = handKeyOf(view);
         diceBusy = true;
-        diceBusyAt = Date.now();
         var rows2 = prepare();
         // 第一把已经摇过了：直接摆结果，不再抖一次
         rows2[0].classList.remove('rolling');
@@ -714,7 +699,6 @@ function syncDice(view) {
     if (view.diceDecide && dealerDiceShown !== key) {
         dealerDiceShown = key;
         diceBusy = true;
-        diceBusyAt = Date.now();
         playDealerDiceOverlay(view);
         return;
     }
@@ -728,7 +712,6 @@ function syncDice(view) {
     if (view.hunEnabled && view.hunCode >= 0 && hunDiceShown !== key) {
         hunDiceShown = key;
         diceBusy = true;
-        diceBusyAt = Date.now();
         playHunDiceOverlay(view);
     }
 }

@@ -374,6 +374,10 @@ function initSettings() {
         }
         $('inputName').value = $('inputName').value.trim();
         saveProfile();
+        // 首页那行规则跟着这次的开关重画：关掉 258 做将，首页就不能再写着 258
+        if (typeof refreshHomeRules === 'function') {
+            refreshHomeRules();
+        }
         hide($('settingsModal'));
         toast('设置已保存');
     });
@@ -381,6 +385,10 @@ function initSettings() {
         fillForm(DEFAULTS);
         writeStore(STORE_KEY, DEFAULTS);
         resetSkins();
+        // 规则拨回默认了，首页那行摘要跟着重画
+        if (typeof refreshHomeRules === 'function') {
+            refreshHomeRules();
+        }
         // 声音也是设置的一部分，「恢复默认」不能只把牌面拨回去
         if (typeof resetSound === 'function') {
             resetSound();

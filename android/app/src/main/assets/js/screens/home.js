@@ -168,7 +168,7 @@ function homeRulesText() {
         list.push('只准自摸');
     }
     if (s.pingDu8) {
-        list.push('平胡 8 分');
+        list.push('平度 8 张');
     }
     if (s.kouTing) {
         list.push('可扣听');

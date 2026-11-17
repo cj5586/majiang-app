@@ -51,7 +51,7 @@ var VIEW_MODALS = `
                 <div class="set-grid">
                     <label class="pill-switch"><input type="checkbox" id="set258" checked/><i></i><span>必须 2/5/8 作将</span></label>
                     <label class="pill-switch"><input type="checkbox" id="setSelfDraw"/><i></i><span>只允许自摸</span></label>
-                    <label class="pill-switch"><input type="checkbox" id="setPingDu"/><i></i><span>平胡 8 分</span></label>
+                    <label class="pill-switch"><input type="checkbox" id="setPingDu"/><i></i><span>平度 8 张</span></label>
                     <label class="pill-switch"><input type="checkbox" id="setKouTing"/><i></i><span>允许扣听</span></label>
                     <label class="pill-switch"><input type="checkbox" id="setHuangDouble" checked/><i></i><span>荒庄后胡牌翻倍</span></label>
                     <label class="pill-switch"><input type="checkbox" id="setHun"/><i></i><span>启用混牌</span></label>

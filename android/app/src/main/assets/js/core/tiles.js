@@ -34,7 +34,10 @@ function faceSrc(code) {
 
 function faceHTML(code) {
     if (code >= 34) {
-        return flowerFace(code);
+        // 花牌也有切图了（34 春、35 夏，跟其它牌一样是 images/tiles 下的单张图）；
+        // 图万一没加载出来才退回文字牌面，免得牌面空成一块底色
+        return '<img class="face" src="' + faceSrc(code) + '" alt="' + tileName(code)
+            + '" draggable="false" onerror="this.outerHTML=flowerFace(' + code + ')">';
     }
     return '<img class="face" src="' + faceSrc(code) + '" alt="' + tileName(code)
         + '" draggable="false">';

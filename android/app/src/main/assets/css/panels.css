@@ -80,20 +80,16 @@
 
 .result {
     width: 100%;
-    /* 横屏两栏：左边记账、右边亮牌。
-       原来是 440px 单栏，四家的牌一摊开就把上下的得分挤得看不全 */
-    max-width: 1080px;
+    /* 结算要摊四家的牌，宽屏就别憋在 440px 里 —— 面板宽了牌才排得开、才敢往大做 */
+    max-width: min(780px, 94vw);
+    max-height: calc(100vh - 36px);
+    overflow-y: auto;
     border-radius: 22px;
-    padding: 20px 24px 18px;
+    padding: 26px;
     background: linear-gradient(178deg, rgba(21, 46, 37, .98), rgba(8, 21, 17, .99));
     border: 1px solid rgba(227, 195, 123, .35);
     box-shadow: 0 30px 70px rgba(0, 0, 0, .6);
-    /* 两栏之后按列左对齐，只有标题保持居中 */
-    text-align: left;
-    /* 内容超高时整块面板在视口内滚动，标题和底部按钮不跟着跑 */
-    max-height: 94vh;
-    display: flex;
-    flex-direction: column;
+    text-align: center;
 }
 
 .result h2 {
@@ -101,36 +97,7 @@
     font-size: 26px;
     letter-spacing: 4px;
     color: var(--gold);
-    margin-bottom: 12px;
-    text-align: center;
-    flex: none;
-}
-
-/* 左：本局得分与拆账；右：四家亮牌。
-   任何时候都是左右两栏 —— 上下排的时候四家的牌一摊开就把得分挤没了，
-   所以要的是结构本身改变，不再做「窄屏退回上下」的回退 */
-.result-body {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-    gap: 18px;
     margin-bottom: 14px;
-    align-items: stretch;
-    flex: 1;
-    min-height: 0;
-}
-
-.result-col {
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    overflow-y: auto;
-    padding-right: 4px;
-}
-
-/* 右栏加一条竖线跟左边的记账分开，左右结构一眼看得清 */
-.result-col-hands {
-    border-left: 1px solid rgba(227, 195, 123, .18);
-    padding-left: 16px;
 }
 
 .result .summary {
@@ -220,15 +187,57 @@
     flex: none;
 }
 
+/* 胡牌那一家：金黄色底 + 金边，四家里一眼认出赢家 */
+.delta.winner {
+    background: linear-gradient(90deg, rgba(255, 199, 68, .3), rgba(255, 199, 68, .08));
+    box-shadow: inset 0 0 0 1px rgba(255, 208, 96, .55);
+}
+
+.win-tag {
+    font-style: normal;
+    font-size: 10.5px;
+    line-height: 1.2;
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: linear-gradient(180deg, #ffd777, #e0a72a);
+    color: #46290a;
+    font-weight: 700;
+    flex: none;
+}
+
+/* 本局庄家：青边 + 「庄」字标，结算面板里一眼看出谁坐庄（牵扯庄家的分都 ×2） */
+.dealer-tag {
+    font-style: normal;
+    font-size: 10.5px;
+    line-height: 1.2;
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: linear-gradient(180deg, #8fe3d6, #3a9c94);
+    color: #06231f;
+    font-weight: 700;
+    flex: none;
+}
+
+.delta.dealer {
+    box-shadow: inset 0 0 0 1px rgba(120, 226, 210, .45);
+}
+
+.delta.dealer .who {
+    color: #a8efe5;
+}
+
+.reveal-row.dealer {
+    box-shadow: inset 0 0 0 1px rgba(120, 226, 210, .4);
+}
+
 /* 亮牌：结算面板里把四家的牌摊开 */
 .reveal-hands {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    /* 滚动交给外层 .result-col-hands，这里不再自己限高 */
-    margin: 0;
-    max-height: none;
-    overflow: visible;
+    margin: 0 0 16px;
+    max-height: min(46vh, 460px);
+    overflow-y: auto;
 }
 
 .reveal-hands:empty {
@@ -237,8 +246,8 @@
 
 .reveal-row {
     display: flex;
-    align-items: center;
     flex-wrap: wrap;
+    align-items: center;
     gap: 8px;
     padding: 6px 10px;
     border-radius: 10px;
@@ -251,31 +260,17 @@
     border-color: rgba(227, 195, 123, .24);
 }
 
-/* 胡牌那家整行铺金：结算一屏亮四手牌，谁是胡的得一眼撞见 */
-.reveal-row.hu,
-.reveal-row.hu.me {
-    background: linear-gradient(160deg, rgba(255, 226, 150, .34), rgba(227, 195, 123, .16));
-    border-color: rgba(255, 219, 130, .8);
-    box-shadow: 0 0 0 1px rgba(255, 219, 130, .4) inset, 0 6px 18px rgba(0, 0, 0, .3);
+/* 胡牌那一家压过「我」的淡金底：谁胡了比谁是自己更该一眼看见 */
+.reveal-row.winner {
+    background: linear-gradient(90deg, rgba(255, 199, 68, .32), rgba(255, 199, 68, .1));
+    border-color: rgba(255, 208, 96, .7);
+    box-shadow: inset 0 0 0 1px rgba(255, 208, 96, .5), 0 0 16px rgba(255, 190, 60, .18);
 }
 
-.reveal-row.hu .rv-who {
-    background: #f7d173;
-    color: #3a2405;
-    font-weight: 700;
-}
-
-.rv-hu {
-    flex: none;
-    font-style: normal;
-    font-size: 10.5px;
-    line-height: 1.2;
-    padding: 2px 6px;
-    border-radius: 5px;
-    background: linear-gradient(160deg, #ffe9a8, #d9a63c);
-    color: #3a1c07;
-    font-weight: 700;
-    letter-spacing: 1px;
+.reveal-row.winner .rv-who {
+    background: linear-gradient(180deg, #ffd777, #e0a72a);
+    color: #46290a;
+    font-weight: 600;
 }
 
 .reveal-row .rv-who {
@@ -287,7 +282,7 @@
     background: rgba(0, 0, 0, .28);
     color: var(--gold);
     white-space: nowrap;
-    max-width: 92px;
+    max-width: 112px;
     overflow: hidden;
     text-overflow: ellipsis;
 }
@@ -300,32 +295,19 @@
     align-items: center;
 }
 
-/* 结算面板里一手 14 张要排在一行，牌面按这个尺寸收小 */
+/* 结算亮牌：能看到牌面数字才算数，一行排不下就换行 */
 .reveal-row .rv-hand .tile {
-    --w: 17px;
+    --w: clamp(24px, 2.1vw, 34px);
 }
 
 .reveal-row .rv-melds .tile {
-    --w: 15px;
+    --w: clamp(22px, 1.9vw, 31px);
 }
 
 .reveal-row .rv-hand .tile .num,
 .reveal-row .rv-melds .tile .num {
-    font-size: 7px;
-}
-
-/* 右栏独立之后有半屏宽，牌面放大一档，14 张仍然排得下 */
-.result-col-hands .reveal-row .rv-hand .tile {
-    --w: 21px;
-}
-
-.result-col-hands .reveal-row .rv-melds .tile {
-    --w: 18px;
-}
-
-.result-col-hands .reveal-row .rv-hand .tile .num,
-.result-col-hands .reveal-row .rv-melds .tile .num {
-    font-size: 8.5px;
+    /* 数字按牌宽走：24px 的牌约 9px，34px 的牌约 13px */
+    font-size: max(9px, calc(var(--w) * .38));
 }
 
 .reveal-row .rv-melds {
@@ -335,6 +317,38 @@
 .reveal-row .rv-melds .meld {
     margin-left: 4px;
 }
+
+/* 亮牌里的花牌：单独一栏，只亮牌不写分（花分扭出去时就结清了） */
+.reveal-row .rv-flowers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1px;
+    align-items: center;
+    margin-left: 4px;
+    padding-left: 6px;
+    border-left: 1px dashed rgba(227, 195, 123, .35);
+}
+
+.reveal-row .rv-flowers .rv-tag {
+    flex: none;
+    font-size: 10px;
+    line-height: 1.2;
+    padding: 2px 5px;
+    margin-right: 3px;
+    border-radius: 5px;
+    background: rgba(227, 195, 123, .18);
+    color: var(--gold);
+}
+
+.reveal-row .rv-flowers .tile {
+    --w: clamp(22px, 1.9vw, 31px);
+}
+
+.reveal-row .rv-flowers .tile .num {
+    font-size: max(9px, calc(var(--w) * .38));
+}
+
+
 
 .result-hint {
     margin: 0 0 14px;
@@ -366,9 +380,6 @@
     display: flex;
     gap: 10px;
     justify-content: center;
-    /* 两栏滚动时按钮留在原位，不会被内容挤走 */
-    flex: none;
-    padding-top: 2px;
 }
 
 .hun-chip {
@@ -389,136 +400,11 @@
     font-weight: 600;
 }
 
-/*
- * 牌河现在跨了桌面第 1~2 行、独占整张桌子，不再需要 380px 保底。
- * 留着反而有害：矮屏下 324px 的可用高度会被它顶到 380，
- * 把下面的手牌和按钮挤出视口。
- */
 .pool {
-    min-height: 0;
-}
-
-/* ---------------------------- 看广告借分 ---------------------------- */
-
-/* 盖在结算面板（z-index 95）上面，倒计时没走完连点都点不到别处 */
-.ad-mask {
-    z-index: 130;
-}
-
-.ad-box {
-    width: 100%;
-    max-width: 420px;
-    border-radius: 20px;
-    padding: 14px 16px 18px;
-    background: linear-gradient(180deg, rgba(12, 30, 24, .99), rgba(5, 15, 12, .99));
-    border: 1px solid rgba(227, 195, 123, .3);
-    box-shadow: 0 24px 60px rgba(0, 0, 0, .6);
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-}
-
-.ad-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-}
-
-.ad-tag {
-    font-size: 10.5px;
-    letter-spacing: 2px;
-    padding: 2px 8px;
-    border-radius: 5px;
-    color: rgba(226, 240, 232, .7);
-    background: rgba(255, 255, 255, .08);
-    border: 1px solid rgba(255, 255, 255, .1);
-}
-
-.ad-count {
-    font-family: ui-monospace, Menlo, Consolas, monospace;
-    font-size: 12px;
-    color: var(--gold);
-    font-variant-numeric: tabular-nums;
-}
-
-/* 广告画面占位：真 SDK 接进来以后就是那块视频，这里先给个能看的东西 */
-.ad-screen {
-    aspect-ratio: 16 / 9;
-    border-radius: 14px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    text-align: center;
-    background:
-        radial-gradient(circle at 50% 30%, rgba(227, 195, 123, .22), transparent 62%),
-        linear-gradient(160deg, rgba(24, 48, 38, .95), rgba(8, 20, 15, .98));
-    border: 1px solid rgba(227, 195, 123, .18);
-    position: relative;
-    overflow: hidden;
-}
-
-.ad-logo {
-    width: 52px;
-    height: 52px;
-    border-radius: 13px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-family: "STKaiti", "KaiTi", serif;
-    font-size: 28px;
-    color: #3a1c07;
-    background: linear-gradient(160deg, #f6e2b0, var(--gold) 50%, #a87f33);
-    box-shadow: 0 8px 20px rgba(0, 0, 0, .45);
-}
-
-.ad-line {
-    font-size: 15px;
-    letter-spacing: 3px;
-    color: #f7e9c6;
-}
-
-.ad-sub {
-    font-size: 11.5px;
-    letter-spacing: 1px;
-    color: rgba(226, 240, 232, .6);
-}
-
-/* 进度条：每过一秒长一点，30 秒走满 */
-.ad-bar {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: 4px;
-    background: rgba(255, 255, 255, .08);
-}
-
-.ad-bar i {
-    display: block;
-    width: 0;
-    height: 100%;
-    background: linear-gradient(90deg, #d9a63c, #ffe9a8);
-    transition: width .9s linear;
-}
-
-.ad-tip {
-    font-size: 12px;
-    line-height: 1.6;
-    text-align: center;
-    color: rgba(226, 240, 232, .7);
-}
-
-#btnAdClose {
-    width: 100%;
-}
-
-@media (max-height: 520px) {
-    /* 横屏矮屏：广告画面别把按钮顶出视口 */
-    .ad-screen {
-        aspect-ratio: auto;
-        min-height: 120px;
-    }
+    /* 牌墙要装下 18 叠 + 上下两段进深，牌池越高牌越大。
+       原来这里写死 440，牌桌那行只有 362 时它就往下溢出、把底部牌墙压到手下边；
+       现在高度完全跟着牌桌第二行走（min-height 在 river.css 里是 0），
+       牌池能拿多高就拿多高，1600 屏上比 440 还高出一大截 */
+    min-height: 320px;
 }
 

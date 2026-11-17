@@ -35,28 +35,21 @@ function flashEvents(view) {
     if (logCursor.len === logs.length && logCursor.last === lastLine) {
         return;
     }
-    // 刚进桌/刚重连/开新局：只从最后一条开始，不要把整份历史全飘出来
-    var from = (logCursor.len < 0 || logs.length < logCursor.len)
-        ? logs.length - 1 : logCursor.len;
-    if (logs.length === logCursor.len) {
-        // 服务端日志只留最近 300 条：满了以后长度不再变，整体往前挤。
-        // 这时候按长度算差分会以为没有新行，报牌声就一局再也不响（直到开新局日志清空）。
-        // 所以改成按上一行内容定位：找到它现在的位置，从它后面接着念。
-        from = -1;
-        if (logCursor.last) {
-            for (var k = logs.length - 1; k >= 0; k--) {
-                if (logs[k] === logCursor.last) {
-                    from = k + 1;
-                    break;
-                }
+    // 游标不能拿数组长度当锚：服务端的日志是**固定长度的滑动窗口**（见 Game.log，
+    // 满了就从头上摘一条），长度一到上限就不动了，于是 from 永远等于上限，
+    // 循环空转，报牌和碰杠胡的音效统统停摆——一局打到三十几手、日志攒满之后
+    // 就再也听不见念牌，正是这个原因。
+    // 改成记住「上一轮最后一条」这句原文，每一轮在数组里从后往前找它，
+    // 找到就从它后面接着念。窗口怎么滑，只要它还在这 300 条里，就接得上。
+    // 找不到（刚进桌、刚重连、重开一局、日志被裁掉了）就只念最后一条，
+    // 免得一次把整份历史全飘出来。
+    var from = logs.length - 1;
+    if (logCursor.last) {
+        for (var j = logs.length - 1; j >= 0; j--) {
+            if (logs[j] === logCursor.last) {
+                from = j + 1;
+                break;
             }
-        }
-        // 上一行已经被挤出去了：只念最新的一条，补上缺口
-        if (from < 0) {
-            from = logs.length - 1;
-        }
-        if (from >= logs.length) {
-            return;
         }
     }
     for (var i = Math.max(0, from); i < logs.length; i++) {
