@@ -10,6 +10,18 @@
     padding: 0;
 }
 
+/* 全站不显示滚动条：内容仍可滑动，但不出现那条灰色的条子。
+   长文档（规则、日志）靠手指拖，短容器本来就滚不动 */
+* {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+*::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+}
+
 :root {
     --gold: #e3c37b;
     --gold-2: #b9913f;

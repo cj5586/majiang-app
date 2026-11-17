@@ -64,7 +64,8 @@ function flowerImgError(img, code) {
 var FACE_SRC = {};
 
 function faceSrc(code) {
-    return FACE_SRC[code] || ('images/tiles/' + code + '.png');
+    // 牌面图重新居中过，带个版本参数绕开 WebView 里缓存的旧图
+    return FACE_SRC[code] || ('images/tiles/' + code + '.png?v=2');
 }
 
 function faceHTML(code) {
@@ -155,7 +156,7 @@ function prepareFaces() {
             step();
         };
         img.onerror = step;
-        img.src = 'images/tiles/' + code + '.png';
+        img.src = 'images/tiles/' + code + '.png?v=2';
     });
 }
 
@@ -169,6 +170,8 @@ function repaintFaces() {
     renderHand(view);
     renderRivers(view);
     renderMeldSides(view);
+    renderMyMelds(view);
+    renderHunPile(view);
     var meSeat = view.mySeat || 0;
     renderOpp($('oppTop'), playerBySeat(view, (meSeat + 2) % 4), view, view.currentSeat === (meSeat + 2) % 4);
     renderOpp($('oppLeft'), playerBySeat(view, (meSeat + 3) % 4), view, view.currentSeat === (meSeat + 3) % 4);
@@ -264,7 +267,7 @@ function meldsHTML(melds, size, seat) {
             ? '<span class="tag">扭</span>'
             : (m.type === 'AN_GANG' ? '<span class="tag">暗</span>' : '');
         var lay = meldLayIndex(m, seat);
-        // 扭的副露张数没谱，单独给个 class 让它横着滑，吃碰杠则必须整副摊开
+        // 扭的副露张数没谱，允许换行；自己的副露在手牌上方整行摊开，不会再被侧栏裁掉
         html += '<div class="meld' + (isNiu ? ' niu' : '') + '">' + tag;
         for (var j = 0; j < m.tiles.length; j++) {
             html += tileHTML(m.tiles[j].code, {size: size, cls: j === lay ? 'lay' : ''});

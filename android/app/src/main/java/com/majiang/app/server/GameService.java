@@ -176,11 +176,6 @@ public class GameService {
             sec = 60;
         }
         st.setTurnSeconds(sec);
-        String mode = st.getMultiWinMode() == null ? "NEAREST" : st.getMultiWinMode().toUpperCase();
-        if (!"NEAREST".equals(mode) && !"ALL".equals(mode) && !"FIRST".equals(mode)) {
-            mode = "NEAREST";
-        }
-        st.setMultiWinMode(mode);
         if (st.isHunEnabled()) {
             st.setHunCode(-1);
         }

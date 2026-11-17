@@ -1272,10 +1272,12 @@ function playerClipSpeaker() {
  *
  * @param a       正在放的音频元素
  * @param speaker 说话人昵称
+ * @param noTune  不改速：口诀点数是一条一条拼起来的，录音本来就录得慢，
+ *                再按人设降速就糊了（安卓 WebView 降速是直接重采样，音高和齿音一起掉）
  */
-function applyPersonaTune(a, speaker) {
+function applyPersonaTune(a, speaker, noTune) {
     var p = personaOf(speaker);
-    if (!a || !p || !p.rate || p.rate === 1) {
+    if (!a || noTune || !p || !p.rate || p.rate === 1) {
         return;
     }
     try {
@@ -1300,9 +1302,10 @@ function applyPersonaTune(a, speaker) {
  * @param priority 这一句的优先级
  * @param level    音量 0~1，跟着声音设置里的那一路走
  * @param done     放完（或者放不出来）之后调一次，用来接着放下一条
+ * @param noTune   这一句不按人设变速（口诀用，见 {@link applyPersonaTune}）
  * @returns {boolean} 是否已经处理（播了）；false 表示没有这份录音
  */
-function playVoiceClip(speaker, text, priority, level, done) {
+function playVoiceClip(speaker, text, priority, level, done, noTune) {
     var url = voiceClipUrl(speaker, text);
     if (!url) {
         return false;
@@ -1329,7 +1332,7 @@ function playVoiceClip(speaker, text, priority, level, done) {
         releaseClip(prev);
     }
     a.volume = level === undefined ? 1 : Math.max(0, Math.min(1, level));
-    applyPersonaTune(a, speaker);
+    applyPersonaTune(a, speaker, noTune);
     VoiceClip.audio = a;
     VoiceClip.priority = lv;
     VoiceClip.at = now;
@@ -1504,7 +1507,7 @@ function pumpSay() {
         pumpSay();
     };
     // 电脑牌搭子有自己的录音，就放录音；没有这份录音才落到系统合成
-    if (item.tune && item.tune.speaker && playVoiceClip(item.tune.speaker, item.text, item.priority, item.level, done)) {
+    if (item.tune && item.tune.speaker && playVoiceClip(item.tune.speaker, item.text, item.priority, item.level, done, item.tune.noTune)) {
         return;
     }
     utter(item.text, item.tune, item.level, done);
@@ -1701,7 +1704,7 @@ function sayDealRhyme(text, speaker, dice) {
     // 真人坐庄没有名字可用，借玩家自己那副嗓子（跟报牌是同一副）。
     // 传空串的话录音查不到，口诀就只剩屏幕上那个气泡
     var who = speaker || playerClipSpeaker();
-    var opts = {rate: 0.98, pitch: 0.95, speaker: who};
+    var opts = {rate: 0.98, pitch: 0.95, speaker: who, noTune: true};
     var spec = voiceSpec(who);
     if (spec) {
         opts.tone = spec.tone;

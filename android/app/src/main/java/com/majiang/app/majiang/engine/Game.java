@@ -364,8 +364,9 @@ public class Game {
         int stacks = 0;
         int back = 0;
         hunIndicator = null;
-        // 翻到花牌不能定混：把翻开的牌放回牌墙重摇，最多摇 8 次（牌尾 8 叠里不可能全是花牌）
-        for (int attempt = 0; attempt < 8; attempt++) {
+        // 翻到花牌不能定混：把翻开的牌放回牌墙重摇，一直摇到翻开的不是花牌为止
+        // （整副牌只有春夏两张花牌，翻不出别的结果）
+        while (true) {
             hunDiceA = random.nextInt(6) + 1;
             hunDiceB = random.nextInt(6) + 1;
             stacks = hunDiceA + hunDiceB;
@@ -396,6 +397,12 @@ public class Game {
                 + (hunIndicator == null ? "无" : hunIndicator.name()) + "」，混牌为「"
                 + (hunCode < 0 ? "无" : Tile.name(hunCode)) + "」"
                 + (rerolls > 0 ? "（花牌不作数，重摇了 " + rerolls + " 次）" : ""));
+        // 混牌定下来之后先看一遍：抓牌时就攥着四张混的人，当场胡牌收局
+        for (GamePlayer pl : players) {
+            if (settleFourHun(pl.getSeat())) {
+                return;
+            }
+        }
         phase = Phase.TURN;
         pending = null;
         // 前端还要播「转骰子 → 亮出点数 → 翻混牌」这段过场（转约 1.2 秒、亮了再停 1.6 秒），
@@ -421,8 +428,12 @@ public class Game {
         }
         WinContext ctx = WinContext.of(all, p.getMelds(), settings);
         ctx.setSelfDraw(selfDraw);
-        ctx.setTianHu(seat == dealerSeat && !p.isDrawnOnce() && p.getMelds().isEmpty());
-        ctx.setDiHu(seat != dealerSeat && selfDraw && p.isFirstDraw() && p.getMelds().isEmpty());
+        // 天胡 / 地胡都看「本人第一手、还没打出过牌」：中间扭牌（扭花、四风、幺鸡东南、中发白）
+        // 不算破坏——庄家起手先扭再胡照样是天胡，闲家摸第一张先扭再胡照样是地胡。
+        // 吃、碰、杠不算：亮出这些副露就已经不是起手这一手了。
+        boolean firstHand = p.isFirstDraw() && niuOnly(p);
+        ctx.setTianHu(seat == dealerSeat && firstHand);
+        ctx.setDiHu(seat != dealerSeat && selfDraw && firstHand);
         ctx.setGangShangHua(selfDraw && lastGangSeat == seat);
         ctx.setHaiDiLao(selfDraw && wall != null && wall.remaining() == 0);
         ctx.setQiangGangHu(qiangGang);
@@ -433,6 +444,36 @@ public class Game {
                 && (selfDraw ? p.getHand().size() == 2 : p.getHand().size() == 1);
         ctx.setShouBaYi(shouBaYi);
         return HandAnalyzer.evaluate(ctx);
+    }
+
+    /** 副露里只有扭牌（四风 / 幺鸡东南 / 中发白），没有吃、碰、杠 */
+    private static boolean niuOnly(GamePlayer p) {
+        for (Meld m : p.getMelds()) {
+            if (!m.isNiu()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * 四混满贯：手里攥着四张混牌直接胡牌、本局立刻结束（按自摸算）。
+     * <p>
+     * 混牌只能自己摸到手（不能被吃碰杠、也没人会打出来），所以不存在接炮；
+     * 摸到第四张的那一刻就收牌，不用等凑成 14 张，也不看平度8。
+     *
+     * @param seat 要检查的座位
+     * @return 真的结算了四混满贯就给 true
+     */
+    boolean settleFourHun(int seat) {
+        GamePlayer p = players.get(seat);
+        if (phase == Phase.FINISHED || !settings.isHunEnabled() || hunCode < 0
+                || p.hunCount(hunCode) < 4) {
+            return false;
+        }
+        log(p.getName() + " 手里四张混牌，四混满贯直接胡牌");
+        settleFlow.settleHu(single(seat), -1, null, false);
+        return true;
     }
 
     /* ------------------------------------------------------------------ */
@@ -517,7 +558,7 @@ public class Game {
             if (!p.getFlowers().isEmpty()) {
                 s.add(Action.Type.NIU_HUA);
             }
-            // 扭牌：只有第一手牌（牌海里还没出过牌）才能扭
+            // 扭牌：本人本局还没出过牌才能开新组（别人出过牌不影响）
             s.addAll(niuFlow.niuOptions(seat));
             // 续扭：已经出过牌也不要紧，摸到之前扭出去的那张就能接着扭
             if (!niuFlow.niuMoreCodes(seat).isEmpty()) {

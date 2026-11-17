@@ -47,8 +47,8 @@ function renderResult(view) {
     var winSeats = winners.map(function (w) {
         return w.seat;
     });
-    var rows = '<div class="delta delta-head"><span class="who">玩家</span>'
-        + '<span>胡牌得分</span><span>总分</span></div>';
+    // 2×2 排列以后没有表头的位置：总分那格自带「总」字，进出一眼分得清
+    var rows = '';
     (view.players || []).forEach(function (p) {
         if (!p || p.empty) {
             return;
@@ -70,7 +70,7 @@ function renderResult(view) {
             + (isBroke ? '<i class="broke-tag">分数见底</i>' : '')
             + '</span>'
             + cell
-            + '<span class="left">' + left + '</span></div>';
+            + '<span class="left">总 ' + left + '</span></div>';
     });
     $('resultDeltas').innerHTML = rows;
 

@@ -150,11 +150,12 @@ class ClaimFlow {
         p.getMelds().add(new Meld(Meld.Type.MING_GANG, tiles, fromSeat, code));
         removeDiscard(fromSeat, tile);
         GamePlayer from = g.players.get(fromSeat);
-        from.addScore(-1);
-        from.setGangScore(from.getGangScore() - 1);
-        p.addScore(1);
-        p.setGangScore(p.getGangScore() + 1);
-        g.log(p.getName() + " 直杠「" + Tile.name(code) + "」，+1 分（" + from.getName() + " 付）");
+        int pay = ScoreBook.dealerDouble(1, fromSeat, p.getSeat(), g.dealerSeat);
+        from.addScore(-pay);
+        from.setGangScore(from.getGangScore() - pay);
+        p.addScore(pay);
+        p.setGangScore(p.getGangScore() + pay);
+        g.log(p.getName() + " 直杠「" + Tile.name(code) + "」，+" + pay + " 分（" + from.getName() + " 付）");
         g.turnFlow.beginTurn(p.getSeat(), true);
     }
 
@@ -167,15 +168,18 @@ class ClaimFlow {
             return;
         }
         p.getMelds().add(new Meld(Meld.Type.AN_GANG, taken, -1, code));
+        int total = 0;
         for (GamePlayer o : g.players) {
             if (o.getSeat() != p.getSeat()) {
-                o.addScore(-2);
-                o.setGangScore(o.getGangScore() - 2);
-                p.addScore(2);
-                p.setGangScore(p.getGangScore() + 2);
+                int pay = ScoreBook.dealerDouble(2, o.getSeat(), p.getSeat(), g.dealerSeat);
+                o.addScore(-pay);
+                o.setGangScore(o.getGangScore() - pay);
+                p.addScore(pay);
+                p.setGangScore(p.getGangScore() + pay);
+                total += pay;
             }
         }
-        g.log(p.getName() + " 暗杠「" + Tile.name(code) + "」，+6 分（三家各付 2 分）");
+        g.log(p.getName() + " 暗杠「" + Tile.name(code) + "」，+" + total + " 分（三家各付 2 分，牵扯庄家翻倍）");
         g.turnFlow.beginTurn(p.getSeat(), true);
     }
 
@@ -204,11 +208,12 @@ class ClaimFlow {
         int payer = target.getFromSeat();
         if (payer >= 0 && payer != p.getSeat()) {
             GamePlayer from = g.players.get(payer);
-            from.addScore(-1);
-            from.setGangScore(from.getGangScore() - 1);
-            p.addScore(1);
-            p.setGangScore(p.getGangScore() + 1);
-            g.log(p.getName() + " 续杠「" + Tile.name(code) + "」，+1 分（" + from.getName()
+            int pay = ScoreBook.dealerDouble(1, payer, p.getSeat(), g.dealerSeat);
+            from.addScore(-pay);
+            from.setGangScore(from.getGangScore() - pay);
+            p.addScore(pay);
+            p.setGangScore(p.getGangScore() + pay);
+            g.log(p.getName() + " 续杠「" + Tile.name(code) + "」，+" + pay + " 分（" + from.getName()
                     + " 付，当初碰的就是他打的）");
         } else {
             g.log(p.getName() + " 续杠「" + Tile.name(code) + "」（这副碰没有来路，不计杠分）");

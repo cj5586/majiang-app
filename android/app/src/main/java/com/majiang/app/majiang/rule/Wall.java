@@ -161,12 +161,30 @@ public class Wall {
         if (remaining() <= 0) {
             return null;
         }
-        if (tiles.size() - 1 == flippedPos) {
-            // 牌尾正好退到翻开的查混牌：这张不参与摸牌，牌墙到这儿就摸完了
+        int pos = tiles.size() - 1;
+        // 牌尾可能压着翻开的查混牌，或者已经被牌头摸走的牌：都跳过去，继续往牌头方向取。
+        // 查混牌只亮着、不参与摸牌，不能把它当成牌墙的尽头（否则杠/扭花会提前判荒庄）。
+        while (pos >= index && (pos == flippedPos || takenPos.contains(pos))) {
+            pos--;
+        }
+        if (pos < index) {
             return null;
         }
+        TileItem t = tiles.remove(pos);
         tailTaken++;
-        return tiles.remove(tiles.size() - 1);
+        // 删的是中间一张：它上面那些位置（查混牌、已摸走的位置）整体前移一格
+        if (flippedPos > pos) {
+            flippedPos--;
+        }
+        if (!takenPos.isEmpty()) {
+            java.util.Set<Integer> shifted = new java.util.HashSet<>();
+            for (int p : takenPos) {
+                shifted.add(p > pos ? p - 1 : p);
+            }
+            takenPos.clear();
+            takenPos.addAll(shifted);
+        }
+        return t;
     }
 
     /** 跳牌留下的半叠（0 基叠序号）：前端把这些叠画成只剩一张 */

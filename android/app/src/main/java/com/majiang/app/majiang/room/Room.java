@@ -32,11 +32,19 @@ public class Room {
     public static final int HANDS_PER_ROUND = 4;
     /** 开局等真人投骰最多等多久（毫秒）：等不到就自动投，牌局不卡住 */
     public static final long ROLL_WAIT_MS = 9000;
+    /** 借分广告要看满多少秒：票到期才允许换分 */
+    private static final int LOAN_AD_SECONDS = 30;
+    /** 广告票有效期：领了票一直不用（中途退桌又回来）就作废，得重新看 */
+    private static final long LOAN_TICKET_TTL_MS = 10 * 60 * 1000L;
 
     private final String id;
     private String name;
     private final GameSettings settings;
     private final GamePlayer[] seats = new GamePlayer[4];
+    /** 每个座位当前有效的广告票：看完广告才拿它换分，前端跳过广告直接调接口也换不到 */
+    private final String[] loanTickets = new String[4];
+    private final long[] loanTicketAt = new long[4];
+    private final long[] loanTicketReadyAt = new long[4];
     private final boolean singlePlayer;
     private final ScheduledExecutorService scheduler;
     private final long aiDelayMs;
@@ -703,8 +711,48 @@ public class Room {
         return winds.charAt(wind) + String.valueOf(nums.charAt(num)) + "局";
     }
 
-    /** 借分（模拟看广告）：分数见底时补一笔，继续打 */
-    public synchronized String loan(String token) {
+    /**
+     * 广告票：借分之前先领一张，看满 {@link #LOAN_AD_SECONDS} 秒才允许换分。
+     *
+     * <p>为什么不在前端算完就直接发分：倒计时是前端写的，切后台、刷新页面都能绕，
+     * 直接把接口调一遍更是连广告页都不用开。票和到期时间记在服务端，前端只负责展示。
+     */
+    public static class LoanAdTicket {
+        public final String ticket;
+        public final int seconds;
+        public final String error;
+
+        LoanAdTicket(String ticket, int seconds, String error) {
+            this.ticket = ticket;
+            this.seconds = seconds;
+            this.error = error;
+        }
+    }
+
+    /** 开始看借分广告：发一张票，前端倒计时结束后拿它来换分 */
+    public synchronized LoanAdTicket startLoanAd(String token) {
+        GamePlayer p = findByToken(token);
+        if (p == null) {
+            return new LoanAdTicket(null, 0, "不在房间中");
+        }
+        if (p.getTotalScore() > 0) {
+            return new LoanAdTicket(null, 0, "当前分数充足，不需要借分");
+        }
+        int seat = p.getSeat();
+        if (seat < 0 || seat >= seats.length) {
+            return new LoanAdTicket(null, 0, "座位异常，请重新进桌");
+        }
+        long now = System.currentTimeMillis();
+        String ticket = java.util.UUID.randomUUID().toString();
+        loanTickets[seat] = ticket;
+        loanTicketAt[seat] = now;
+        loanTicketReadyAt[seat] = now + LOAN_AD_SECONDS * 1000L;
+        touch();
+        return new LoanAdTicket(ticket, LOAN_AD_SECONDS, null);
+    }
+
+    /** 借分：必须拿看满广告的票来换，分数见底时补一笔，继续打 */
+    public synchronized String loan(String token, String ticket) {
         GamePlayer p = findByToken(token);
         if (p == null) {
             return "不在房间中";
@@ -712,6 +760,23 @@ public class Room {
         if (p.getTotalScore() > 0) {
             return "当前分数充足，不需要借分";
         }
+        int seat = p.getSeat();
+        if (seat < 0 || seat >= seats.length) {
+            return "座位异常，请重新进桌";
+        }
+        String want = loanTickets[seat];
+        if (want == null || ticket == null || !want.equals(ticket)) {
+            return "请先看完广告再领取";
+        }
+        long now = System.currentTimeMillis();
+        if (now < loanTicketReadyAt[seat]) {
+            return "广告还没看完，请稍等";
+        }
+        if (now - loanTicketAt[seat] > LOAN_TICKET_TTL_MS) {
+            loanTickets[seat] = null;
+            return "广告已失效，请重新观看";
+        }
+        loanTickets[seat] = null;
         p.setTotalScore(p.getTotalScore() + settings.getLoanScore());
         lastEvent = p.getName() + " 借分 " + settings.getLoanScore();
         touch();

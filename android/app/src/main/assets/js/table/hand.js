@@ -133,29 +133,29 @@ function renderActions(view) {
     }
     // 胡不在这儿放小按钮，能胡的时候牌桌中间砸一个大金按钮（见 setHuBig）
     if (has('PENG')) {
-        html += '<button class="act" data-act="PENG">碰</button>';
+        html += '<button class="act peng" data-act="PENG">碰</button>';
     }
     if (has('GANG')) {
-        html += '<button class="act" data-act="GANG">杠</button>';
+        html += '<button class="act gang" data-act="GANG">杠</button>';
     }
     if (has('CHI')) {
         var chis = view.chiOptions || [];
         for (var i = 0; i < chis.length; i++) {
-            html += '<button class="act" data-act="CHI" data-idx="' + i + '">吃 '
+            html += '<button class="act chi" data-act="CHI" data-idx="' + i + '">吃 '
                 + escapeHtml(chis[i].names) + '</button>';
         }
     }
     if (has('AN_GANG')) {
         var list = view.anGangCodes || [];
         for (var j = 0; j < list.length; j++) {
-            html += '<button class="act" data-act="AN_GANG" data-code="' + list[j] + '">暗杠 '
+            html += '<button class="act gang" data-act="AN_GANG" data-code="' + list[j] + '">暗杠 '
                 + tileName(list[j]) + '</button>';
         }
     }
     if (has('BU_GANG')) {
         var bl = view.buGangCodes || [];
         for (var k = 0; k < bl.length; k++) {
-            html += '<button class="act" data-act="BU_GANG" data-code="' + bl[k] + '">补杠 '
+            html += '<button class="act gang" data-act="BU_GANG" data-code="' + bl[k] + '">补杠 '
                 + tileName(bl[k]) + '</button>';
         }
     }
@@ -178,9 +178,12 @@ function renderActions(view) {
                 + ACT_LABEL.NIU_MORE + ' ' + tileName(more[m]) + '</button>';
         }
     }
-    // 出牌、扣听都不再放按钮：手牌上点一下就出，能听的那几张角上有「听」
+    // 出牌、扣听都不再放按钮：手牌上点一下就出，能听的那几张角上有「听」。
+    // 能胡的时候这个按钮写「不胡」：别人点的炮可以不要，等自摸再胡，别让人只能被迫胡
     if (has('PASS')) {
-        html += '<button class="act pass" data-act="PASS">过</button>';
+        var canHu = has('HU');
+        html += '<button class="act pass' + (canHu ? ' buhu' : '') + '" data-act="PASS">'
+            + (canHu ? '不胡' : '过') + '</button>';
     }
     /*
      * 内容没变就不重画：轮询每 300ms 跑一次，若每次都把 #actions 的节点换掉，

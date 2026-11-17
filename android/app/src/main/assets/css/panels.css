@@ -80,64 +80,68 @@
 
 .result {
     width: 100%;
-    /* 结算要摊四家的牌，宽屏就别憋在 440px 里 —— 面板宽了牌才排得开、才敢往大做 */
-    max-width: min(780px, 94vw);
-    max-height: calc(100vh - 36px);
-    overflow-y: auto;
+    /* 结算要把四家的牌和四家的分放在同一屏里：宽一点、紧凑一点，不出现滚动条 */
+    max-width: min(960px, 96vw);
+    max-height: calc(100vh - 24px);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
     border-radius: 22px;
-    padding: 26px;
+    padding: 16px 20px;
     background: linear-gradient(178deg, rgba(21, 46, 37, .98), rgba(8, 21, 17, .99));
     border: 1px solid rgba(227, 195, 123, .35);
     box-shadow: 0 30px 70px rgba(0, 0, 0, .6);
     text-align: center;
 }
 
+/* 算账和摊牌排成一列，不再分左右两栏各自滚动 */
+.result-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+}
+
 .result h2 {
     font-family: "STKaiti", "KaiTi", serif;
-    font-size: 26px;
-    letter-spacing: 4px;
+    font-size: 20px;
+    letter-spacing: 3px;
     color: var(--gold);
-    margin-bottom: 14px;
+    margin: 0;
 }
 
 .result .summary {
-    font-size: 13px;
+    font-size: 12px;
     color: var(--text-dim);
-    line-height: 1.9;
-    margin-bottom: 14px;
-    /* 一炮多响时一家一行，别挤成一大坨 */
+    line-height: 1.55;
+    margin: 0;
+    /* 只可能有一个赢家（单家截胡），摘要最多两行，超了截断 */
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
     white-space: pre-line;
 }
 
+/* 四家得分排成 2×2：比竖着排四行省一半高度 */
 .result .deltas {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    margin-bottom: 18px;
-    font-size: 13px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px 8px;
+    margin: 0;
+    font-size: 12px;
 }
 
 .delta {
     display: grid;
-    grid-template-columns: 1fr 72px 72px;
+    grid-template-columns: minmax(0, 1fr) 56px 54px;
     align-items: center;
-    gap: 8px;
-    padding: 7px 12px;
-    border-radius: 10px;
+    gap: 6px;
+    padding: 5px 9px;
+    border-radius: 9px;
     background: rgba(255, 255, 255, .05);
     text-align: left;
-}
-
-.delta.delta-head {
-    background: transparent;
-    padding-top: 0;
-    padding-bottom: 0;
-    font-size: 11.5px;
-    color: var(--text-dim);
-}
-
-.delta.delta-head > span:not(.who) {
-    text-align: right;
 }
 
 .delta .who {
@@ -230,14 +234,14 @@
     box-shadow: inset 0 0 0 1px rgba(120, 226, 210, .4);
 }
 
-/* 亮牌：结算面板里把四家的牌摊开 */
+/* 亮牌：结算面板里把四家的牌摊开。四行固定高度，跟着视口高度缩牌，一屏放完 */
 .reveal-hands {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    margin: 0 0 16px;
-    max-height: min(46vh, 460px);
-    overflow-y: auto;
+    gap: 4px;
+    margin: 0;
+    min-height: 0;
+    overflow: hidden;
 }
 
 .reveal-hands:empty {
@@ -246,13 +250,14 @@
 
 .reveal-row {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
-    gap: 8px;
-    padding: 6px 10px;
-    border-radius: 10px;
+    gap: 5px;
+    padding: 3px 8px;
+    border-radius: 9px;
     background: rgba(255, 255, 255, .04);
     border: 1px solid rgba(255, 255, 255, .05);
+    min-width: 0;
 }
 
 .reveal-row.me {
@@ -290,32 +295,33 @@
 .reveal-row .rv-hand,
 .reveal-row .rv-melds {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     gap: 1px;
     align-items: center;
+    min-width: 0;
 }
 
-/* 结算亮牌：能看到牌面数字才算数，一行排不下就换行 */
+/* 结算亮牌：牌宽跟着视口高度走，四家四行一定塞得进一屏 */
 .reveal-row .rv-hand .tile {
-    --w: clamp(24px, 2.1vw, 34px);
+    --w: clamp(16px, 3.3vh, 26px);
 }
 
 .reveal-row .rv-melds .tile {
-    --w: clamp(22px, 1.9vw, 31px);
+    --w: clamp(15px, 3vh, 24px);
 }
 
 .reveal-row .rv-hand .tile .num,
 .reveal-row .rv-melds .tile .num {
-    /* 数字按牌宽走：24px 的牌约 9px，34px 的牌约 13px */
+    /* 数字按牌宽走：18px 的牌约 9px，26px 的牌约 10px */
     font-size: max(9px, calc(var(--w) * .38));
 }
 
 .reveal-row .rv-melds {
-    margin-left: auto;
+    margin-left: 0;
 }
 
 .reveal-row .rv-melds .meld {
-    margin-left: 4px;
+    margin-left: 3px;
 }
 
 /* 亮牌里的花牌：单独一栏，只亮牌不写分（花分扭出去时就结清了） */
@@ -341,7 +347,7 @@
 }
 
 .reveal-row .rv-flowers .tile {
-    --w: clamp(22px, 1.9vw, 31px);
+    --w: clamp(15px, 3vh, 24px);
 }
 
 .reveal-row .rv-flowers .tile .num {
@@ -351,9 +357,9 @@
 
 
 .result-hint {
-    margin: 0 0 14px;
-    font-size: 12.5px;
-    line-height: 1.7;
+    margin: 0;
+    font-size: 11.5px;
+    line-height: 1.5;
     color: #ffc9a3;
 }
 
@@ -380,6 +386,13 @@
     display: flex;
     gap: 10px;
     justify-content: center;
+    flex: none;
+}
+
+.result-actions .btn {
+    min-height: 36px;
+    padding: 9px 18px;
+    font-size: 13px;
 }
 
 .hun-chip {

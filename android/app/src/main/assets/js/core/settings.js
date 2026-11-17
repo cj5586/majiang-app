@@ -44,7 +44,6 @@ var DEFAULTS = {
     huangZhuangDouble: true,
     hunEnabled: true,
     allowChi: true,
-    multiWinMode: 'NEAREST',
     turnSeconds: 15
 };
 
@@ -148,7 +147,6 @@ function settingsFromForm() {
         huangZhuangDouble: $('setHuangDouble').checked,
         hunEnabled: $('setHun').checked,
         allowChi: $('setChi').checked,
-        multiWinMode: $('setMultiWin').value,
         turnSeconds: Math.max(5, Math.min(60, parseInt($('setTurnSeconds').value, 10) || 15))
     };
 }
@@ -161,7 +159,6 @@ function fillForm(s) {
     $('setHuangDouble').checked = !!s.huangZhuangDouble;
     $('setHun').checked = !!s.hunEnabled;
     $('setChi').checked = !!s.allowChi;
-    $('setMultiWin').value = s.multiWinMode || 'NEAREST';
     $('setTurnSeconds').value = s.turnSeconds || 15;
 }
 

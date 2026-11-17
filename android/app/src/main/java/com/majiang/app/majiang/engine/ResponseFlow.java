@@ -15,7 +15,7 @@ import java.util.Set;
 /**
  * 响应窗口：一张牌打出去以后，谁可以吃碰杠胡、按什么优先级抢、都放弃了怎么办。
  * <p>
- * 优先级：杠 / 碰 &gt; 吃，同级按出牌人逆时针最近者优先；胡直接结算，不等别人。
+ * 优先级：杠 / 碰 &gt; 吃，同级按出牌人逆时针最近者优先；胡只算一家，谁先点胡谁截胡，不等别人。
  *
  * @author PC
  */
@@ -106,7 +106,7 @@ class ResponseFlow {
         if (action.getType() == Action.Type.CHI) {
             pd.chiChoices.put(seat, action.getChiIndex());
         }
-        if (action.getType() == Action.Type.HU && !"ALL".equalsIgnoreCase(g.settings.getMultiWinMode())) {
+        if (action.getType() == Action.Type.HU) {
             resolveResponses();
             return true;
         }
@@ -137,13 +137,8 @@ class ResponseFlow {
             }
         }
         if (!huSeats.isEmpty()) {
-            List<Integer> winners;
-            if ("ALL".equalsIgnoreCase(g.settings.getMultiWinMode())) {
-                winners = huSeats;
-            } else {
-                winners = g.single(nearest(pd.discardSeat, huSeats));
-            }
-            g.settleFlow.settleHu(winners, pd.qiangGang ? pd.gangSeat : pd.discardSeat, pd.tile, pd.qiangGang);
+            // 没有一炮多响：先点胡的那一家截胡，其余人不再结算
+            g.settleFlow.settleHu(g.single(huSeats.get(0)), pd.qiangGang ? pd.gangSeat : pd.discardSeat, pd.tile, pd.qiangGang);
             return;
         }
         // 杠 > 碰 > 吃，同级逆时针最近者优先
@@ -201,18 +196,5 @@ class ResponseFlow {
             default:
                 return 0;
         }
-    }
-
-    private int nearest(int fromSeat, List<Integer> seats) {
-        int best = seats.get(0);
-        int bestDist = 9;
-        for (int s : seats) {
-            int d = (s - fromSeat + 4) % 4;
-            if (d < bestDist) {
-                bestDist = d;
-                best = s;
-            }
-        }
-        return best;
     }
 }

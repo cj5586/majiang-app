@@ -5,9 +5,9 @@ var VIEW_TABLE = `
 <!-- ============================ 牌桌 ============================ -->
 <main id="game" class="hidden">
     <div class="topbar">
-        <span class="pill">房间 <b id="infoRoom">-</b></span>
-        <span class="pill">第 <b id="infoTable">1</b> 桌 · <b id="infoHand">东一局</b></span>
-        <span class="pill">圈风 <b id="infoRound">东</b></span>
+        <!-- 房间 / 桌号 / 局名 / 圈风合成一个 pill：矮屏上给小字让出宽度，字号才敢回到 12px -->
+        <span class="pill">房间 <b id="infoRoom">-</b> · 第 <b id="infoTable">1</b> 桌
+            <b id="infoHand">东一局</b> · <b id="infoRound">东</b>风圈</span>
         <span class="pill">牌墙 <b id="infoWall">0</b></span>
         <span class="pill">庄家 <b id="infoDealer">-</b></span>
         <span class="pill" id="infoHunPill">混牌 <b id="infoHun">无</b></span>
@@ -34,7 +34,7 @@ var VIEW_TABLE = `
             <div class="seat-right" id="oppRight"></div>
 
             <!-- 两侧副露栏：吃碰杠扭都摊在这里，中间只留牌海。
-                 左边放上家和自己的，右边放下家和对家的。 -->
+                 左边放上家，右边放下家和对家；自己的副露单独摆在手牌上方一行。 -->
             <div class="meld-side meld-side-left hidden" id="meldLeft"></div>
             <div class="meld-side meld-side-right hidden" id="meldRight"></div>
 
@@ -54,7 +54,6 @@ var VIEW_TABLE = `
                              等于看不见。 -->
                         <div class="river river-all" id="riverAll"></div>
                         <div class="pool-foot">
-                            <div class="hun-pile" id="hunPile"></div>
                             <div class="last-line" id="centerLast"></div>
                         </div>
                     </div>
@@ -72,6 +71,13 @@ var VIEW_TABLE = `
                     <span class="score" id="meScore">0</span>
                     <span class="score-delta" id="meDelta"></span>
                     <span id="meTing"></span>
+                </div>
+                <!-- 手牌上方一行：混牌浮标 + 自己的副露/花牌。
+                     混牌原来压在牌河下面被手牌挡住；副露原来挤在 148px 的侧栏里，
+                     四风扭这种宽组会被裁掉，现在整行摊开 -->
+                <div class="hand-top">
+                    <div class="hun-float hidden" id="hunFloat"></div>
+                    <div class="my-melds" id="myMelds"></div>
                 </div>
                 <div class="my-hand" id="myHand"></div>
             </div>

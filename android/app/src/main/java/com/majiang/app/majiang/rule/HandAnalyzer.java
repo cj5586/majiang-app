@@ -19,6 +19,17 @@ public final class HandAnalyzer {
     public static WinInfo evaluate(WinContext ctx) {
         GameSettings st = ctx.getSettings() == null ? new GameSettings() : ctx.getSettings();
         int hun = ctx.getHunCount();
+        // 四混满贯：手里攥着四张混牌当场胡，不按牌型拆、不看平度8、也不管花牌扭没扭
+        if (hun >= FOUR_HUN) {
+            WinInfo fourHun = new WinInfo();
+            fourHun.setWin(true);
+            fourHun.setSelfDraw(ctx.isSelfDraw());
+            fourHun.addType("四混满贯");
+            applyMultipliers(fourHun, ctx);
+            fourHun.setBase(20);
+            fourHun.setScore(20 * fourHun.getMultiplier());
+            return fourHun;
+        }
         int meldCount = ctx.getMelds().size();
         int needMelds = 4 - meldCount;
         // 花牌不计入手牌张数：普通牌 14-3n 张；若两张花牌作将，则普通牌 12-3n 张
@@ -173,10 +184,10 @@ public final class HandAnalyzer {
             return WinInfo.noWin("平度8张：需要有一门花色达到 8 张");
         }
         // 花牌作将、清一色、混一色、碰碰胡这类大牌不受 258 约束，只有小胡才要求 2/5/8 做将。
-        // 天胡（20 分）、地胡（15 分）、四混满贯（20 分）本身就是独立牌型，
+        // 天胡（20 分）、地胡（15 分）本身就是独立牌型，
         // 漏掉它们会让「起手天胡、将牌不是 2/5/8」这种牌被 258 直接判死。
         boolean bigHand = pureSuit || mixedSuit || allTripletsWin || flowerPairWin || specialHand
-                || hun >= FOUR_HUN || ctx.isTianHu() || ctx.isDiHu();
+                || ctx.isTianHu() || ctx.isDiHu();
         if (st.isRequire258() && !bigHand && !win258) {
             return WinInfo.noWin("小胡必须以 2/5/8 做将");
         }
@@ -228,15 +239,19 @@ public final class HandAnalyzer {
             info.addType("地胡");
             base += 15;
         }
-        if (hun >= 4) {
-            info.addType("四混满贯");
-            base = Math.max(base, 20);
-        }
         if (base == 0) {
             info.addType("屁胡");
             base = 1;
         }
 
+        applyMultipliers(info, ctx);
+        info.setBase(base);
+        info.setScore(base * info.getMultiplier());
+        return info;
+    }
+
+    /** 倍数牌型（手把一 / 杠上花 / 海底捞 / 抢杠胡 / 扣听 / 荒庄翻倍），每命中一项 ×2 */
+    private static void applyMultipliers(WinInfo info, WinContext ctx) {
         if (ctx.isShouBaYi()) {
             info.addMultiplier("手把一");
         }
@@ -255,9 +270,6 @@ public final class HandAnalyzer {
         if (ctx.isHuangZhuangDouble()) {
             info.addMultiplier("荒庄翻倍");
         }
-        info.setBase(base);
-        info.setScore(base * info.getMultiplier());
-        return info;
     }
 
     private static boolean isThirteenOrphans(int[] c, int hun, int flowers) {
@@ -288,18 +300,24 @@ public final class HandAnalyzer {
         return extra + (hun - missing) == 1;
     }
 
+    /**
+     * 十三不靠：14 张全部不同，同花色任意两张点数差 ≥3（中间至少隔两张），字牌不参与相邻判断。
+     * <p>
+     * 混牌是万能牌，可以顶任意一张还没出现的牌来补位，但补完之后整手牌仍得满足
+     * 「全不同 + 同花色隔两张」——不能因为手里有混牌就把这条规则扔了。
+     */
     private static boolean isThirteenUnrelated(int[] c, int hun, int flowers) {
-        if (flowers > 0 || hun > 0) {
+        if (flowers > 0) {
             return false;
         }
-        int total = 0;
+        int real = 0;
         for (int i = 0; i < Tile.KIND_COUNT; i++) {
             if (c[i] > 1) {
                 return false;
             }
-            total += c[i];
+            real += c[i];
         }
-        if (total != 14) {
+        if (real + hun != 14) {
             return false;
         }
         for (int s = 0; s < 3; s++) {
@@ -313,7 +331,47 @@ public final class HandAnalyzer {
                 }
             }
         }
-        return true;
+        // 混牌能补的位置：数牌每门最多还能塞几张（跟真牌至少隔两张），字牌一个坑一张
+        int room = 0;
+        for (int s = 0; s < 3; s++) {
+            room += maxFillInSuit(c, s * 9);
+        }
+        int honorUsed = 0;
+        for (int i = 27; i < Tile.KIND_COUNT; i++) {
+            if (c[i] > 0) {
+                honorUsed++;
+            }
+        }
+        room += 7 - honorUsed;
+        return room >= hun;
+    }
+
+    /**
+     * 一门花色里还能补几张混牌：跟已有的真牌至少隔两张，补出来的牌彼此也要隔两张。
+     * 从左往右贪心取，间隔 ≥3 的集合里这样取到的一定是最多的。
+     */
+    private static int maxFillInSuit(int[] c, int base) {
+        int count = 0;
+        int last = -3;
+        for (int r = 0; r < 9; r++) {
+            if (c[base + r] > 0) {
+                continue;
+            }
+            boolean blocked = false;
+            for (int d = -2; d <= 2; d++) {
+                int rr = r + d;
+                if (rr >= 0 && rr < 9 && c[base + rr] > 0) {
+                    blocked = true;
+                    break;
+                }
+            }
+            if (blocked || r - last < 3) {
+                continue;
+            }
+            count++;
+            last = r;
+        }
+        return count;
     }
 
     /** 听牌列表（严格遵守当前规则，含 258 将等）。flowers 为手持花牌数（0 或 2） */

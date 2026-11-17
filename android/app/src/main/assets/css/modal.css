@@ -351,7 +351,8 @@
     line-height: 1.75;
     font-size: 13.5px;
     color: #e7ded0;
-    scrollbar-width: thin;
+    /* 规则与日志允许手指上下滑，但不显示滚动条（全局已隐藏，这里别把它改回来） */
+    scrollbar-width: none;
 }
 
 .rules-loading {

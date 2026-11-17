@@ -9,8 +9,8 @@ import java.util.List;
  *     <li>东、南、西、北 四张（混牌可替代其中任意一张）：扭出后从牌墙尾部补一张；</li>
  *     <li>幺鸡、东、南 三张：扭出后直接出牌；</li>
  *     <li>中、发、白 三张：扭出后直接出牌；</li>
- *     <li>只有轮到自己出牌、且本局还没有打出过牌（第一手牌）时才能扭牌；</li>
- *     <li>花牌不受第一手限制，任何时候都可以扭花（本程序在摸到花牌时自动结算）。</li>
+ *     <li>只有轮到自己出牌、且本局自己还没有打出过牌时才能扭牌（别人出没出过牌不影响）；</li>
+ *     <li>花牌不受这条限制，任何时候都可以手动扭花。</li>
  * </ul>
  * 混牌可以替代组合中缺少的那一张（只能替代，不能整组用混牌凑）。
  * @author PC
@@ -57,6 +57,7 @@ public final class NiuRules {
         }
         List<TileItem> used = new ArrayList<>();
         int hunIndex = 0;
+        int realCount = 0;
         for (int code : need) {
             TileItem found = null;
             for (TileItem t : hand) {
@@ -70,8 +71,14 @@ public final class NiuRules {
                     return null;
                 }
                 found = huns.get(hunIndex++);
+            } else {
+                realCount++;
             }
             used.add(found);
+        }
+        // 不能整组都用混牌凑：至少要有一张真牌
+        if (realCount == 0) {
+            return null;
         }
         return used;
     }

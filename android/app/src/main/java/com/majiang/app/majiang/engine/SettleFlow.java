@@ -51,14 +51,18 @@ class SettleFlow {
             int gain = per;
             for (GamePlayer other : g.players) {
                 if (other.getSeat() != p.getSeat()) {
-                    other.addScore(-gain);
-                    other.setFlowerScore(other.getFlowerScore() - gain);
-                    p.addScore(gain);
-                    p.setFlowerScore(p.getFlowerScore() + gain);
+                    int pay = ScoreBook.dealerDouble(gain, other.getSeat(), p.getSeat(), g.dealerSeat);
+                    other.addScore(-pay);
+                    other.setFlowerScore(other.getFlowerScore() - pay);
+                    p.addScore(pay);
+                    p.setFlowerScore(p.getFlowerScore() + pay);
                 }
             }
             g.log(p.getName() + " 局末清花 " + n + " 张，"
-                    + (per >= NiuRules.DARK_FLOWER_PER ? "暗花，每家 " : "明花，每家 ") + gain + " 分");
+                    + (per >= NiuRules.DARK_FLOWER_PER ? "暗花，" : "明花，")
+                    + (p.getSeat() == g.dealerSeat
+                        ? "庄家收，三家各付 " + gain * 2 + " 分"
+                        : "每家 " + gain + " 分，庄家付 " + gain * 2 + " 分"));
             for (TileItem t : new ArrayList<>(p.getFlowers())) {
                 // 清花是「亮出来」，手牌里那张也一并拿掉；局已结束不再补牌
                 p.getHand().remove(t);

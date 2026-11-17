@@ -4,7 +4,7 @@
 
 .me-area {
     grid-column: 1 / -1;
-    /* 牌海占第 1 行，手牌区就是第 2 行（原来有第三行放副露，副露搬到两侧后取消了） */
+    /* 牌海占第 1 行，手牌区就是第 2 行；自己的副露摆在手牌上方那一行里 */
     grid-row: 2;
     display: flex;
     flex-direction: column;
@@ -23,6 +23,101 @@
     flex: none;
 }
 
+/* ---------------------- 手牌上方：混牌 + 自己的副露 ---------------------- */
+
+/*
+ * 一整行固定高度：左边混牌浮标，右边自己的副露和花牌。
+ * 高度固定才不会因为第一副露出现、混牌刷新而让整张桌子上下跳。
+ */
+.hand-top {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 36px;
+    flex: none;
+    min-width: 0;
+    padding: 0 4px;
+}
+
+/* 混牌浮标：翻开的牌 +「混 五万」+ 骰点。以前压在牌河下面，被手牌挡掉一半 */
+.hun-float {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+    height: 100%;
+    padding-right: 10px;
+    border-right: 1px solid rgba(227, 195, 123, .25);
+    min-width: 0;
+}
+
+.hun-float .hun-card {
+    position: relative;
+    flex: none;
+}
+
+.hun-float .tile.mini {
+    --w: 21px;
+}
+
+.hun-float .hun-flag {
+    left: -5px;
+    top: -4px;
+    font-size: 8px;
+    padding: 1px 2px;
+}
+
+.hun-float .hun-note {
+    max-width: 132px;
+}
+
+.hun-float .hun-note b {
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.hun-float .hun-note i {
+    font-size: 10px;
+    white-space: nowrap;
+}
+
+/* 自己的副露：整行摊开，不换行也不裁切——扭出来的四张必须一眼看全 */
+.my-melds {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 100%;
+}
+
+.my-melds .melds {
+    height: auto;
+    flex: none;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: 5px;
+    min-height: 0;
+}
+
+.my-melds .tile.tiny {
+    --w: 21px;
+}
+
+.my-melds .meld {
+    padding: 1px;
+    flex-wrap: wrap;
+}
+
+.my-melds .flower-row {
+    flex: none;
+    gap: 2px;
+}
+
+.my-melds .flower-row .tile.tiny {
+    --w: 19px;
+}
+
 .melds {
     display: flex;
     gap: 8px;
@@ -30,13 +125,6 @@
     align-items: center;
     justify-content: center;
     min-height: 8px;
-}
-
-/* 我方副露区固定高度，副露变多只是横向挤一点，不改变牌桌高度 */
-.me-area .melds {
-    height: 62px;
-    overflow: hidden;
-    flex: none;
 }
 
 .opp .melds {
@@ -106,11 +194,13 @@
 }
 
 .act {
-    border: 1px solid rgba(255, 255, 255, .2);
-    border-radius: 12px;
-    padding: 10px 20px;
-    font-size: 14px;
-    font-weight: 700;
+    border: 2px solid rgba(255, 255, 255, .3);
+    border-radius: 14px;
+    padding: 12px 22px;
+    /* 照顾上年龄的玩家：字大、按钮厚、留足手指点按的高度 */
+    min-height: 46px;
+    font-size: 16px;
+    font-weight: 800;
     font-family: inherit;
     letter-spacing: 2px;
     cursor: pointer;
@@ -146,10 +236,38 @@
     color: var(--text-dim);
 }
 
+/* 能胡但不想要这炮：写「不胡」，用白描边跟普通「过」分开，一眼找得到 */
+.act.pass.buhu {
+    color: #fff;
+    border-color: rgba(255, 255, 255, .75);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .24), rgba(255, 255, 255, .08));
+    box-shadow: 0 6px 14px rgba(0, 0, 0, .35), inset 0 0 0 1px rgba(255, 255, 255, .3);
+}
+
+/* 碰 / 吃 / 杠各给一个底色：不用读字，看颜色就知道该点哪个 */
+.act.peng {
+    color: #04192b;
+    border-color: rgba(255, 255, 255, .6);
+    background: linear-gradient(180deg, #c7e6ff, #4b8fd6 48%, #1f5687);
+}
+
+.act.chi {
+    color: #04190a;
+    border-color: rgba(255, 255, 255, .55);
+    background: linear-gradient(180deg, #cdf3c0, #4fa35c 48%, #1f6135);
+}
+
+.act.gang {
+    color: #2b1702;
+    border-color: rgba(255, 255, 255, .55);
+    background: linear-gradient(180deg, #ffe2ad, #e09a3c 48%, #9c5c14);
+}
+
+/* 扭是青岛本地动作，单独给紫底：跟吃（绿）、碰（蓝）、杠（金）不撞色 */
 .act.niu {
-    background: linear-gradient(180deg, #9fd6c0, #3f9d75 45%, #1d6647);
-    color: #04220f;
-    border-color: rgba(255, 255, 255, .3);
+    background: linear-gradient(180deg, #e9ccff, #a568d8 48%, #5f2f8f);
+    color: #1c0330;
+    border-color: rgba(255, 255, 255, .55);
 }
 
 .act.discard {

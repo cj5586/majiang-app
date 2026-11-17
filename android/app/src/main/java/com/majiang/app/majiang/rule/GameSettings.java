@@ -26,16 +26,13 @@ public class GameSettings {
     private boolean kouTing = false;
 
     /** 荒庄翻倍：本局荒庄，下一局胡牌翻倍 */
-    private boolean huangZhuangDouble = false;
+    private boolean huangZhuangDouble = true;
 
     /** 是否启用混牌（翻混儿） */
-    private boolean hunEnabled = false;
+    private boolean hunEnabled = true;
 
     /** 本局混牌编码（-1 表示未翻混或未启用） */
     private int hunCode = -1;
-
-    /** 一炮多响模式：NEAREST 最近一家 / ALL 全部胡 / FIRST 仅第一家 */
-    private String multiWinMode = "NEAREST";
 
     /** 每步操作限时（秒），超时自动随机出牌 / 自动过 */
     private int turnSeconds = 15;
@@ -61,7 +58,6 @@ public class GameSettings {
         s.huangZhuangDouble = huangZhuangDouble;
         s.hunEnabled = hunEnabled;
         s.hunCode = hunCode;
-        s.multiWinMode = multiWinMode;
         s.turnSeconds = turnSeconds;
         s.maxHands = maxHands;
         s.allowChi = allowChi;

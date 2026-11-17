@@ -115,17 +115,17 @@ function discardLineOf(view) {
 /* ------------------------------------------------------------------ */
 
 /**
- * 座位信息常驻两侧：左边上家（上）和我（下），右边对家（上）和下家（下）。
+ * 对手的副露常驻两侧：左边上家，右边对家（上）和下家（下）。
  *
- * 桌面本身没有方向，风位又是相对庄家算的，所以四家谁是谁、谁坐庄，
- * 只能靠这两条栏讲清楚：风位徽章 + 座位关系 + 名字，庄家标「庄」，自己标「我」。
+ * 桌面本身没有方向，风位又是相对庄家算的，所以三家谁是谁、谁坐庄，
+ * 只能靠这两条栏讲清楚：风位徽章 + 座位关系 + 名字，庄家标「庄」。
  * 吃碰杠扭排在同一块里；没有副露的那家只剩块头那一行，位置照样在。
+ * 自己的副露另走 renderMyMelds，摆在手牌上方一整行——侧栏太窄，四风扭会被裁掉。
  */
 function renderMeldSides(view) {
     var me = typeof view.mySeat === 'number' ? view.mySeat : 0;
     renderMeldSide($('meldLeft'), [
-        sidePlayer(view, (me + 3) % 4, '上家'),   // 上家在上面
-        sidePlayer(view, me, '我')                // 我在下面
+        sidePlayer(view, (me + 3) % 4, '上家')   // 上家在上面
     ], view);
     renderMeldSide($('meldRight'), [
         sidePlayer(view, (me + 2) % 4, '对家'),   // 对家在上面
@@ -133,7 +133,35 @@ function renderMeldSides(view) {
     ], view);
 }
 
-/** 给玩家对象补一个座位关系词：上家 / 对家 / 下家 / 我 */
+/**
+ * 自己的副露和花牌：手牌上方单独一行，整行宽度随便用。
+ *
+ * <p>以前跟对手一起挤在侧栏里，148px 的宽度放不下四风扭这种宽组，
+ * 组内只能横向滚动，关键的那张牌经常露不出来。
+ */
+function renderMyMelds(view) {
+    var box = $('myMelds');
+    if (!box) {
+        return;
+    }
+    var me = playerBySeat(view, view.mySeat);
+    var melds = (me && me.melds) || [];
+    var out = (me && me.flowersOut) || [];
+    var html = '';
+    if (melds.length) {
+        html += '<div class="melds">' + meldsHTML(melds, 'tiny', me.seat) + '</div>';
+    }
+    if (out.length) {
+        html += flowersHTML(me, 'tiny');
+    }
+    // 轮询每 300ms 一次，内容没变就不重画，免得把手里的牌图反复换掉
+    if (box.__html !== html) {
+        box.innerHTML = html;
+        box.__html = html;
+    }
+}
+
+/** 给玩家对象补一个座位关系词：上家 / 对家 / 下家 */
 function sidePlayer(view, seat, rel) {
     var p = playerBySeat(view, seat);
     if (!p) {
@@ -156,9 +184,6 @@ function renderMeldSide(el, list, view) {
         }
         var isDealer = p.seat === dealer;
         var cls = 'side-block';
-        if (p.isMe) {
-            cls += ' is-me';
-        }
         if (isDealer) {
             cls += ' is-dealer';
         }
@@ -175,14 +200,11 @@ function renderMeldSide(el, list, view) {
     el.classList.toggle('hidden', !html);
 }
 
-/** 块头：风位 + 座位关系 + 名字 +「庄」「我」标记 + 积分 */
+/** 块头：风位 + 座位关系 + 名字 +「庄」标记 + 积分 */
 function sideHeadHTML(p, isDealer) {
     var marks = '';
     if (isDealer) {
         marks += '<span class="side-mark dealer">庄</span>';
-    }
-    if (p.isMe) {
-        marks += '<span class="side-mark me">我</span>';
     }
     // 积分贴在最右边：看副露的时候顺手就能知道这家还剩多少分
     var score = balanceOf(p);
@@ -294,6 +316,7 @@ function renderGame(view) {
     $('meDelta').className = 'score-delta ' + (delta >= 0 ? 'up' : 'down');
     $('meTing').innerHTML = me.ting ? '<span class="tag">已扣听</span>' : '';
     renderMeldSides(view);
+    renderMyMelds(view);
 
     renderHunChip(view);
     renderHunPile(view);

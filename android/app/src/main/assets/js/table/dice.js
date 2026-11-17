@@ -26,7 +26,7 @@ function renderHunChip(view) {
         box.innerHTML = '';
         return;
     }
-    // 只报翻开的这张牌，混牌是哪张由玩家自己数；牌面在中间的牌堆里（#hunPile）
+    // 只报翻开的这张牌，混牌是哪张由玩家自己数；牌面在手牌上方的浮标里（#hunFloat）
     var name = view.hunIndicator || tileName(view.hunIndicatorCode);
     box.innerHTML = '<span>翻牌</span><b>' + escapeHtml(name) + '</b>';
 }

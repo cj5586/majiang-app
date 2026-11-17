@@ -261,7 +261,6 @@ public final class GameView {
         s.put("kouTing", room.getSettings().isKouTing());
         s.put("huangZhuangDouble", room.getSettings().isHuangZhuangDouble());
         s.put("hunEnabled", room.getSettings().isHunEnabled());
-        s.put("multiWinMode", room.getSettings().getMultiWinMode());
         s.put("turnSeconds", room.getSettings().getTurnSeconds());
         s.put("allowChi", room.getSettings().isAllowChi());
         return s;

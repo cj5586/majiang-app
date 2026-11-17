@@ -96,14 +96,18 @@ function fitWalls(view) {
     pool.style.setProperty('--wall-scale-col', '1');
 }
 
-/** 翻开的混牌不摆在牌墙上：直接放进中间的牌堆，牌墙上那一叠只点一个金点 */
+/**
+ * 混牌摆在手牌上方的浮标里（不再放在牌河下面被手牌盖住）：
+ * 翻开的牌 + 混牌名 + 骰点一行说完。
+ */
 function renderHunPile(view) {
-    var box = $('hunPile');
+    var box = $('hunFloat');
     if (!box) {
         return;
     }
     if (!view.hunEnabled || view.hunCode < 0) {
         box.innerHTML = '';
+        box.classList.add('hidden');
         return;
     }
     var hd = view.hunDice || {};
@@ -112,19 +116,18 @@ function renderHunPile(view) {
     var steps = a + b;
     var rerolls = hd.rerolls | 0;
     // 只摆「翻开的这张」——混牌是它往后数一张推出来的，画出来容易被当成手里真有一张混，
-    // 名字写在下面一行里就够了
+    // 名字写在旁边就够了
     var html = '';
     if (view.hunIndicatorCode >= 0) {
-        html += '<div class="hun-card" title="翻开的牌：' + escapeHtml(view.hunIndicator || '') + '">'
-            + tileHTML(view.hunIndicatorCode, {size: 'mini'}) + '<i class="hun-flag">翻</i></div>';
+        html += '<span class="hun-card" title="翻开的牌：' + escapeHtml(view.hunIndicator || '') + '">'
+            + tileHTML(view.hunIndicatorCode, {size: 'mini'}) + '<i class="hun-flag">翻</i></span>';
     }
-    html += '<div class="hun-note"><b>' + escapeHtml(tileName(view.hunCode)) + '</b>'
-        + (steps > 0
-            ? '<i>骰 ' + a + ' + ' + b + ' = ' + steps + '，从牌尾往回数 ' + steps + ' 叠</i>'
-            : '')
-        + (rerolls > 0 ? '<i>翻到花牌不能定混，重摇了 ' + rerolls + ' 次</i>' : '')
-        + '</div>';
+    html += '<span class="hun-note"><b>混 ' + escapeHtml(tileName(view.hunCode)) + '</b>'
+        + (steps > 0 ? '<i>骰 ' + a + '+' + b + '=' + steps + '</i>' : '')
+        + (rerolls > 0 ? '<i>重摇 ' + rerolls + ' 次</i>' : '')
+        + '</span>';
     box.innerHTML = html;
+    box.classList.remove('hidden');
 }
 
 function renderWalls(view) {

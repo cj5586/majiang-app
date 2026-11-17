@@ -53,17 +53,12 @@ class TurnFlow {
             }
         }
         p.sortHand();
+        // 摸到第四张混牌：四混满贯当场胡牌，本局直接结束
+        if (g.settleFourHun(seat)) {
+            return;
+        }
         g.phase = Phase.TURN;
         g.log(p.getName() + " 摸牌，剩余 " + g.wall.remaining() + " 张");
-        // 庄家第一张牌摸完即 14 张，判断天胡
-        if (g.firstTurnOfGame && seat == g.dealerSeat) {
-            g.firstTurnOfGame = false;
-            WinInfo tianHu = g.checkWinWith(g.dealerSeat, null, true, false);
-            if (tianHu.isWin()) {
-                g.settleFlow.settleHu(g.single(g.dealerSeat), -1, null, false);
-                return;
-            }
-        }
         p.setDrawnOnce(true);
         // 扣了听是自动打法，玩家没机会点「扭花」：摸到花就替他扭掉。
         // 花牌打不出去，压着又占一张手牌的位置，扣听的人会卡死在这张花上

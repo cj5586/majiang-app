@@ -280,6 +280,9 @@ public class ApiRouter {
             if ("loan".equals(op)) {
                 return loan(roomId, body);
             }
+            if ("adStart".equals(op)) {
+                return startLoanAd(roomId, body);
+            }
             if ("leave".equals(op)) {
                 return leave(roomId, body);
             }
@@ -309,6 +312,8 @@ public class ApiRouter {
 
     public static class TokenRequest {
         public String token;
+        /** 借分用：看完广告后服务端发的票 */
+        public String ticket;
     }
 
     public static class ActionRequest {
@@ -464,11 +469,30 @@ public class ApiRouter {
         TokenRequest req = parse(body, TokenRequest.class);
         String token = req == null ? null : req.token;
         Room room = gameService.require(roomId);
-        String err = room.loan(token);
+        String err = room.loan(token, req == null ? null : req.ticket);
         if (err != null) {
             throw new ApiException(err);
         }
         return json(ok(state(room, token)));
+    }
+
+    /**
+     * 开始看借分广告：领一张票。
+     *
+     * <p>票记在服务端，看满 30 秒才允许换分；前端切后台、刷新页面都绕不过这张票。
+     */
+    private Result startLoanAd(String roomId, String body) {
+        TokenRequest req = parse(body, TokenRequest.class);
+        String token = req == null ? null : req.token;
+        Room room = gameService.require(roomId);
+        Room.LoanAdTicket ticket = room.startLoanAd(token);
+        if (ticket.error != null) {
+            throw new ApiException(ticket.error);
+        }
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("ticket", ticket.ticket);
+        data.put("seconds", ticket.seconds);
+        return json(ok(data));
     }
 
     /* ================================================================== */

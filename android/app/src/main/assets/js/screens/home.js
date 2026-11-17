@@ -89,6 +89,11 @@ function bindHome() {
     $('btnToggleLogs').addEventListener('click', function () {
         $('logDrawer').classList.add('open');
         show($('logMask'));
+        // 抽屉一拉开就停在最新一条，想看历史自己往上拖
+        var box = $('logs');
+        if (box) {
+            box.scrollTop = box.scrollHeight;
+        }
     });
     $('btnCloseLogs').addEventListener('click', hideLogDrawer);
     $('logMask').addEventListener('click', hideLogDrawer);
@@ -107,14 +112,23 @@ function bindHome() {
     });
 
     $('btnAdClose').addEventListener('click', async function () {
-        stopRewardedAd();
+        var ticket = adTicket;
         this.disabled = true;
         try {
-            await api('/api/rooms/' + S.roomId + '/loan', {body: {token: S.token}});
+            if (!ticket) {
+                throw new Error('广告已失效，请重新观看');
+            }
+            // 票是服务端发的：前端跳过广告直接调这个接口也换不到分
+            await api('/api/rooms/' + S.roomId + '/loan', {body: {token: S.token, ticket: ticket}});
+            stopRewardedAd();
             toast('借分成功，可以继续了');
             pollOnce();
         } catch (e) {
             toast(e.message, true);
+            // 票过期或被拒：收起广告页，重新点借分再看一遍
+            if (e.message.indexOf('失效') >= 0 || e.message.indexOf('先看完') >= 0) {
+                stopRewardedAd();
+            }
         } finally {
             this.disabled = false;
         }
@@ -176,11 +190,6 @@ function homeRulesText() {
     if (s.huangZhuangDouble) {
         list.push('荒庄翻倍');
     }
-    if (s.multiWinMode === 'ALL') {
-        list.push('一炮多响全算');
-    } else if (s.multiWinMode === 'FIRST') {
-        list.push('一炮多响算第一家');
-    }
     list.push('字牌可扭');
     return list.join(' · ');
 }
@@ -216,57 +225,121 @@ function isBrokeMessage(message) {
     return m.indexOf('见底') >= 0 || m.indexOf('先借分') >= 0;
 }
 
-/** 广告要看满多少秒，走完这一整段才给关闭按钮 */
+/** 广告要看满多少秒（服务端会回一个更准的值，这里只做兜底） */
 var AD_SECONDS = 30;
 var adTicker = 0;
-var adLeft = 0;
+/** 到期时间戳：用 Date.now() 算，切后台时把这段时间补回去，后台待着不算看广告 */
+var adDeadline = 0;
+var adSeconds = AD_SECONDS;
+var adHiddenAt = 0;
+/** 服务端发的广告票：看完广告拿它换分，单次有效 */
+var adTicket = '';
+
+/**
+ * 切到后台就暂停计时。
+ *
+ * <p>不这么做的话，点开广告直接按 Home，后台待 30 秒回来照样能领。
+ * 这里把隐藏的那段时间加回到期时间上，等于只在前后台看得见的时候计时。
+ */
+document.addEventListener('visibilitychange', function () {
+    if (!adDeadline) {
+        return;
+    }
+    if (document.hidden) {
+        if (!adHiddenAt) {
+            adHiddenAt = Date.now();
+        }
+        return;
+    }
+    if (adHiddenAt) {
+        adDeadline += Date.now() - adHiddenAt;
+        adHiddenAt = 0;
+    }
+    tickAd();
+});
 
 /**
  * 放一段广告占位页。
  *
- * <p>真广告 SDK 还没接，这里先把「看广告」做成真要花时间的事：
- * 30 秒里只有倒计时和进度条、没有关闭按钮，走完才放人；
- * 点了关闭才去调借分接口。以前点一下立刻到账，和「看了广告」没有半点关系。
+ * <p>真广告 SDK 还没接，但「看广告」得是真要花时间、且绕不过去的事：
+ * 先向服务端领一张票，票到期（30 秒）后前端才放关闭按钮，点关闭拿票换分。
+ * 切后台不计时，直接调借分接口没有票也换不到分。
  *
  * @param {number} amount 这次借多少分，写在按钮上
  */
-function startRewardedAd(amount) {
+async function startRewardedAd(amount) {
     var close = $('btnAdClose');
     var count = $('adCount');
     var tip = $('adTip');
     var bar = $('adBar');
-    adLeft = AD_SECONDS;
-    clearInterval(adTicker);
+    if (!S.roomId || !S.token) {
+        toast('请先进桌再借分', true);
+        return;
+    }
+    // 先领票：分数够、不在房间里会在这里就被挡下来，不白弹一次广告
+    var roomId = S.roomId;
+    stopRewardedAd();
+    var data;
+    try {
+        data = await api('/api/rooms/' + roomId + '/adStart', {body: {token: S.token}});
+    } catch (e) {
+        toast(e.message, true);
+        return;
+    }
+    // 领票期间已经退桌/换房：这张票作废，别把广告页盖到别的界面上
+    if (S.roomId !== roomId) {
+        return;
+    }
+    adTicket = (data && data.ticket) || '';
+    adSeconds = data && data.seconds > 0 ? data.seconds : AD_SECONDS;
+    adDeadline = Date.now() + adSeconds * 1000;
+    adHiddenAt = 0;
     close.classList.add('hidden');
     close.disabled = false;
     close.textContent = '关闭广告，领取 ' + amount + ' 分';
-    count.textContent = adLeft + 's';
+    count.textContent = adSeconds + 's';
     tip.textContent = '广告播放中，看完才能领取借分';
     bar.style.width = '0%';
     show($('adMask'));
-    adTicker = setInterval(function () {
-        adLeft--;
-        if (adLeft <= 0) {
-            clearInterval(adTicker);
-            adTicker = 0;
-            count.textContent = '已看完';
-            tip.textContent = '广告已看完，点下面领取借分';
-            bar.style.width = '100%';
-            close.classList.remove('hidden');
-            return;
-        }
-        count.textContent = adLeft + 's';
-        bar.style.width = ((AD_SECONDS - adLeft) / AD_SECONDS * 100).toFixed(1) + '%';
-    }, 1000);
+    clearInterval(adTicker);
+    adTicker = setInterval(tickAd, 250);
 }
 
-/** 收起广告页、停掉倒计时（退桌时也要收，别让计时器在后台空转） */
+/** 每 250ms 刷一次：读系统时钟算剩余，后台被节流也不会把时间吞掉 */
+function tickAd() {
+    if (!adDeadline || document.hidden) {
+        return;
+    }
+    var remain = adDeadline - Date.now();
+    var count = $('adCount');
+    var bar = $('adBar');
+    if (remain <= 0) {
+        clearInterval(adTicker);
+        adTicker = 0;
+        adDeadline = 0;
+        count.textContent = '已看完';
+        $('adTip').textContent = '广告已看完，点下面领取借分';
+        bar.style.width = '100%';
+        $('btnAdClose').classList.remove('hidden');
+        return;
+    }
+    count.textContent = Math.ceil(remain / 1000) + 's';
+    bar.style.width = ((1 - remain / (adSeconds * 1000)) * 100).toFixed(1) + '%';
+}
+
+/** 收起广告页、停掉倒计时（退桌时也要收，票一并作废） */
 function stopRewardedAd() {
     if (adTicker) {
         clearInterval(adTicker);
         adTicker = 0;
     }
-    hide($('adMask'));
+    adDeadline = 0;
+    adHiddenAt = 0;
+    adTicket = '';
+    var mask = $('adMask');
+    if (mask) {
+        hide(mask);
+    }
 }
 
 /* ------------------------------------------------------------------ */

@@ -132,8 +132,8 @@
 /* 公共牌河：四家的弃牌排成一条线，横向铺满，排满一行换行。
    以前分上下左右四条，手机横屏上左右两条基本落在可视区之外 */
 .river-all {
-    /* 牌海里只剩这一条线，牌可以画大一号：34px 宽一张，一眼看清点数 */
-    --river-w: 34px;
+    /* 手牌上方腾出一整行放混牌和副露，牌河宽度跟着收一档，行数不变 */
+    --river-w: 30px;
     flex: 1;
     width: 100%;
     align-self: stretch;
@@ -142,17 +142,13 @@
     overflow-y: auto;
 }
 
-/* 牌河下面一行：混牌堆 + 刚打出的那张的文字提示 */
+/* 牌河下面一行：刚打出的那张的文字提示 */
 .pool-foot {
     display: flex;
     align-items: center;
     gap: 10px;
     flex: none;
-    min-height: 24px;
-}
-
-.pool-foot .hun-pile {
-    flex: none;
+    min-height: 20px;
 }
 
 .pool-foot .last-line {

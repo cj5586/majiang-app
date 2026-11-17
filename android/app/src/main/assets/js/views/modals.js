@@ -54,7 +54,7 @@ var VIEW_MODALS = `
                     <label class="pill-switch"><input type="checkbox" id="setPingDu"/><i></i><span>平度 8 张</span></label>
                     <label class="pill-switch"><input type="checkbox" id="setKouTing"/><i></i><span>允许扣听</span></label>
                     <label class="pill-switch"><input type="checkbox" id="setHuangDouble" checked/><i></i><span>荒庄后胡牌翻倍</span></label>
-                    <label class="pill-switch"><input type="checkbox" id="setHun"/><i></i><span>启用混牌</span></label>
+                    <label class="pill-switch"><input type="checkbox" id="setHun" checked/><i></i><span>启用混牌</span></label>
                     <label class="pill-switch"><input type="checkbox" id="setChi" checked/><i></i><span>允许吃牌</span></label>
                 </div>
             </section>
@@ -62,14 +62,6 @@ var VIEW_MODALS = `
             <section class="set-group">
                 <h3>对局</h3>
                 <div class="set-row">
-                    <div class="field">
-                        <label>一炮多响</label>
-                        <select id="setMultiWin">
-                            <option value="NEAREST">只算最近一家</option>
-                            <option value="ALL">全部算胡</option>
-                            <option value="FIRST">只算第一家</option>
-                        </select>
-                    </div>
                     <div class="field">
                         <label>出牌时限（秒）</label>
                         <input id="setTurnSeconds" type="number" min="5" max="60" value="15"/>

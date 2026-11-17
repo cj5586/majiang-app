@@ -53,14 +53,19 @@ class NiuFlow {
         p.getFlowers().clear();
         for (GamePlayer o : g.players) {
             if (o.getSeat() != p.getSeat()) {
-                o.addScore(-gain);
-                o.setFlowerScore(o.getFlowerScore() - gain);
-                p.addScore(gain);
-                p.setFlowerScore(p.getFlowerScore() + gain);
+                // 庄家翻倍：庄家付、或庄家收，这一笔 ×2
+                int pay = ScoreBook.dealerDouble(gain, o.getSeat(), p.getSeat(), g.dealerSeat);
+                o.addScore(-pay);
+                o.setFlowerScore(o.getFlowerScore() - pay);
+                p.addScore(pay);
+                p.setFlowerScore(p.getFlowerScore() + pay);
             }
         }
+        String perText = p.getSeat() == g.dealerSeat
+                ? "庄家收，三家各付 " + gain * 2 + " 分"
+                : "每家 " + gain + " 分，庄家付 " + gain * 2 + " 分";
         g.log(p.getName() + " 扭花「" + names + "」，"
-                + (per >= NiuRules.DARK_FLOWER_PER ? "暗花，每家 " : "明花，每家 ") + gain + " 分");
+                + (per >= NiuRules.DARK_FLOWER_PER ? "暗花，" : "明花，") + perText);
         // 扭花补牌一律从**牌尾**摸（跟杠、扭牌一个规矩），从正面补就等于占了别人的牌，
         // 手牌张数、牌墙顺序都会乱，最后就成了打不成牌的相公
         for (int i = 0; i < n; i++) {
@@ -74,14 +79,15 @@ class NiuFlow {
                 int extra = 1;
                 for (GamePlayer o : g.players) {
                     if (o.getSeat() != p.getSeat()) {
-                        o.addScore(-extra);
-                        o.setFlowerScore(o.getFlowerScore() - extra);
-                        p.addScore(extra);
-                        p.setFlowerScore(p.getFlowerScore() + extra);
+                        int pay = ScoreBook.dealerDouble(extra, o.getSeat(), p.getSeat(), g.dealerSeat);
+                        o.addScore(-pay);
+                        o.setFlowerScore(o.getFlowerScore() - pay);
+                        p.addScore(pay);
+                        p.setFlowerScore(p.getFlowerScore() + pay);
                     }
                 }
                 p.getFlowersOut().add(t);
-                g.log(p.getName() + " 补花又摸到「" + t.name() + "」，明花 " + extra + " 分");
+                g.log(p.getName() + " 补花又摸到「" + t.name() + "」，明花，牵扯庄家翻倍");
                 t = g.wall.drawFromTail();
                 if (t == null) {
                     g.settleFlow.settleDraw();
@@ -91,6 +97,10 @@ class NiuFlow {
             p.addTile(t);
         }
         p.sortHand();
+        // 扭花补牌补到第四张混牌：四混满贯当场胡牌
+        if (g.settleFourHun(p.getSeat())) {
+            return;
+        }
         g.currentSeat = p.getSeat();
         g.phase = Phase.TURN;
         g.turnToken++;
@@ -145,7 +155,7 @@ class NiuFlow {
         return true;
     }
 
-    /** 当前可以扭牌的组合（手牌凑齐就能扭，可以反复扭；牌海里有牌后就不能再扭） */
+    /** 当前可以扭牌的组合（手牌凑齐就能扭，可以反复扭；本人出过牌后就不能再开新组） */
     List<Action.Type> niuOptions(int seat) {
         List<Action.Type> list = new ArrayList<>();
         // 轮到本人出牌、而且摇骰定混已经走完了才谈得上扭牌：
@@ -154,7 +164,7 @@ class NiuFlow {
             return list;
         }
         GamePlayer p = g.players.get(seat);
-        // 花牌就摆在手牌里，整局随时能扭，不受「牌海里有牌」的限制
+        // 花牌就摆在手牌里，整局随时能扭，不受「本人出没出过牌」的限制
         if (!p.getFlowers().isEmpty()) {
             list.add(Action.Type.NIU_HUA);
         }
@@ -379,7 +389,7 @@ class NiuFlow {
         }
         p.getHand().remove(tile);
         target.getTiles().add(tile);
-        // 续扭不消耗「第一手」：整局只有打出第一张牌之前才能开新组，但续扭是接回已经扭出去的组，
+        // 续扭不消耗「本人未出过牌」这条：开新组才看 firstDraw，续扭是接回已经扭出去的组，
         // master 在这里不动 firstDraw，接线保持一致
         g.log(p.getName() + " 又摸到扭出去的「" + tile.name() + "」，继续扭牌");
         g.turnToken++;
@@ -482,13 +492,14 @@ class NiuFlow {
         while (t != null && Tile.isFlower(t.getCode())) {
             for (GamePlayer o : g.players) {
                 if (o.getSeat() != p.getSeat()) {
-                    o.addScore(-1);
-                    o.setFlowerScore(o.getFlowerScore() - 1);
-                    p.addScore(1);
-                    p.setFlowerScore(p.getFlowerScore() + 1);
+                    int pay = ScoreBook.dealerDouble(1, o.getSeat(), p.getSeat(), g.dealerSeat);
+                    o.addScore(-pay);
+                    o.setFlowerScore(o.getFlowerScore() - pay);
+                    p.addScore(pay);
+                    p.setFlowerScore(p.getFlowerScore() + pay);
                 }
             }
-            g.log(p.getName() + " 扭牌后从牌尾摸到花牌「" + t.name() + "」，明花 1 分");
+            g.log(p.getName() + " 扭牌后从牌尾摸到花牌「" + t.name() + "」，明花 1 分（牵扯庄家翻倍）");
             // 补到的花牌亮在门前结算掉；手里原有的花牌（等着扭的）不能动，动了分就白丢了
             p.getFlowersOut().add(t);
             t = g.wall.drawFromTail();
@@ -500,6 +511,10 @@ class NiuFlow {
         g.lastDrawTile = t;
         p.addTile(t);
         p.sortHand();
+        // 扭牌从牌尾补到第四张混牌：四混满贯当场胡牌
+        if (g.settleFourHun(p.getSeat())) {
+            return false;
+        }
         g.log(p.getName() + " 扭牌后从牌尾摸到「" + t.name() + "」，剩余 " + g.wall.remaining() + " 张");
         return true;
     }
