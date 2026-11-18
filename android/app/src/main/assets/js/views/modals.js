@@ -36,7 +36,7 @@ var VIEW_MODALS = `
             <!-- 首页顶栏只留「充值 + 分数」和设置：规则、日志收进设置里，想看的自然会进来找 -->
             <section class="set-group">
                 <h3>帮助</h3>
-                <p class="hint">规则以项目根目录的 README.md 为准，更新日志记着每一次改动。</p>
+                <p class="hint">规则看游戏内的规则说明，更新日志记着每一次改动。</p>
                 <div class="set-help">
                     <button class="btn ghost" id="btnOpenRules" type="button">游戏规则</button>
                     <button class="btn ghost" id="btnOpenChangelog" type="button">更新日志</button>
@@ -351,7 +351,7 @@ var VIEW_MODALS = `
         <header class="modal-head">
             <h2>规则说明</h2>
             <div class="rules-head-actions">
-                <span class="rules-src">来自 README.md</span>
+                <span class="rules-src">青岛麻将规则</span>
                 <button class="icon-btn close" id="btnCloseRules" title="关闭">✕</button>
             </div>
         </header>

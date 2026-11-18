@@ -164,7 +164,7 @@ public class ApiRouter {
 
         /* ---------------------------- 文档 ---------------------------- */
         if ("rules".equals(p[2]) && p.length == 3) {
-            return new Result(readAsset("README.md", "# 规则暂不可用"), "text/markdown; charset=utf-8");
+            return new Result(readAsset("RULES.md", "# 规则暂不可用"), "text/markdown; charset=utf-8");
         }
         if ("changelog".equals(p[2]) && p.length == 3) {
             return new Result(readAsset("CHANGELOG.md", "# 变更日志暂不可用"), "text/markdown; charset=utf-8");

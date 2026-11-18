@@ -66,19 +66,25 @@ body[data-theme="sea"] #home .home-bg {
     color: rgba(226, 240, 232, .7);
 }
 
-/* 当前规则：一行写完开着的那些，放不下就用省略号收尾，别把牌匾挤变形 */
+/* 牌匾下面整行的规则摘要：不截断、不省略，规则多就换行，一直铺到右侧 */
 .brand-text {
     min-width: 0;
 }
 
-.brand-text .brand-rules {
-    max-width: 46ch;
-    line-height: 1.65;
+.brand-rules {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    max-width: 1080px;
+    margin: 10px auto 0;
+    /* 和牌匾里的「青岛麻将」左对齐：印章 52 + 间距 14 */
+    padding-left: 66px;
+    font-size: 12.5px;
+    line-height: 1.8;
     letter-spacing: 1.4px;
-    color: rgba(226, 240, 232, .8);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    color: rgba(226, 240, 232, .82);
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 /* 版本号：固定在首页右下角，装完机先看这里，对不上就是旧包。
@@ -210,22 +216,6 @@ body[data-theme="sea"] #home .home-bg {
     white-space: nowrap;
 }
 
-.home-foot {
-    position: relative;
-    z-index: 2;
-    max-width: 1080px;
-    width: 100%;
-    margin: 0 auto;
-    padding-top: 18px;
-    font-size: 11.5px;
-    color: rgba(210, 228, 218, .45);
-    letter-spacing: 1px;
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-    justify-content: center;
-}
-
 /* ---------------------------- 更新日志弹窗 ---------------------------- */
 /* 壳子直接复用规则弹窗，这里只调内容区：日志比规则密，左右留白收窄一点 */
 
@@ -263,6 +253,11 @@ body[data-theme="sea"] #home .home-bg {
 @media (max-width: 720px) {
     .wallet-entry-text {
         display: none;
+    }
+
+    /* 窄屏不再为印章留缩进，规则尽量占满整行 */
+    .brand-rules {
+        padding-left: 0;
     }
 }
 

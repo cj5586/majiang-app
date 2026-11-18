@@ -10,8 +10,6 @@ var VIEW_HOME = `
             <div class="seal">雀</div>
             <div class="brand-text">
                 <h1>青岛麻将</h1>
-                <!-- 牌匾下面这行规则由 JS 按当前设置生成：开着的才写，关掉的不提 -->
-                <p class="brand-rules" id="homeRules"></p>
             </div>
         </div>
         <div class="brand-actions">
@@ -36,6 +34,9 @@ var VIEW_HOME = `
         </div>
     </header>
 
+    <!-- 牌匾下面这行规则由 JS 按当前设置生成：开着的才写，关掉的不提 -->
+    <p class="brand-rules" id="homeRules"></p>
+
     <section class="home-main">
         <div class="mode-cards">
             <div class="mode-card active" id="modeSingle" role="button" tabindex="0">
@@ -59,14 +60,6 @@ var VIEW_HOME = `
 
         <div class="msg" id="homeMsg"></div>
     </section>
-
-    <footer class="home-foot">
-        <span>青岛麻将 · 本地规则</span>
-        <span class="dot">·</span>
-        <span>东南西北 / 幺鸡东南 / 中发白 可扭牌</span>
-        <span class="dot">·</span>
-        <span id="appBuild">前端版本加载中…</span>
-    </footer>
 
     <!-- 版本号挪到首页右下角：装完机一眼就能对上是哪一版 -->
     <span class="home-ver" id="homeVersion">v1.0.0</span>

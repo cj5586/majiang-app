@@ -1,8 +1,8 @@
-/* 青岛麻将 · 文档渲染：把 README / CHANGELOG 的 markdown 转成规则页与更新日志 */
+/* 青岛麻将 · 文档渲染：把 RULES / CHANGELOG 的 markdown 转成规则页与更新日志 */
 'use strict';
 
 /* ------------------------------------------------------------------ */
-/* 规则说明：读服务端的 README.md，前端渲染成可读的说明页                */
+/* 规则说明：读服务端的 RULES.md，前端渲染成可读的说明页                  */
 /* ------------------------------------------------------------------ */
 
 var rulesLoaded = false;
@@ -160,7 +160,7 @@ async function openRules() {
         body.scrollTop = 0;
     } catch (e) {
         body.innerHTML = '<p class="rules-loading">规则加载失败：' + escapeHtml(e.message)
-            + '</p><p class="rules-loading">可以直接查看项目根目录的 README.md。</p>';
+            + '</p><p class="rules-loading">请稍后重试。</p>';
     }
 }
 
