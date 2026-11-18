@@ -6,6 +6,13 @@
     grid-column: 1 / -1;
     /* 牌海占第 1 行，手牌区就是第 2 行；自己的副露摆在手牌上方那一行里 */
     grid-row: 2;
+    /*
+     * 手牌为了省高度往上提了 30px，正好压在牌海容器的下沿。
+     * 牌河 .river 带 z-index:1，不把这一层抬起来的话，牌头会被它那条
+     * 半透明黑底压掉一截（矮屏实测约 22px）。
+     */
+    position: relative;
+    z-index: 2;
     display: flex;
     flex-direction: column;
     gap: 6px;

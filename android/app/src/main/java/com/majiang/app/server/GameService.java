@@ -24,10 +24,10 @@ import java.util.concurrent.TimeUnit;
  */
 public class GameService {
 
-    /** 电脑思考时间（毫秒），让前端能看到过程（太短的话一次轮询就跳过好几步） */
-    private static final long AI_DELAY_MS = 700;
-    /** 单机模式电脑思考时间（快一点，体验更紧凑） */
-    private static final long AI_DELAY_SINGLE_MS = 700;
+    /** 电脑思考时间（毫秒）：吃、碰、杠、出牌前都等这么久，让玩家看清是谁在动 */
+    private static final long AI_DELAY_MS = 2000;
+    /** 单机模式电脑思考时间（同样留 2 秒，别催得人眼花） */
+    private static final long AI_DELAY_SINGLE_MS = 2000;
     /** 房间空闲回收时间 */
     private static final long ROOM_TTL_MS = 60 * 60 * 1000L;
 
