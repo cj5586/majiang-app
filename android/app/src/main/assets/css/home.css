@@ -66,12 +66,19 @@ body[data-theme="sea"] #home .home-bg {
     color: rgba(226, 240, 232, .7);
 }
 
-/* 当前规则：一行写完开着的那些，窄屏自己折行，别把牌匾挤变形 */
+/* 当前规则：一行写完开着的那些，放不下就用省略号收尾，别把牌匾挤变形 */
+.brand-text {
+    min-width: 0;
+}
+
 .brand-text .brand-rules {
     max-width: 46ch;
     line-height: 1.65;
     letter-spacing: 1.4px;
     color: rgba(226, 240, 232, .8);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 /* 版本号：装完机先看这里，对不上就是旧包 */
