@@ -348,30 +348,31 @@
     }
 
     /*
-     * 图片套系拆进三组后卡片翻了一倍，矮横屏把每张卡压低：
-     * 五列、牌面正反并排的情况下，配色/桌面/牌面也都能一屏看完，不滚。
+     * 套系卡片不压了：正常大小、列数按宽度自适应，装不下就滑动，
+     * 宁可多滑两下，也别缩到 38px 高看不清是什么。
      */
     #settingsModal .skin-grid {
-        gap: 6px;
+        grid-template-columns: repeat(auto-fill, minmax(86px, 1fr));
+        gap: 10px;
     }
 
     #settingsModal .skin-card {
-        gap: 4px;
-        padding: 5px;
-        font-size: 10.5px;
+        gap: 6px;
+        padding: 7px;
+        font-size: 12px;
     }
 
     #settingsModal .theme-thumb,
     #settingsModal .thumb-img,
     #settingsModal .thumb-slot .theme-thumb,
     #settingsModal .thumb-slot .thumb-img {
-        height: 38px;
+        height: 58px;
     }
 
     #settingsModal .thumb-tag {
-        left: 2px;
-        top: 2px;
-        font-size: 8px;
+        left: 4px;
+        top: 4px;
+        font-size: 9px;
     }
 }
 

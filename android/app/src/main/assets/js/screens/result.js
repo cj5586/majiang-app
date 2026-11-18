@@ -28,14 +28,29 @@ function renderResult(view) {
     var summary = r.summary || '';
     if (!r.drawGame && winners.length) {
         summary = winners.map(function (w) {
-            // score 只是牌型分（底 × 倍数）：自摸每家 ×2、牵扯庄家再 ×2 都在服务端的 payText 里
-            var head = w.name + '：' + (w.types || []).join(' + ') + '（底 ' + w.base + ' × ' + w.multiplier
-                + ' = 牌型分 ' + w.score + '）';
-            if (w.payText) {
-                return head + '，' + w.payText + dealerNote(w, dealerSeat);
+            // 只念这一手：谁胡、胡的谁的什么牌（或自摸）、什么牌型、多少倍、一家付多少；
+            // 每家究竟扣多少，下边那张表里已经列了，这里不再重复
+            var types = (w.types || []).join(' + ') || '平胡';
+            var tile = w.winTile >= 0 ? '「' + tileName(w.winTile) + '」' : '';
+            var head = w.selfDraw
+                ? w.name + '：自摸' + tile + '，' + types
+                : w.name + '：胡 ' + (w.fromName || '对手') + ' 的' + tile + '，' + types;
+            head += '（×' + (w.multiplier || 1) + ' 倍）';
+            // score 只是牌型分（底 × 倍数）：自摸闲家每家 ×2、庄家再 ×2；点炮只由放炮的人付
+            var pay = w.selfDraw ? w.score * 2 : w.score;
+            if (w.selfDraw) {
+                if (w.seat === dealerSeat) {
+                    head += '，每家 ' + (pay * 2) + ' 分';
+                } else {
+                    head += '，每家 ' + pay + ' 分（庄家 ' + (pay * 2) + ' 分）';
+                }
+            } else {
+                if (w.fromSeat === dealerSeat || w.seat === dealerSeat) {
+                    pay *= 2;
+                }
+                head += '，点炮付 ' + pay + ' 分';
             }
-            return head + '，' + (w.selfDraw ? '自摸' : ((w.fromName || '点炮者') + ' 点炮'))
-                + dealerNote(w, dealerSeat);
+            return head;
         }).join('\n');
     }
     $('resultSummary').textContent = summary;
@@ -143,28 +158,4 @@ function renderResult(view) {
         hint.classList.remove('hidden');
     }
     show($('overlay'));
-}
-
-/**
- * 结算摘要里补一句「庄家翻倍」的说明。
- *
- * <p>服务端给的 payText 只有「庄家 4、电脑2 4」这样的数字，数字里已经含了翻倍，
- * 但玩家看不出这个 4 是怎么来的。自摸时翻倍只落在庄家那一份上（庄家自摸则三家每份都翻），
- * 接炮时整笔翻，说法得分开，不能一句「涉及庄家 ×2」了事。
- *
- * @param {Object} w          赢家（结算视图里的一项）
- * @param {number} dealerSeat 本局庄家座位
- * @returns {string} 要追加的说明；跟庄家无关时给空串
- */
-function dealerNote(w, dealerSeat) {
-    if (!(dealerSeat >= 0)) {
-        return '';
-    }
-    if (w.selfDraw) {
-        return w.seat === dealerSeat ? '（庄家自摸，三家各付的都 ×2）' : '（庄家那一份 ×2）';
-    }
-    if (w.fromSeat === dealerSeat) {
-        return '（庄家点炮，付的分数 ×2）';
-    }
-    return w.seat === dealerSeat ? '（庄家收，进的分 ×2）' : '';
 }

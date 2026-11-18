@@ -82,6 +82,14 @@ function faceHTML(code) {
         + '" draggable="false">';
 }
 
+/**
+ * 个别牌按内容框居中后看着还是偏：一条（幺鸡）的鸟身重心在左上，边框又压不住，
+ * 自动居中算出来的位置偏左上，这里按牌码再补一点（单位是原图像素）。
+ */
+var FACE_NUDGE = {
+    9: { x: 6, y: 6 }
+};
+
 /** 找出图片里非透明、非纯白的范围，把图案整体挪到正中；本来居中就返回 null */
 function centeredFace(code, img) {
     var w = img.naturalWidth;
@@ -123,6 +131,12 @@ function centeredFace(code, img) {
     }
     var dx = (minX + maxX + 1) * (w / sw) / 2 - w / 2;
     var dy = (minY + maxY + 1) * (h / sh) / 2 - h / 2;
+    // 手动补偿：正的 x/y 表示把图案往右下挪
+    var nudge = FACE_NUDGE[code];
+    if (nudge) {
+        dx -= nudge.x;
+        dy -= nudge.y;
+    }
     if (Math.abs(dx) < 1 && Math.abs(dy) < 1) {
         return null;
     }

@@ -285,6 +285,8 @@ public final class GameView {
             wv.put("selfDraw", w.isSelfDraw());
             wv.put("fromSeat", w.getFromSeat());
             wv.put("fromName", w.getFromName());
+            // 胡的那张牌：结算提示念「胡的谁的什么牌」要用，花牌胡不了，所以 0~33 就够
+            wv.put("winTile", w.getWinTile());
             // 这一笔胡牌到底谁付多少（自摸 ×2、牵扯庄家再 ×2 都算在里面）：
             // 前端照着念，别自己拿 score ×3 拼，那样跟账目对不上
             wv.put("payText", w.getPayText());

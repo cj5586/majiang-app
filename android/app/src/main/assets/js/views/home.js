@@ -12,7 +12,6 @@ var VIEW_HOME = `
                 <h1>青岛麻将</h1>
                 <!-- 牌匾下面这行规则由 JS 按当前设置生成：开着的才写，关掉的不提 -->
                 <p class="brand-rules" id="homeRules"></p>
-                <p class="brand-ver"><span id="homeVersion">v1.0.0</span></p>
             </div>
         </div>
         <div class="brand-actions">
@@ -68,5 +67,8 @@ var VIEW_HOME = `
         <span class="dot">·</span>
         <span id="appBuild">前端版本加载中…</span>
     </footer>
+
+    <!-- 版本号挪到首页右下角：装完机一眼就能对上是哪一版 -->
+    <span class="home-ver" id="homeVersion">v1.0.0</span>
 </main>
 `;

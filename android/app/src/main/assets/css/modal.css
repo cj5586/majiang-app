@@ -58,7 +58,12 @@
 
 .modal-body {
     padding: 18px 20px;
+    /* 卡片保持正常大小，装不下就自己在框里上下滑，别把内容裁掉 */
+    flex: 1 1 auto;
+    min-height: 0;
     overflow: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
 }
 
 /* 设置分成 6 组，一屏塞不下：顶上排一行 tab，点哪个只显示哪组，不用上下来回翻 */

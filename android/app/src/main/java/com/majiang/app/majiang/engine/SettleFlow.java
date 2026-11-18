@@ -127,6 +127,7 @@ class SettleFlow {
             win.setSelfDraw(fromSeat < 0);
             win.setFromSeat(fromSeat);
             win.setFromName(fromSeat < 0 ? "自摸" : g.players.get(fromSeat).getName());
+            win.setWinTile(winTile == null ? -1 : winTile.getCode());
             win.setPayText(payText);
             res.getWinners().add(win);
             // 接炮胡的那张牌不在手里，亮牌时补上

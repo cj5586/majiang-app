@@ -60,7 +60,6 @@ var VIEW_TABLE = `
                     <div class="wall-col" id="wallRight"></div>
                 </div>
                 <div class="wall-row" id="wallBottom"></div>
-                <div class="evt-box" id="evtBox"></div>
             </div>
 
             <div class="me-area" id="meBox">

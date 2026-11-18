@@ -1,28 +1,7 @@
-/* 青岛麻将 · 现场感：关键事件飘字、对局日志、摸牌追踪 */
+/* 青岛麻将 · 现场感：对局日志、摸牌追踪 */
 'use strict';
 
-/** 只在桌子中间飘一下的关键事件（牌局跑得快，碰杠扭花胡得看得见） */
-var EVENT_RE = /胡|杠|碰|吃|扭|花|荒庄|流局|抢杠/;
 var logCursor = { len: -1, last: '' };
-
-function pushEvent(text) {
-    var box = $('evtBox');
-    if (!box) {
-        return;
-    }
-    var d = document.createElement('div');
-    d.className = 'evt';
-    d.textContent = text;
-    box.appendChild(d);
-    while (box.children.length > 3) {
-        box.removeChild(box.firstChild);
-    }
-    setTimeout(function () {
-        if (d.parentNode) {
-            d.parentNode.removeChild(d);
-        }
-    }, 2400);
-}
 
 function flashEvents(view) {
     var logs = view.logs || [];
@@ -54,11 +33,8 @@ function flashEvents(view) {
     }
     for (var i = Math.max(0, from); i < logs.length; i++) {
         var line = logs[i] || '';
-        if (EVENT_RE.test(line)) {
-            pushEvent(line);
-        }
         // 对手和电脑的动作没有按钮可点，声音只能跟着日志走；
-        // 出牌、摸牌不飘字，但牌名要念、桌子要响，所以不套 EVENT_RE 的条件
+        // 牌海不再飘字，牌名照样念、桌子照样响
         sfxForLog(line);
     }
     logCursor.len = logs.length;

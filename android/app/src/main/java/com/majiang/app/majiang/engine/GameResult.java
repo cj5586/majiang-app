@@ -59,6 +59,8 @@ public class GameResult {
         /** 点炮者座位，-1 表示自摸 */
         private int fromSeat = -1;
         private String fromName;
+        /** 胡的那张牌（0~33），-1 表示未知；结算提示要念「胡的什么牌」 */
+        private int winTile = -1;
         /** 支付说明：自摸各家分别付多少、庄家翻倍，服务端拼好给前端显示 */
         private String payText = "";
     }

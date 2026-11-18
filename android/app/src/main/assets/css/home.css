@@ -81,13 +81,17 @@ body[data-theme="sea"] #home .home-bg {
     text-overflow: ellipsis;
 }
 
-/* 版本号：装完机先看这里，对不上就是旧包 */
-.brand-text .brand-ver {
-    margin-top: 4px;
+/* 版本号：固定在首页右下角，装完机先看这里，对不上就是旧包 */
+.home-ver {
+    position: absolute;
+    right: clamp(14px, 3.5vw, 48px);
+    bottom: 8px;
+    z-index: 2;
     font-family: ui-monospace, Menlo, Consolas, monospace;
     font-size: 11px;
     letter-spacing: 1.6px;
     color: rgba(227, 195, 123, .75);
+    pointer-events: none;
 }
 
 .home-main {
