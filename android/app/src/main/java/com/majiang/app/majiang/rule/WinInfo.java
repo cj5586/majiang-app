@@ -20,10 +20,10 @@ public class WinInfo {
     /** 牌型名称，如「碰碰胡」「清一色」 */
     private List<String> types = new ArrayList<>();
 
-    /** 牌型分之和 */
+    /** 牌型分之和（已含屁胡底分 2 与手把一 / 杠上开花 / 海底捞 / 抢杠胡的加分） */
     private int base;
 
-    /** 倍数（手把一 / 杠上花 / 海底捞 / 抢杠胡 / 扣听 / 荒庄翻倍） */
+    /** 倍数（扣听 / 荒庄翻倍），每命中一项 ×2 */
     private int multiplier = 1;
 
     /** 最终得分 = base * multiplier */

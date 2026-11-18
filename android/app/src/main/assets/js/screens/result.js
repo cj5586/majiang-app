@@ -35,7 +35,9 @@ function renderResult(view) {
             var head = w.selfDraw
                 ? w.name + '：自摸' + tile + '，' + types
                 : w.name + '：胡 ' + (w.fromName || '对手') + ' 的' + tile + '，' + types;
-            head += '（×' + (w.multiplier || 1) + ' 倍）';
+            if ((w.multiplier || 1) > 1) {
+                head += '（×' + w.multiplier + ' 倍）';
+            }
             // score 只是牌型分（底 × 倍数）：自摸闲家每家 ×2、庄家再 ×2；点炮只由放炮的人付
             var pay = w.selfDraw ? w.score * 2 : w.score;
             if (w.selfDraw) {

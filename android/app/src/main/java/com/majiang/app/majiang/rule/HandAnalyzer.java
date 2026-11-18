@@ -1,9 +1,14 @@
 package com.majiang.app.majiang.rule;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
  * 胡牌判定 + 计分（青岛麻将，规则见 README）。
+ * <p>
+ * 计分口径：所有胡牌先记屁胡底分 2 分，命中的牌型再各自加分（可叠加），
+ * 最后乘上扣听 / 荒庄翻倍的倍数；自摸与庄家翻倍在结算层处理。
+ *
  * @author PC
  */
 public final class HandAnalyzer {
@@ -13,6 +18,14 @@ public final class HandAnalyzer {
     /** 四混满贯：手里 4 张混牌 */
     private static final int FOUR_HUN = 4;
 
+    /** 面子类型：顺子 / 刻子 */
+    private static final int SET_SEQ = 0;
+    private static final int SET_TRIPLET = 1;
+
+    /** 特殊将牌编码：花牌作将 / 两张混牌作将 */
+    private static final int PAIR_FLOWER = -2;
+    private static final int PAIR_WILD = -1;
+
     private HandAnalyzer() {
     }
 
@@ -21,14 +34,11 @@ public final class HandAnalyzer {
         int hun = ctx.getHunCount();
         // 四混满贯：手里攥着四张混牌当场胡，不按牌型拆、不看平度8、也不管花牌扭没扭
         if (hun >= FOUR_HUN) {
-            WinInfo fourHun = new WinInfo();
-            fourHun.setWin(true);
-            fourHun.setSelfDraw(ctx.isSelfDraw());
-            fourHun.addType("四混满贯");
-            applyMultipliers(fourHun, ctx);
-            fourHun.setBase(20);
-            fourHun.setScore(20 * fourHun.getMultiplier());
-            return fourHun;
+            Candidate cand = new Candidate();
+            cand.types.add("四混满贯");
+            cand.points += 20;
+            cand.structural = true;
+            return finish(cand, ctx);
         }
         int meldCount = ctx.getMelds().size();
         int needMelds = 4 - meldCount;
@@ -80,10 +90,14 @@ public final class HandAnalyzer {
             }
             maxSuitCount = Math.max(maxSuitCount, suitCount[s]);
         }
+        boolean honorOnly = usedSuit == 0 && hasHonor;
         boolean pureSuit = usedSuit == 1 && !hasHonor;
         boolean mixedSuit = usedSuit == 1 && hasHonor;
         // 混牌可以当任意花色，算「平度8张」时补到最多的那门花色的张数上
         maxSuitCount += hun;
+        if (st.isPingDu8() && maxSuitCount < 8) {
+            return WinInfo.noWin("平度8张：需要有一门花色达到 8 张");
+        }
 
         int[] c = ctx.getCounts().clone();
 
@@ -121,149 +135,509 @@ public final class HandAnalyzer {
             thirteenUnrelated = isThirteenUnrelated(c, hun, ctx.getFlowerCount());
         }
 
-        // 标准型拆解
-        boolean anyWin = false;
-        boolean win258 = false;
-        boolean flowerPairWin = false;
-        boolean allTripletsWin = false;
-        if (ctx.getFlowerCount() == 2) {
-            // 两张花牌作将（不参与顺子 / 刻子）
-            if (HandShape.canFormMeldsFrom(c, 0, needMelds, hun)) {
-                anyWin = true;
-                flowerPairWin = true;
-                allTripletsWin = HandShape.canFormTripletsFrom(c, 0, needMelds, hun);
+        Candidate best = null;
+        // 七对 / 十三幺 / 十三不靠：与普通型互斥，只取其中一种计分
+        if (sevenPairs) {
+            Candidate cand = new Candidate();
+            cand.sevenPairs = true;
+            cand.luxurySeven = luxurySeven;
+            cand.superLuxurySeven = superLuxurySeven;
+            cand.types.add("七对");
+            cand.points += 5;
+            cand.structural = true;
+            if (luxurySeven) {
+                cand.types.add("豪华七对");
+                cand.points += 10;
             }
-        }
-        for (int p = 0; p < Tile.KIND_COUNT && ctx.getFlowerCount() == 0; p++) {
-            if (c[p] >= 2) {
-                c[p] -= 2;
-                if (HandShape.canFormMeldsFrom(c, 0, needMelds, hun)) {
-                    anyWin = true;
-                    if (Tile.is258(p)) {
-                        win258 = true;
-                    }
-                    if (HandShape.canFormTripletsFrom(c, 0, needMelds, hun)) {
-                        allTripletsWin = true;
-                    }
-                }
-                c[p] += 2;
+            if (superLuxurySeven) {
+                cand.types.add("超级豪华七对");
+                cand.points += 15;
             }
-            if (c[p] >= 1 && hun >= 1) {
-                c[p] -= 1;
-                if (HandShape.canFormMeldsFrom(c, 0, needMelds, hun - 1)) {
-                    anyWin = true;
-                    if (Tile.is258(p)) {
-                        win258 = true;
-                    }
-                    if (HandShape.canFormTripletsFrom(c, 0, needMelds, hun - 1)) {
-                        allTripletsWin = true;
-                    }
-                }
-                c[p] += 1;
-            }
+            addSuitType(cand, pureSuit, mixedSuit, honorOnly);
+            best = better(best, cand);
         }
-        if (hun >= 2 && HandShape.canFormMeldsFrom(c, 0, needMelds, hun - 2)) {
-            anyWin = true;
-            // 两张混牌可当任意 2/5/8 作将
-            win258 = true;
+        if (thirteenOrphans) {
+            Candidate cand = new Candidate();
+            cand.types.add("十三幺");
+            cand.points += 10;
+            cand.structural = true;
+            best = better(best, cand);
         }
-        // 扭牌（东南西北 / 幺鸡东南 / 中发白）不是刻子，不能算碰碰胡
-        if (allTripletsWin) {
-            for (Meld m : ctx.getMelds()) {
-                if (!m.isTripletLike()) {
-                    allTripletsWin = false;
-                    break;
-                }
-            }
-        }
-        boolean specialHand = sevenPairs || thirteenOrphans || thirteenUnrelated;
-        if (!specialHand && !anyWin) {
-            return WinInfo.noWin("未满足胡牌牌型");
-        }
-        if (st.isPingDu8() && maxSuitCount < 8) {
-            return WinInfo.noWin("平度8张：需要有一门花色达到 8 张");
-        }
-        // 花牌作将、清一色、混一色、碰碰胡这类大牌不受 258 约束，只有小胡才要求 2/5/8 做将。
-        // 天胡（20 分）、地胡（15 分）本身就是独立牌型，
-        // 漏掉它们会让「起手天胡、将牌不是 2/5/8」这种牌被 258 直接判死。
-        boolean bigHand = pureSuit || mixedSuit || allTripletsWin || flowerPairWin || specialHand
-                || ctx.isTianHu() || ctx.isDiHu();
-        if (st.isRequire258() && !bigHand && !win258) {
-            return WinInfo.noWin("小胡必须以 2/5/8 做将");
+        if (thirteenUnrelated) {
+            Candidate cand = new Candidate();
+            cand.types.add("十三不靠");
+            cand.points += 20;
+            cand.structural = true;
+            best = better(best, cand);
         }
 
+        // 普通型：枚举所有将牌与面子拆法，取总分最高的一种
+        List<Meld> melds = ctx.getMelds();
+        boolean[] anyShape = {false};
+        if (ctx.getFlowerCount() == 2) {
+            // 两张花牌作将（不参与顺子 / 刻子）
+            best = better(best, enumeratePair(c, hun, needMelds, PAIR_FLOWER, false, true,
+                    melds, pureSuit, mixedSuit, honorOnly, ctx, anyShape));
+        } else {
+            for (int p = 0; p < Tile.KIND_COUNT; p++) {
+                if (c[p] >= 2) {
+                    c[p] -= 2;
+                    best = better(best, enumeratePair(c, hun, needMelds, p, Tile.is258(p), false,
+                            melds, pureSuit, mixedSuit, honorOnly, ctx, anyShape));
+                    c[p] += 2;
+                }
+                if (c[p] >= 1 && hun >= 1) {
+                    c[p] -= 1;
+                    best = better(best, enumeratePair(c, hun - 1, needMelds, p, Tile.is258(p), false,
+                            melds, pureSuit, mixedSuit, honorOnly, ctx, anyShape));
+                    c[p] += 1;
+                }
+            }
+            if (hun >= 2) {
+                // 两张混牌可当任意 2/5/8 作将
+                best = better(best, enumeratePair(c, hun - 2, needMelds, PAIR_WILD, true, false,
+                        melds, pureSuit, mixedSuit, honorOnly, ctx, anyShape));
+            }
+        }
+
+        if (best == null) {
+            return anyShape[0]
+                    ? WinInfo.noWin("小胡必须以 2/5/8 做将")
+                    : WinInfo.noWin("未满足胡牌牌型");
+        }
+        return finish(best, ctx);
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* 牌型拆解                                                             */
+    /* ------------------------------------------------------------------ */
+
+    /** 一副面子：顺子记录起点牌码，刻子记录牌码 */
+    private static final class SetUnit {
+        final int type;
+        final int code;
+        final int hunUsed;
+
+        SetUnit(int type, int code, int hunUsed) {
+            this.type = type;
+            this.code = code;
+            this.hunUsed = hunUsed;
+        }
+    }
+
+    /** 一种拆法算出来的牌型与分数 */
+    private static final class Candidate {
+        int points = 2;
+        final List<String> types = new ArrayList<>();
+        /** 是否命中了结构牌型（屁胡以外），命中后不再受 258 将约束 */
+        boolean structural;
+        boolean pair258;
+        boolean flowerPair;
+        boolean sevenPairs;
+        boolean luxurySeven;
+        boolean superLuxurySeven;
+    }
+
+    private interface ShapeSink {
+        void accept(List<SetUnit> sets);
+    }
+
+    private static Candidate enumeratePair(int[] c, int hun, int needed, int pairCode, boolean pair258,
+                                           boolean flowerPair, List<Meld> melds, boolean pureSuit,
+                                           boolean mixedSuit, boolean honorOnly, WinContext ctx,
+                                           boolean[] anyShape) {
+        Candidate[] best = {null};
+        enumerateSets(c, hun, needed, 0, new ArrayList<>(4), sets -> {
+            anyShape[0] = true;
+            Candidate cand = buildCandidate(sets, melds, pairCode, pair258, flowerPair,
+                    pureSuit, mixedSuit, honorOnly);
+            if (!allowed258(cand, ctx)) {
+                return;
+            }
+            if (best[0] == null || cand.points > best[0].points) {
+                best[0] = cand;
+            }
+        });
+        return best[0];
+    }
+
+    /** 把剩余牌全部拆成 needed 副面子（混牌可补位），每拆出一种就回调一次 */
+    private static void enumerateSets(int[] c, int hun, int needed, int start,
+                                      List<SetUnit> acc, ShapeSink sink) {
+        if (needed == 0) {
+            if (hun != 0) {
+                return;
+            }
+            for (int i = start; i < Tile.KIND_COUNT; i++) {
+                if (c[i] > 0) {
+                    return;
+                }
+            }
+            sink.accept(new ArrayList<>(acc));
+            return;
+        }
+        int i = start;
+        while (i < Tile.KIND_COUNT && c[i] == 0) {
+            i++;
+        }
+        if (i >= Tile.KIND_COUNT) {
+            // 只剩混牌：每副当万能刻子补上
+            if (hun >= needed * 3) {
+                for (int k = 0; k < needed; k++) {
+                    acc.add(new SetUnit(SET_TRIPLET, PAIR_WILD, 3));
+                }
+                sink.accept(new ArrayList<>(acc));
+                for (int k = 0; k < needed; k++) {
+                    acc.remove(acc.size() - 1);
+                }
+            }
+            return;
+        }
+        // 刻子
+        int use = Math.min(3, c[i]);
+        int need = 3 - use;
+        if (need <= hun) {
+            c[i] -= use;
+            acc.add(new SetUnit(SET_TRIPLET, i, need));
+            enumerateSets(c, hun - need, needed - 1, i, acc, sink);
+            acc.remove(acc.size() - 1);
+            c[i] += use;
+        }
+        // 顺子：i 可以当顺子里的任意一张（缺的位置用混牌补）
+        if (i < 27) {
+            int suitStart = (i / 9) * 9;
+            for (int t = 0; t <= 2; t++) {
+                int base = i - t;
+                if (base < suitStart || base % 9 > 6) {
+                    continue;
+                }
+                int useA = c[base] > 0 ? 1 : 0;
+                int useB = c[base + 1] > 0 ? 1 : 0;
+                int useC = c[base + 2] > 0 ? 1 : 0;
+                int hunUse = 3 - useA - useB - useC;
+                if (hunUse > hun) {
+                    continue;
+                }
+                c[base] -= useA;
+                c[base + 1] -= useB;
+                c[base + 2] -= useC;
+                acc.add(new SetUnit(SET_SEQ, base, hunUse));
+                enumerateSets(c, hun - hunUse, needed - 1, base, acc, sink);
+                acc.remove(acc.size() - 1);
+                c[base] += useA;
+                c[base + 1] += useB;
+                c[base + 2] += useC;
+            }
+        }
+    }
+
+    /** 按一种拆法计算命中的牌型（不含天胡 / 地胡 / 手把一等全局项） */
+    private static Candidate buildCandidate(List<SetUnit> handSets, List<Meld> melds, int pairCode,
+                                            boolean pair258, boolean flowerPair, boolean pureSuit,
+                                            boolean mixedSuit, boolean honorOnly) {
+        Candidate cand = new Candidate();
+        cand.pair258 = pair258;
+        cand.flowerPair = flowerPair;
+
+        List<SetUnit> allSets = new ArrayList<>(handSets);
+        boolean hasNiu = false;
+        for (Meld m : melds) {
+            if (m.isNiu()) {
+                hasNiu = true;
+            } else if (m.getType() == Meld.Type.CHI) {
+                SetUnit u = chiUnit(m);
+                if (u != null) {
+                    allSets.add(u);
+                }
+            } else if (m.isTripletLike()) {
+                allSets.add(new SetUnit(SET_TRIPLET, m.code(), 0));
+            }
+        }
+
+        boolean allTriplets = !hasNiu;
+        for (SetUnit u : allSets) {
+            if (u.type != SET_TRIPLET) {
+                allTriplets = false;
+                break;
+            }
+        }
+        if (allTriplets) {
+            cand.types.add("对对胡");
+            cand.points += 5;
+            cand.structural = true;
+        }
+
+        // 幺九对倒：全部由 1、9、字牌的刻子组成（将牌也得是幺九字牌）
+        if (allTriplets && allTerminalHonor(allSets, pairCode, flowerPair)) {
+            cand.types.add("幺九对倒");
+            cand.points += 10;
+            cand.structural = true;
+        }
+
+        // 暗刻：手里自己凑成的刻子 + 所有杠；碰出来的不算
+        int anKe = 0;
+        for (SetUnit u : handSets) {
+            if (u.type == SET_TRIPLET) {
+                anKe++;
+            }
+        }
+        for (Meld m : melds) {
+            if (m.isGang()) {
+                anKe++;
+            }
+        }
+        if (anKe >= 4) {
+            cand.types.add("三暗刻");
+            cand.points += 5;
+            cand.types.add("四暗刻");
+            cand.points += 10;
+            cand.structural = true;
+        } else if (anKe == 3) {
+            cand.types.add("三暗刻");
+            cand.points += 5;
+            cand.structural = true;
+        }
+
+        // 三元 / 四喜
+        int dragon = 0;
+        int wind = 0;
+        for (SetUnit u : allSets) {
+            if (u.type != SET_TRIPLET) {
+                continue;
+            }
+            if (u.code >= 31 && u.code <= 33) {
+                dragon++;
+            } else if (u.code >= 27 && u.code <= 30) {
+                wind++;
+            }
+        }
+        boolean dragonPair = (pairCode >= 31 && pairCode <= 33) || pairCode == PAIR_WILD;
+        boolean windPair = (pairCode >= 27 && pairCode <= 30) || pairCode == PAIR_WILD;
+        if (dragon >= 3) {
+            cand.types.add("大三元");
+            cand.points += 20;
+            cand.structural = true;
+        } else if (dragon == 2 && dragonPair) {
+            cand.types.add("小三元");
+            cand.points += 10;
+            cand.structural = true;
+        }
+        if (wind >= 4) {
+            cand.types.add("大四喜");
+            cand.points += 20;
+            cand.structural = true;
+        } else if (wind == 3 && windPair) {
+            cand.types.add("小四喜");
+            cand.points += 10;
+            cand.structural = true;
+        }
+
+        // 龙：同一门 123 + 456 + 789 为青龙；2~3 门凑齐为混龙
+        List<int[]> seqs = sequences(allSets);
+        boolean qingLong = false;
+        boolean hunLong = false;
+        for (int[] a : seqs) {
+            if (a[1] != 1) {
+                continue;
+            }
+            for (int[] b : seqs) {
+                if (b[1] != 4) {
+                    continue;
+                }
+                for (int[] d : seqs) {
+                    if (d[1] != 7) {
+                        continue;
+                    }
+                    if (a[0] == b[0] && b[0] == d[0]) {
+                        qingLong = true;
+                    } else {
+                        hunLong = true;
+                    }
+                }
+            }
+        }
+        if (qingLong) {
+            cand.types.add("青龙");
+            cand.points += 10;
+            cand.structural = true;
+        } else if (hunLong) {
+            cand.types.add("混龙");
+            cand.points += 5;
+            cand.structural = true;
+        }
+
+        // 凤：三色同顺（同点数、万条筒各一副）
+        boolean qingFeng = false;
+        boolean hunFeng = false;
+        for (int rank = 1; rank <= 7; rank++) {
+            int[] usedHun = {-1, -1, -1};
+            for (int[] s : seqs) {
+                if (s[1] != rank || s[0] < 0 || s[0] > 2) {
+                    continue;
+                }
+                if (usedHun[s[0]] < 0 || s[2] < usedHun[s[0]]) {
+                    usedHun[s[0]] = s[2];
+                }
+            }
+            if (usedHun[0] >= 0 && usedHun[1] >= 0 && usedHun[2] >= 0) {
+                if (usedHun[0] == 0 && usedHun[1] == 0 && usedHun[2] == 0) {
+                    qingFeng = true;
+                } else {
+                    hunFeng = true;
+                }
+            }
+        }
+        if (qingFeng) {
+            cand.types.add("清凤");
+            cand.points += 10;
+            cand.structural = true;
+        } else if (hunFeng) {
+            cand.types.add("混凤");
+            cand.points += 5;
+            cand.structural = true;
+        }
+
+        addSuitType(cand, pureSuit, mixedSuit, honorOnly);
+        return cand;
+    }
+
+    /** 顺子列表：{花色, 起点点数, 用了几张混牌} */
+    private static List<int[]> sequences(List<SetUnit> allSets) {
+        List<int[]> seqs = new ArrayList<>(4);
+        for (SetUnit u : allSets) {
+            if (u.type == SET_SEQ) {
+                seqs.add(new int[]{u.code / 9, u.code % 9 + 1, u.hunUsed});
+            }
+        }
+        return seqs;
+    }
+
+    /** 把「吃」的副露转成一副顺子 */
+    private static SetUnit chiUnit(Meld m) {
+        int min = Integer.MAX_VALUE;
+        for (TileItem t : m.getTiles()) {
+            int code = t.getCode();
+            if (!Tile.isNumber(code)) {
+                return null;
+            }
+            if (code < min) {
+                min = code;
+            }
+        }
+        if (min == Integer.MAX_VALUE || min % 9 > 6) {
+            return null;
+        }
+        return new SetUnit(SET_SEQ, min, 0);
+    }
+
+    /** 是否全部由幺九 / 字牌的刻子组成（-1 表示全混补的刻子，可当任意幺九） */
+    private static boolean allTerminalHonor(List<SetUnit> allSets, int pairCode, boolean flowerPair) {
+        if (flowerPair) {
+            return false;
+        }
+        for (SetUnit u : allSets) {
+            if (u.type != SET_TRIPLET) {
+                return false;
+            }
+            if (u.code >= 0 && !Tile.isTerminalOrHonor(u.code)) {
+                return false;
+            }
+        }
+        return pairCode == PAIR_WILD || (pairCode >= 0 && Tile.isTerminalOrHonor(pairCode));
+    }
+
+    private static void addSuitType(Candidate cand, boolean pureSuit, boolean mixedSuit, boolean honorOnly) {
+        if (honorOnly) {
+            cand.types.add("字一色");
+            cand.points += 10;
+            cand.structural = true;
+        } else if (pureSuit) {
+            cand.types.add("清一色");
+            cand.points += 10;
+            cand.structural = true;
+        } else if (mixedSuit) {
+            cand.types.add("混一色");
+            cand.points += 5;
+            cand.structural = true;
+        }
+    }
+
+    /** 天胡 / 地胡：与牌型无关的胡法，任何牌型都能叠加 */
+    private static void addGlobalTypes(Candidate cand, WinContext ctx) {
+        if (ctx.isTianHu()) {
+            cand.types.add("天胡");
+            cand.points += 20;
+            cand.structural = true;
+        }
+        if (ctx.isDiHu()) {
+            cand.types.add("地胡");
+            cand.points += 10;
+            cand.structural = true;
+        }
+    }
+
+    /** 手把一 / 杠上开花 / 海底捞 / 抢杠胡：各加 5 分（不再翻倍） */
+    private static void addBonuses(Candidate cand, WinContext ctx) {
+        if (ctx.isShouBaYi()) {
+            cand.types.add("手把一");
+            cand.points += 5;
+        }
+        if (ctx.isGangShangHua()) {
+            cand.types.add("杠上开花");
+            cand.points += 5;
+        }
+        if (ctx.isHaiDiLao()) {
+            cand.types.add("海底捞");
+            cand.points += 5;
+        }
+        if (ctx.isQiangGangHu()) {
+            cand.types.add("抢杠胡");
+            cand.points += 5;
+        }
+    }
+
+    private static boolean allowed258(Candidate cand, WinContext ctx) {
+        GameSettings st = ctx.getSettings();
+        if (st == null || !st.isRequire258()) {
+            return true;
+        }
+        return cand.structural || cand.pair258 || cand.flowerPair
+                || ctx.isTianHu() || ctx.isDiHu();
+    }
+
+    private static Candidate better(Candidate a, Candidate b) {
+        if (a == null) {
+            return b;
+        }
+        if (b == null) {
+            return a;
+        }
+        return b.points > a.points ? b : a;
+    }
+
+    private static WinInfo finish(Candidate cand, WinContext ctx) {
+        addGlobalTypes(cand, ctx);
+        addBonuses(cand, ctx);
+        if (cand.types.isEmpty()) {
+            cand.types.add("屁胡");
+        }
         WinInfo info = new WinInfo();
         info.setWin(true);
         info.setSelfDraw(ctx.isSelfDraw());
-        info.setPair258(win258);
-        info.setFlowerPair(flowerPairWin);
-        info.setSevenPairs(sevenPairs);
-        info.setLuxurySeven(luxurySeven);
-        info.setSuperLuxurySeven(superLuxurySeven);
-
-        int base = 0;
-        if (thirteenOrphans) {
-            info.addType("十三幺");
-            base += 8;
-        } else if (thirteenUnrelated) {
-            info.addType("十三不靠");
-            base += 8;
-        } else if (sevenPairs) {
-            if (superLuxurySeven) {
-                info.addType("超级豪华七对");
-                base += 8;
-            } else if (luxurySeven) {
-                info.addType("豪华七对");
-                base += 4;
-            } else {
-                info.addType("七对");
-                base += 2;
-            }
-        } else if (allTripletsWin) {
-            info.addType("碰碰胡");
-            base += 2;
-        }
-
-        if (pureSuit) {
-            info.addType("清一色");
-            base += 6;
-        } else if (mixedSuit) {
-            info.addType("混一色");
-            base += 4;
-        }
-        if (ctx.isTianHu()) {
-            info.addType("天胡");
-            base += 20;
-        }
-        if (ctx.isDiHu()) {
-            info.addType("地胡");
-            base += 15;
-        }
-        if (base == 0) {
-            info.addType("屁胡");
-            base = 1;
-        }
-
+        info.setPair258(cand.pair258);
+        info.setFlowerPair(cand.flowerPair);
+        info.setSevenPairs(cand.sevenPairs);
+        info.setLuxurySeven(cand.luxurySeven);
+        info.setSuperLuxurySeven(cand.superLuxurySeven);
+        info.setTypes(new ArrayList<>(cand.types));
         applyMultipliers(info, ctx);
-        info.setBase(base);
-        info.setScore(base * info.getMultiplier());
+        info.setBase(cand.points);
+        info.setScore(cand.points * info.getMultiplier());
         return info;
     }
 
-    /** 倍数牌型（手把一 / 杠上花 / 海底捞 / 抢杠胡 / 扣听 / 荒庄翻倍），每命中一项 ×2 */
+    /** 倍数（扣听 / 荒庄翻倍），每命中一项 ×2 */
     private static void applyMultipliers(WinInfo info, WinContext ctx) {
-        if (ctx.isShouBaYi()) {
-            info.addMultiplier("手把一");
-        }
-        if (ctx.isGangShangHua()) {
-            info.addMultiplier("杠上花");
-        }
-        if (ctx.isHaiDiLao()) {
-            info.addMultiplier("海底捞");
-        }
-        if (ctx.isQiangGangHu()) {
-            info.addMultiplier("抢杠胡");
-        }
         if (ctx.isKouTingHu()) {
             info.addMultiplier("扣听");
         }
