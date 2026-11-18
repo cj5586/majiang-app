@@ -279,6 +279,9 @@ public class ApiRouter {
             if ("start".equals(op)) {
                 return start(roomId, body);
             }
+            if ("ready".equals(op)) {
+                return ready(roomId, body);
+            }
             if ("addAi".equals(op)) {
                 return addAi(roomId, body);
             }
@@ -429,6 +432,18 @@ public class ApiRouter {
         String token = req == null ? null : req.token;
         Room room = gameService.require(roomId);
         String err = room.start(token);
+        if (err != null) {
+            throw new ApiException(err);
+        }
+        return json(ok(state(room, token)));
+    }
+
+    /** 等待房间里点「准备」：四家都准备好就自动开局 */
+    private Result ready(String roomId, String body) {
+        TokenRequest req = parse(body, TokenRequest.class);
+        String token = req == null ? null : req.token;
+        Room room = gameService.require(roomId);
+        String err = room.ready(token);
         if (err != null) {
             throw new ApiException(err);
         }

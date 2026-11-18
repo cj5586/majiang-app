@@ -374,5 +374,68 @@
         top: 4px;
         font-size: 9px;
     }
+
+    /*
+     * 等待房间也要能滚：矮横屏上四家座位加按钮会超过一屏，
+     * 以前整页 overflow:hidden，「准备」直接被挡在屏幕下面点不到。
+     * 座位改成两列，再留出上下滑动；滚动条全站隐藏，手势照样能滑。
+     */
+    #lobby {
+        height: 100vh;
+        box-sizing: border-box;
+        padding: 10px 18px 18px;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior: contain;
+    }
+
+    #lobby .brand-bar {
+        padding: 0;
+    }
+
+    #lobby .card {
+        margin-top: 10px;
+        padding: 14px 16px;
+    }
+
+    #lobby .seat-list {
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin-top: 10px;
+    }
+
+    #lobby .seat {
+        padding: 8px 10px;
+        gap: 8px;
+    }
+
+    #lobby .seat .avatar {
+        width: 30px;
+        height: 30px;
+        border-radius: 9px;
+        font-size: 12px;
+    }
+
+    #lobby .seat .who {
+        font-size: 12px;
+    }
+
+    #lobby .room-code {
+        font-size: 22px;
+        letter-spacing: 6px;
+    }
+
+    #lobby .row {
+        margin-top: 10px !important;
+    }
+
+    #lobby .hint {
+        margin-top: 6px;
+    }
+
+    #lobby .msg {
+        margin-top: 6px;
+        min-height: 16px;
+    }
 }
 

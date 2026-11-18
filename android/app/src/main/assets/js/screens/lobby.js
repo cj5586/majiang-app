@@ -17,11 +17,14 @@ function renderLobby(view) {
                 + (p.ai ? '<span class="tag">电脑</span>' : '')
                 + (p.isMe ? '<span class="tag">我</span>' : '')
                 + (p.isMe && view.isOwner ? '<span class="tag">房主</span>' : '')
+                // 电脑入座就算准备好，只给真人挂准备状态
+                + (!p.ai ? '<span class="tag state' + (p.ready ? ' ready' : '') + '">'
+                    + (p.ready ? '已准备' : '未准备') + '</span>' : '')
                 + '</div></div>';
         }
     }
     $('lobbySeats').innerHTML = html;
-    // 自己还剩多少分：见底了就把借分入口顶出来，别等点了「开始游戏」才被服务端打回来
+    // 自己还剩多少分：见底了就把借分入口顶出来，别等点了「准备」才被服务端打回来
     var me = null;
     for (var k = 0; k < seats.length; k++) {
         if (seats[k] && !seats[k].empty && seats[k].isMe) {
@@ -32,10 +35,14 @@ function renderLobby(view) {
     var loanAmount = view.loanScore || 20;
     S.loanAmount = loanAmount;
     var meBroke = !!me && (me.totalScore || 0) <= 0;
+    var allReady = !!view.allReady;
     $('lobbyLoanRow').classList.toggle('hidden', !meBroke);
     if (meBroke) {
         $('btnLobbyLoan').textContent = '看广告借 ' + loanAmount + ' 分';
     }
+    // 自己那份准备：点过就锁住，等服务端把状态刷回来
+    $('btnReady').textContent = me && me.ready ? '已准备' : '准备';
+    $('btnReady').disabled = !me || !!me.ready || meBroke;
     // 0 分就没什么可点的了：直接把广告拉起来，不再先摆一行提示让人自己找按钮。
     // 只自动弹一次——玩家关掉没看完/没领，按钮还留着，自己再点
     if (meBroke && !S.loanAdShown) {
@@ -44,11 +51,18 @@ function renderLobby(view) {
     } else if (!meBroke && S.loanAdShown) {
         S.loanAdShown = false;
     }
-    $('btnStart').disabled = !view.isOwner || meBroke;
+    // 人都到齐还不够，四家（电脑算自动准备）都点了「准备」，人一齐就自动开局
     $('btnAddAi').disabled = !view.isOwner || (view.playerCount || 0) >= 4;
-    $('lobbyHint').textContent = meBroke
-        ? ''
-        : (view.isOwner
-            ? '四人到齐后点击「开始游戏」，空位可用电脑补齐。'
-            : '等待房主开始游戏…');
+    var penalty = view.quitPenalty || 2;
+    if (meBroke) {
+        $('lobbyHint').textContent = '';
+    } else if (!allReady) {
+        $('lobbyHint').textContent = view.singlePlayer
+            ? '三家电脑已经准备好，点「准备」就开局；中途退出扣 ' + penalty + ' 分。'
+            : '等四家都点「准备」，人齐就自动开局；中途退出扣 ' + penalty + ' 分。';
+    } else if (view.isOwner) {
+        $('lobbyHint').textContent = '大家都准备好了，马上开局；中途退出扣 ' + penalty + ' 分。';
+    } else {
+        $('lobbyHint').textContent = '大家都准备好了，等待开局…';
+    }
 }

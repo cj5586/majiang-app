@@ -92,6 +92,10 @@ public final class GameView {
         view.put("myToken", me.getToken());
         view.put("lastEvent", room.getLastEvent());
         view.put("playerCount", room.playerCount());
+        // 等待房间的「准备」：四家都点了自动开局（电脑算自动准备）
+        view.put("allReady", room.allReady());
+        // 牌局没打完退出扣多少分：前端照这个数写提示，别两边各写一份
+        view.put("quitPenalty", Room.QUIT_PENALTY);
         view.put("settings", settingsView(room));
 
         List<Map<String, Object>> players = new ArrayList<>();
@@ -110,6 +114,8 @@ public final class GameView {
             pv.put("name", p.getName());
             pv.put("ai", p.isAi());
             pv.put("isMe", p.getSeat() == me.getSeat());
+            // 电脑入座即算准备好，真人要点「准备」
+            pv.put("ready", p.isAi() || p.isReady());
             pv.put("score", p.getScore());
             pv.put("totalScore", p.getTotalScore());
             if (game != null) {

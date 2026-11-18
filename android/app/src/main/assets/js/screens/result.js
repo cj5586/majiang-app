@@ -57,7 +57,14 @@ function renderResult(view) {
 
     // 只显示胡牌这一下的进出：花分、杠分在打牌过程中已经给过了，这里再加一遍就成了重复计算
     var huDeltas = r.huDeltas || [];
-    var broke = r.bankruptSeats || [];
+    // 谁分数见底要按「现在还剩多少」算：bankruptSeats 是结算那一刻的名单，
+    // 看完广告借到分也还挂在上面，会让人以为只能退出去重开
+    var anyBroke = false;
+    (view.players || []).forEach(function (p) {
+        if (p && !p.empty && balanceOf(p) <= 0) {
+            anyBroke = true;
+        }
+    });
     // 谁胡了：得分行、亮牌行都换成金黄色，四家里一眼认得出赢家
     var winSeats = winners.map(function (w) {
         return w.seat;
@@ -70,7 +77,7 @@ function renderResult(view) {
         }
         var d = huDeltas[p.seat] || 0;
         var left = balanceOf(p);
-        var isBroke = broke.indexOf(p.seat) >= 0 || left <= 0;
+        var isBroke = left <= 0;
         var isWin = winSeats.indexOf(p.seat) >= 0;
         var isDealer = p.seat === dealerSeat;
         // 荒庄没人胡：这一列不是 0 分，是「没有这笔」，写成一横
@@ -132,8 +139,7 @@ function renderResult(view) {
     });
     $('resultHands').innerHTML = handRows;
 
-    var meBroke = broke.indexOf(view.mySeat) >= 0
-        || balanceOf(playerBySeat(view, view.mySeat)) <= 0;
+    var meBroke = balanceOf(playerBySeat(view, view.mySeat)) <= 0;
     var loanAmount = view.loanScore || 20;
     $('btnLoan').classList.toggle('hidden', !meBroke);
     $('btnLoan').textContent = '看广告借 ' + loanAmount + ' 分';
@@ -143,7 +149,7 @@ function renderResult(view) {
     if (meBroke) {
         hint.textContent = '分数已经见底了，借分后可以继续，或者结束牌局。';
         hint.classList.remove('hidden');
-    } else if (broke.length) {
+    } else if (anyBroke) {
         hint.textContent = '有玩家分数见底，需要先借分才能继续。';
         hint.classList.remove('hidden');
     } else if (over) {

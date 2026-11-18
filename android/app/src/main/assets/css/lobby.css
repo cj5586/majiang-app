@@ -92,3 +92,14 @@
     font-size: 14px;
 }
 
+/* 准备状态：没准备是灰的，点了准备变绿，房主一眼扫过去就知道还差谁 */
+.seat .tag.state {
+    background: rgba(255, 255, 255, .08);
+    color: var(--text-dim);
+}
+
+.seat .tag.state.ready {
+    background: rgba(127, 208, 168, .18);
+    color: #7fd0a8;
+}
+

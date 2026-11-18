@@ -43,13 +43,13 @@ function bindHome() {
         }
     });
 
-    $('btnStart').addEventListener('click', async function () {
+    // 准备：四家（电脑自动准备）都点了就直接开局，服务端一开局轮询就切到牌桌
+    $('btnReady').addEventListener('click', async function () {
         this.disabled = true;
         try {
-            await api('/api/rooms/' + S.roomId + '/start', {body: {token: S.token}});
+            await api('/api/rooms/' + S.roomId + '/ready', {body: {token: S.token}});
             pollOnce();
         } catch (e) {
-            // 分数见底不写提示：直接把借分广告拉起来，看完点领取就开得了局
             if (isBrokeMessage(e.message)) {
                 startRewardedAd(S.loanAmount || 20);
             } else {
@@ -83,7 +83,11 @@ function bindHome() {
     });
 
     $('btnExitGame').addEventListener('click', function () {
-        leaveToHome('已退出房间');
+        // 牌没打完就走要扣分，走之前把话说清楚，别让人回首页才发现分少了
+        var midHand = S.view && S.view.phase && S.view.phase !== 'FINISHED';
+        leaveToHome(midHand
+            ? '已退出牌局，扣 ' + (S.view.quitPenalty || 2) + ' 分'
+            : '已退出房间');
     });
 
     $('btnToggleLogs').addEventListener('click', function () {

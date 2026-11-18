@@ -34,6 +34,8 @@ public class Room {
     public static final long ROLL_WAIT_MS = 9000;
     /** 借分广告要看满多少秒：票到期才允许换分 */
     private static final int LOAN_AD_SECONDS = 30;
+    /** 牌局没打完就退出，扣多少分（每退一次扣一次） */
+    public static final int QUIT_PENALTY = 2;
     /** 广告票有效期：领了票一直不用（中途退桌又回来）就作废，得重新看 */
     private static final long LOAN_TICKET_TTL_MS = 10 * 60 * 1000L;
 
@@ -146,8 +148,12 @@ public class Room {
         }
         GamePlayer p = new GamePlayer(seat, aiNickname(index), "AI-" + seat, true);
         p.setTotalScore(settings.getInitialScore());
+        // 电脑不用等人点准备：入座即算准备好
+        p.setReady(true);
         seats[seat] = p;
         touch();
+        // 补上最后一个空位、而四家又都准备好了（比如原来有真人退座），直接开局
+        startWhenAllReady(ownerToken);
         return p;
     }
 
@@ -225,6 +231,10 @@ public class Room {
      * 以前牌局进行中 {@link #removeByToken} 是直接拒绝的——前端点了「退出」看着回了首页，
      * 后台还占着座位、还在等这个人出牌，等于没退。现在牌局中把这一家转成电脑：
      * 手牌、副露都留在原位，别家不用干等。
+     * <p>
+     * 牌局没打完就退要扣 {@link #QUIT_PENALTY} 分：不然一看出要输就退，
+     * 输的分全赖掉了，还没人替他打。扣完立刻落一次账本——这个人接下来会被转成电脑，
+     * 而电脑是不记账的。
      *
      * @param token 玩家令牌
      * @return 是否真退掉了
@@ -237,6 +247,12 @@ public class Room {
             GamePlayer p = seats[i];
             if (p != null && token.equals(p.getToken())) {
                 if (status == Status.PLAYING) {
+                    // 局已经结束（结算页）就不算「没打完」，不扣分
+                    if (game != null && game.getPhase() != Game.Phase.FINISHED) {
+                        p.setTotalScore(Math.max(0, p.getTotalScore() - QUIT_PENALTY));
+                        lastEvent = p.getName() + " 中途退出，扣 " + QUIT_PENALTY + " 分";
+                        persistScores();
+                    }
                     // 托管：名字留着（结算照常显示），只是不再等这个人操作
                     p.setAi(true);
                     p.setToken("AI-" + i);
@@ -291,6 +307,44 @@ public class Room {
         return token != null && token.equals(ownerToken);
     }
 
+    /**
+     * 玩家点「准备」。
+     *
+     * <p>准备只在等待房间里算数；最后一个点上准备的，把四家凑齐了就直接开局——
+     * 不用再等房主多点一次「开始」。电脑入座即算准备，所以单机也是玩家点一下就开始。
+     *
+     * @param token 座位凭据
+     * @return 出错提示；正常返回 null
+     */
+    public synchronized String ready(String token) {
+        if (status == Status.PLAYING) {
+            return "游戏已经开始了";
+        }
+        GamePlayer p = findByToken(token);
+        if (p == null) {
+            return "不在房间中";
+        }
+        if (!p.isReady()) {
+            p.setReady(true);
+            lastEvent = p.getName() + " 已准备";
+            touch();
+        }
+        return startWhenAllReady(token);
+    }
+
+    /** 四家是不是都准备好了：电脑入座即算准备，真人得自己点 */
+    public boolean allReady() {
+        for (GamePlayer p : seats) {
+            if (p == null) {
+                return false;
+            }
+            if (!p.isAi() && !p.isReady()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public synchronized String start(String token) {
         if (!isOwner(token)) {
             return "只有房主可以开始游戏";
@@ -301,8 +355,26 @@ public class Room {
         if (playerCount() < 4) {
             return "人数不足，需要 4 位玩家（可添加电脑补位）";
         }
-        // 分数见底开不了局：花分杠分当场就结，兜里 0 分上桌第一把连本都押不上。
-        // 口径跟 nextHand 一样——电脑自动借分，真人得自己看广告借分
+        if (!allReady()) {
+            return "还有玩家没准备，等大家都点了「准备」再开局";
+        }
+        return startWhenAllReady(token);
+    }
+
+    /**
+     * 四家到齐且都准备了就开局。
+     * <p>
+     * 分数见底开不了局：花分杠分当场就结，兜里 0 分上桌第一把连本都押不上。
+     * 电脑自动借分，真人得自己看广告借分——等待房间里借完会直接接着开局。
+     *
+     * @param token 触发开局的玩家，用来判断「是你分数见底」还是「别人分数见底」
+     * @return 出错提示；正常开局返回 null
+     */
+    private String startWhenAllReady(String token) {
+        // 只从等待房间自动开局；结算页借分（FINISHED）不能顺手把人拽进下一局
+        if (status != Status.WAITING || playerCount() < 4 || !allReady()) {
+            return null;
+        }
         for (GamePlayer p : seats) {
             if (p == null || p.getTotalScore() > 0) {
                 continue;
@@ -780,7 +852,8 @@ public class Room {
         p.setTotalScore(p.getTotalScore() + settings.getLoanScore());
         lastEvent = p.getName() + " 借分 " + settings.getLoanScore();
         touch();
-        return null;
+        // 等待房间里本来就是「四家都准备好了、只差你这一分」，借完直接开局
+        return startWhenAllReady(token);
     }
 
     /**

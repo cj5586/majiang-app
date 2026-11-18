@@ -33,7 +33,7 @@ var VIEW_LOBBY = `
         </div>
         <div class="seat-list" id="lobbySeats"></div>
         <div class="row" style="margin-top:18px">
-            <button class="btn gold" id="btnStart">开始游戏</button>
+            <button class="btn gold" id="btnReady">准备</button>
             <button class="btn" id="btnAddAi">添加电脑</button>
             <button class="btn danger ghost-red" id="btnLeaveLobby">离开房间</button>
         </div>
