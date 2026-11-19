@@ -172,6 +172,12 @@
     touch-action: manipulation;
 }
 
+/* 手牌尺寸由 hand.js 按手牌区宽度算出来写进 --hand-w，整行从左到右铺满；
+   老内核 / JS 还没跑起来时退回固定 46px */
+.my-hand .tile {
+    --w: var(--hand-w, 46px);
+}
+
 /* 扣听之后自己的手牌扣倒：牌背跟手牌一个尺寸，排得整齐，谁也看不出是哪张 */
 .my-hand .back.in-hand-back {
     --w: var(--hand-w, 46px);

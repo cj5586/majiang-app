@@ -56,7 +56,7 @@
     }
 
     .my-hand .tile {
-        --w: 46px;
+        --w: var(--hand-w, 46px);
     }
 
     .melds {
@@ -247,7 +247,7 @@
     }
 
     .my-hand .tile {
-        --w: 40px;
+        --w: var(--hand-w, 40px);
     }
 
     /* 结算：一屏放完，四家的亮牌跟着视口高度缩小 */

@@ -121,6 +121,10 @@
     position: absolute;
     top: 1px;
     left: 50%;
+    /* .tile::before 用 inset:0 画花纹层，这里必须把 right/bottom 收回，
+       否则「摸」标会被撑成一条盖住整张牌面的金色竖带 */
+    right: auto;
+    bottom: auto;
     transform: translateX(-50%);
     z-index: 3;
     padding: 0 3px;

@@ -52,6 +52,87 @@ function sortHand(list, hunCode) {
     });
 }
 
+/* ---------------------------- 手牌自适应 ---------------------------- */
+/*
+ * App 里整页按屏高缩放，横屏的 CSS 视口很宽，固定 40px 的牌看着就小。
+ * 这里按「13 张手牌 + 1 张摸牌」这个最宽的情况一次算死牌宽：
+ * 整行正好从左到右铺满；牌数变少时牌也不再变大变小。
+ * 牌太高时再把容器一起长高，并把向上重叠的那段负 margin 收回来，
+ * 免得牌头顶到上面那排副露。
+ */
+var handFitW = 0;
+// 13 张手牌 + 摸到的那 1 张，按最宽的情况定牌宽
+var HAND_FIT_SLOTS = 14;
+// 摸牌和手牌之间额外让开的距离（tile.css 里 .drawn-slot 的 margin-left）
+var HAND_DRAWN_GAP = 18;
+
+function fitHandSize(box) {
+    if (!box.children.length) {
+        return;
+    }
+    var cs = getComputedStyle(box);
+    var padT = parseFloat(cs.paddingTop) || 0;
+    var padB = parseFloat(cs.paddingBottom) || 0;
+    var padL = parseFloat(cs.paddingLeft) || 0;
+    var padR = parseFloat(cs.paddingRight) || 0;
+    // 老内核不认 flex 的 gap：退回用子元素 margin 撑开（me.css 有对应兜底）
+    var gap = parseFloat(cs.columnGap);
+    var gapCount = HAND_FIT_SLOTS - 1;
+    if (!(gap >= 0)) {
+        gap = parseFloat(getComputedStyle(box.children[0]).marginRight) || 0;
+        // margin-right 每张都有（连最后一张也算），不是 n-1 段间隔
+        gapCount = HAND_FIT_SLOTS;
+    }
+    var avail = box.clientWidth - padL - padR - 1;
+    if (avail <= 0) {
+        return;
+    }
+    var w = (avail - gap * gapCount - HAND_DRAWN_GAP) / HAND_FIT_SLOTS;
+    // 牌高最多占屏幕三成；牌再少也不放到夸张的大
+    w = Math.min(w, (window.innerHeight || 0) * 0.3 / 1.42, 100);
+    w = Math.max(w, 30);
+    w = Math.floor(w * 10) / 10;
+    if (w === handFitW) {
+        return;
+    }
+    handFitW = w;
+    box.style.setProperty('--hand-w', w + 'px');
+
+    if (box.__baseH == null) {
+        var h0 = box.getBoundingClientRect().height;
+        if (h0 > 0) {
+            box.__baseH = h0;
+        }
+    }
+    var need = Math.ceil(w * 1.42 + padT + padB) + 2;
+    if (box.__baseH != null && need > box.__baseH) {
+        var rowGap = parseFloat(getComputedStyle(box.parentNode).rowGap);
+        if (!(rowGap >= 0)) {
+            rowGap = 0;
+        }
+        box.style.height = need + 'px';
+        box.style.marginTop = (4 - rowGap - padT) + 'px';
+    } else {
+        box.style.height = '';
+        box.style.marginTop = '';
+    }
+}
+
+var handFitTimer = 0;
+
+function scheduleHandFit() {
+    if (handFitTimer) {
+        clearTimeout(handFitTimer);
+    }
+    handFitTimer = setTimeout(function () {
+        handFitTimer = 0;
+        var box = $('myHand');
+        if (box) {
+            fitHandSize(box);
+        }
+    }, 140);
+}
+
 function renderHand(view) {
     var list = (view.myHand || []).slice();
     var drawn = null;
@@ -110,6 +191,8 @@ function renderHand(view) {
         box.innerHTML = html;
         box.__html = html;
     }
+    // 牌数变了、屏幕变了都可能改可用宽度，每次渲染都重新量一次
+    fitHandSize(box);
 }
 
 /**
@@ -213,3 +296,6 @@ function hideLogDrawer() {
     $('logDrawer').classList.remove('open');
     hide($('logMask'));
 }
+
+// 旋转屏幕 / 改变窗口大小时，手牌区宽度变了，重新按宽度铺一遍
+window.addEventListener('resize', scheduleHandFit);
