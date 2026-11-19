@@ -8,11 +8,11 @@ android {
 
     defaultConfig {
         applicationId "com.majiang.app"
-        // 必须 >= 26：SettleFlow 里用了 String.join，该 API 在 Android 上是 API 26 才有的
-        minSdk 26
+        // Android 7.0 起可以装；真正能不能玩取决于系统 WebView 内核（见首页的版本自检）
+        minSdk 24
         targetSdk 34
-        versionCode 3
-        versionName "2.0.3"
+        versionCode 4
+        versionName "2.0.4"
     }
 
     buildTypes {

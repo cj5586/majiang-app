@@ -135,10 +135,10 @@ class SettleFlow {
                 g.winTiles.put(w, winTile);
             }
             sb.append(wp.getName()).append("：").append(payText)
-                    .append("，牌型：").append(String.join(" + ", info.getTypes()))
+                    .append("，牌型：").append(joinTypes(info.getTypes()))
                     .append("，底分 ").append(info.getBase())
                     .append("，倍数 ×").append(info.getMultiplier()).append("；");
-            g.log(wp.getName() + " 胡牌！" + String.join(" + ", info.getTypes()) + "，" + payText);
+            g.log(wp.getName() + " 胡牌！" + joinTypes(info.getTypes()) + "，" + payText);
         }
         if (res.getWinners().isEmpty()) {
             settleDraw();
@@ -228,5 +228,24 @@ class SettleFlow {
             }
         }
         g.result = res;
+    }
+
+    /**
+     * 把牌型名拼成「A + B」的串。
+     *
+     * <p>不用 String.join：那是 Android API 26 才有的方法，为了兼容 Android 7 自己拼。
+     *
+     * @param types 牌型名
+     * @return 拼好的串
+     */
+    private static String joinTypes(Iterable<String> types) {
+        StringBuilder sb = new StringBuilder();
+        for (String type : types) {
+            if (sb.length() > 0) {
+                sb.append(" + ");
+            }
+            sb.append(type);
+        }
+        return sb.toString();
     }
 }

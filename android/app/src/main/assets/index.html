@@ -11,59 +11,85 @@
 
     <!-- 鏍峰紡鎸夎亴璐ｆ媶鍒嗭紝鍔犺浇椤哄簭灏辨槸灞傚彔椤哄簭锛?
          鍝嶅簲寮忔斁鏈€鍚庯紝鎵嶈兘鐩栨帀鍓嶉潰鐨勫熀纭€灏哄锛涙敼鍔ㄥ彧鍔ㄥ搴旈偅涓€涓枃浠?-->
-    <link rel="stylesheet" href="/css/base.css?v=20261119b"/>
-    <link rel="stylesheet" href="/css/home.css?v=20261119b"/>
-    <link rel="stylesheet" href="/css/modal.css?v=20261119b"/>
-    <link rel="stylesheet" href="/css/lobby.css?v=20261119b"/>
-    <link rel="stylesheet" href="/css/table.css?v=20261119b"/>
-    <link rel="stylesheet" href="/css/river.css?v=20261119b"/>
-    <link rel="stylesheet" href="/css/wall.css?v=20261119b"/>
-    <link rel="stylesheet" href="/css/tile.css?v=20261119b"/>
-    <link rel="stylesheet" href="/css/me.css?v=20261119b"/>
-    <link rel="stylesheet" href="/css/panels.css?v=20261119b"/>
-    <link rel="stylesheet" href="/css/dice.css?v=20261119b"/>
-    <link rel="stylesheet" href="/css/skins.css?v=20261119b"/>
-    <link rel="stylesheet" href="/css/responsive.css?v=20261119b"/>
+    <link rel="stylesheet" href="/css/base.css?v=20261119c"/>
+    <link rel="stylesheet" href="/css/home.css?v=20261119c"/>
+    <link rel="stylesheet" href="/css/modal.css?v=20261119c"/>
+    <link rel="stylesheet" href="/css/lobby.css?v=20261119c"/>
+    <link rel="stylesheet" href="/css/table.css?v=20261119c"/>
+    <link rel="stylesheet" href="/css/river.css?v=20261119c"/>
+    <link rel="stylesheet" href="/css/wall.css?v=20261119c"/>
+    <link rel="stylesheet" href="/css/tile.css?v=20261119c"/>
+    <link rel="stylesheet" href="/css/me.css?v=20261119c"/>
+    <link rel="stylesheet" href="/css/panels.css?v=20261119c"/>
+    <link rel="stylesheet" href="/css/dice.css?v=20261119c"/>
+    <link rel="stylesheet" href="/css/skins.css?v=20261119c"/>
+    <link rel="stylesheet" href="/css/responsive.css?v=20261119c"/>
 </head>
 <body data-theme="sea">
+<!-- WebView 内核自检：内核低于 Chrome 57 时排版会散架，先给用户一句明白话，别给白屏 -->
+<div id="compatNotice" style="display:none;position:fixed;left:0;top:0;right:0;bottom:0;z-index:99999;background:#12161c;color:#f4e7c5;font:16px/1.7 -apple-system,'PingFang SC','Microsoft YaHei',sans-serif;padding:8vh 8vw;text-align:center;">
+    <h2 style="font-size:22px;margin:0 0 18px;color:#e3c37b;">当前手机的网页组件版本太低</h2>
+    <p id="compatWhy" style="color:#c9b98d;margin:0 0 18px;"></p>
+    <p>请到「应用市场 / 系统更新」里升级 <b>Android System WebView</b>（华为手机可升级「华为浏览器」），或者换一台 Android 8 及以上的手机。</p>
+</div>
+<script>
+    (function () {
+        var ok = false;
+        try {
+            ok = !!(window.CSS && CSS.supports && CSS.supports('display', 'grid'));
+        } catch (e) {
+            ok = false;
+        }
+        if (ok) {
+            return;
+        }
+        window.__compatBlocked = true;
+        document.getElementById('compatNotice').style.display = 'block';
+        var m = /Chrome\/(\d+)/.exec(navigator.userAgent);
+        document.getElementById('compatWhy').textContent = m
+            ? '检测到内核版本为 Chrome ' + m[1] + '，本游戏需要 Chrome 57 以上。'
+            : '检测到内核过旧，本游戏需要 Chrome 57 以上。';
+    })();
+</script>
+
 <!--
     椤甸潰缁撴瀯涓嶅啓鍦ㄨ繖閲岋細鍚勫潡鏀惧湪 js/views/*.js锛岀敱 mountViews() 鎻掑埌 body 寮€澶淬€?
     鑴氭湰鍏变韩鍚屼竴涓叏灞€浣滅敤鍩燂紝椤哄簭鍗充緷璧栭『搴忥紝鍒湪鏂囦欢閲岄噸澶嶅０鏄庡悓鍚嶅彉閲忋€?
 -->
-<script src="/js/core/util.js?v=20261119b"></script>
-<script src="/js/core/net.js?v=20261119b"></script>
-<script src="/js/core/tiles.js?v=20261119b"></script>
-<script src="/js/core/settings.js?v=20261119b"></script>
-<script src="/js/core/audio.js?v=20261119b"></script>
+<script src="/js/core/util.js?v=20261119c"></script>
+<script src="/js/core/net.js?v=20261119c"></script>
+<script src="/js/core/tiles.js?v=20261119c"></script>
+<script src="/js/core/settings.js?v=20261119c"></script>
+<script src="/js/core/audio.js?v=20261119c"></script>
 <!-- 璇煶鍖呯储寮曪細涓夊壇鍡撳瓙閫愬彞褰曞ソ鐨?ogg 鏂囦欢娓呭崟锛岃剼鏈敓鎴愶紝瑙?D:\tts\gen_voice_pack.py -->
-<script src="/js/core/voice-pack.js?v=20261119b"></script>
+<script src="/js/core/voice-pack.js?v=20261119c"></script>
 <!-- 寮€闂ㄥ彛璇€鐨勫綍闊崇储寮曪細楠板瓙鐐规暟鍑戝嚭鏉ョ殑鍙ュ瓙鍗曠嫭褰曪紝瑙?D:\tts\gen_deal_rhymes.py -->
-<script src="/js/core/deal-voice.js?v=20261119b"></script>
+<script src="/js/core/deal-voice.js?v=20261119c"></script>
 <!-- 鐗屾鍢存浛锛氬嚭鐗屻€佺鏉犺儭鏃舵彃鐨勯偅鍑犲彞淇忕毊璇濓紝璇枡璺熷０闊冲紩鎿庡垎寮€鏀?-->
-<script src="/js/core/banter.js?v=20261119b"></script>
-<script src="/js/core/skin-sets.js?v=20261119b"></script>
-<script src="/js/core/wallet.js?v=20261119b"></script>
-<script src="/js/core/markdown.js?v=20261119b"></script>
+<script src="/js/core/banter.js?v=20261119c"></script>
+<script src="/js/core/skin-sets.js?v=20261119c"></script>
+<script src="/js/core/wallet.js?v=20261119c"></script>
+<script src="/js/core/markdown.js?v=20261119c"></script>
 
-<script src="/js/views/home.js?v=20261119b"></script>
-<script src="/js/views/modals.js?v=20261119b"></script>
-<script src="/js/views/lobby.js?v=20261119b"></script>
-<script src="/js/views/table.js?v=20261119b"></script>
-<script src="/js/views/dice.js?v=20261119b"></script>
-<script src="/js/views/result.js?v=20261119b"></script>
-<script src="/js/views/mount.js?v=20261119b"></script>
+<script src="/js/views/home.js?v=20261119c"></script>
+<script src="/js/views/modals.js?v=20261119c"></script>
+<script src="/js/views/lobby.js?v=20261119c"></script>
+<script src="/js/views/table.js?v=20261119c"></script>
+<script src="/js/views/dice.js?v=20261119c"></script>
+<script src="/js/views/result.js?v=20261119c"></script>
+<script src="/js/views/mount.js?v=20261119c"></script>
 
-<script src="/js/screens/nav.js?v=20261119b"></script>
-<script src="/js/screens/home.js?v=20261119b"></script>
-<script src="/js/screens/lobby.js?v=20261119b"></script>
-<script src="/js/table/table.js?v=20261119b"></script>
-<script src="/js/table/hand.js?v=20261119b"></script>
-<script src="/js/table/wall.js?v=20261119b"></script>
-<script src="/js/table/effects.js?v=20261119b"></script>
-<script src="/js/table/dice.js?v=20261119b"></script>
-<script src="/js/screens/result.js?v=20261119b"></script>
-<script src="/js/table/bind.js?v=20261119b"></script>
+<script src="/js/screens/nav.js?v=20261119c"></script>
+<script src="/js/screens/home.js?v=20261119c"></script>
+<script src="/js/screens/lobby.js?v=20261119c"></script>
+<script src="/js/table/table.js?v=20261119c"></script>
+<script src="/js/table/hand.js?v=20261119c"></script>
+<script src="/js/table/wall.js?v=20261119c"></script>
+<script src="/js/table/effects.js?v=20261119c"></script>
+<script src="/js/table/dice.js?v=20261119c"></script>
+<script src="/js/screens/result.js?v=20261119c"></script>
+<script src="/js/table/bind.js?v=20261119c"></script>
 
-<script src="/js/main.js?v=20261119b"></script>
+<script src="/js/main.js?v=20261119c"></script>
 </body>
 </html>

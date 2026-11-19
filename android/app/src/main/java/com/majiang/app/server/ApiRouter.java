@@ -28,8 +28,7 @@ import java.io.InputStream;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -55,8 +54,8 @@ public class ApiRouter {
     /** 充值比例：1 元 = 20 分，跟网页版 WalletController 保持一致 */
     private static final int POINTS_PER_YUAN = 20;
 
-    /** 订单号里的时间戳格式（DateTimeFormatter 线程安全，可复用） */
-    private static final DateTimeFormatter ORDER_TIME = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
+    /** 订单号里的时间戳格式（SimpleDateFormat 非线程安全，用的时候现 new 一个） */
+    private static final String ORDER_TIME = "yyyyMMddHHmmss";
     /** 单笔下限（元） */
     private static final int MIN_YUAN = 1;
     /** 单笔上限（元），防手滑 */
@@ -734,7 +733,7 @@ public class ApiRouter {
      * @return 订单号
      */
     private String newOrderNo() {
-        String stamp = LocalDateTime.now().format(ORDER_TIME);
+        String stamp = new SimpleDateFormat(ORDER_TIME, Locale.CHINA).format(new java.util.Date());
         int salt = ThreadLocalRandom.current().nextInt(1000, 10000);
         return "M" + stamp + salt;
     }
