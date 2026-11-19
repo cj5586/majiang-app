@@ -1,7 +1,12 @@
 package com.majiang.app;
 
 import android.annotation.SuppressLint;
+import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -12,6 +17,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.ConsoleMessage;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -55,6 +61,8 @@ public class MainActivity extends AppCompatActivity {
     private int lastScalePercent = -1;
     /** 启动画面：WebView 首帧出来之后淡出移除 */
     private View splashView;
+    /** 当前 WebView 内核版本；从应用市场更新完回来，版本一变就自动重载进游戏 */
+    private String lastWebViewVersion;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -213,6 +221,9 @@ public class MainActivity extends AppCompatActivity {
         // minSdk 26，不用再判版本
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         applyPageScale(webView);
+        // 内核太旧时页面只剩一块说明 + 一个按钮，按钮通过这个桥把应用市场直接叫起来
+        webView.addJavascriptInterface(new NativeBridge(), "MajiangNative");
+        lastWebViewVersion = currentWebViewVersion();
 
         // 页面里抛的 JS 异常默认只留在 WebView 内部，logcat 里什么都看不到。
         // 打出来（tag=WVConsole）才能在用户说「点了没反应」时直接看到是哪一行炸的。
@@ -246,6 +257,77 @@ public class MainActivity extends AppCompatActivity {
                 hideSplash();
             }
         });
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* 旧内核：不写升级教程，直接把用户带到应用市场                        */
+    /* ------------------------------------------------------------------ */
+
+    /** 页面里那块提示上的按钮走这里；JS 回调在子线程，必须回主线程再启动 Activity */
+    private class NativeBridge {
+        @JavascriptInterface
+        public void openWebViewUpdate() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    MainActivity.this.openWebViewUpdate();
+                }
+            });
+        }
+    }
+
+    /** 当前系统 WebView 的包信息；API 26 起有官方接口，24/25 只能按常见包名查 */
+    private PackageInfo currentWebViewPackage() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            return WebView.getCurrentWebViewPackage();
+        }
+        String[] names = {
+                "com.google.android.webview",
+                "com.android.webview",
+                "com.huawei.webview",
+                "com.huawei.browser"
+        };
+        for (String name : names) {
+            try {
+                return getPackageManager().getPackageInfo(name, 0);
+            } catch (PackageManager.NameNotFoundException ignored) {
+                // 换下一个
+            }
+        }
+        return null;
+    }
+
+    private String currentWebViewVersion() {
+        PackageInfo info = currentWebViewPackage();
+        return info == null ? null : info.versionName;
+    }
+
+    /**
+     * 打开应用市场里 WebView 的详情页。
+     *
+     * 各厂商商店认的 scheme 不一样：先用 Android 通用的 market://，
+     * 再试华为、小米自己的，最后落到网页商店；全失败才留一句提示。
+     */
+    private void openWebViewUpdate() {
+        PackageInfo info = currentWebViewPackage();
+        String id = info == null ? "com.google.android.webview" : info.packageName;
+        String[] uris = {
+                "market://details?id=" + id,
+                "appmarket://details?id=" + id,
+                "mimarket://details?id=" + id,
+                "https://play.google.com/store/apps/details?id=" + id
+        };
+        for (String uri : uris) {
+            try {
+                Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(uri));
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(intent);
+                return;
+            } catch (Exception ignored) {
+                // 这台机器不认这个 scheme，换下一个
+            }
+        }
+        Toast.makeText(this, "请打开手机自带的应用市场，搜索 Android System WebView 后更新", Toast.LENGTH_LONG).show();
     }
 
     /**
@@ -397,6 +479,12 @@ public class MainActivity extends AppCompatActivity {
         super.onResume();
         if (webView != null) {
             webView.onResume();
+            // 刚从应用市场更新完内核回来：版本变了就重载，省得用户自己退出重进
+            String now = currentWebViewVersion();
+            if (lastWebViewVersion != null && now != null && !now.equals(lastWebViewVersion)) {
+                lastWebViewVersion = now;
+                webView.loadUrl(server == null ? "about:blank" : server.baseUrl() + "/index.html");
+            }
         }
     }
 
