@@ -22,6 +22,13 @@
     isolation: isolate;
     transition: transform .12s ease, box-shadow .12s;
     overflow: hidden;
+    /* 手牌是点一下就打：告诉 WebView 这是操作手势，别把连点当双击缩放；
+       顺手关掉长按选中和「蓝框高亮」，华为 / 荣耀的内核默认都开着 */
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
 }
 
 .tile .face {
@@ -39,6 +46,8 @@
     padding: 3%;
     user-select: none;
     -webkit-user-drag: none;
+    touch-action: manipulation;
+    -webkit-touch-callout: none;
 }
 
 .tile.small {

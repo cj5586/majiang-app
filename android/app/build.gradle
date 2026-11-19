@@ -11,8 +11,8 @@ android {
         // 必须 >= 26：SettleFlow 里用了 String.join，该 API 在 Android 上是 API 26 才有的
         minSdk 26
         targetSdk 34
-        versionCode 1
-        versionName "1.0.0"
+        versionCode 2
+        versionName "2.0.2"
     }
 
     buildTypes {

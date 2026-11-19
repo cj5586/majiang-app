@@ -168,6 +168,8 @@
     overflow-x: auto;
     overflow-y: hidden;
     flex: none;
+    /* 这一条可横滑，EMUI 内核容易把「点一下」吃掉：先声明成操作手势，点按照常识别 */
+    touch-action: manipulation;
 }
 
 /* 扣听之后自己的手牌扣倒：牌背跟手牌一个尺寸，排得整齐，谁也看不出是哪张 */
@@ -215,6 +217,8 @@
     background: linear-gradient(180deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .06));
     box-shadow: 0 6px 14px rgba(0, 0, 0, .32), inset 0 1px 0 rgba(255, 255, 255, .22);
     transition: transform .1s, filter .16s;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
 }
 
 .act:hover {

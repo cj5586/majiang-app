@@ -96,6 +96,7 @@
     background: radial-gradient(circle at 50% 34%, #fff8d6 0%, #ffd960 36%, #e8a41a 76%, #b97606 100%);
     animation: hu-big-glow 1.15s ease-in-out infinite alternate;
     -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
 }
 
 .hu-big .hu-char {

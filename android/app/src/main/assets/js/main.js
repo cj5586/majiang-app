@@ -2,7 +2,7 @@
 'use strict';
 
 /* 版本号：每改一次就往上加一格，首页右下角显示，装完机一眼认出是不是新包 */
-var APP_VERSION = '2.0.1';
+var APP_VERSION = '2.0.2';
 
 function init() {
     // 先把页面结构铺上（结构在 js/views/*.js），下面这些绑定才找得到元素
