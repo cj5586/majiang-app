@@ -33,7 +33,10 @@ function balanceOf(p) {
 
 function renderOpp(el, p, view, active) {
     if (!p || p.empty) {
-        el.innerHTML = '';
+        if (el.__html !== '') {
+            el.innerHTML = '';
+            el.__html = '';
+        }
         return;
     }
     var backs = '';
@@ -46,7 +49,7 @@ function renderOpp(el, p, view, active) {
     el.__handCount = n;
     // 庄家和风位是两件事：风位固定，庄家在轮转，所以庄家单独标一个「庄」
     var isDealer = p.seat === view.dealerSeat;
-    el.innerHTML = '<div class="opp' + (active ? ' active' : '') + '">'
+    var html = '<div class="opp' + (active ? ' active' : '') + '">'
         + '<div class="opp-head"><span class="wind' + (isDealer ? ' dealer' : '') + '">'
         + escapeHtml(p.wind || '') + '</span>'
         + '<span class="opp-name">' + escapeHtml(p.name) + '</span>'
@@ -57,6 +60,11 @@ function renderOpp(el, p, view, active) {
         + '<div class="melds">' + meldsHTML(p.melds, 'tiny', p.seat) + '</div>'
         + flowersHTML(p, 'tiny')
         + '</div>';
+    // 内容没变就不重画：老机器上每 380ms 换掉三家的牌背和副露，光排版就够卡的
+    if (el.__html !== html) {
+        el.innerHTML = html;
+        el.__html = html;
+    }
 }
 
 /** 公共牌河已经画过的张数：比上一帧多出来的那张才播滑入动画 */
@@ -91,7 +99,13 @@ function renderRivers(view) {
         }
         html += tileHTML(line[i].code, {size: 'small', cls: cls.join(' ')});
     }
+    // 牌河一场能积到七十来张，380ms 全量重画在老机器上明显卡；
+    // 没新牌打出来（绝大多数轮询）就整段不动
+    if (el.__html === html) {
+        return;
+    }
     el.innerHTML = html;
+    el.__html = html;
     // 牌多到要滚动时，让最新打出的一张始终停在视野里
     el.scrollTop = el.scrollHeight;
 }
@@ -196,7 +210,10 @@ function renderMeldSide(el, list, view) {
             + flowersHTML(p, 'tiny')
             + '</div>';
     }
-    el.innerHTML = html;
+    if (el.__html !== html) {
+        el.innerHTML = html;
+        el.__html = html;
+    }
     el.classList.toggle('hidden', !html);
 }
 

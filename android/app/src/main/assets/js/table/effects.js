@@ -85,8 +85,12 @@ function renderLogs(view) {
         html += '<div class="l' + hl + '">' + escapeHtml(line) + '</div>';
     }
     var box = $('logs');
-    box.innerHTML = html;
-    if ($('logDrawer').classList.contains('open')) {
-        box.scrollTop = box.scrollHeight;
+    // 日志最多一百二十条，每 380ms 重建一次 DOM，抽屉关着也在白干——老机器上很吃 CPU
+    if (box.__html !== html) {
+        box.innerHTML = html;
+        box.__html = html;
+        if ($('logDrawer').classList.contains('open')) {
+            box.scrollTop = box.scrollHeight;
+        }
     }
 }

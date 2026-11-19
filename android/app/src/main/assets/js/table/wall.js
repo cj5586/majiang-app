@@ -196,6 +196,8 @@ function renderWalls(view) {
         slots[wallSideOf(n, view)].push(n);
     }
 
+    // 这一帧牌墙有没有真的变：没变就别重算尺寸（见函数末尾）
+    var wallChanged = false;
     for (var k = 0; k < WALL_SIDES.length; k++) {
         var side = WALL_SIDES[k];
         var list = slots[side];
@@ -243,7 +245,14 @@ function renderWalls(view) {
             }
             html += '<i class="' + cls + '"' + style + ' data-slot="' + slot + '"></i>';
         }
-        $(side).innerHTML = html;
+        var sideEl = $(side);
+        // 一条边一次要摆几十张牌背，380ms 一轮全量重画，老机器上就是持续掉帧。
+        // 内容跟上一帧一样（绝大多数轮询）就整段跳过，连排版都不触发。
+        if (sideEl.__html !== html) {
+            sideEl.innerHTML = html;
+            sideEl.__html = html;
+            wallChanged = true;
+        }
     }
     // 摸牌时让一张牌从牌墙飞向摸牌的人，抓牌这段有过场（一批 4 张就飞一张代表一下）
     var tookFront = prevFrontTakenCount >= 0 ? frontTaken - prevFrontTakenCount : 0;
@@ -253,7 +262,11 @@ function renderWalls(view) {
     } else if (tookTail >= 1 && tookTail <= 6) {
         flyWallTile(slotOf(prevTailFrom - 1), view);
     }
-    fitWalls(view);
+    // 尺寸只在牌墙真的变了才重算：fitWalls 每次都读 clientWidth，等于逼浏览器同步排版，
+    // 每 380ms 来一次在低端机上是实打实的卡顿来源。旋转屏幕时 resize 那边会重新算。
+    if (wallChanged) {
+        fitWalls(view);
+    }
 }
 
 /** 摸牌的人在哪一块（0=我，1=下家，2=对家，3=上家） */

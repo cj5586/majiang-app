@@ -286,3 +286,8 @@
     color: #2b1d05;
 }
 
+/* 老内核不认 flex 的 gap（Chromium 84 起才支持）：手牌会全挤在一起，
+   想点哪张都点不准，这里退回用 margin 撑开 */
+@supports not (gap: 5px) {
+    .my-hand .tile { margin-right: 5px; }
+}

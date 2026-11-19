@@ -94,10 +94,12 @@ function renderHand(view) {
         });
     }
     if (drawn) {
-        // 扣听时唯一看得见的就是刚摸进来的这张：摸什么打什么，不用挑
+        // 扣听时唯一看得见的就是刚摸进来的这张：摸什么打什么，不用挑。
+        // drawn-slot 是「和手牌隔开」的那个类：飞入动画结束后 just-drawn 会被摘掉，
+        // 间隔得挂在另一个类上，不然牌一落定就贴回手牌里，看不出哪张是新摸的
         html += tileHTML(drawn.code, {
             id: drawn.id,
-            cls: 'just-drawn' + touchCls + (drawn.code >= 34 ? ' in-hand-flower' : '')
+            cls: 'just-drawn drawn-slot' + touchCls + (drawn.code >= 34 ? ' in-hand-flower' : '')
                 + (tingIds.indexOf(drawn.id) >= 0 ? ' can-ting' : ''),
             title: drawn.code >= 34 ? '花牌，点一下扭花' : (drawn.name || tileName(drawn.code))
         });
