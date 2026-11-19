@@ -179,6 +179,10 @@ function tapTile(tile) {
 
 /** 点一个吃 / 碰 / 杠 / 扭 / 过 按钮 */
 function tapAction(btn) {
+    // touchend 在置灰的按钮上照样会来，click 却不会：这里补上禁用判断
+    if (btn.disabled) {
+        return;
+    }
     var type = btn.getAttribute('data-act');
     if (type === 'CHI') {
         act('CHI', {chiIndex: parseInt(btn.getAttribute('data-idx'), 10)});
