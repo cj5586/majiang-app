@@ -11,8 +11,10 @@ android {
         // Android 7.0 起可以装；真正能不能玩取决于系统 WebView 内核（见首页的版本自检）
         minSdk 24
         targetSdk 34
-        versionCode 4
-        versionName "2.0.4"
+        // 版本号规则：1.<小版本>.<构建号>，构建号 0-999，满 1000 进小版本；大改版才升 2.x
+        // versionCode = 主*1000000 + 次*1000 + 构建号，保证单调递增且随进位自然增长
+        versionCode 1000004
+        versionName "1.0.4"
     }
 
     buildTypes {
