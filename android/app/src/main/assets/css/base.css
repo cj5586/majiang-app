@@ -339,3 +339,10 @@ select option {
     vertical-align: middle;
 }
 
+/* 免费版（小程序 web-view 带 ?free=1）：不留任何充值、借分、广告入口 */
+body.free .wallet-entry,
+body.free .loan-row,
+body.free #btnLoan {
+    display: none !important;
+}
+
