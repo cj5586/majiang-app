@@ -176,7 +176,7 @@
     }
 
     .table {
-        grid-template-columns: minmax(0, 148px) minmax(0, 1fr) minmax(0, 148px);
+        grid-template-columns: minmax(0, 236px) minmax(0, 1fr) minmax(0, 236px);
         grid-template-rows: minmax(0, 1fr) auto;
         padding: 10px;
         gap: 6px;

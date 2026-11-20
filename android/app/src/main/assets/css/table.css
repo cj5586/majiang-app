@@ -49,8 +49,11 @@
 
 .table {
     display: grid;
-    /* 左右两条窄栏放副露，中间整块留给牌海 */
-    grid-template-columns: minmax(0, 176px) minmax(0, 1fr) minmax(0, 176px);
+    /* 左右两条窄栏放副露，中间整块留给牌海。
+       窄屏（横屏矮屏）下副露牌只有 18~23px 宽，一行至少要放得下两副露
+       （碰/吃各三张 + 标签约 100px），否则一家四副露要排四行，右侧两家的
+       下半截会被块高裁掉。 */
+    grid-template-columns: minmax(0, 236px) minmax(0, 1fr) minmax(0, 236px);
     /* 两行：上面牌海吃掉全部剩余高度，底下一行是手牌 */
     grid-template-rows: minmax(0, 1fr) auto;
     gap: 10px;
@@ -503,7 +506,9 @@
     padding: 5px;
     border-radius: 10px;
     background: rgba(0, 0, 0, .2);
-    flex: 1 1 0;
+    /* 两块按各自内容起高、再分剩下的高度：副露多的那家能拿到它需要的空间，
+       不会被平均分块挤到滚动条里 */
+    flex: 1 1 auto;
     min-height: 0;
     overflow: hidden;
 }
