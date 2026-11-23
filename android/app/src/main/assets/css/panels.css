@@ -73,8 +73,9 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(2, 10, 8, .72);
-    backdrop-filter: blur(6px);
+    background: rgba(2, 10, 8, .82);
+    /* Android WebView 上 backdrop-filter 模糊整屏回读会让结算弹出卡一帧，
+       改用更不透明的纯色遮罩，暗度够了就不需要模糊 */
     padding: 18px;
 }
 
@@ -86,10 +87,13 @@
     overflow: hidden;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
     border-radius: 22px;
-    padding: 16px 20px;
-    background: linear-gradient(178deg, rgba(21, 46, 37, .98), rgba(8, 21, 17, .99));
+    padding: 12px 16px;
+    /* 结算面板底图：赢麻了那张图铺在圆角面板里，只压一层薄暗，尽量亮出来 */
+    background:
+        radial-gradient(120% 85% at 50% 6%, rgba(8, 20, 16, .3), rgba(5, 14, 11, .5)),
+        url('../images/result-bg.jpg') center / cover no-repeat;
     border: 1px solid rgba(227, 195, 123, .35);
     box-shadow: 0 30px 70px rgba(0, 0, 0, .6);
     text-align: center;
@@ -103,25 +107,51 @@
     min-height: 0;
 }
 
+/* 顶上一行：返回 / 标题+摘要 / 继续，一条线放完 */
+.result-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+}
+
+.result-head {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 10px;
+}
+
+.result-top .btn {
+    min-height: 32px;
+    padding: 6px 12px;
+    font-size: 12px;
+}
+
 .result h2 {
     font-family: "STKaiti", "KaiTi", serif;
-    font-size: 20px;
-    letter-spacing: 3px;
+    font-size: 18px;
+    letter-spacing: 2px;
     color: var(--gold);
     margin: 0;
+    flex: none;
+    white-space: nowrap;
 }
 
 .result .summary {
-    font-size: 12px;
+    font-size: 12.5px;
     color: var(--text-dim);
-    line-height: 1.55;
+    line-height: 1.4;
     margin: 0;
-    /* 只可能有一个赢家（单家截胡），摘要最多两行，超了截断 */
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
+    /* 和标题同一行：单行显示，超了省略，完整内容挂在 title 上 */
+    display: block;
+    min-width: 0;
     overflow: hidden;
-    white-space: pre-line;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    text-align: left;
 }
 
 /* 四家得分排成 2×2：比竖着排四行省一半高度 */
@@ -234,12 +264,43 @@
     box-shadow: inset 0 0 0 1px rgba(120, 226, 210, .4);
 }
 
+.reveal-row.broke {
+    background: rgba(255, 110, 90, .12);
+}
+
+/* 算账并进亮牌行：进出和总分跟在牌面后面，靠右对齐 */
+.reveal-row .rv-delta {
+    margin-left: auto;
+    flex: none;
+    display: flex;
+    align-items: baseline;
+    gap: 7px;
+    padding-left: 6px;
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+}
+
+.reveal-row .rv-delta .up {
+    color: #7fdc9e;
+}
+
+.reveal-row .rv-delta .down {
+    color: #ff9c8f;
+}
+
+.reveal-row .rv-delta .left {
+    font-size: 11.5px;
+    color: var(--text-dim);
+}
+
 /* 亮牌：结算面板里把四家的牌摊开。四行固定高度，跟着视口高度缩牌，一屏放完 */
 .reveal-hands {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    justify-content: space-evenly;
+    gap: 10px;
     margin: 0;
+    flex: 1;
     min-height: 0;
     overflow: hidden;
 }
@@ -252,7 +313,7 @@
     display: flex;
     flex-wrap: nowrap;
     align-items: center;
-    gap: 5px;
+    gap: 4px;
     padding: 3px 8px;
     border-radius: 9px;
     background: rgba(255, 255, 255, .04);
@@ -303,11 +364,11 @@
 
 /* 结算亮牌：牌宽跟着视口高度走，四家四行一定塞得进一屏 */
 .reveal-row .rv-hand .tile {
-    --w: clamp(16px, 3.3vh, 26px);
+    --w: clamp(28px, 9vh, 44px);
 }
 
 .reveal-row .rv-melds .tile {
-    --w: clamp(15px, 3vh, 24px);
+    --w: clamp(25px, 8.4vh, 41px);
 }
 
 .reveal-row .rv-hand .tile .num,
@@ -347,7 +408,7 @@
 }
 
 .reveal-row .rv-flowers .tile {
-    --w: clamp(15px, 3vh, 24px);
+    --w: clamp(23px, 7.8vh, 38px);
 }
 
 .reveal-row .rv-flowers .tile .num {
@@ -382,42 +443,262 @@
     color: #ff9c8f;
 }
 
-.result-actions {
-    display: flex;
-    gap: 10px;
-    justify-content: center;
-    flex: none;
-}
-
-.result-actions .btn {
-    min-height: 36px;
-    padding: 9px 18px;
-    font-size: 13px;
-}
-
-.hun-chip {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    font-size: 11.5px;
-    color: var(--text-dim);
-    white-space: nowrap;
-}
-
-.hun-chip .tile {
-    --w: 24px;
-}
-
-.hun-chip b {
-    color: var(--gold);
-    font-weight: 600;
-}
-
 .pool {
     /* 牌墙要装下 18 叠 + 上下两段进深，牌池越高牌越大。
        原来这里写死 440，牌桌那行只有 362 时它就往下溢出、把底部牌墙压到手下边；
        现在高度完全跟着牌桌第二行走（min-height 在 river.css 里是 0），
        牌池能拿多高就拿多高，1600 屏上比 440 还高出一大截 */
     min-height: 320px;
+}
+
+/* ------------------------------ 胡牌 AI 大片 ------------------------------ */
+/* 盖在牌桌上方、结算下方：视频播完（或点跳过）才弹结算面板 */
+.win-fx {
+    position: fixed;
+    inset: 0;
+    z-index: 94;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    /* 四周压暗、中间留亮：480p 视频放在 20:9 屏上也有电影感 */
+    background: radial-gradient(circle at 50% 46%, rgba(24, 10, 4, .3), rgba(2, 10, 8, .86) 72%);
+    animation: win-fx-in .2s ease-out;
+}
+
+.win-fx-video {
+    width: min(92%, 780px);
+    max-height: 84%;
+    object-fit: contain;
+    border-radius: 18px;
+    background: #06120e;
+    border: 1px solid rgba(255, 214, 120, .55);
+    box-shadow: 0 0 0 1px rgba(255, 214, 120, .18),
+    0 26px 70px rgba(0, 0, 0, .65),
+    0 0 60px rgba(255, 160, 60, .22);
+    /* 首帧出来之前先藏住：不然会闪一下内核默认的播放图标 */
+    opacity: 0;
+    transition: opacity .14s ease;
+    animation: win-fx-pop .34s cubic-bezier(.2, .8, .3, 1) both;
+}
+
+.win-fx-video.playing {
+    opacity: 1;
+}
+
+/* 关掉 WebView 自带的媒体控件与「开始播放」大按钮：这层是自定义的胡牌大片 */
+.win-fx-video::-webkit-media-controls,
+.win-fx-video::-webkit-media-controls-enclosure,
+.win-fx-video::-webkit-media-controls-panel,
+.win-fx-video::-webkit-media-controls-play-button,
+.win-fx-video::-webkit-media-controls-start-playback-button,
+.win-fx-video::-webkit-media-controls-overlay-play-button,
+.win-fx-video::-internal-media-controls-overlay-play-button {
+    display: none !important;
+    opacity: 0 !important;
+    -webkit-appearance: none !important;
+    pointer-events: none !important;
+}
+
+.win-fx-caption {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: max(20px, 4vh);
+    text-align: center;
+    font-size: 12.5px;
+    letter-spacing: 3px;
+    color: var(--gold);
+    text-shadow: 0 2px 10px rgba(0, 0, 0, .85);
+    pointer-events: none;
+}
+
+.win-fx-skip {
+    position: absolute;
+    right: max(14px, 2.4vw);
+    bottom: max(14px, 2.4vh);
+    padding: 8px 16px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 214, 120, .5);
+    background: rgba(10, 24, 19, .72);
+    color: var(--gold);
+    font-size: 12.5px;
+    font-family: inherit;
+    letter-spacing: 1px;
+    cursor: pointer;
+}
+
+@keyframes win-fx-in {
+    from {
+        opacity: 0;
+    }
+}
+
+@keyframes win-fx-pop {
+    from {
+        transform: scale(.94);
+    }
+    to {
+        transform: none;
+    }
+}
+
+/* ------------------------------ 结算面板入场 ------------------------------ */
+/* 只在面板第一次弹出时挂 .show（screens/result.js，700ms 后摘掉），
+   轮询重画不会反复播。数据一次性铺开：不做逐行错峰，否则轮询重建节点会重播一遍。 */
+#overlay.show .result {
+    animation: rs-pop .34s cubic-bezier(.2, .8, .3, 1) both;
+}
+
+/* 自己胡牌：标题从大号金字压下来，像盖了一枚章 */
+#resultTitle.win-stamp {
+    animation: rs-stamp .5s cubic-bezier(.2, 1.4, .4, 1) both;
+}
+
+@keyframes rs-pop {
+    from {
+        opacity: 0;
+        transform: translateY(12px) scale(.92);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes rs-stamp {
+    0% {
+        opacity: 0;
+        transform: scale(1.9);
+        text-shadow: 0 0 30px rgba(255, 200, 90, .9);
+    }
+    60% {
+        opacity: 1;
+        transform: scale(.96);
+    }
+    100% {
+        opacity: 1;
+        transform: none;
+        text-shadow: 0 0 18px rgba(255, 200, 90, .45);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .win-fx,
+    .win-fx-video,
+    #overlay.show .result,
+    #resultTitle.win-stamp {
+        animation: none;
+    }
+}
+
+/* ---------------------------- 牌桌聊天 ---------------------------- */
+
+/* 聊天抽屉直接复用日志抽屉的外壳，只把宽度和里面的布局换掉 */
+.chat-drawer {
+    width: 320px;
+}
+
+.chat-list {
+    flex: 1;
+    overflow: auto;
+    padding: 10px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.chat-msg {
+    max-width: 88%;
+    align-self: flex-start;
+    padding: 6px 10px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, .07);
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: #e8f1ea;
+    word-break: break-word;
+}
+
+.chat-msg.mine {
+    align-self: flex-end;
+    background: rgba(227, 195, 123, .16);
+    border: 1px solid rgba(227, 195, 123, .28);
+}
+
+.chat-msg b {
+    display: block;
+    font-size: 10.5px;
+    color: rgba(227, 195, 123, .85);
+    font-weight: 500;
+    margin-bottom: 2px;
+}
+
+.chat-empty {
+    margin: auto;
+    font-size: 12px;
+    color: var(--text-dim);
+    text-align: center;
+    line-height: 1.8;
+}
+
+.chat-quick {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px 14px;
+    border-top: 1px solid rgba(255, 255, 255, .07);
+    max-height: 96px;
+    overflow: auto;
+}
+
+.chat-chip {
+    padding: 4px 9px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, .14);
+    background: rgba(255, 255, 255, .05);
+    color: #d8e8dd;
+    font: inherit;
+    font-size: 11.5px;
+    cursor: pointer;
+}
+
+.chat-chip.add {
+    color: #ffe9b8;
+    border-color: rgba(227, 195, 123, .4);
+}
+
+.chat-chip.del {
+    color: #ffb4a8;
+    border-color: rgba(255, 120, 100, .35);
+}
+
+.chat-input-row {
+    display: flex;
+    gap: 8px;
+    padding: 10px 14px 14px;
+    border-top: 1px solid rgba(255, 255, 255, .08);
+}
+
+.chat-input-row input {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, .14);
+    background: rgba(0, 0, 0, .28);
+    color: #e8f1ea;
+    font: inherit;
+    font-size: 12.5px;
+}
+
+.chat-dot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #ff6b57;
+    margin-left: 4px;
+    vertical-align: middle;
 }
 

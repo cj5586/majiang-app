@@ -1,0 +1,191 @@
+/* 青岛麻将 · App 返回键与前后台统一入口（Android 壳通过 evaluateJavascript 调用） */
+'use strict';
+
+/** 某个弹窗/屏幕是否开着（.hidden 是全局唯一的显隐开关） */
+function appLayerOpen(id) {
+    var el = $(id);
+    return !!(el && !el.classList.contains('hidden'));
+}
+
+/**
+ * 返回键的唯一入口：先关弹窗，再处理页面，最后才轮到退出 App。
+ *
+ * @returns {string} 'handled' 表示已经处理掉（原生不要退出）；'exit' 表示可以走退出确认
+ */
+window.appBack = function () {
+    // 1. 文档类弹窗：按返回只是收起来，不退出
+    if (appLayerOpen('rulesModal')) {
+        hide($('rulesModal'));
+        return 'handled';
+    }
+    if (appLayerOpen('settingsModal')) {
+        hide($('settingsModal'));
+        if (typeof stopSpeech === 'function') {
+            stopSpeech();
+        }
+        return 'handled';
+    }
+    if (appLayerOpen('changelogModal')) {
+        hide($('changelogModal'));
+        return 'handled';
+    }
+    if (appLayerOpen('historyModal')) {
+        hide($('historyModal'));
+        return 'handled';
+    }
+    if (appLayerOpen('confirmModal')) {
+        // 返回键等同于点「取消」
+        closeConfirm();
+        return 'handled';
+    }
+    // 胡牌大片播放中：返回先跳过视频，接着才轮到退出牌局
+    if (appLayerOpen('winFx')) {
+        if (typeof skipWinFx === 'function') {
+            skipWinFx();
+        }
+        return 'handled';
+    }
+    // 2. 看广告借分：返回等于关掉广告（票作废，不加分），牌局本身不动
+    if (appLayerOpen('adMask')) {
+        if (typeof stopRewardedAd === 'function') {
+            stopRewardedAd();
+        }
+        return 'handled';
+    }
+    // 结算面板：不退出，等玩家自己点面板上的按钮
+    if (appLayerOpen('overlay')) {
+        return 'handled';
+    }
+    // 3. 牌局进行中：先确认，避免误触直接丢一局
+    var inGame = appLayerOpen('game');
+    var inLobby = appLayerOpen('lobby');
+    if (inGame && S.view && S.view.phase && S.view.phase !== 'FINISHED') {
+        openConfirm({
+            title: '退出这一局？',
+            text: '这一局还没打完，退出会放弃本局（已胡的分数照常入账）。',
+            okText: '退出本局',
+            cancelText: '继续打',
+            onOk: function () {
+                leaveToHome('');
+            }
+        });
+        return 'handled';
+    }
+    // 4. 牌桌/等待页（已结束等待或等开局）：先回首页，再按一次才退出
+    if (inGame || inLobby) {
+        leaveToHome('');
+        return 'handled';
+    }
+    return 'exit';
+};
+
+/** 切到后台：停轮询、停语音，BGM 只暂停（keepWant = true，回来接着放） */
+window.appPause = function () {
+    S.paused = true;
+    stopPolling();
+    if (typeof stopSpeech === 'function') {
+        stopSpeech();
+    }
+    if (typeof stopVoiceClip === 'function') {
+        stopVoiceClip();
+    }
+    if (typeof stopBgm === 'function') {
+        stopBgm(true);
+    }
+};
+
+/** 回到前台：恢复 BGM，并立刻刷一次房间状态（不用等下一轮轮询） */
+window.appResume = function () {
+    // 玩家手动暂停着：别被回前台悄悄解开，遮罩还在、轮询还停着
+    if (S.manualPaused) {
+        return;
+    }
+    var wasPaused = !!S.paused;
+    S.paused = false;
+    if (typeof startBgm === 'function') {
+        startBgm();
+    }
+    if (wasPaused && S.roomId && S.token) {
+        pollOnce();
+    }
+};
+
+/* ---------------- 手动暂停 / 静音 ---------------- */
+
+/** 是不是玩家手动暂停的（区别于切后台的 appPause） */
+S.manualPaused = false;
+
+/**
+ * 手动暂停：停轮询、停语音、停音乐，弹出暂停遮罩。
+ *
+ * <p>跟 appPause 不一样：appPause 是切后台时原生调的，回来靠 appResume；
+ * 手动暂停是玩家点了按钮，得自己记住「是手动停的」，不然 appResume 会把它悄悄解开。
+ */
+function pauseGame() {
+    if (S.manualPaused) {
+        return;
+    }
+    S.manualPaused = true;
+    S.paused = true;
+    stopPolling();
+    if (typeof stopSpeech === 'function') {
+        stopSpeech();
+    }
+    if (typeof stopVoiceClip === 'function') {
+        stopVoiceClip();
+    }
+    if (typeof stopBgm === 'function') {
+        stopBgm(true);
+    }
+    var mask = $('pauseMask');
+    if (mask) {
+        mask.classList.remove('hidden');
+    }
+}
+
+/** 从手动暂停恢复：恢复轮询和音乐，收起遮罩 */
+function resumeGame() {
+    if (!S.manualPaused) {
+        return;
+    }
+    S.manualPaused = false;
+    S.paused = false;
+    if (typeof startBgm === 'function') {
+        startBgm();
+    }
+    if (S.roomId && S.token) {
+        pollOnce();
+    }
+    var mask = $('pauseMask');
+    if (mask) {
+        mask.classList.add('hidden');
+    }
+}
+
+/**
+ * 静音切换：把三路音量都存下来再拉到 0；再点一下恢复。
+ *
+ * <p>按钮图标跟着变：🔊 表示有声音、🔇 表示已经静音，点哪个一目了然。
+ */
+S.mutedBefore = null;
+
+function toggleMute() {
+    var btn = $('btnMute');
+    if (S.mutedBefore) {
+        // 恢复之前记住的音量：有声音了，图标不带斜杠
+        saveSoundSettings(S.mutedBefore);
+        S.mutedBefore = null;
+        if (btn) {
+            btn.textContent = '🔊';
+            btn.title = '静音';
+        }
+    } else {
+        S.mutedBefore = soundSettings();
+        saveSoundSettings({music: 0, sfx: 0, voice: 0});
+        if (btn) {
+            // 静音中：图标带斜杠
+            btn.textContent = '🔇';
+            btn.title = '取消静音';
+        }
+    }
+}

@@ -291,7 +291,6 @@ async function checkPendingOrder() {
  */
 function bindWallet() {
     $('btnOpenWallet').addEventListener('click', openWallet);
-    $('btnCloseWallet').addEventListener('click', closeWallet);
     $('btnCloseWalletMask').addEventListener('click', closeWallet);
     $('btnWalletCancel').addEventListener('click', closeWallet);
     $('btnWalletPay').addEventListener('click', submitRecharge);

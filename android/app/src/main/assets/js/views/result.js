@@ -5,21 +5,30 @@ var VIEW_RESULT = `
 <!-- ============================ 结算 ============================ -->
 <div class="overlay hidden" id="overlay">
     <div class="result">
-        <h2 id="resultTitle">本局结束</h2>
-        <!-- 单列：算账和摊牌排成一条，手机横屏一屏放得下，不需要拖滚动条。
-             以前左右两栏在矮屏上各自滚动，四家的牌一摊开就得滑半天。 -->
+        <!-- 顶部一行：返回在左、继续在右，标题和「谁胡了什么」挤在中间一行，
+             把纵向空间全留给四家的牌 -->
+        <div class="result-top">
+            <button class="btn ghost small" id="btnResultExit">‹ 返回</button>
+            <div class="result-head">
+                <h2 id="resultTitle">本局结束</h2>
+                <span class="summary" id="resultSummary"></span>
+            </div>
+            <button class="btn gold small hidden" id="btnLoan">看广告借 20 分</button>
+            <button class="btn gold small" id="btnNextHand">继续</button>
+        </div>
         <div class="result-body">
-            <div class="summary" id="resultSummary"></div>
-            <div class="deltas" id="resultDeltas"></div>
             <p class="result-hint hidden" id="resultHint"></p>
             <div class="reveal-hands" id="resultHands"></div>
         </div>
-        <div class="result-actions">
-            <button class="btn ghost" id="btnResultExit">结束牌局</button>
-            <button class="btn gold hidden" id="btnLoan">看广告借 20 分</button>
-            <button class="btn gold" id="btnNextHand">继续下一局</button>
-        </div>
     </div>
+</div>
+
+<!-- ============================ 胡牌 AI 大片 ============================ -->
+<!-- 盖在牌桌上方、结算下方（z-index 94）：视频放完或点了跳过，才弹结算面板 -->
+<div class="win-fx hidden" id="winFx" aria-hidden="true">
+    <video id="winFxVideo" class="win-fx-video" muted playsinline webkit-playsinline preload="none"></video>
+    <p class="win-fx-caption" id="winFxCaption"></p>
+    <button class="win-fx-skip" id="btnWinFxSkip" type="button">跳过 ›</button>
 </div>
 
 <!-- ============================ 看广告借分 ============================ -->

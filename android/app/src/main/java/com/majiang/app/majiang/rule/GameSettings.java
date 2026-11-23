@@ -49,6 +49,9 @@ public class GameSettings {
     /** 分数见底后一次「借分」补多少（模拟看广告借分），与初始分同档 */
     private int loanScore = 20;
 
+    /** 电脑难度：low 低级 / mid 中级（默认）/ high 高级 */
+    private String aiLevel = "mid";
+
     public GameSettings copy() {
         GameSettings s = new GameSettings();
         s.require258 = require258;
@@ -63,6 +66,7 @@ public class GameSettings {
         s.allowChi = allowChi;
         s.initialScore = initialScore;
         s.loanScore = loanScore;
+        s.aiLevel = aiLevel;
         return s;
     }
 }

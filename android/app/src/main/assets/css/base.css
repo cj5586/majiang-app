@@ -234,8 +234,7 @@ body[data-theme="stack"] {
     padding: 9px 15px;
     border-radius: 12px;
     border: 1px solid rgba(255, 255, 255, .18);
-    background: rgba(10, 20, 16, .45);
-    backdrop-filter: blur(8px);
+    background: rgba(10, 20, 16, .7);
     color: var(--text);
     font-size: 13px;
     font-family: inherit;
@@ -320,12 +319,11 @@ select option {
 }
 
 .card {
-    background: rgba(10, 24, 19, .62);
+    background: rgba(10, 24, 19, .82);
     border: 1px solid rgba(227, 195, 123, .22);
     border-radius: 20px;
     padding: 24px;
     margin-top: 20px;
-    backdrop-filter: blur(12px);
     box-shadow: 0 22px 50px rgba(0, 0, 0, .4);
 }
 
@@ -344,5 +342,35 @@ body.free .wallet-entry,
 body.free .loan-row,
 body.free #btnLoan {
     display: none !important;
+}
+
+/* =====================================================================
+   切屏转场：首页 / 等待页 / 牌桌来回切换时淡入并轻轻上浮
+   nav.js 只在真的换屏时挂 .screen-enter，420ms 后摘掉；
+   transform 只存在于动画期间，不影响牌桌手牌尺寸的测量。
+   ===================================================================== */
+#home.screen-enter,
+#lobby.screen-enter,
+#game.screen-enter {
+    animation: screen-in .26s cubic-bezier(.2, .75, .3, 1) both;
+}
+
+@keyframes screen-in {
+    from {
+        opacity: 0;
+        transform: translateY(8px) scale(.985);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #home.screen-enter,
+    #lobby.screen-enter,
+    #game.screen-enter {
+        animation: none;
+    }
 }
 

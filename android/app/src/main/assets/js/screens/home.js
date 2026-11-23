@@ -102,6 +102,19 @@ function bindHome() {
     $('btnCloseLogs').addEventListener('click', hideLogDrawer);
     $('logMask').addEventListener('click', hideLogDrawer);
 
+    // 暂停：停轮询、停语音、停音乐，弹遮罩；再点继续恢复
+    $('btnPause').addEventListener('click', function () {
+        pauseGame();
+    });
+    $('btnResume').addEventListener('click', function () {
+        resumeGame();
+    });
+
+    // 静音：一键关掉所有声音，再点一下恢复原来的音量
+    $('btnMute').addEventListener('click', function () {
+        toggleMute();
+    });
+
     $('btnCloseDice').addEventListener('click', hideDice);
     $('btnRollDice').addEventListener('click', rollDiceNow);
 

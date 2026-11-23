@@ -3,12 +3,13 @@
 /* ------------------------------ 响应式 ------------------------------ */
 
 @media (max-width: 860px) {
-    .mode-cards {
+    .set-grid {
         grid-template-columns: 1fr;
     }
 
-    .set-grid {
-        grid-template-columns: 1fr;
+    /* 规则开关在窄屏也保持 4 列两行，别竖排拉太长 */
+    .set-grid-rules {
+        grid-template-columns: repeat(4, 1fr);
     }
 
     .table {
@@ -83,6 +84,13 @@
     }
 }
 
+/* 只有真正的窄窗口（竖屏/小窗）才把两张模式卡竖着叠；横屏 828 宽保持左右并排 */
+@media (max-width: 620px) {
+    .mode-cards {
+        grid-template-columns: 1fr;
+    }
+}
+
 .tile.hun {
     box-shadow: 0 0 0 2px rgba(227, 195, 123, .9), 0 3px 0 #c6ba98, 0 6px 12px rgba(0, 0, 0, .35);
 }
@@ -90,13 +98,13 @@
 .tile.hun::after {
     content: '';
     position: absolute;
-    right: 3px;
-    top: 3px;
-    width: 6px;
-    height: 6px;
+    left: 2px;
+    top: 2px;
+    width: 4px;
+    height: 4px;
     border-radius: 50%;
     background: var(--gold);
-    box-shadow: 0 0 6px rgba(227, 195, 123, .9);
+    box-shadow: 0 0 4px rgba(227, 195, 123, .75);
 }
 
 /* 矮屏（笔记本 1366x768 等）：牌墙整体缩一档，避免牌桌超出视口 */
@@ -329,22 +337,13 @@
         height: 18px;
     }
 
+    /* 声音页只剩三路音量，单列拉满宽度 */
     #settingsModal .set-panel[data-tab="sound"]:not(.hidden) {
-        display: grid;
-        grid-template-columns: 1.15fr 1fr;
-        align-items: start;
-        gap: 0 20px;
+        display: block;
     }
 
-    /* 第一组（三条音量）跨两行，右边依次是音色和三位牌搭子 */
     #settingsModal .set-panel[data-tab="sound"] > .set-group:first-child {
-        grid-row: span 2;
-    }
-
-    #settingsModal .set-panel[data-tab="sound"] > .set-group + .set-group {
-        margin-top: 0;
-        padding-top: 0;
-        border-top: 0;
+        grid-row: auto;
     }
 
     /*

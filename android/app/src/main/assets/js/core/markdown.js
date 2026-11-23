@@ -227,6 +227,11 @@ function bindRules() {
         if (e.key === 'Escape') {
             hide($('rulesModal'));
             hide($('changelogModal'));
+            hide($('historyModal'));
+            // 确认框按 Esc 等同于点「取消」
+            if (typeof closeConfirm === 'function') {
+                closeConfirm();
+            }
         }
     });
 }

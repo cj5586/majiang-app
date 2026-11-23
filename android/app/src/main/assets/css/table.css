@@ -19,18 +19,31 @@
     display: flex;
     gap: 8px;
     align-items: center;
-    flex-wrap: wrap;
+    /* 顶栏永远只占一行：一折行整块牌桌就矮一截，牌海会跟着往下跳 */
+    flex-wrap: nowrap;
+    overflow: hidden;
     padding: 4px 4px 12px;
     font-size: 12.5px;
     color: var(--text-dim);
 }
 
 .topbar .pill {
-    background: rgba(6, 18, 14, .55);
+    background: rgba(6, 18, 14, .72);
     border: 1px solid rgba(255, 255, 255, .12);
     border-radius: 999px;
     padding: 5px 13px;
-    backdrop-filter: blur(8px);
+    /* Android WebView（小米/华为老内核）上 backdrop-filter 整屏回读模糊极卡，
+       这里用更不透明的纯色背景兜底，视觉上接近毛玻璃又不烧 GPU */
+    white-space: nowrap;
+    flex: none;
+}
+
+/* 事件那条最长，挤不下就省略，不撑破这一行 */
+.topbar .pill.event {
+    min-width: 0;
+    max-width: 34vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .topbar .pill b {
@@ -53,7 +66,7 @@
        窄屏（横屏矮屏）下副露牌只有 18~23px 宽，一行至少要放得下两副露
        （碰/吃各三张 + 标签约 100px），否则一家四副露要排四行，右侧两家的
        下半截会被块高裁掉。 */
-    grid-template-columns: minmax(0, 236px) minmax(0, 1fr) minmax(0, 236px);
+    grid-template-columns: minmax(0, 200px) minmax(0, 1fr) minmax(0, 200px);
     /* 两行：上面牌海吃掉全部剩余高度，底下一行是手牌 */
     grid-template-rows: minmax(0, 1fr) auto;
     gap: 10px;
@@ -482,7 +495,8 @@
     border-radius: 14px;
     background: rgba(2, 18, 12, .26);
     border: 1px solid rgba(255, 255, 255, .06);
-    overflow: hidden;
+    /* 副露和花牌可以排两行，别把超出的裁掉 */
+    overflow: visible;
 }
 
 /* 两家都没有副露时整栏收起，牌海就能往两边各多占 176px */
@@ -506,11 +520,11 @@
     padding: 5px;
     border-radius: 10px;
     background: rgba(0, 0, 0, .2);
-    /* 两块按各自内容起高、再分剩下的高度：副露多的那家能拿到它需要的空间，
-       不会被平均分块挤到滚动条里 */
-    flex: 1 1 auto;
+    /* 副露和花牌都让它自然摊开：吃碰杠可以排两行、扭出去的花也可以排两行，
+       不再用 overflow 把多余的裁掉或挤成滚动条 */
+    flex: 1 1 0;
     min-height: 0;
-    overflow: hidden;
+    overflow: visible;
 }
 
 /* 左栏只剩上家一家：按内容高度排，别再拉成半屏 */
@@ -595,13 +609,13 @@
     }
 }
 
-/* 侧栏里的副露不居中，牌多就往下排；块内放不下时才滚动 */
+/* 侧栏里的副露不居中，牌多就往下排；吃碰杠最多两行，超出的收起来，把高度让给牌海 */
 .meld-side .melds {
     height: auto;
-    flex: 1 1 auto;
+    max-height: 74px;
+    flex: 0 0 auto;
     min-height: 0;
-    overflow-y: auto;
-    overflow-x: hidden;
+    overflow: hidden;
     justify-content: flex-start;
     align-content: flex-start;
     flex-wrap: wrap;
@@ -651,12 +665,14 @@
     --w: clamp(20px, 1.9vw, 26px);
 }
 
-/* 扭出去的花牌一多也换行，不糊成一条 */
+/* 扭出去的花牌只占一行：超出的收起来，别把侧栏撑高 */
 .meld-side .flower-row {
     flex: none;
     flex-wrap: wrap;
     justify-content: flex-start;
     gap: 2px;
+    max-height: 38px;
+    overflow: hidden;
 }
 
 /* 花牌比副露再小一号，一排能多放几张 */
@@ -961,5 +977,359 @@
         opacity: 1;
         transform: none;
     }
+}
+
+/* ------------------------------ 读秒 ------------------------------ */
+/* 就一个数字，挂在牌海上面那行的最右边；不画进度条，也不再占牌桌正中 */
+.turn-clock {
+    flex: none;
+    min-width: 22px;
+    text-align: right;
+    font-size: 15px;
+    font-weight: 800;
+    line-height: 18px;
+    font-variant-numeric: tabular-nums;
+    color: rgba(255, 226, 156, .95);
+    text-shadow: 0 1px 0 rgba(0, 0, 0, .5), 0 0 10px rgba(255, 200, 90, .35);
+    transition: color .25s;
+}
+
+.turn-clock.urgent {
+    color: #ff9d6e;
+    animation: clock-blink .7s steps(1, end) infinite;
+}
+
+@keyframes clock-blink {
+    50% {
+        opacity: .4;
+    }
+}
+
+/* ------------------------------ 吃碰杠扭 ------------------------------ */
+/* 喊牌横幅：深色木牌 + 金边，动作字和牌名并排，背后转一圈光芒、表面扫一道高光，
+   替掉之前那个孤零零的大字。杠同时震一下桌面。 */
+.act-fx {
+    position: absolute;
+    left: 50%;
+    top: 40%;
+    z-index: 90;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    animation: act-banner .92s cubic-bezier(.2, 1.1, .3, 1) both;
+}
+
+.act-rays {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 440px;
+    height: 440px;
+    margin: -220px 0 0 -220px;
+    border-radius: 50%;
+    background: repeating-conic-gradient(from 0deg, var(--fx-glow, rgba(255, 200, 90, .8)) 0deg 5deg, transparent 5deg 17deg);
+    -webkit-mask: radial-gradient(circle, #000 8%, rgba(0, 0, 0, .55) 34%, transparent 64%);
+    mask: radial-gradient(circle, #000 8%, rgba(0, 0, 0, .55) 34%, transparent 64%);
+    opacity: .25;
+    animation: act-rays-spin 1.2s ease-out both;
+}
+
+.act-band {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    max-width: 64vw;
+    padding: 7px 30px 9px;
+    border-radius: 14px;
+    border: 2px solid rgba(255, 206, 120, .78);
+    background: linear-gradient(180deg, rgba(96, 24, 14, .93), rgba(30, 8, 5, .96));
+    box-shadow: 0 0 0 5px rgba(0, 0, 0, .26), 0 16px 36px rgba(0, 0, 0, .5),
+        inset 0 0 26px rgba(255, 170, 70, .16);
+    overflow: hidden;
+}
+
+/* 表面扫过的一道光 */
+.act-band::after {
+    content: '';
+    position: absolute;
+    top: -10%;
+    bottom: -10%;
+    left: -45%;
+    width: 40%;
+    background: linear-gradient(100deg, transparent, rgba(255, 246, 210, .4), transparent);
+    transform: skewX(-18deg);
+    animation: act-shine .85s ease-out .06s both;
+}
+
+.act-fx b {
+    font-size: clamp(30px, 4.6vw, 50px);
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: 4px;
+    color: #ffefc2;
+    text-shadow: 0 2px 0 rgba(90, 30, 0, .55), 0 0 22px var(--fx-glow, rgba(255, 205, 90, .8));
+}
+
+.act-fx em {
+    font-style: normal;
+    font-size: clamp(17px, 2.4vw, 25px);
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: #ffe3a6;
+    max-width: 32vw;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* 谁做的这个动作：名字用小字排在动作字前面，认得人又不抢动作的戏 */
+.act-who {
+    font-style: normal;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0;
+    color: rgba(255, 227, 166, .72);
+    max-width: 24vw;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.act-fx.peng { --fx-glow: rgba(255, 200, 84, .85); }
+.act-fx.chi { --fx-glow: rgba(124, 232, 164, .8); }
+.act-fx.gang { --fx-glow: rgba(255, 124, 72, .95); }
+.act-fx.niu { --fx-glow: rgba(214, 154, 255, .85); }
+
+.act-fx.chi .act-band {
+    border-color: rgba(150, 226, 166, .65);
+    background: linear-gradient(180deg, rgba(16, 66, 40, .93), rgba(6, 26, 17, .96));
+}
+
+.act-fx.niu .act-band {
+    border-color: rgba(206, 160, 255, .7);
+    background: linear-gradient(180deg, rgba(52, 26, 82, .93), rgba(20, 9, 34, .96));
+}
+
+/* 碰：两牌相撞的动作视频，四边用径向遮罩融进桌面，底下挂牌名 */
+.act-video {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    z-index: 91;
+    width: min(40vw, 300px);
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    pointer-events: none;
+}
+
+.act-video-mp4 {
+    display: block;
+    width: 100%;
+    height: auto;
+    /* 动图是 16:9，先占好位置：不然图片加载那一下高度从 0 变实，看着会上下跳 */
+    aspect-ratio: 16 / 9;
+    opacity: 0;
+    filter: drop-shadow(0 0 26px rgba(255, 205, 120, .32));
+    -webkit-mask: radial-gradient(closest-side, #000 82%, rgba(0, 0, 0, .9) 92%, transparent 100%);
+    mask: radial-gradient(closest-side, #000 82%, rgba(0, 0, 0, .9) 92%, transparent 100%);
+}
+
+.act-video-mp4.playing {
+    opacity: 1;
+    transition: opacity .18s;
+}
+
+.act-video-cap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: -8px;
+    padding: 4px 18px 5px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 206, 120, .6);
+    background: rgba(28, 8, 5, .84);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, .42);
+    animation: say-in .3s ease-out .16s both;
+}
+
+.act-video-cap b {
+    font-size: 21px;
+    letter-spacing: 2px;
+    color: #ffefc2;
+}
+
+.act-video-cap em {
+    font-style: normal;
+    font-size: 15px;
+    font-weight: 700;
+    color: #ffe3a6;
+}
+
+@keyframes act-video-in {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes act-banner {
+    0% {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(.55) rotate(-5deg);
+    }
+    22% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1.08) rotate(1.5deg);
+    }
+    34% {
+        transform: translate(-50%, -50%) scale(.99) rotate(0deg);
+    }
+    42% {
+        transform: translate(-50%, -50%) scale(1.025);
+    }
+    74% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: translate(-50%, -57%) scale(.97);
+    }
+}
+
+@keyframes act-rays-spin {
+    from {
+        transform: rotate(0deg) scale(.6);
+        opacity: 0;
+    }
+    30% {
+        opacity: .28;
+    }
+    to {
+        transform: rotate(160deg) scale(1);
+        opacity: .1;
+    }
+}
+
+@keyframes act-shine {
+    from {
+        left: -45%;
+    }
+    to {
+        left: 115%;
+    }
+}
+
+/* 杠：桌面轻轻一震，分量感就出来了 */
+.table-shell.shake {
+    animation: desk-shake .42s ease-in-out;
+}
+
+@keyframes desk-shake {
+    0%, 100% {
+        transform: translate(0, 0);
+    }
+    20% {
+        transform: translate(-5px, 2px);
+    }
+    40% {
+        transform: translate(5px, -2px);
+    }
+    60% {
+        transform: translate(-3px, 1px);
+    }
+    80% {
+        transform: translate(3px, -1px);
+    }
+}
+
+/* 操作按钮出现时错开一点冒出来：碰/吃/杠同时亮起也不糊成一片 */
+.center-dock .act {
+    animation: act-btn-in .26s cubic-bezier(.2, .9, .3, 1) both;
+}
+
+.center-dock .act:nth-child(2) { animation-delay: .04s; }
+.center-dock .act:nth-child(3) { animation-delay: .08s; }
+.center-dock .act:nth-child(4) { animation-delay: .12s; }
+.center-dock .act:nth-child(n+5) { animation-delay: .16s; }
+
+@keyframes act-btn-in {
+    from {
+        opacity: 0;
+        transform: translateY(10px) scale(.92);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+/* ------------------------------ 顶栏小图标按钮（暂停 / 静音） ------------------------------ */
+.topbar .btn.icon-only {
+    padding: 5px 9px;
+    font-size: 15px;
+    line-height: 1;
+    min-width: 34px;
+}
+
+/* ------------------------------ 暂停遮罩 ------------------------------ */
+.pause-mask {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, .62);
+    backdrop-filter: blur(3px);
+}
+
+.pause-mask.hidden {
+    display: none;
+}
+
+.pause-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 36px 44px;
+    border-radius: 22px;
+    background: linear-gradient(180deg, rgba(28, 40, 34, .98), rgba(12, 20, 16, .98));
+    border: 1px solid rgba(227, 195, 123, .4);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, .6);
+    text-align: center;
+}
+
+.pause-box .pause-icon {
+    font-size: 48px;
+    line-height: 1;
+    color: var(--gold);
+}
+
+.pause-box h2 {
+    margin: 4px 0 0;
+    font-size: 22px;
+    color: #fff;
+}
+
+.pause-box p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--text-dim);
+    max-width: 220px;
+}
+
+.pause-box .btn {
+    margin-top: 8px;
+    padding: 10px 32px;
+    font-size: 16px;
 }
 

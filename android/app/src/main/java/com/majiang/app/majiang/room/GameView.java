@@ -269,6 +269,7 @@ public final class GameView {
         s.put("hunEnabled", room.getSettings().isHunEnabled());
         s.put("turnSeconds", room.getSettings().getTurnSeconds());
         s.put("allowChi", room.getSettings().isAllowChi());
+        s.put("aiLevel", room.getSettings().getAiLevel());
         return s;
     }
 

@@ -5,10 +5,11 @@ var VIEW_MODALS = `
 <!-- ============================ 设置弹窗 ============================ -->
 <div class="modal hidden" id="settingsModal">
     <div class="modal-mask" id="btnCloseSettingsMask"></div>
-    <div class="modal-card">
-        <header class="modal-head">
+    <div class="modal-card settings-card">
+        <header class="modal-head settings-head">
+            <button class="btn ghost settings-reset" id="btnResetSettings">恢复默认</button>
             <h2>设置</h2>
-            <button class="icon-btn close" id="btnCloseSettings" title="关闭">✕</button>
+            <button class="btn gold settings-done" id="btnSaveSettings">完成</button>
         </header>
 
         <!-- 设置项多，一屏塞不下，改成横向 tab：点哪个只显示哪一组，不用上下找 -->
@@ -25,12 +26,37 @@ var VIEW_MODALS = `
             <div class="set-panel" data-tab="player">
             <section class="set-group">
                 <h3>玩家</h3>
-                <p class="player-now">当前玩家：<b id="playerNow">未命名玩家</b></p>
-                <div class="field">
-                    <label>昵称（牌桌上显示的名字）</label>
-                    <input id="inputName" type="text" maxlength="12" placeholder="给自己起个名字"/>
+                <div class="set-row set-row-inline">
+                    <label class="set-inline-label" for="inputName">昵称：</label>
+                    <input id="inputName" type="text" maxlength="12" placeholder="玩家"/>
                 </div>
                 <p class="hint" id="nameHint">昵称只存在本机浏览器，随时可以在这里改。</p>
+            </section>
+
+            <!-- 我的档案：头像、VIP、身份、称号都从这里改，改完存服务端，换端口也不丢 -->
+            <section class="set-group">
+                <h3>我的档案</h3>
+                <div class="profile-head">
+                    <button class="avatar-pick" id="btnPickAvatar" type="button" title="换头像">
+                        <span class="avatar-face" id="profileAvatar">&#129172;</span>
+                        <span class="avatar-tip">换</span>
+                    </button>
+                    <div class="profile-meta">
+                        <div class="profile-line">
+                            <b id="profileName">玩家</b>
+                            <span class="tag-vip" id="profileVip">VIP0</span>
+                            <span class="tag-identity" id="profileIdentity">白丁</span>
+                        </div>
+                        <div class="profile-points" id="profilePoints">积分 0</div>
+                        <div class="profile-line title-line">
+                            <span>称号：<b id="profileTitle">初来乍到</b></span>
+                            <button class="btn ghost small" id="btnPickTitle" type="button">更换</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="avatar-grid hidden" id="avatarGrid"></div>
+                <div class="title-list hidden" id="titleList"></div>
+                <p class="hint" id="profileHint">VIP 按累计充值升级；身份随积分成长；称号达成后即可领取更换。</p>
             </section>
 
             <!-- 首页顶栏只留「充值 + 分数」和设置：规则、日志收进设置里，想看的自然会进来找 -->
@@ -40,6 +66,7 @@ var VIEW_MODALS = `
                 <div class="set-help">
                     <button class="btn ghost" id="btnOpenRules" type="button">游戏规则</button>
                     <button class="btn ghost" id="btnOpenChangelog" type="button">更新日志</button>
+                    <button class="btn ghost" id="btnOpenHistoryFromSettings" type="button">最近战绩</button>
                 </div>
             </section>
             </div><!-- /panel player -->
@@ -47,11 +74,11 @@ var VIEW_MODALS = `
             <div class="set-panel hidden" data-tab="rules">
             <section class="set-group">
                 <h3>规则</h3>
-                <div class="set-grid">
-                    <label class="pill-switch"><input type="checkbox" id="set258" checked/><i></i><span>必须 2/5/8 作将</span></label>
+                <div class="set-grid set-grid-rules">
+                    <label class="pill-switch"><input type="checkbox" id="set258"/><i></i><span>必须 2/5/8 作将</span></label>
                     <label class="pill-switch"><input type="checkbox" id="setSelfDraw"/><i></i><span>只允许自摸</span></label>
                     <label class="pill-switch"><input type="checkbox" id="setPingDu"/><i></i><span>平度 8 张</span></label>
-                    <label class="pill-switch"><input type="checkbox" id="setKouTing"/><i></i><span>允许扣听</span></label>
+                    <label class="pill-switch"><input type="checkbox" id="setKouTing" checked/><i></i><span>允许扣听</span></label>
                     <label class="pill-switch"><input type="checkbox" id="setHuangDouble" checked/><i></i><span>荒庄后胡牌翻倍</span></label>
                     <label class="pill-switch"><input type="checkbox" id="setHun" checked/><i></i><span>启用混牌</span></label>
                     <label class="pill-switch"><input type="checkbox" id="setChi" checked/><i></i><span>允许吃牌</span></label>
@@ -60,13 +87,20 @@ var VIEW_MODALS = `
 
             <section class="set-group">
                 <h3>对局</h3>
-                <div class="set-row">
-                    <div class="field">
-                        <label>出牌时限（秒）</label>
-                        <input id="setTurnSeconds" type="number" min="5" max="60" value="15"/>
-                    </div>
+                <div class="set-row set-row-inline">
+                    <label class="set-inline-label" for="setTurnSeconds">出牌时限</label>
+                    <input id="setTurnSeconds" type="number" min="5" max="60" value="15"/>
+                    <span class="set-inline-unit">秒</span>
+                    <p class="hint set-inline-hint">超时未出牌自动打一张；超时未响应吃碰杠胡则自动过。</p>
                 </div>
-                <p class="hint">超时未出牌会自动打出一张；超时未响应吃碰杠胡则自动过。</p>
+                <div class="set-row set-row-inline">
+                    <label class="set-inline-label" for="setAiLevel">电脑难度</label>
+                    <select id="setAiLevel">
+                        <option value="low">低级（新手陪练）</option>
+                        <option value="mid" selected>中级（普通对手）</option>
+                        <option value="high">高级（高手压迫感）</option>
+                    </select>
+                </div>
             </section>
 
             </div><!-- /panel rules -->
@@ -89,34 +123,6 @@ var VIEW_MODALS = `
                 </div>
                 <p class="hint">背景音乐一进页面就响，一直放到你把它拉到 0 为止；动作播报会把碰、吃、杠、扭、胡和打出去的牌念出来（比如「二万」「东风」），跟音乐各响各的；催促说话是催你快出牌的那几句。</p>
                 <p class="hint">拖动滑杆时当场就能听出大小，松手才记住。</p>
-            </section>
-            <section class="set-group">
-                <h3>嗓子和嘴</h3>
-                <p class="hint">念牌用的是系统自带的语音包，<b class="vol-now" id="voiceCount">检测中</b>。选完立刻念同一句试听，换来换去比一比就知道了。</p>
-                <div class="field">
-                    <label>音色角色 <b class="vol-now" id="toneNow">原声（不加工）</b></label>
-                    <select id="setVoiceTone"></select>
-                </div>
-                <div class="field">
-                    <label>朗读音色 <b class="vol-now" id="voiceNameNow">跟随系统</b></label>
-                    <select id="setVoiceName"></select>
-                </div>
-                <div class="field">
-                    <label>出牌报牌 <b class="vol-now" id="reportNow">关键牌</b></label>
-                    <select id="setReportMode">
-                        <option value="key">关键牌 + 俏皮话</option>
-                        <option value="all">每张都念</option>
-                        <option value="off">不念，只留响声</option>
-                    </select>
-                </div>
-                <p class="hint">角色是在系统音色上面叠的语速和音高：同一个嗓子，压低了是中年男声，抬上去是清亮女声，语速一放慢就成了慢性子。两个一起挑，挑到听着像牌桌上有人开口为止。</p>
-                <p class="hint">系统里音色少的话：Windows 走「设置 → 时间和语言 → 语音 → 管理语音」加中文语音包，安卓看系统的「文字转语音」引擎，装完刷新页面就出现在下拉里。明星真人的声音是版权录音，浏览器合不出来，只能用角色把调子调近一点。</p>
-                <p class="hint">默认每张打出的牌都念一句：四家轮着报，一句说完再说下一句，谁也不会把别人的话掐掉；碰杠胡这类大动作会插到前面先喊。嫌啰嗦就选「关键牌」，只念八万、幺鸡和字牌。</p>
-            </section>
-            <section class="set-group">
-                <h3>三个牌搭子</h3>
-                <p class="hint">人机对战里那三家电脑各有一副自己的嗓子：一个老头、一个小孩、一个老太太，出牌、碰杠胡都用自己的嗓门喊。你自己出牌借的是第四副（小女孩），四个人一开口就分得清谁是谁。点名字听一句。</p>
-                <div class="ai-voices" id="aiVoiceList"></div>
             </section>
             </div><!-- /panel sound -->
 
@@ -281,11 +287,6 @@ var VIEW_MODALS = `
 
             </div><!-- /panel face -->
         </div>
-
-        <footer class="modal-foot">
-            <button class="btn ghost" id="btnResetSettings">恢复默认</button>
-            <button class="btn gold" id="btnSaveSettings">完成</button>
-        </footer>
     </div>
 </div>
 
@@ -293,9 +294,10 @@ var VIEW_MODALS = `
 <div class="modal hidden" id="walletModal">
     <div class="modal-mask" id="btnCloseWalletMask"></div>
     <div class="modal-card wallet-card">
-        <header class="modal-head">
+        <header class="modal-head wallet-head">
+            <button class="btn ghost wallet-cancel" id="btnWalletCancel">取消</button>
             <h2>充值</h2>
-            <button class="icon-btn close" id="btnCloseWallet" title="关闭">✕</button>
+            <button class="btn gold wallet-pay" id="btnWalletPay">去支付</button>
         </header>
 
         <div class="modal-body">
@@ -303,8 +305,8 @@ var VIEW_MODALS = `
                 <span class="wallet-balance-label">当前分数</span>
                 <b class="wallet-balance-value" id="walletBalance">--</b>
                 <span class="wallet-balance-unit">分</span>
+                <span class="wallet-rate-inline">1 元 = <b>20</b> 分，充多少按这个折算，到账直接变成分数</span>
             </div>
-            <p class="wallet-rate">1 元 = <b>20</b> 分，充多少按这个折算，到账直接变成分数。</p>
 
             <div class="wallet-picks" id="walletPicks">
                 <button class="wallet-pick" type="button" data-yuan="1"><b>1 元</b><span>20 分</span></button>
@@ -336,11 +338,6 @@ var VIEW_MODALS = `
             <p class="hint">付款到账之后才加分，没到账不会加分；付完等页面提示「已到账」再离开。</p>
             <div class="msg" id="walletMsg"></div>
         </div>
-
-        <footer class="modal-foot">
-            <button class="btn ghost" id="btnWalletCancel">取消</button>
-            <button class="btn gold" id="btnWalletPay">去支付</button>
-        </footer>
     </div>
 </div>
 
@@ -378,4 +375,77 @@ var VIEW_MODALS = `
         </div>
     </div>
 </div>
+
+<!-- ============================ 最近战绩 ============================ -->
+<!-- 纯本机数据：只记打完的牌局，不调服务端，卸载即清空 -->
+<div class="modal hidden" id="historyModal">
+    <div class="modal-mask" id="btnCloseHistoryMask"></div>
+    <div class="modal-card rules-card history-card">
+        <header class="modal-head">
+            <h2>最近战绩</h2>
+            <div class="rules-head-actions">
+                <span class="rules-src">只记在本机</span>
+                <button class="icon-btn close" id="btnCloseHistory" title="关闭">✕</button>
+            </div>
+        </header>
+        <div class="modal-body rules-body history-body" id="historyBody"></div>
+    </div>
+</div>
+
+<!-- ============================ 二次确认 ============================ -->
+<!-- 盖在结算面板（z-index 95）和骰子（96）上面：牌局中按返回时先问一句 -->
+<div class="modal hidden" id="confirmModal">
+    <div class="modal-mask" id="btnCloseConfirmMask"></div>
+    <div class="modal-card confirm-card">
+        <header class="modal-head">
+            <h2 id="confirmTitle">请确认</h2>
+        </header>
+        <div class="modal-body">
+            <p class="confirm-text" id="confirmText"></p>
+        </div>
+        <footer class="modal-foot">
+            <button class="btn ghost" id="btnConfirmCancel" type="button">取消</button>
+            <button class="btn gold" id="btnConfirmOk" type="button">确定</button>
+        </footer>
+    </div>
+</div>
 `;
+
+/* ------------------------------------------------------------------ */
+/* 二次确认弹窗                                                        */
+/* ------------------------------------------------------------------ */
+
+/** 点「确定」时执行的回调；关闭/取消时清掉，避免误触上一件事 */
+var confirmAction = null;
+
+/**
+ * 打开确认框。
+ *
+ * @param {Object} opts {title, text, okText, cancelText, onOk}
+ */
+function openConfirm(opts) {
+    opts = opts || {};
+    $('confirmTitle').textContent = opts.title || '请确认';
+    $('confirmText').textContent = opts.text || '';
+    $('btnConfirmOk').textContent = opts.okText || '确定';
+    $('btnConfirmCancel').textContent = opts.cancelText || '取消';
+    confirmAction = typeof opts.onOk === 'function' ? opts.onOk : null;
+    show($('confirmModal'));
+}
+
+function closeConfirm() {
+    confirmAction = null;
+    hide($('confirmModal'));
+}
+
+function initConfirm() {
+    $('btnConfirmOk').addEventListener('click', function () {
+        var fn = confirmAction;
+        closeConfirm();
+        if (fn) {
+            fn();
+        }
+    });
+    $('btnConfirmCancel').addEventListener('click', closeConfirm);
+    $('btnCloseConfirmMask').addEventListener('click', closeConfirm);
+}

@@ -1,5 +1,7 @@
 package com.majiang.app.majiang.engine;
 
+import com.majiang.app.majiang.entity.MeldType;
+
 import com.majiang.app.majiang.engine.Game.Phase;
 import com.majiang.app.majiang.rule.Meld;
 import com.majiang.app.majiang.rule.NiuRules;
@@ -222,11 +224,11 @@ class TurnFlow {
                 return true;
             }
             case NIU_WIND:
-                return g.niuFlow.doNiu(p, NiuRules.WIND4, Meld.Type.NIU_WIND);
+                return g.niuFlow.doNiu(p, NiuRules.WIND4, MeldType.NIU_WIND);
             case NIU_JI_DONG_NAN:
-                return g.niuFlow.doNiu(p, NiuRules.JI_DONG_NAN, Meld.Type.NIU_JI_DONG_NAN);
+                return g.niuFlow.doNiu(p, NiuRules.JI_DONG_NAN, MeldType.NIU_JI_DONG_NAN);
             case NIU_ZFB:
-                return g.niuFlow.doNiu(p, NiuRules.ZFB, Meld.Type.NIU_ZFB);
+                return g.niuFlow.doNiu(p, NiuRules.ZFB, MeldType.NIU_ZFB);
             case NIU_MORE:
                 return g.niuFlow.doNiuMore(p, action.getTileCode());
             case TING: {

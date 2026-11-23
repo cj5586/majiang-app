@@ -1,5 +1,7 @@
 package com.majiang.app.majiang.engine;
 
+import com.majiang.app.majiang.entity.MeldType;
+
 import com.majiang.app.majiang.engine.Game.Phase;
 import com.majiang.app.majiang.rule.Meld;
 import com.majiang.app.majiang.rule.NiuRules;
@@ -113,7 +115,7 @@ class NiuFlow {
      * 东南西北四张：从牌墙尾部补一张牌，再出牌；
      * 幺鸡东南 / 中发白 三张：扭出后直接出牌。
      */
-    boolean doNiu(GamePlayer p, int[] need, Meld.Type type) {
+    boolean doNiu(GamePlayer p, int[] need, MeldType type) {
         // 摇骰定混都没走完，牌局还没开打，扭什么扭（前端旧状态也挡得住）
         if (!g.hunRolled) {
             return false;
@@ -292,7 +294,7 @@ class NiuFlow {
     }
 
     /** 扭牌组合对应的牌编码表；不是扭牌给 null */
-    private static int[] needOf(Meld.Type type) {
+    private static int[] needOf(MeldType type) {
         if (type == null) {
             return null;
         }

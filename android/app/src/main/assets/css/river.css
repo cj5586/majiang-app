@@ -29,28 +29,29 @@
     }
 }
 
+/* 牌海上面一行状态：只留一行，长名字也不许换行。
+   以前字数一多就折成两行，牌池整块被顶高，牌海跟着往下跳。 */
 .pool-head {
     display: flex;
     align-items: center;
     gap: 10px;
+    height: 18px;
     font-size: 12px;
     color: var(--text-dim);
-}
-
-.wall-chip {
-    white-space: nowrap;
-}
-
-.wall-chip b {
-    color: var(--gold);
+    overflow: hidden;
+    flex: none;
 }
 
 .turn-text {
     flex: 1;
+    min-width: 0;
     text-align: center;
     font-size: 13px;
     letter-spacing: 1px;
     color: #f3e7ca;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .turn-text.urgent {
@@ -62,32 +63,6 @@
     50% {
         opacity: .12;
     }
-}
-
-.timer {
-    width: 104px;
-    height: 7px;
-    border-radius: 99px;
-    background: rgba(0, 0, 0, .45);
-    overflow: hidden;
-    flex: none;
-}
-
-.timer i {
-    display: block;
-    height: 100%;
-    width: 100%;
-    background: linear-gradient(90deg, #3fb37c, #a5e08d);
-    transition: width .35s linear;
-}
-
-.timer.low i {
-    background: linear-gradient(90deg, #f0a13c, #ff6b3d);
-}
-
-.timer.urgent {
-    animation: blink .5s steps(1, end) infinite;
-    box-shadow: 0 0 12px rgba(255, 120, 80, .8);
 }
 
 .last-line {
@@ -133,13 +108,14 @@
    以前分上下左右四条，手机横屏上左右两条基本落在可视区之外 */
 .river-all {
     /* 手牌上方腾出一整行放混牌和副露，牌河宽度跟着收一档，行数不变 */
-    --river-w: 30px;
+    --river-w: 26px;
     flex: 1;
     width: 100%;
     align-self: stretch;
     align-content: flex-start;
     justify-content: center;
-    overflow-y: auto;
+    /* 牌海里的牌全部摊开显示，不再内部滚动：牌多了自动换行缩小，看全为止 */
+    overflow: hidden;
 }
 
 /* 牌河下面一行：刚打出的那张的文字提示 */
@@ -149,6 +125,9 @@
     gap: 10px;
     flex: none;
     min-height: 20px;
+    /* 手牌区往上提了约 40px，压住牌海底部；这一行留出同样的空隙，
+       牌海最后一排和这行提示就不会被手牌盖掉 */
+    margin-bottom: 40px;
 }
 
 .pool-foot .last-line {
@@ -212,7 +191,7 @@
     }
 
     .river-all {
-        --river-w: 26px;
+        --river-w: 22px;
     }
 }
 

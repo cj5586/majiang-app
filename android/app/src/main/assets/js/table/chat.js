@@ -1,0 +1,351 @@
+/* 青岛麻将 · 牌桌聊天：快捷语 + 自定义输入，按 seq 增量轮询 */
+'use strict';
+
+var CHAT_QUICK_KEY = 'mj_chat_quick_v1';
+var CHAT_DEFAULT_QUICK = ['快点啦', '稳住别浪', '手气不错', '这把要胡了', '再来一局'];
+
+/* 聊天状态：消息列表、已收到的最大 seq、抽屉开没开、红点 */
+var CHAT = {
+    messages: [],
+    seq: 0,
+    open: false,
+    lastPoll: 0,
+    unread: 0,
+    quick: [],
+    /* 快捷语是否处于编辑态（编辑态点一下是删除，不是发送） */
+    editing: false
+};
+
+/** 读快捷语；本机没存过就用默认那几条 */
+function loadQuickPhrases() {
+    var saved = null;
+    try {
+        saved = JSON.parse(localStorage.getItem(CHAT_QUICK_KEY) || 'null');
+    } catch (e) {
+        saved = null;
+    }
+    if (saved && saved.length) {
+        CHAT.quick = saved.slice(0, 8);
+    } else {
+        CHAT.quick = CHAT_DEFAULT_QUICK.slice();
+    }
+}
+
+/** 存快捷语 */
+function saveQuickPhrases() {
+    try {
+        localStorage.setItem(CHAT_QUICK_KEY, JSON.stringify(CHAT.quick));
+    } catch (e) {
+        /* 隐私模式下存不上就只在本次有效 */
+    }
+}
+
+/** 按当前状态重画快捷语那一排：平时点一下直接发，编辑态能删、能把输入框里的话存成快捷语 */
+function renderQuickPhrases() {
+    var box = $('chatQuick');
+    if (!box) {
+        return;
+    }
+    box.textContent = '';
+    for (var i = 0; i < CHAT.quick.length; i++) {
+        var chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'chat-chip' + (CHAT.editing ? ' del' : '');
+        chip.textContent = (CHAT.editing ? '× ' : '') + CHAT.quick[i];
+        chip.setAttribute('data-quick', String(i));
+        box.appendChild(chip);
+    }
+    var tail = document.createElement('button');
+    tail.type = 'button';
+    tail.className = 'chat-chip add';
+    if (CHAT.editing) {
+        var addChip = document.createElement('button');
+        addChip.type = 'button';
+        addChip.className = 'chat-chip add';
+        addChip.textContent = '＋存输入框';
+        addChip.setAttribute('data-quick-add', '1');
+        box.appendChild(addChip);
+        tail.textContent = '完成';
+        tail.setAttribute('data-quick-done', '1');
+    } else {
+        tail.textContent = '编辑';
+        tail.setAttribute('data-quick-edit', '1');
+    }
+    box.appendChild(tail);
+}
+
+/** 把输入框里正在打的字存成快捷语（最多 12 字，最多 8 条） */
+function addQuickPhrase() {
+    var input = $('chatInput');
+    var text = input ? input.value.trim() : '';
+    if (!text) {
+        toast('先在输入框里打字，再点「＋存快捷语」');
+        return;
+    }
+    if (CHAT.quick.length >= 8) {
+        toast('快捷语最多 8 条，删一条再加');
+        return;
+    }
+    CHAT.quick.push(text.slice(0, 12));
+    saveQuickPhrases();
+    renderQuickPhrases();
+    toast('已存为快捷语');
+}
+
+/** 编辑态删掉某条快捷语 */
+function removeQuickPhrase(index) {
+    if (!CHAT.quick[index]) {
+        return;
+    }
+    CHAT.quick.splice(index, 1);
+    saveQuickPhrases();
+    renderQuickPhrases();
+    toast('已删除快捷语');
+}
+
+/** 把一条消息画进列表；自己的靠右 */
+function appendChatMessage(item, atEnd) {
+    var list = $('chatList');
+    if (!list) {
+        return;
+    }
+    var empty = list.querySelector('.chat-empty');
+    if (empty) {
+        empty.remove();
+    }
+    var mine = S.view && item.seat === S.view.mySeat;
+    var row = document.createElement('div');
+    row.className = 'chat-msg' + (mine ? ' mine' : '');
+    var who = document.createElement('b');
+    who.textContent = item.name || ('座位 ' + (item.seat + 1));
+    var body = document.createElement('span');
+    body.textContent = item.text || '';
+    row.appendChild(who);
+    row.appendChild(body);
+    list.appendChild(row);
+    if (atEnd !== false) {
+        list.scrollTop = list.scrollHeight;
+    }
+}
+
+/** 全量重画（发送成功后服务端会把整份列表带回来） */
+function renderChatMessages() {
+    var list = $('chatList');
+    if (!list) {
+        return;
+    }
+    list.textContent = '';
+    if (!CHAT.messages.length) {
+        var tip = document.createElement('div');
+        tip.className = 'chat-empty';
+        tip.innerHTML = '这里可以和其他玩家聊天<br>点下面的快捷语，或者直接打字';
+        list.appendChild(tip);
+        return;
+    }
+    for (var i = 0; i < CHAT.messages.length; i++) {
+        appendChatMessage(CHAT.messages[i], false);
+    }
+    list.scrollTop = list.scrollHeight;
+}
+
+/** 打开 / 关闭聊天抽屉 */
+function toggleChat(force) {
+    var drawer = $('chatDrawer');
+    var mask = $('chatMask');
+    if (!drawer || !mask) {
+        return;
+    }
+    var open = force === undefined ? !CHAT.open : !!force;
+    CHAT.open = open;
+    drawer.classList.toggle('open', open);
+    mask.classList.toggle('hidden', !open);
+    if (open) {
+        // 打开就把红点去掉，并立刻拉一次最新消息
+        CHAT.unread = 0;
+        updateChatDot();
+        renderChatMessages();
+        pollChat(true);
+        var input = $('chatInput');
+        if (input) {
+            setTimeout(function () {
+                input.focus();
+            }, 120);
+        }
+    }
+}
+
+/** 顶栏按钮上的小红点 */
+function updateChatDot() {
+    var dot = $('chatDot');
+    if (dot) {
+        dot.classList.toggle('hidden', CHAT.unread <= 0);
+    }
+}
+
+/** 拉增量聊天：轮询里顺带调用，内部按 1.5 秒节流 */
+async function pollChat(force) {
+    if (!S.roomId || !S.token) {
+        return;
+    }
+    var now = Date.now();
+    if (!force && now - CHAT.lastPoll < 1500) {
+        return;
+    }
+    CHAT.lastPoll = now;
+    var data;
+    try {
+        data = await api('/api/rooms/' + S.roomId + '/chat?since=' + CHAT.seq
+            + '&token=' + encodeURIComponent(S.token));
+    } catch (e) {
+        return;
+    }
+    var list = (data && data.messages) || [];
+    if (!list.length) {
+        return;
+    }
+    var latest = null;
+    for (var i = 0; i < list.length; i++) {
+        var item = list[i];
+        if (typeof item.seq === 'number' && item.seq > CHAT.seq) {
+            CHAT.seq = item.seq;
+        }
+        CHAT.messages.push(item);
+        latest = item;
+    }
+    // 最多留 60 条，跟服务端一致
+    while (CHAT.messages.length > 60) {
+        CHAT.messages.shift();
+    }
+    if (CHAT.open) {
+        for (var j = 0; j < list.length; j++) {
+            var mine = S.view && list[j].seat === S.view.mySeat;
+            if (!mine) {
+                appendChatMessage(list[j], true);
+            }
+        }
+    } else if (latest && !(S.view && latest.seat === S.view.mySeat)) {
+        // 抽屉关着也让人知道有人说话：冒一条提示 + 红点
+        toast((latest.name || '牌友') + '：' + latest.text);
+        CHAT.unread++;
+        updateChatDot();
+    } else if (latest) {
+        CHAT.unread++;
+        updateChatDot();
+    }
+}
+
+/** 发一条聊天 */
+async function sendChatText(text) {
+    var msg = (text || '').trim();
+    if (!msg) {
+        return;
+    }
+    if (!S.roomId || !S.token) {
+        toast('还没进房间，发不了消息');
+        return;
+    }
+    var data;
+    try {
+        data = await api('/api/rooms/' + S.roomId + '/chat', {
+            body: {token: S.token, text: msg}
+        });
+    } catch (e) {
+        toast(e.message || '发送失败');
+        return;
+    }
+    var list = (data && data.messages) || [];
+    CHAT.messages = list;
+    for (var i = 0; i < list.length; i++) {
+        if (typeof list[i].seq === 'number' && list[i].seq > CHAT.seq) {
+            CHAT.seq = list[i].seq;
+        }
+    }
+    renderChatMessages();
+}
+
+/** 进新房间时清空聊天状态，别把上一桌的话带过来 */
+function resetChat() {
+    CHAT.messages = [];
+    CHAT.seq = 0;
+    CHAT.unread = 0;
+    CHAT.lastPoll = 0;
+    updateChatDot();
+    toggleChat(false);
+    renderChatMessages();
+}
+
+/** 绑定聊天按钮；牌桌 DOM 是静态挂载的，启动时调一次就够 */
+function initChat() {
+    loadQuickPhrases();
+    renderQuickPhrases();
+    var openBtn = $('btnToggleChat');
+    if (openBtn) {
+        openBtn.addEventListener('click', function () {
+            toggleChat();
+        });
+    }
+    var closeBtn = $('btnCloseChat');
+    if (closeBtn) {
+        closeBtn.addEventListener('click', function () {
+            toggleChat(false);
+        });
+    }
+    var mask = $('chatMask');
+    if (mask) {
+        mask.addEventListener('click', function () {
+            toggleChat(false);
+        });
+    }
+    var quick = $('chatQuick');
+    if (quick) {
+        quick.addEventListener('click', function (e) {
+            var add = e.target.closest ? e.target.closest('[data-quick-add]') : null;
+            if (add) {
+                addQuickPhrase();
+                return;
+            }
+            var done = e.target.closest ? e.target.closest('[data-quick-done]') : null;
+            if (done) {
+                CHAT.editing = false;
+                renderQuickPhrases();
+                return;
+            }
+            var edit = e.target.closest ? e.target.closest('[data-quick-edit]') : null;
+            if (edit) {
+                CHAT.editing = true;
+                renderQuickPhrases();
+                return;
+            }
+            var chip = e.target.closest ? e.target.closest('[data-quick]') : null;
+            if (!chip) {
+                return;
+            }
+            var index = parseInt(chip.getAttribute('data-quick'), 10);
+            if (CHAT.editing) {
+                removeQuickPhrase(index);
+            } else {
+                sendChatText(CHAT.quick[index]);
+            }
+        });
+    }
+    var sendBtn = $('btnSendChat');
+    if (sendBtn) {
+        sendBtn.addEventListener('click', function () {
+            var input = $('chatInput');
+            if (input) {
+                sendChatText(input.value);
+                input.value = '';
+            }
+        });
+    }
+    var input = $('chatInput');
+    if (input) {
+        input.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                sendChatText(input.value);
+                input.value = '';
+            }
+        });
+    }
+}

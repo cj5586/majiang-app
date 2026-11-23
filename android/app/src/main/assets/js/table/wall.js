@@ -126,7 +126,11 @@ function renderHunPile(view) {
         + (steps > 0 ? '<i>骰 ' + a + '+' + b + '=' + steps + '</i>' : '')
         + (rerolls > 0 ? '<i>重摇 ' + rerolls + ' 次</i>' : '')
         + '</span>';
-    box.innerHTML = html;
+    // 翻混这块内容一局只变几次，没变就不重画
+    if (box.__html !== html) {
+        box.innerHTML = html;
+        box.__html = html;
+    }
     box.classList.remove('hidden');
 }
 

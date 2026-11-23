@@ -184,6 +184,25 @@ public class ApiRouter {
             return loadLocalSettings();
         }
 
+        /* ---------------------- 最近战绩存档 -------------------------- */
+        // 战绩跟设置、皮肤一样存文件：WebView 的 localStorage 按端口分，
+        // 端口一变玩家打完的牌局就全没了，存文件跟端口无关
+        if ("local".equals(p[2]) && p.length == 4 && "history".equals(p[3])) {
+            if ("POST".equals(method)) {
+                return saveLocalHistory(body);
+            }
+            return loadLocalHistory();
+        }
+
+        /* ---------------------- 本机玩家档案 -------------------------- */
+        // 头像、称号这类东西跟设置一样存文件：端口变了、清了缓存也还在
+        if ("local".equals(p[2]) && p.length == 4 && "profile".equals(p[3])) {
+            if ("POST".equals(method)) {
+                return saveLocalProfile(body);
+            }
+            return loadLocalProfile(first(query, "playerName"));
+        }
+
         /* ---------------------- 皮肤存档 ------------------------------ */
         // 主题、桌面、牌面是玩家一张张点出来的，跟设置一样得存在文件里：
         // WebView 的 localStorage 按端口分，端口一变玩家的选择就没了
@@ -302,6 +321,12 @@ public class ApiRouter {
             if ("action".equals(op)) {
                 return action(roomId, body);
             }
+            if ("chat".equals(op)) {
+                if ("POST".equals(method)) {
+                    return postChat(roomId, body);
+                }
+                return getChat(roomId, first(query, "token"), first(query, "since"));
+            }
         }
 
         return json(fail("接口不存在"));
@@ -340,6 +365,19 @@ public class ApiRouter {
     public static class RenameRequest {
         public String from;
         public String to;
+    }
+
+    /** 玩家档案提交：头像 / 称号，只改带上来的字段 */
+    public static class ProfileRequest {
+        public String playerName;
+        public String avatar;
+        public String title;
+    }
+
+    /** 牌桌聊天提交 */
+    public static class ChatRequest {
+        public String token;
+        public String text;
     }
 
     private <T> T parse(String body, Class<T> type) {
@@ -1169,6 +1207,11 @@ public class ApiRouter {
         return new File(context.getFilesDir(), "local-skins.json");
     }
 
+    /** 最近战绩存档：打完的牌局记一份文件，跟端口无关 */
+    private File historyFile() {
+        return new File(context.getFilesDir(), "local-history.json");
+    }
+
     private Result loadLocalSettings() {
         return json(ok(readLocalJson(settingsFile())));
     }
@@ -1183,6 +1226,224 @@ public class ApiRouter {
 
     private Result saveLocalSkins(String body) {
         return saveLocalJson(skinsFile(), body, "皮肤");
+    }
+
+    private Result loadLocalHistory() {
+        // 战绩是个数组，readLocalJson 按对象读会丢掉顺序，这里直接读原文转数组返回
+        return json(ok(readLocalArray(historyFile())));
+    }
+
+    private Result saveLocalHistory(String body) {
+        return saveLocalJson(historyFile(), body, "战绩");
+    }
+
+    /* ================================================================== */
+    /* 玩家档案：头像 / 称号 / VIP / 身份                                   */
+    /* ================================================================== */
+
+    /** 玩家档案存档：按昵称分别记，换名字等于换一份档案 */
+    private File profileFile() {
+        return new File(context.getFilesDir(), "local-profile.json");
+    }
+
+    /**
+     * 读某个昵称的档案，并顺带算出 VIP、积分与身份。
+     *
+     * <p>VIP 只跟「累计实付金额」有关，充值越多等级越高，后续做专属功能也认这个口子；
+     * 身份按当前积分分档，积分涨上去自动升，是纯派生值不用存。
+     *
+     * @param playerName 昵称
+     * @return 档案
+     */
+    private Result loadLocalProfile(String playerName) {
+        String name = clean(playerName, "玩家");
+        Map<String, Object> all = readLocalJson(profileFile());
+        Map<String, Object> mine = new LinkedHashMap<>();
+        Object saved = all.get(name);
+        if (saved instanceof Map) {
+            for (Map.Entry<?, ?> e : ((Map<?, ?>) saved).entrySet()) {
+                mine.put(String.valueOf(e.getKey()), e.getValue());
+            }
+        }
+        int points = archivedBalance(name);
+        // 身份按「历史最高积分」算，输牌掉分也不会掉身份
+        int peak = points;
+        Object storedPeak = mine.get("peak");
+        if (storedPeak instanceof Number) {
+            peak = Math.max(points, ((Number) storedPeak).intValue());
+        }
+        if (points > (storedPeak instanceof Number ? ((Number) storedPeak).intValue() : 0)) {
+            mine.put("peak", points);
+            all.put(name, mine);
+            saveLocalJson(profileFile(), gson.toJson(all), "玩家档案");
+        }
+        long rechargeYuan = orderStore.paidYuan(name);
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("playerName", name);
+        data.put("avatar", mine.get("avatar") == null ? "a1" : mine.get("avatar"));
+        data.put("title", mine.get("title") == null ? "" : mine.get("title"));
+        data.put("points", points);
+        data.put("rechargeYuan", rechargeYuan);
+        data.put("vip", vipLevel(rechargeYuan));
+        data.put("identity", identityName(peak));
+        return json(ok(data));
+    }
+
+    /**
+     * 保存档案：只覆盖带上来的字段，头像和称号可以分开改。
+     *
+     * @param body {@code {playerName, avatar, title}}
+     * @return 保存后的完整档案
+     */
+    private Result saveLocalProfile(String body) {
+        ProfileRequest req = parse(body, ProfileRequest.class);
+        if (req == null) {
+            throw new ApiException("参数错误");
+        }
+        String name = clean(req.playerName, "玩家");
+        Map<String, Object> all = readLocalJson(profileFile());
+        Map<String, Object> mine = new LinkedHashMap<>();
+        Object saved = all.get(name);
+        if (saved instanceof Map) {
+            for (Map.Entry<?, ?> e : ((Map<?, ?>) saved).entrySet()) {
+                mine.put(String.valueOf(e.getKey()), e.getValue());
+            }
+        }
+        if (req.avatar != null) {
+            mine.put("avatar", cleanAvatar(req.avatar));
+        }
+        if (req.title != null) {
+            mine.put("title", req.title.trim().length() > 20
+                    ? req.title.trim().substring(0, 20) : req.title.trim());
+        }
+        all.put(name, mine);
+        saveLocalJson(profileFile(), gson.toJson(all), "玩家档案");
+        return loadLocalProfile(name);
+    }
+
+    /** 头像只认内置的 a1 ~ a12，别的一律退回 a1 */
+    private String cleanAvatar(String avatar) {
+        String value = avatar == null ? "" : avatar.trim();
+        if (value.matches("a(1[0-2]|[1-9])")) {
+            return value;
+        }
+        return "a1";
+    }
+
+    /**
+     * 累计实付金额（元）对应的 VIP 等级：0 ~ 10。
+     *
+     * <p>门槛先按常见的充值档位定，后面要做 VIP 专属功能直接读这个等级即可。
+     *
+     * @param yuan 累计实付金额（元）
+     * @return VIP 等级
+     */
+    private int vipLevel(long yuan) {
+        long[] thresholds = {100, 300, 600, 1000, 2000, 5000, 10000, 20000, 50000, 100000};
+        int level = 0;
+        for (int i = 0; i < thresholds.length; i++) {
+            if (yuan >= thresholds[i]) {
+                level = i + 1;
+            }
+        }
+        return level;
+    }
+
+    /**
+     * 积分对应的身份，从最低的「白丁」往上排。
+     *
+     * @param points 当前积分
+     * @return 身份名
+     */
+    private String identityName(int points) {
+        int[] thresholds = {100, 300, 800, 2000, 5000, 10000, 20000, 50000};
+        String[] names = {"白丁", "童生", "秀才", "举人", "贡士", "进士", "探花", "榜眼", "状元"};
+        int level = 0;
+        for (int i = 0; i < thresholds.length; i++) {
+            if (points >= thresholds[i]) {
+                level = i + 1;
+            }
+        }
+        return names[level];
+    }
+
+    /* ================================================================== */
+    /* 牌桌聊天                                                            */
+    /* ================================================================== */
+
+    /**
+     * 发一条牌桌聊天。
+     *
+     * @param roomId 房间号
+     * @param body   {@code {token, text}}
+     * @return 发送后的新消息
+     */
+    private Result postChat(String roomId, String body) {
+        ChatRequest req = parse(body, ChatRequest.class);
+        if (req == null) {
+            throw new ApiException("参数错误");
+        }
+        Room room = gameService.require(roomId);
+        String err = room.chat(req.token, req.text);
+        if (err != null) {
+            throw new ApiException(err);
+        }
+        List<Map<String, Object>> list = room.chatSince(0);
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("messages", list);
+        return json(ok(data));
+    }
+
+    /**
+     * 拉取 seq 之后的聊天（增量轮询）。
+     *
+     * @param roomId 房间号
+     * @param token  座位令牌
+     * @param since  已经收到的最大 seq
+     * @return 新消息
+     */
+    private Result getChat(String roomId, String token, String since) {
+        Room room = gameService.require(roomId);
+        if (room.findByToken(token) == null) {
+            throw new ApiException("你已不在该房间中");
+        }
+        int from = 0;
+        try {
+            from = since == null ? 0 : Integer.parseInt(since.trim());
+        } catch (NumberFormatException ignored) {
+            from = 0;
+        }
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("messages", room.chatSince(from));
+        return json(ok(data));
+    }
+
+    /**
+     * 读一份数组形式的本机存档（战绩列表）。
+     *
+     * @param f 存档文件
+     * @return 内容数组；文件不在或者读坏了就给空表
+     */
+    private List<Object> readLocalArray(File f) {
+        List<Object> data = new ArrayList<>();
+        if (f == null || !f.isFile()) {
+            return data;
+        }
+        try (InputStream in = new FileInputStream(f)) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
+            }
+            Object saved = gson.fromJson(out.toString(StandardCharsets.UTF_8.name()), Object.class);
+            if (saved instanceof List) {
+                data.addAll((List<?>) saved);
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "本机战绩存档读取失败：" + f.getName(), e);
+        }
+        return data;
     }
 
     /**

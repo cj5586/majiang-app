@@ -297,3 +297,27 @@
 @supports not (gap: 5px) {
     .my-hand .tile { margin-right: 5px; }
 }
+
+/* 新吃/碰/杠/扭落桌：先弹一下再回位，免得悄悄多出一组没人注意 */
+.meld.fresh {
+    animation: meld-fresh .46s cubic-bezier(.18, .95, .3, 1.25) both;
+    transform-origin: 50% 100%;
+}
+
+@keyframes meld-fresh {
+    0% {
+        opacity: 0;
+        transform: translateY(14px) scale(.7);
+        filter: brightness(1.9);
+    }
+    60% {
+        opacity: 1;
+        transform: translateY(-3px) scale(1.06);
+        filter: brightness(1.18);
+    }
+    100% {
+        opacity: 1;
+        transform: none;
+        filter: none;
+    }
+}

@@ -1,5 +1,7 @@
 package com.majiang.app.majiang.engine;
 
+import com.majiang.app.majiang.entity.MeldType;
+
 import com.majiang.app.majiang.rule.GameSettings;
 import com.majiang.app.majiang.rule.HandAnalyzer;
 import com.majiang.app.majiang.rule.HandShape;
@@ -520,7 +522,7 @@ public class Game {
 
     boolean hasPeng(GamePlayer p, int code) {
         for (Meld m : p.getMelds()) {
-            if (m.getType() == Meld.Type.PENG && m.code() == code) {
+            if (m.getType() == MeldType.PENG && m.code() == code) {
                 return true;
             }
         }

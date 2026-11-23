@@ -13,6 +13,10 @@ var VIEW_HOME = `
             </div>
         </div>
         <div class="brand-actions">
+            <button class="player-chip" id="btnOpenProfile" type="button" title="我的档案">
+                <span class="avatar-face chip-face" id="homeAvatar">&#129172;</span>
+                <span class="chip-name" id="homePlayerName">玩家</span>
+            </button>
             <button class="icon-btn wallet-entry" id="btnOpenWallet" title="充值（1 元 = 20 分）">
                 <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
                     <path fill="currentColor"
@@ -21,6 +25,13 @@ var VIEW_HOME = `
                 <span class="wallet-entry-text">充值</span>
                 <b class="wallet-entry-score" id="homeBalance">--</b>
                 <span class="wallet-entry-unit">分</span>
+            </button>
+            <button class="icon-btn" id="btnOpenHistory" title="最近战绩">
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                    <path fill="currentColor"
+                          d="M12 3a9 9 0 1 0 9 9h-2a7 7 0 1 1-7-7v2l3.5-3L12 1v2zm-1 4v6l5 3 .9-1.6-3.9-2.3V7h-2z"/>
+                </svg>
+                <span>战绩</span>
             </button>
             <button class="icon-btn" id="btnOpenSettings" title="设置">
                 <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
@@ -39,27 +50,40 @@ var VIEW_HOME = `
 
     <section class="home-main">
         <div class="mode-cards">
-            <div class="mode-card active" id="modeSingle" role="button" tabindex="0">
+            <div class="mode-card active mode-solo" id="modeSingle" role="button" tabindex="0">
                 <span class="mode-art art-single" aria-hidden="true">
-                    <!-- 单机：电脑显示器 + 键盘 -->
-                    <svg viewBox="0 0 48 42" width="48" height="42" fill="none"
-                         stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <rect x="3" y="4" width="34" height="24" rx="4"/>
-                        <path d="M11 34h18"/>
-                        <path d="M20 28v6"/>
-                        <rect x="9" y="13" width="5" height="8" rx="1.6" fill="currentColor" stroke="none"/>
-                        <rect x="17" y="11" width="5" height="10" rx="1.6" fill="currentColor" stroke="none"/>
-                        <rect x="25" y="13" width="5" height="8" rx="1.6" fill="currentColor" stroke="none"/>
-                    </svg>
+                    <!-- 单机：循环播放的动图图标 -->
+                    <img class="mode-gif" src="images/mode-solo.gif" alt="">
                 </span>
-                <span class="mode-title">单机对战</span>
+                <span class="mode-title">来来，三缺一了</span>
                 <span class="mode-desc">与三位电脑同桌，随时开局，无需等人</span>
                 <button class="btn gold mode-btn" id="btnSingleStart" type="button">开始单机对局</button>
+            </div>
+
+            <div class="mode-card locked mode-online" id="modeOnline" aria-disabled="true">
+                <span class="mode-title">快快，就等你了</span>
+                <span class="mode-desc">和好友同桌，房间号一键开局</span>
+                <button class="btn mode-btn" type="button" disabled>联机对战</button>
+                <span class="mode-mask">
+                    <!-- 联机：循环播放的动图图标（原来这里是锁图标） -->
+                    <img class="mode-gif" src="images/mode-online.gif" alt="">
+                    <b>开发中</b>
+                    <em>请等待</em>
+                </span>
             </div>
         </div>
 
         <div class="msg" id="homeMsg"></div>
     </section>
+
+    <!-- 首页氛围光点：纯装饰，不接事件 -->
+    <div class="home-sparks" aria-hidden="true">
+        <i style="--x:8%;--y:24%;--s:.46s"></i>
+        <i style="--x:92%;--y:32%;--s:1.3s"></i>
+        <i style="--x:16%;--y:78%;--s:2.1s"></i>
+        <i style="--x:84%;--y:72%;--s:.8s"></i>
+        <i style="--x:50%;--y:90%;--s:2.7s"></i>
+    </div>
 
     <!-- 版本号挪到首页右下角：装完机一眼就能对上是哪一版 -->
     <span class="home-ver" id="homeVersion">v1.0.0</span>

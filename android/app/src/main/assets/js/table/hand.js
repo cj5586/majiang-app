@@ -187,12 +187,20 @@ function renderHand(view) {
     }
     // 内容没变就不重画：避免轮询时把手牌 DOM 换掉，导致点击落在被移除的节点上（点了没反应）
     var box = $('myHand');
-    if (box.__html !== html) {
+    var handChanged = box.__html !== html;
+    if (handChanged) {
         box.innerHTML = html;
         box.__html = html;
     }
-    // 牌数变了、屏幕变了都可能改可用宽度，每次渲染都重新量一次
-    fitHandSize(box);
+    // 牌数变了、屏幕变了都可能改可用宽度；只在内容变了或视口尺寸变了才量，
+    // 老机器上每次轮询 getComputedStyle + clientWidth 也是一笔开销
+    var vw = window.innerWidth || 0;
+    var vh = window.innerHeight || 0;
+    if (handChanged || box.__lastW !== vw || box.__lastH !== vh) {
+        box.__lastW = vw;
+        box.__lastH = vh;
+        fitHandSize(box);
+    }
 }
 
 /**

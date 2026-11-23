@@ -31,6 +31,28 @@ function balanceOf(p) {
     return typeof p.totalScore === 'number' ? p.totalScore : (p.score || 0);
 }
 
+/**
+ * 副露这一帧新添了哪几组：拿上一帧的组数比一下，多出来的打 fresh 标记，
+ * 由 CSS 播一下「落桌」动画（吃碰杠扭都有反馈）。
+ * 第一帧（刚进桌、刚重连）桌上可能早就吃碰杠过了，不弹。
+ */
+var meldSeen = {};
+
+function freshMeldIndex(view, seat, len) {
+    // 同一帧里对家会被画两次（顶上那排 + 右侧栏），这里按 view 缓存一次，
+    // 免得第一处把「新增」用掉了，真正显示的那一处反而不播动画
+    if (!view.__meldFresh) {
+        view.__meldFresh = {};
+    }
+    if (!(seat in view.__meldFresh)) {
+        var key = handKeyOf(view) + '#' + seat;
+        var prev = meldSeen[key];
+        meldSeen[key] = len;
+        view.__meldFresh[seat] = prev == null ? len : Math.min(prev, len);
+    }
+    return view.__meldFresh[seat];
+}
+
 function renderOpp(el, p, view, active) {
     if (!p || p.empty) {
         if (el.__html !== '') {
@@ -57,7 +79,8 @@ function renderOpp(el, p, view, active) {
         + '<span class="score' + (balanceOf(p) <= 0 ? ' zero' : '') + '">' + balanceOf(p)
         + '</span></div>'
         + '<div class="back-row">' + backs + '</div>'
-        + '<div class="melds">' + meldsHTML(p.melds, 'tiny', p.seat) + '</div>'
+        + '<div class="melds">' + meldsHTML(p.melds, 'tiny', p.seat,
+            freshMeldIndex(view, p.seat, (p.melds || []).length)) + '</div>'
         + flowersHTML(p, 'tiny')
         + '</div>';
     // 内容没变就不重画：老机器上每 380ms 换掉三家的牌背和副露，光排版就够卡的
@@ -163,7 +186,8 @@ function renderMyMelds(view) {
     var out = (me && me.flowersOut) || [];
     var html = '';
     if (melds.length) {
-        html += '<div class="melds">' + meldsHTML(melds, 'tiny', me.seat) + '</div>';
+        html += '<div class="melds">' + meldsHTML(melds, 'tiny', me.seat,
+            freshMeldIndex(view, me.seat, melds.length)) + '</div>';
     }
     if (out.length) {
         html += flowersHTML(me, 'tiny');
@@ -205,7 +229,8 @@ function renderMeldSide(el, list, view) {
         html += '<div class="' + cls + '">'
             + sideHeadHTML(p, isDealer)
             + (p.melds && p.melds.length
-                ? '<div class="melds">' + meldsHTML(p.melds, 'tiny', p.seat) + '</div>'
+                ? '<div class="melds">' + meldsHTML(p.melds, 'tiny', p.seat,
+                    freshMeldIndex(view, p.seat, p.melds.length)) + '</div>'
                 : '')
             + flowersHTML(p, 'tiny')
             + '</div>';
@@ -272,17 +297,25 @@ function turnInfo(view) {
 
 function renderTimer(view) {
     var active = view.phase === 'TURN' || view.phase === 'RESPONSE' || view.phase === 'ROLL_HUN';
-    var sec = view.remainingSeconds || 0;
-    var total = view.turnSeconds || 15;
-    var bar = $('timerBar');
-    bar.classList.toggle('hidden', !active);
-    var ratio = total > 0 ? Math.max(0, Math.min(1, sec / total)) : 0;
-    bar.firstElementChild.style.width = (ratio * 100) + '%';
-    var urgent = active && sec > 0 && sec <= 5;
-    bar.classList.toggle('urgent', urgent);
-    bar.classList.toggle('low', active && sec <= Math.max(8, total * 0.45));
-    $('pool').classList.toggle('urgent', urgent);
-    $('centerTurn').classList.toggle('urgent', urgent);
+    var sec = Math.max(0, view.remainingSeconds | 0);
+    var clock = $('turnClock');
+    var show = active && sec > 0;
+    clock.classList.toggle('hidden', !show);
+    if (show) {
+        // 读秒就一个数字，挂在牌海上面那行最右边；最后 5 秒变暖色闪一下
+        if (clock.__sec !== sec) {
+            clock.__sec = sec;
+            $('clockNum').textContent = sec;
+        }
+        var urgent = sec <= 5;
+        clock.classList.toggle('urgent', urgent);
+        $('pool').classList.toggle('urgent', urgent);
+        $('centerTurn').classList.toggle('urgent', urgent);
+    } else {
+        clock.classList.remove('urgent');
+        $('pool').classList.remove('urgent');
+        $('centerTurn').classList.remove('urgent');
+    }
     // 滴答、最后三秒的急响、轮到自己没出牌时催一句，都在这里挂
     soundOnTimer(view, active, sec);
 }
@@ -296,7 +329,6 @@ function renderGame(view) {
     // 圈风比「第几圈」好认：东风圈 / 南风圈 / 西风圈 / 北风圈
     $('infoRound').textContent = (view.roundWind || '东') + '风圈';
     $('infoWall').textContent = view.wallCount || 0;
-    $('centerWall').textContent = view.wallCount || 0;
     $('infoHun').textContent = view.hunName || '无';
     $('infoEvent').textContent = view.lastEvent || '';
     var dealer = playerBySeat(view, view.dealerSeat) || {};
@@ -335,7 +367,6 @@ function renderGame(view) {
     renderMeldSides(view);
     renderMyMelds(view);
 
-    renderHunChip(view);
     renderHunPile(view);
     renderWalls(view);
     renderHand(view);

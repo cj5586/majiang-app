@@ -93,6 +93,11 @@ public class Room {
     private long lastActive = System.currentTimeMillis();
     private String lastEvent = "";
 
+    /** 牌桌聊天：按 seq 递增，最多留 60 条，只活在内存里，散桌即清 */
+    private final List<java.util.Map<String, Object>> chats =
+            java.util.Collections.synchronizedList(new ArrayList<>());
+    private int chatSeq;
+
     public Room(String id, String name, GameSettings settings, boolean singlePlayer,
                 ScheduledExecutorService scheduler, long aiDelayMs) {
         this.id = id;
@@ -283,6 +288,57 @@ public class Room {
             }
         }
         return false;
+    }
+
+    /**
+     * 牌桌聊一句：只认房里的座位令牌，最长 60 字。
+     *
+     * @param token 座位令牌
+     * @param text  聊天内容
+     * @return 错误提示；成功返回 {@code null}
+     */
+    public synchronized String chat(String token, String text) {
+        GamePlayer p = findByToken(token);
+        if (p == null) {
+            return "你已不在该房间中";
+        }
+        String msg = text == null ? "" : text.trim();
+        if (msg.isEmpty()) {
+            return "想说的话不能为空";
+        }
+        if (msg.length() > 60) {
+            msg = msg.substring(0, 60);
+        }
+        chatSeq++;
+        java.util.Map<String, Object> item = new java.util.LinkedHashMap<>();
+        item.put("seq", chatSeq);
+        item.put("seat", p.getSeat());
+        item.put("name", p.getName());
+        item.put("text", msg);
+        item.put("t", System.currentTimeMillis());
+        chats.add(item);
+        while (chats.size() > 60) {
+            chats.remove(0);
+        }
+        return null;
+    }
+
+    /**
+     * 取 seq 之后的聊天（前端轮询增量）。
+     *
+     * @param since 已经收到的最大 seq
+     * @return 新消息列表
+     */
+    public List<java.util.Map<String, Object>> chatSince(int since) {
+        List<java.util.Map<String, Object>> out = new ArrayList<>();
+        synchronized (chats) {
+            for (java.util.Map<String, Object> item : chats) {
+                if (((Number) item.get("seq")).intValue() > since) {
+                    out.add(item);
+                }
+            }
+        }
+        return out;
     }
 
     /** 房间散场：先把分记账再摁停牌局，散场之后玩家回首页看到的还是刚才的分 */
@@ -757,6 +813,8 @@ public class Room {
     /** 4 圈打完，重新开一桌：重置圈数，庄家重新摇骰确定 */
     synchronized void newTable() {
         tableNo++;
+        // 新桌从第 1 手重新数：手数只在同一桌里有意义
+        handNo = 0;
         roundIndex = 1;
         roundProgress = 0;
         tableOver = false;

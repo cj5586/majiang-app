@@ -13,8 +13,11 @@ var VIEW_TABLE = `
         <span class="pill" id="infoHunPill">混牌 <b id="infoHun">无</b></span>
         <span class="pill event" id="infoEvent"></span>
         <span style="flex:1"></span>
+        <button class="btn ghost small icon-only" id="btnMute" title="静音">🔊</button>
+        <button class="btn ghost small icon-only" id="btnPause" title="暂停">⏸</button>
         <button class="btn ghost small" id="btnOpenRulesGame">规则</button>
         <button class="btn ghost small" id="btnToggleLogs">日志</button>
+        <button class="btn ghost small" id="btnToggleChat">聊天<i class="chat-dot hidden" id="chatDot"></i></button>
         <button class="btn ghost small" id="btnExitGame">退出</button>
     </div>
 
@@ -39,11 +42,12 @@ var VIEW_TABLE = `
             <div class="meld-side meld-side-right hidden" id="meldRight"></div>
 
             <div class="pool" id="pool">
+                <!-- 牌海上面只留一行状态文字：牌墙、翻牌都不在这儿报了，
+                     而且这一行强制单行，长名字也不许换行——一换行牌海就跟着往下挪。
+                     用时读秒挂在最右边，仍是一个数字，不画进度条 -->
                 <div class="pool-head">
-                    <span class="wall-chip">牌墙 <b id="centerWall">0</b></span>
-                    <span class="hun-chip" id="hunChip"></span>
                     <span class="turn-text" id="centerTurn">准备中</span>
-                    <span class="timer" id="timerBar"><i></i></span>
+                    <span class="turn-clock hidden" id="turnClock" aria-hidden="true"><span id="clockNum">0</span></span>
                 </div>
                 <div class="wall-row" id="wallTop"></div>
                 <div class="pool-mid">
@@ -93,5 +97,32 @@ var VIEW_TABLE = `
         <div class="logs" id="logs"></div>
     </aside>
     <div class="log-mask hidden" id="logMask"></div>
+
+    <!-- 牌桌聊天：网络对战里打字交流，默认几条快捷语，也可以自己加 -->
+    <aside class="log-drawer chat-drawer" id="chatDrawer">
+        <header class="log-head">
+            <h3>牌桌聊天</h3>
+            <button class="icon-btn close" id="btnCloseChat" title="关闭">✕</button>
+        </header>
+        <div class="chat-list" id="chatList">
+            <div class="chat-empty">这里可以和其他玩家聊天<br>点下面的快捷语，或者直接打字</div>
+        </div>
+        <div class="chat-quick" id="chatQuick"></div>
+        <div class="chat-input-row">
+            <input id="chatInput" type="text" maxlength="60" placeholder="说点什么…"/>
+            <button class="btn primary small" id="btnSendChat" type="button">发送</button>
+        </div>
+    </aside>
+    <div class="log-mask hidden" id="chatMask"></div>
+
+    <!-- 暂停遮罩：点暂停按钮弹出来，停轮询、停语音，再点继续恢复 -->
+    <div class="pause-mask hidden" id="pauseMask">
+        <div class="pause-box">
+            <div class="pause-icon">⏸</div>
+            <h2>已暂停</h2>
+            <p>轮询和语音都已停下，牌局不会往前走</p>
+            <button class="btn primary" id="btnResume">继续打牌</button>
+        </div>
+    </div>
 </main>
 `;

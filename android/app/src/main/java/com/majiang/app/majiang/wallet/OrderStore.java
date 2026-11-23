@@ -101,6 +101,26 @@ public class OrderStore {
         return order;
     }
 
+    /**
+     * 某个昵称的累计实付金额（元），用来算 VIP 等级。
+     *
+     * @param playerName 昵称
+     * @return 累计实付金额（元，向下取整）
+     */
+    public synchronized long paidYuan(String playerName) {
+        if (playerName == null) {
+            return 0;
+        }
+        long fen = 0;
+        for (PayOrder order : orders.values()) {
+            if (PayOrder.STATUS_PAID.equals(order.status)
+                    && playerName.equals(order.playerName)) {
+                fen += order.amountFen;
+            }
+        }
+        return fen / 100;
+    }
+
     /** 内存里只留最近 {@link #KEEP} 单 */
     private void trim() {
         while (orders.size() > KEEP) {

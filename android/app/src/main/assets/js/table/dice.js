@@ -20,17 +20,6 @@ function dieHTML(value) {
     return out + '</div>';
 }
 
-function renderHunChip(view) {
-    var box = $('hunChip');
-    if (!view.hunEnabled || view.hunIndicatorCode < 0) {
-        box.innerHTML = '';
-        return;
-    }
-    // 只报翻开的这张牌，混牌是哪张由玩家自己数；牌面在手牌上方的浮标里（#hunFloat）
-    var name = view.hunIndicator || tileName(view.hunIndicatorCode);
-    box.innerHTML = '<span>翻牌</span><b>' + escapeHtml(name) + '</b>';
-}
-
 var diceTimers = [];
 
 function clearDiceTimers() {
@@ -39,6 +28,8 @@ function clearDiceTimers() {
         clearInterval(diceTimers[i]);
     }
     diceTimers = [];
+    // 中断骰子视频：换下一段动画时别让上一段的回落回调再进来
+    stopDiceFx();
 }
 
 function later(fn, ms) {
@@ -47,18 +38,15 @@ function later(fn, ms) {
     return id;
 }
 
-function every(fn, ms) {
-    var id = setInterval(fn, ms);
-    diceTimers.push(id);
-    return id;
-}
-
 /** 有骰子动画在播时别的动画排队等，别互相打断（定庄 → 开门 → 定混 依次来） */
 var diceBusy = false;
+/** 什么时候占上的：动画回调万一丢了，按这个时间兜底放开，别把骰子层永远卡住 */
+var diceBusyAt = 0;
 
 function hideDice() {
     clearDiceTimers();
     diceBusy = false;
+    diceBusyAt = 0;
     // 下一段骰子动画（定庄 → 开门 → 定混）可能紧接着就来了：稍等一下再收，
     // 免得两段之间闪一下空白。真没有下一段了，240ms 后这层自己收起来。
     later(function () {
@@ -66,14 +54,95 @@ function hideDice() {
     }, 240);
 }
 
-function randomPair() {
-    return dieHTML(1 + Math.floor(Math.random() * 6)) + dieHTML(1 + Math.floor(Math.random() * 6));
+/* ------------------------------------------------------------------
+   骰子动画：1~6 点各一段 GIF 素材，两颗骰子并排播。
+   一开始 pair 是空的，GIF 播完（最短展示 1 秒）再换回静态骰面。
+   ------------------------------------------------------------------ */
+var DICE_FX_SRC = '/fx/dice/dice-';
+/** 摇完之后展示的静态骰面：1.png ~ 6.png，是几就摆几 */
+var DICE_STOP_SRC = '/fx/dice/';
+/** 每颗骰子最短展示时长：GIF 本身只有 0.1~0.5 秒，循环播够 1 秒再定点数 */
+var DICE_FX_MS = 1000;
+var diceFxGen = 0;
+
+/** 作废正在播的骰子动画（回调里会检查代数，作废后不会再切骰面） */
+function stopDiceFx() {
+    diceFxGen++;
+}
+
+/**
+ * 在 pair 容器里播两颗骰子的 GIF，播完换成对应点数的静态骰面，再回调 done。
+ */
+function playDiceFx(pair, a, b, done) {
+    if (!pair) {
+        if (done) {
+            done();
+        }
+        return;
+    }
+    var gen = ++diceFxGen;
+    // 一开始是空着的，等 GIF 加载并播完再出点数
+    pair.innerHTML = '';
+    var imgs = [];
+    var values = [Math.max(1, Math.min(6, a || 1)), Math.max(1, Math.min(6, b || 1))];
+    var finished = false;
+    var loadedCount = 0;
+
+    function finish() {
+        if (finished || gen !== diceFxGen) {
+            return;
+        }
+        finished = true;
+        // 摇完换成对应的静态骰面：是几点就摆几点的图片，不再用 canvas 冻结 GIF
+        for (var i = 0; i < imgs.length; i++) {
+            imgs[i].src = DICE_STOP_SRC + values[i] + '.png';
+        }
+        if (done) {
+            done();
+        }
+    }
+
+    for (var k = 0; k < 2; k++) {
+        var img = document.createElement('img');
+        img.className = 'dice-fx-img';
+        img.alt = '';
+        // 先挂 onload/onerror 再设 src：否则图片命中缓存时 load 事件可能在挂监听前就触发完了，
+        // loadedCount 永远到不了 2，两颗骰子就会一颗有图一颗空着
+        img.onload = function () {
+            loadedCount++;
+            // 两颗都加载好了才开始计时：不然第一颗先出来第二颗还空着
+            if (loadedCount >= 2 && gen === diceFxGen) {
+                later(finish, DICE_FX_MS);
+            }
+        };
+        img.onerror = finish;
+        // 用固定地址（不加时间戳）：跟预加载走同一份缓存，进牌桌时就已经拉好了，
+        // 新 img 元素本来就会从第一帧开始播，不需要靠时间戳强制重载
+        img.src = DICE_FX_SRC + values[k] + '.gif';
+        pair.appendChild(img);
+        imgs.push(img);
+    }
+    // 兜底：万一 GIF 加载卡了，1.5 秒后直接出点数，别让骰子层一直空着
+    later(finish, DICE_FX_MS + 500);
+}
+
+/**
+ * 预加载 1~6 点的骰子 GIF。
+ *
+ * <p>进牌桌时先把 6 段 GIF 拉进缓存：第一次摇骰时两颗图都在缓存里，
+ * 一起出图，不会再出现「一个有图一个空着」。
+ */
+function preloadDiceFx() {
+    for (var v = 1; v <= 6; v++) {
+        var img = new Image();
+        img.src = DICE_FX_SRC + v + '.gif';
+    }
 }
 
 function diceRowHTML(r, view) {
     return '<div class="dice-row" data-seat="' + r.seat + '">'
         + '<span class="dice-who">' + escapeHtml(r.name) + '</span>'
-        + '<span class="dice-pair-mini">' + dieHTML(1) + dieHTML(1) + '</span>'
+        + '<span class="dice-pair-mini"></span>'
         + '<span class="dice-total">…</span>'
         + '</div>';
 }
@@ -121,19 +190,18 @@ function playDealerDice(view, rolls, done) {
         var totalEl = row.querySelector('.dice-total');
         row.classList.add('rolling');
         totalEl.textContent = '摇…';
-        var spin = every(function () {
-            pair.innerHTML = randomPair();
-        }, 70);
         var cur = rolls[i];
-        later(function () {
-            clearInterval(spin);
-            pair.innerHTML = dieHTML(cur.a) + dieHTML(cur.b);
+        var rowStart = Date.now();
+        // 两颗骰子各播对应点数的 GIF，落定后冻在当前帧并写点数
+        playDiceFx(pair, cur.a, cur.b, function () {
             totalEl.innerHTML = '<b>' + cur.total + '</b> 点';
             row.classList.remove('rolling');
             row.classList.add('done');
             i++;
-            later(next, 120);
-        }, 460);
+            // GIF 起播失败会立刻回调：补足最短展示时间，别让四家摇骰一闪就跳过去
+            var wait = Math.max(0, 900 - (Date.now() - rowStart));
+            later(next, 120 + wait);
+        });
     }
 
     next();
@@ -156,6 +224,9 @@ function handKeyOf(view) {
 function playDealerDiceOverlay(view) {
     var rolls = view.diceRolls || [];
     if (!rolls.length) {
+        // 没有骰子数据可播就别占着 busy，不然后续骰子动画、收层全被卡死
+        diceBusy = false;
+        diceBusyAt = 0;
         return;
     }
     clearDiceTimers();
@@ -169,7 +240,8 @@ function playDealerDiceOverlay(view) {
     $('hunDiceBlock').classList.add('hidden');
 
     playDealerDice(view, rolls, function () {
-        later(hideDice, 1400);
+        // 四家都摇完、庄家也标出来了，再停一会儿让人看清结果，别马上切走
+        later(hideDice, 1800);
     });
 }
 
@@ -177,6 +249,9 @@ function playDealerDiceOverlay(view) {
 function playHunDiceOverlay(view) {
     var h = view.hunDice || {a: 1, b: 1, total: 2};
     if (!h.total) {
+        // 同定庄：没数据就放开 busy
+        diceBusy = false;
+        diceBusyAt = 0;
         return;
     }
     clearDiceTimers();
@@ -188,15 +263,11 @@ function playHunDiceOverlay(view) {
     $('dealerNote').innerHTML = '由庄家 <b>' + escapeHtml(dealer.name || '庄家')
         + '</b> 摇骰，每局都重新摇，混牌位置每局都不一样';
     $('hunDiceBlock').classList.remove('hidden');
-    $('hunDiceBox').innerHTML = randomPair();
+    $('hunDiceBox').innerHTML = '';
     $('hunNote').innerHTML = '摇骰中…';
 
-    var spin = every(function () {
-        $('hunDiceBox').innerHTML = randomPair();
-    }, 70);
-    later(function () {
-        clearInterval(spin);
-        $('hunDiceBox').innerHTML = dieHTML(h.a) + dieHTML(h.b);
+    // 摇骰 GIF：点数由服务端随机数决定，播哪段就对应哪一点；播完冻在当前帧
+    playDiceFx($('hunDiceBox'), h.a, h.b, function () {
         // 只报翻开的这张牌；混牌是哪张留给玩家自己数，别直接写出来
         // 翻到花牌时后端会重摇（花牌不能定混），这里把这件事说出来
         var rerolls = h.rerolls | 0;
@@ -207,14 +278,14 @@ function playHunDiceOverlay(view) {
             + '</b>，从牌尾往回数第 <b>' + h.total + '</b> 墩，翻开「<b>'
             + escapeHtml(view.hunIndicator || '无') + '</b>」';
         later(hideDice, 1600);
-    }, 620);
+    });
 }
 
 /** 摇骰开门的一行：庄家 / 开门家 各一行，先转后定点数 */
 function dealDiceRowHTML(name) {
     return '<div class="dice-row">'
         + '<span class="dice-who">' + escapeHtml(name) + '</span>'
-        + '<span class="dice-pair-mini">' + dieHTML(1) + dieHTML(1) + '</span>'
+        + '<span class="dice-pair-mini"></span>'
         + '<span class="dice-total">—</span>'
         + '</div>';
 }
@@ -470,17 +541,12 @@ function playDealDiceOverlay(view) {
         var totalEl = row.querySelector('.dice-total');
         row.classList.add('rolling');
         totalEl.textContent = '摇…';
-        var spin = every(function () {
-            pair.innerHTML = randomPair();
-        }, 70);
-        later(function () {
-            clearInterval(spin);
-            pair.innerHTML = dieHTML(a) + dieHTML(b);
+        playDiceFx(pair, a, b, function () {
             totalEl.innerHTML = '<b>' + (a + b) + '</b> 点';
             row.classList.remove('rolling');
             row.classList.add('done');
             done();
-        }, 620);
+        });
     }
 
     // 骰子层、两行骰子（庄家 / 数到的那家）：第一把就摆好，第二把复用同两行
@@ -503,6 +569,7 @@ function playDealDiceOverlay(view) {
     if (d1.total > 0 && dealDiceShown !== handKeyOf(view)) {
         dealDiceShown = handKeyOf(view);
         diceBusy = true;
+        diceBusyAt = Date.now();
         var rows = prepare();
         $('dealerNote').innerHTML = '每局都重摇，两把骰子两个人摇：庄家先摇两颗，数到谁家就由谁家再摇';
         roll(rows[0], d1.a, d1.b, function () {
@@ -519,11 +586,11 @@ function playDealDiceOverlay(view) {
     if (d2.total2 > 0 && dealDice2Shown !== handKeyOf(view)) {
         dealDice2Shown = handKeyOf(view);
         diceBusy = true;
+        diceBusyAt = Date.now();
         var rows2 = prepare();
-        // 第一把已经摇过了：直接摆结果，不再抖一次
+        // 第一把已经摇过了：冻住的 GIF 还在 row 0 里，不再换回静态骰面、也不再抖一次
         rows2[0].classList.remove('rolling');
         rows2[0].classList.add('done');
-        rows2[0].querySelector('.dice-pair-mini').innerHTML = dieHTML(d1.a) + dieHTML(d1.b);
         rows2[0].querySelector('.dice-total').innerHTML = '<b>' + d1.total + '</b> 点';
         $('dealerNote').innerHTML = '庄家 <b>' + escapeHtml(dealer.name) + '</b> 摇 <b>' + d1.a + ' + ' + d1.b
             + ' = ' + d1.total + '</b>，数到 <b>' + escapeHtml(opener.name) + '</b>，由它再摇这两颗';
@@ -564,6 +631,11 @@ function showRollPrompt(view) {
     // 一局里可能要点两三次（定庄、庄家摇、数到的那家摇），提示层的去重标记得带上点的是哪一下，
     // 只按局号记的话后面几次会被当成「已经弹过了」直接吞掉
     var promptKey = handKeyOf(view) + '|' + (view.rollKind || '');
+    // 提示层一出现，说明服务端正在等人摇骰，这时候不该有骰子动画占着 busy。
+    // 上一个动画若被这个提示层的 clearDiceTimers 打断，回调连同兜底计时一起没了，
+    // busy 会一直为 true，后面摇完也不出动画、层也收不掉（请投骰子/定混弹窗卡住就是这么来的）。
+    diceBusy = false;
+    diceBusyAt = 0;
     if (rollPromptShown && rollPromptKey === promptKey) {
         return;
     }
@@ -589,7 +661,6 @@ function showRollPrompt(view) {
         rows.innerHTML = dealDiceRowHTML(dealer.name);
         var row0 = rows.children[0];
         row0.classList.add('done');
-        row0.querySelector('.dice-pair-mini').innerHTML = dieHTML(d1.a) + dieHTML(d1.b);
         row0.querySelector('.dice-total').innerHTML = '<b>' + d1.total + '</b> 点';
     } else if (view.rollSeat === view.mySeat) {
         lead = '抓牌前先摇骰开门：庄家是你，先摇两颗，数到哪家就由那家再摇两颗。';
@@ -627,6 +698,9 @@ var hunRollPromptKey = null;
  * 电脑坐庄的局不进这里（服务端自己摇）。
  */
 function showHunRollPrompt(view) {
+    // 同「请投骰子」：等人摇骰时不应有动画占着 busy，把上一段被中断留下的 busy 放掉
+    diceBusy = false;
+    diceBusyAt = 0;
     // 同一局只开一次层，但按钮状态每轮都刷一下（上一下没点动也能再点）
     if (hunRollPromptShown && hunRollPromptKey === handKeyOf(view)) {
         var again = $('btnRollDice');
@@ -722,12 +796,20 @@ function syncDice(view) {
         hide($('btnRollDice'));
     }
     if (diceBusy) {
-        return;
+        // 兜底：动画回调万一没回来（比如视频卡住、被别的层清掉计时器），15 秒后自己放开，
+        // 免得 busy 永远为 true，提示层点了没反应、骰子层也收不掉
+        if (!diceBusyAt || Date.now() - diceBusyAt < 15000) {
+            return;
+        }
+        diceBusy = false;
+        diceBusyAt = 0;
+        hideDice();
     }
     var key = handKeyOf(view);
     if (view.diceDecide && dealerDiceShown !== key) {
         dealerDiceShown = key;
         diceBusy = true;
+        diceBusyAt = Date.now();
         playDealerDiceOverlay(view);
         return;
     }
@@ -741,6 +823,12 @@ function syncDice(view) {
     if (view.hunEnabled && view.hunCode >= 0 && hunDiceShown !== key) {
         hunDiceShown = key;
         diceBusy = true;
+        diceBusyAt = Date.now();
         playHunDiceOverlay(view);
+    }
+    // 提示层和骰子动画都已经过去（牌局进到出牌/响应），层还开着就是遗留的，收掉
+    if (!diceBusy && view.phase !== 'DEAL' && view.phase !== 'ROLL_HUN'
+        && !$('diceLayer').classList.contains('hidden')) {
+        hideDice();
     }
 }

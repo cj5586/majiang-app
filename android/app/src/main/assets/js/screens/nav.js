@@ -5,7 +5,12 @@
 /* 页面切换                                                            */
 /* ------------------------------------------------------------------ */
 
+/* 当前停在哪个屏幕：只有真的换屏才播转场，牌局轮询里的重复调用不动画 */
+var currentScreen = null;
+
 function showScreen(name) {
+    var changed = currentScreen !== name;
+    currentScreen = name;
     ['home', 'lobby', 'game'].forEach(function (id) {
         if (id === name) {
             show($(id));
@@ -19,6 +24,23 @@ function showScreen(name) {
     }
     if (name !== 'game') {
         hide($('overlay'));
+        // 离开牌桌顺手收掉胡牌视频，别让它盖在首页/等待页上
+        if (typeof stopWinFx === 'function') {
+            stopWinFx();
+        }
+    } else if (typeof preloadDiceFx === 'function') {
+        // 进牌桌前先把 1~6 点骰子 GIF 拉进缓存，第一次摇骰两颗都能立刻出图
+        preloadDiceFx();
+    }
+    // 切屏转场：加了类才会播一次；动画结束摘掉，免得 transform 影响布局测量
+    var el = $(name);
+    if (changed && el) {
+        el.classList.remove('screen-enter');
+        void el.offsetWidth;
+        el.classList.add('screen-enter');
+        setTimeout(function () {
+            el.classList.remove('screen-enter');
+        }, 420);
     }
     // 背景音乐从进页面起就一直放着，切屏幕不停它（要关只能把音乐滑杆拉到 0）
 }
@@ -115,6 +137,10 @@ function leaveToHome(notice) {
     // 出了房间就把「借分广告已经自动弹过」忘掉：下次进房还是 0 分的话要再弹一次
     S.loanAdShown = false;
     hideLogDrawer();
+    // 聊天抽屉也跟着收：回首页还挂着半截抽屉很怪
+    if (typeof toggleChat === 'function') {
+        toggleChat(false);
+    }
     if (typeof diceShownKey === 'string') {
         diceShownKey = null;
     }
@@ -158,6 +184,10 @@ function enterRoom(roomId, token) {
     S.selectedId = null;
     S.autoDrawnId = null;
     S.netDown = false;
+    // 进新房间先把上一桌的聊天清干净
+    if (typeof resetChat === 'function') {
+        resetChat();
+    }
     // 记住座位：刷新页面、断网重连都靠它回到原位
     rememberSeat(roomId, token);
     stopPolling();
@@ -172,6 +202,10 @@ async function pollOnce() {
     var delay = POLL_MS;
     try {
         var view = await api('/api/rooms/' + S.roomId + '/state?token=' + encodeURIComponent(S.token));
+        // 请求飞在路上时切到了后台：这一份先不画，回前台会立刻重新拉一次
+        if (S.paused) {
+            return;
+        }
         if (S.netDown) {
             S.netDown = false;
             toast('已重新连上，牌局继续');
@@ -180,6 +214,10 @@ async function pollOnce() {
         // 调试出口：自动化脚本靠它读牌墙/座位，不影响界面
         window.__mv = view;
         render(view);
+        // 聊天跟着状态轮询一起拉，内部自己按 1.5 秒节流
+        if (typeof pollChat === 'function') {
+            pollChat();
+        }
         if (view.phase === 'RESPONSE') {
             delay = 300;
         } else if (view.phase === 'DEAL') {
@@ -202,6 +240,10 @@ async function pollOnce() {
             toast('网络断了，正在重连…', true);
         }
         delay = 1500;
+    }
+    // 后台待着时不排下一轮：回前台 appResume 会立刻补一次
+    if (S.paused) {
+        return;
     }
     S.pollTimer = setTimeout(pollOnce, delay);
 }

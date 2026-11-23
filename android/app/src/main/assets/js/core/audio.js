@@ -1373,10 +1373,35 @@ function playVoiceClip(speaker, text, priority, level, done, noTune) {
     };
     try {
         var p = a.play();
-        // 新版浏览器 play() 返回 Promise，自动播放被拦时不能算「念过了」，
-        // 但也不能把队列停在这儿，照 finished 往下走
+        // 新版浏览器 play() 返回 Promise，自动播放被拦时不能算「念过了」。
+        // 安卓 WebView 里偶发被系统拦一下，直接跳过就是「一会有一会没有」——
+        // 这里不再立刻放弃，而是等玩家下一次点屏幕补放一次，补不上才往下走
         if (p && p.catch) {
-            p.catch(finished);
+            p.catch(function () {
+                if (VoiceClip.audio !== a) {
+                    return;
+                }
+                var retry = function () {
+                    document.removeEventListener('pointerdown', retry, true);
+                    if (VoiceClip.audio !== a) {
+                        return;
+                    }
+                    try {
+                        var p2 = a.play();
+                        if (p2 && p2.catch) {
+                            p2.catch(finished);
+                        }
+                    } catch (e) {
+                        finished();
+                    }
+                };
+                document.addEventListener('pointerdown', retry, true);
+                // 玩家一直不点就别一直等着：两秒后放过这一句，队列照常往下走
+                setTimeout(function () {
+                    document.removeEventListener('pointerdown', retry, true);
+                    finished();
+                }, 2000);
+            });
         }
     } catch (e) {
         VoiceClip.audio = null;

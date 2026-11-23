@@ -1,5 +1,7 @@
 package com.majiang.app.majiang.engine;
 
+import com.majiang.app.majiang.entity.MeldType;
+
 import com.majiang.app.majiang.engine.Game.Phase;
 import com.majiang.app.majiang.rule.HandShape;
 import com.majiang.app.majiang.rule.Meld;
@@ -83,7 +85,7 @@ class ClaimFlow {
         List<TileItem> tiles = new ArrayList<>(taken);
         tiles.add(tile);
         arrangeClaimed(tiles, tile, p.getSeat(), fromSeat);
-        p.getMelds().add(new Meld(Meld.Type.PENG, tiles, fromSeat, code));
+        p.getMelds().add(new Meld(MeldType.PENG, tiles, fromSeat, code));
         p.sortHand();
         removeDiscard(fromSeat, tile);
         if (fromSeat >= 0) {
@@ -112,7 +114,7 @@ class ClaimFlow {
         List<TileItem> tiles = new ArrayList<>(taken);
         tiles.add(tile);
         tiles.sort((a, b) -> a.getCode() - b.getCode());
-        p.getMelds().add(new Meld(Meld.Type.CHI, tiles, fromSeat, code));
+        p.getMelds().add(new Meld(MeldType.CHI, tiles, fromSeat, code));
         p.sortHand();
         removeDiscard(fromSeat, tile);
         StringBuilder sb = new StringBuilder();
@@ -147,7 +149,7 @@ class ClaimFlow {
         List<TileItem> tiles = new ArrayList<>(taken);
         tiles.add(tile);
         arrangeClaimed(tiles, tile, p.getSeat(), fromSeat);
-        p.getMelds().add(new Meld(Meld.Type.MING_GANG, tiles, fromSeat, code));
+        p.getMelds().add(new Meld(MeldType.MING_GANG, tiles, fromSeat, code));
         removeDiscard(fromSeat, tile);
         GamePlayer from = g.players.get(fromSeat);
         int pay = ScoreBook.dealerDouble(1, fromSeat, p.getSeat(), g.dealerSeat);
@@ -167,7 +169,7 @@ class ClaimFlow {
         if (taken.size() < 4) {
             return;
         }
-        p.getMelds().add(new Meld(Meld.Type.AN_GANG, taken, -1, code));
+        p.getMelds().add(new Meld(MeldType.AN_GANG, taken, -1, code));
         int total = 0;
         for (GamePlayer o : g.players) {
             if (o.getSeat() != p.getSeat()) {
@@ -193,7 +195,7 @@ class ClaimFlow {
         }
         Meld target = null;
         for (Meld m : p.getMelds()) {
-            if (m.getType() == Meld.Type.PENG && m.code() == code) {
+            if (m.getType() == MeldType.PENG && m.code() == code) {
                 target = m;
                 break;
             }
@@ -201,7 +203,7 @@ class ClaimFlow {
         if (target == null) {
             return;
         }
-        target.setType(Meld.Type.BU_GANG);
+        target.setType(MeldType.BU_GANG);
         target.getTiles().add(taken.get(0));
         // 续杠这 1 分谁掏：看当初碰的是谁打的那张牌（副露里横着摆的那张指向谁，就是谁点的），
         // 只有那一家付——不是三家都付；三家都付的只有暗杠（每家 2 分）

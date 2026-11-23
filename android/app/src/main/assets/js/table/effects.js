@@ -3,6 +3,163 @@
 
 var logCursor = { len: -1, last: '' };
 
+/* ------------------------------------------------------------------
+   吃碰杠扭：日志里一出现就在牌桌中央亮一块喊牌横幅（动作字 + 牌名），
+   背后一圈光芒扫过，杠再震一下桌面。只留一块，连着来的直接换掉上一块。
+   ------------------------------------------------------------------ */
+var actFxEl = null;
+var actFxTimer = 0;
+
+/* 吃、碰、杠、扭统一用动图（放在 fx/act 下）：动图自带暗底和居中构图，
+   只放一轮（约 1.5 秒）就收；下面照样挂一行「吃 五万」这类字幕把牌名报清楚。
+   扭只认开新组的三张/四张字牌（中发白、幺鸡东南、东西南北）和扭花；
+   续扭是单张接回老组，日志格式不一样，不会走到这里，也就没有动画。 */
+var ACT_IMG = {
+    chi: 'fx/act/chi.gif',
+    peng: 'fx/act/peng.gif',
+    gang: 'fx/act/gang.gif',
+    niu: 'fx/act/niu.gif'
+};
+var actVideoEl = null;
+var actVideoTimer = 0;
+var actVideoGen = 0;
+/* 同一条动作日志 10 秒内只演一次：轮询响应偶尔乱序、或日志游标在滑动窗口里
+   找不到上一句时会重放最后一条，不挡的话一次杠能弹两遍 */
+var actSeen = {};
+
+function removeActVideo() {
+    actVideoGen++;
+    if (actVideoTimer) {
+        clearTimeout(actVideoTimer);
+        actVideoTimer = 0;
+    }
+    if (actVideoEl && actVideoEl.parentNode) {
+        actVideoEl.parentNode.removeChild(actVideoEl);
+    }
+    actVideoEl = null;
+}
+
+function removeActStamp() {
+    if (actFxTimer) {
+        clearTimeout(actFxTimer);
+        actFxTimer = 0;
+    }
+    if (actFxEl && actFxEl.parentNode) {
+        actFxEl.parentNode.removeChild(actFxEl);
+    }
+    actFxEl = null;
+}
+
+/** 收掉所有喊牌相关的浮层（换下一个动作前先清场） */
+function clearActFx() {
+    removeActStamp();
+    removeActVideo();
+}
+
+/**
+ * 放吃/碰/杠/扭的动图：只放一轮（约 1.5 秒）就收；图起不来就退回横幅，别让这一下没动静。
+ */
+function playActVideo(kind, action, tile, who, onFail) {
+    var src = ACT_IMG[kind];
+    var host = document.querySelector('.table-shell');
+    if (!src || !host) {
+        onFail();
+        return;
+    }
+    clearActFx();
+    var gen = actVideoGen;
+    var wrap = document.createElement('div');
+    wrap.className = 'act-video ' + kind;
+    wrap.innerHTML = '<img class="act-video-mp4 playing" src="' + src + '" alt="">'
+        + '<span class="act-video-cap">'
+        + (who ? '<i class="act-who">' + escapeHtml(who) + '</i>' : '')
+        + '<b>' + action + '</b>'
+        + (tile ? '<em>' + escapeHtml(tile) + '</em>' : '') + '</span>';
+    host.appendChild(wrap);
+    actVideoEl = wrap;
+    actVideoTimer = setTimeout(function () {
+        if (gen === actVideoGen) {
+            removeActVideo();
+        }
+    }, 1500);
+}
+
+/**
+ * 亮一下喊牌横幅。
+ *
+ * @param kind   peng / chi / gang / niu，决定配色
+ * @param action 动作字：碰、吃、直杠、暗杠、续杠、扭
+ * @param tile   牌名（日志里「」里的内容），没有就只显示动作
+ * @param who    谁做的这个动作（日志开头的玩家名），没有就不显示
+ */
+function playActCall(kind, action, tile, who) {
+    var host = document.querySelector('.table-shell');
+    if (!host) {
+        return;
+    }
+    clearActFx();
+    var el = document.createElement('div');
+    el.className = 'act-fx ' + kind;
+    el.innerHTML = '<i class="act-rays"></i><span class="act-band">'
+        + (who ? '<i class="act-who">' + escapeHtml(who) + '</i>' : '')
+        + '<b>' + action + '</b>'
+        + (tile ? '<em>' + escapeHtml(tile) + '</em>' : '') + '</span>';
+    host.appendChild(el);
+    actFxEl = el;
+    actFxTimer = setTimeout(removeActStamp, 950);
+    if (kind === 'gang') {
+        // 杠分量重一点：桌面跟着轻震一下
+        host.classList.remove('shake');
+        void host.offsetWidth;
+        host.classList.add('shake');
+        setTimeout(function () {
+            host.classList.remove('shake');
+        }, 460);
+    }
+}
+
+/** 动作日志都写成「谁 碰「五万」」这样，认这个格式：第 1 段是谁、第 2 段是动作、第 3 段是牌名。
+ *  杠按日志里的「直杠 / 暗杠 / 续杠」原样报出去，别一律叫「杠」，不然看不出开的什么杠。 */
+var ACT_LINES = [
+    {re: /^([^「]{1,12}?)\s*(碰)「([^」]{1,12})」/, kind: 'peng', text: '碰'},
+    {re: /^([^「]{1,12}?)\s*(吃)「([^」]{1,12})」/, kind: 'chi', text: '吃'},
+    {re: /^([^「]{1,12}?)\s*(直杠|暗杠|续杠|杠)「([^」]{1,12})」/, kind: 'gang'},
+    {re: /^([^「]{1,12}?)\s*(扭花|扭牌)「([^」]{1,12})」/, kind: 'niu', text: '扭'},
+    // 续扭：只剩一张的扭牌也要演这一下，不然点了没动静
+    {re: /^([^「]{1,12}?)\s*(又摸到扭出去的)「([^」]{1,12})」/, kind: 'niu', text: '扭'}
+];
+
+function actFxForLog(line) {
+    if (!line) {
+        return;
+    }
+    for (var i = 0; i < ACT_LINES.length; i++) {
+        var m = ACT_LINES[i].re.exec(line);
+        if (!m) {
+            continue;
+        }
+        // 同一条日志 10 秒内只演一次：轮询乱序重放最后一条时不能再弹一遍
+        var now = Date.now();
+        if (actSeen[line] && now - actSeen[line] < 10000) {
+            return;
+        }
+        actSeen[line] = now;
+        var kind = ACT_LINES[i].kind;
+        var action = ACT_LINES[i].text || m[2];
+        var tile = m[3];
+        var who = (m[1] || '').trim();
+        if (ACT_IMG[kind]) {
+            // 吃碰杠扭都放动图；图起不来再退回横幅
+            playActVideo(kind, action, tile, who, function () {
+                playActCall(kind, action, tile, who);
+            });
+        } else {
+            playActCall(kind, action, tile, who);
+        }
+        return;
+    }
+}
+
 function flashEvents(view) {
     var logs = view.logs || [];
     if (!logs.length) {
@@ -23,6 +180,8 @@ function flashEvents(view) {
     // 找不到（刚进桌、刚重连、重开一局、日志被裁掉了）就只念最后一条，
     // 免得一次把整份历史全飘出来。
     var from = logs.length - 1;
+    // 刚进桌/刚重连那一帧只补声音，不补动作大字：不然一进门就砸一个「碰」出来
+    var firstFrame = !logCursor.last;
     if (logCursor.last) {
         for (var j = logs.length - 1; j >= 0; j--) {
             if (logs[j] === logCursor.last) {
@@ -36,6 +195,9 @@ function flashEvents(view) {
         // 对手和电脑的动作没有按钮可点，声音只能跟着日志走；
         // 牌海不再飘字，牌名照样念、桌子照样响
         sfxForLog(line);
+        if (!firstFrame) {
+            actFxForLog(line);
+        }
     }
     logCursor.len = logs.length;
     logCursor.last = lastLine;

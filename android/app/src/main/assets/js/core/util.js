@@ -18,7 +18,13 @@ var S = {
     busy: false,
     /* 借分数额（见各面板的 loanScore），以及「0 分进房时借分广告已经自动弹过」的标记 */
     loanAmount: 20,
-    loanAdShown: false
+    loanAdShown: false,
+    /* App 切到后台：暂停轮询与语音，回前台再接着刷 */
+    paused: false,
+    /* 上一局写进本机战绩的签名（房间 + 手数），用来给轮询重画去重 */
+    historySig: null,
+    /* 胡牌大片的签名（房间 + 手数）：每手只播一次，轮询不重播 */
+    winFxSig: null
 };
 
 /* ------------------------------------------------------------------ */

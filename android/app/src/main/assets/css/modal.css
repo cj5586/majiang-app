@@ -15,8 +15,8 @@
 .modal-mask {
     position: absolute;
     inset: 0;
-    background: rgba(3, 10, 8, .66);
-    backdrop-filter: blur(6px);
+    background: rgba(3, 10, 8, .82);
+    /* Android WebView 上 backdrop-filter 模糊会卡，用更不透明的纯色遮罩代替 */
 }
 
 .modal-card {
@@ -67,6 +67,41 @@
 }
 
 /* 设置分成 6 组，一屏塞不下：顶上排一行 tab，点哪个只显示哪组，不用上下来回翻 */
+.settings-card {
+    max-width: 620px;
+    max-height: 94vh;
+}
+
+/* 设置弹窗：玩家/规则/声音控制在一屏内不滚动；配色/桌面/牌面套系多，允许上下滑 */
+.settings-card .modal-body {
+    overflow: auto;
+    padding: 14px 20px 18px;
+}
+
+/* 顶部：恢复默认在左、设置居中、完成在右 */
+.settings-head {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 18px;
+}
+
+.settings-head h2 {
+    grid-column: 2;
+    text-align: center;
+}
+
+.settings-reset {
+    grid-column: 1;
+    justify-self: start;
+}
+
+.settings-done {
+    grid-column: 3;
+    justify-self: end;
+}
+
 .set-tabs {
     display: flex;
     flex-wrap: wrap;
@@ -104,8 +139,8 @@
 }
 
 .set-group + .set-group {
-    margin-top: 20px;
-    padding-top: 18px;
+    margin-top: 14px;
+    padding-top: 14px;
     border-top: 1px dashed rgba(255, 255, 255, .1);
 }
 
@@ -114,7 +149,7 @@
     font-weight: 600;
     letter-spacing: 2px;
     color: rgba(227, 195, 123, .85);
-    margin-bottom: 12px;
+    margin-bottom: 8px;
 }
 
 /* 设置里显示的当前玩家 */
@@ -137,6 +172,47 @@
     gap: 9px;
 }
 
+/* 规则开关拉成 4 列，7 个开关两行就摆完，省竖向空间 */
+.set-grid-rules {
+    grid-template-columns: repeat(4, 1fr);
+}
+
+/* 出牌时限：标签、输入框、单位、说明挤在同一行 */
+.set-row-inline {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.set-inline-label {
+    font-size: 13px;
+    color: var(--text-dim);
+    letter-spacing: .5px;
+    flex: none;
+}
+
+.set-row-inline input[type="number"] {
+    width: 70px;
+    flex: none;
+}
+
+.set-row-inline input[type="text"] {
+    flex: 1;
+    min-width: 0;
+}
+
+.set-inline-unit {
+    font-size: 13px;
+    color: var(--text-dim);
+    flex: none;
+}
+
+.set-inline-hint {
+    margin: 0;
+    flex: 1 1 100%;
+}
+
 .set-row {
     display: flex;
     gap: 12px;
@@ -145,9 +221,9 @@
 .pill-switch {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 10px 12px;
-    border-radius: 12px;
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: 10px;
     background: rgba(255, 255, 255, .045);
     border: 1px solid rgba(255, 255, 255, .08);
     cursor: pointer;
@@ -757,18 +833,52 @@
 /* ---------------------------- 充值弹窗 ---------------------------- */
 
 .wallet-card {
-    max-width: 460px;
+    max-width: 600px;
+    /* 一页展示全，不让弹窗内部滚动 */
+    max-height: 92vh;
+}
+
+/* 顶部：取消在左、充值居中、去支付在右，两个操作按钮放上角，不再放底部 */
+.wallet-head {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+}
+
+.wallet-head h2 {
+    grid-column: 2;
+    text-align: center;
+}
+
+.wallet-cancel {
+    grid-column: 1;
+    justify-self: start;
+}
+
+.wallet-pay {
+    grid-column: 3;
+    justify-self: end;
+}
+
+/* 充值弹窗不需要滚动条：内容控制在一屏内 */
+.wallet-card .modal-body {
+    overflow: visible;
+    padding: 14px 18px;
 }
 
 .wallet-balance {
     display: flex;
     align-items: baseline;
     gap: 8px;
-    padding: 14px 18px;
-    border-radius: 16px;
+    padding: 10px 14px;
+    border-radius: 12px;
     border: 1px solid rgba(227, 195, 123, .3);
     background: radial-gradient(circle at 15% 0%, rgba(227, 195, 123, .16), transparent 60%),
     rgba(255, 255, 255, .04);
+    flex-wrap: wrap;
+    row-gap: 4px;
 }
 
 .wallet-balance-label {
@@ -778,7 +888,7 @@
 }
 
 .wallet-balance-value {
-    font-size: 30px;
+    font-size: 22px;
     line-height: 1;
     color: var(--gold);
     font-variant-numeric: tabular-nums;
@@ -790,22 +900,22 @@
     color: var(--text-dim);
 }
 
-.wallet-rate {
-    margin: 12px 0 4px;
-    font-size: 12.5px;
+/* 费率说明紧跟在分数后面，省掉单独一行 */
+.wallet-rate-inline {
+    font-size: 12px;
     color: var(--text-dim);
+    margin-left: auto;
 }
 
-.wallet-rate b {
+.wallet-rate-inline b {
     color: var(--gold);
-    font-size: 14px;
 }
 
 .wallet-picks {
     display: grid;
     grid-template-columns: repeat(5, 1fr);
     gap: 8px;
-    margin: 12px 0;
+    margin: 8px 0;
 }
 
 .wallet-pick {
@@ -813,8 +923,8 @@
     flex-direction: column;
     align-items: center;
     gap: 3px;
-    padding: 10px 4px;
-    border-radius: 13px;
+    padding: 8px 4px;
+    border-radius: 12px;
     border: 1px solid rgba(255, 255, 255, .14);
     background: rgba(255, 255, 255, .05);
     color: var(--text);
@@ -871,7 +981,7 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 10px;
-    margin: 14px 0 10px;
+    margin: 8px 0 4px;
 }
 
 .wallet-channel {
@@ -879,8 +989,8 @@
     align-items: center;
     justify-content: center;
     gap: 8px;
-    padding: 11px 8px;
-    border-radius: 14px;
+    padding: 10px 8px;
+    border-radius: 12px;
     border: 1px solid var(--line);
     background: rgba(255, 255, 255, .03);
     color: var(--text);
@@ -923,6 +1033,25 @@
     box-shadow: 0 0 0 1px var(--gold) inset;
 }
 
+/* 充值弹窗一屏展示：输入框、提示、消息都压缩一点 */
+.wallet-card .field {
+    gap: 5px;
+}
+
+.wallet-card .field > label {
+    font-size: 12px;
+}
+
+.wallet-card .hint {
+    margin-top: 6px;
+    line-height: 1.5;
+}
+
+.wallet-card .msg {
+    margin-top: 6px;
+    min-height: 16px;
+}
+
 /* 小屏：五列排不下，皮肤缩到三列、充值档位也缩成三列，金额输入和到账提示改成上下排 */
 @media (max-width: 720px) {
     .skin-grid {
@@ -930,7 +1059,7 @@
     }
 
     .wallet-picks {
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(5, 1fr);
     }
 
     .wallet-custom {
@@ -957,4 +1086,273 @@
 .set-help .btn {
     flex: 1 1 130px;
     min-width: 130px;
+}
+
+/* ---------------------------- 最近战绩 ---------------------------- */
+
+/* 一条一局压成一行：第几手 / 结果 / 进出 / 总分 / 时间，行矮了能多列几次 */
+.history-card {
+    max-width: 620px;
+    /* 和结算面板同一张底图，铺在圆角层里 */
+    background:
+        radial-gradient(120% 85% at 50% 6%, rgba(8, 20, 16, .3), rgba(5, 14, 11, .5)),
+        url('../images/result-bg.jpg') center / cover no-repeat;
+}
+
+.history-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 0;
+    border-bottom: 1px dashed rgba(255, 255, 255, .12);
+    white-space: nowrap;
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+}
+
+.history-row:last-child {
+    border-bottom: 0;
+}
+
+/* 第几手放在最前面，做成小徽章一眼看清是第几手 */
+.history-hand {
+    flex: none;
+    padding: 2px 7px;
+    border-radius: 99px;
+    background: rgba(227, 195, 123, .16);
+    border: 1px solid rgba(227, 195, 123, .35);
+    color: var(--gold);
+    font-size: 11.5px;
+    font-weight: 600;
+}
+
+.history-who {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: #ffe9b8;
+}
+
+.history-mine {
+    flex: none;
+    color: var(--text-dim);
+}
+
+.history-mine b {
+    color: var(--gold);
+    font-weight: 600;
+}
+
+.history-mine b.down {
+    color: #ff9c86;
+}
+
+.history-total {
+    flex: none;
+    color: var(--text-dim);
+}
+
+.history-time {
+    flex: none;
+    color: var(--text-dim);
+    opacity: .85;
+}
+
+.history-empty {
+    font-size: 13px;
+    color: var(--text-dim);
+}
+
+/* ---------------------------- 二次确认 ---------------------------- */
+
+/* 结算面板 95、骰子 96：确认框要压在最上面 */
+#confirmModal {
+    z-index: 97;
+}
+
+.confirm-card {
+    max-width: 420px;
+}
+
+.confirm-text {
+    font-size: 13.5px;
+    line-height: 1.75;
+    color: #e7ded0;
+    white-space: pre-line;
+}
+
+/* ---------------------------- 我的档案 ---------------------------- */
+
+/* 头像、VIP、身份、称号挤在一张卡里：左边头像按钮，右边三行信息 */
+.profile-head {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+}
+
+.avatar-pick {
+    position: relative;
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    border: 1px solid rgba(227, 195, 123, .45);
+    background: radial-gradient(circle at 30% 25%, #23463a, #0d221a);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.avatar-pick:active {
+    transform: scale(.96);
+}
+
+.avatar-face {
+    font-size: 32px;
+    line-height: 1;
+}
+
+.avatar-tip {
+    position: absolute;
+    right: -2px;
+    bottom: -2px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--gold, #e3c37b);
+    color: #20180c;
+    font-size: 11px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.profile-meta {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.profile-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    font-size: 13px;
+    color: #e8f1ea;
+}
+
+.profile-line b {
+    font-size: 14px;
+}
+
+.tag-vip {
+    padding: 1px 6px;
+    border-radius: 6px;
+    font-size: 10.5px;
+    border: 1px solid rgba(255, 255, 255, .16);
+    color: var(--text-dim);
+}
+
+.tag-vip.on {
+    color: #20180c;
+    background: linear-gradient(180deg, #f5d98e, #d9ab4f);
+    border-color: transparent;
+}
+
+.tag-identity {
+    padding: 1px 6px;
+    border-radius: 6px;
+    font-size: 10.5px;
+    color: #bfe3cc;
+    border: 1px solid rgba(120, 200, 150, .3);
+    background: rgba(60, 140, 90, .16);
+}
+
+.profile-points {
+    font-size: 11.5px;
+    color: var(--text-dim);
+    line-height: 1.5;
+}
+
+.title-line {
+    justify-content: space-between;
+}
+
+.title-line b {
+    color: #ffe9b8;
+}
+
+.btn.small {
+    padding: 4px 10px;
+    font-size: 11.5px;
+}
+
+.avatar-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.avatar-cell {
+    height: 44px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, .12);
+    background: rgba(255, 255, 255, .05);
+    font-size: 22px;
+    cursor: pointer;
+}
+
+.avatar-cell.active {
+    border-color: rgba(227, 195, 123, .8);
+    background: rgba(227, 195, 123, .16);
+}
+
+.title-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 12px;
+}
+
+.title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, .04);
+    border: 1px solid rgba(255, 255, 255, .08);
+}
+
+.title-row.locked {
+    opacity: .55;
+}
+
+.title-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.title-info b {
+    font-size: 12.5px;
+    color: #ffe9b8;
+}
+
+.title-info span {
+    font-size: 11px;
+    color: var(--text-dim);
+}
+
+.title-lock {
+    font-size: 11px;
+    color: var(--text-dim);
 }

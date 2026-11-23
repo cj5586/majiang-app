@@ -1,5 +1,7 @@
 package com.majiang.app.majiang.rule;
 
+import com.majiang.app.majiang.entity.MeldType;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -29,6 +31,15 @@ public final class HandAnalyzer {
     private HandAnalyzer() {
     }
 
+    /**
+     * 判定能不能胡，并按规则算分。
+     *
+     * <p>先查张数与花牌，再过平度 8 张；然后把剩余牌拆成若干副面子 + 一对将，
+     * 每种拆法算一遍命中的牌型，取分最高的一种作为结果。
+     *
+     * @param ctx 判定上下文（手牌计数、花牌、混牌、副露、规则开关）
+     * @return 胡牌结果；不能胡时 {@code win=false} 并带原因
+     */
     public static WinInfo evaluate(WinContext ctx) {
         GameSettings st = ctx.getSettings() == null ? new GameSettings() : ctx.getSettings();
         int hun = ctx.getHunCount();
@@ -60,6 +71,14 @@ public final class HandAnalyzer {
             return WinInfo.noWin("花牌需要先扭花才能胡");
         }
         // 混牌在接炮时照样当万能牌用，不再限制"有混只能自摸"
+        // 手把一：4 副露，手里就剩两张混牌——两张混作将，直接能胡（混将 +5）
+        if (meldCount == 4 && ctx.getFlowerCount() == 0 && normalCount == 2 && hun == 2) {
+            Candidate cand = new Candidate();
+            cand.types.add("混将");
+            cand.points += 5;
+            cand.structural = true;
+            return finish(cand, ctx);
+        }
 
         // 花色统计（不含混牌：混是万能牌，它的「真实身份」不该破坏清一色 / 混一色）
         int[] all = ctx.getCounts().clone();
@@ -293,6 +312,12 @@ public final class HandAnalyzer {
             }
             return;
         }
+        // 三张混牌也能单独凑成一坎（混符 +10）：即使手里还有普通牌，也允许这么拆
+        if (hun >= 3) {
+            acc.add(new SetUnit(SET_TRIPLET, PAIR_WILD, 3));
+            enumerateSets(c, hun - 3, needed - 1, i, acc, sink);
+            acc.remove(acc.size() - 1);
+        }
         // 刻子
         int use = Math.min(3, c[i]);
         int need = 3 - use;
@@ -344,7 +369,7 @@ public final class HandAnalyzer {
         for (Meld m : melds) {
             if (m.isNiu()) {
                 hasNiu = true;
-            } else if (m.getType() == Meld.Type.CHI) {
+            } else if (m.getType() == MeldType.CHI) {
                 SetUnit u = chiUnit(m);
                 if (u != null) {
                     allSets.add(u);
@@ -352,6 +377,25 @@ public final class HandAnalyzer {
             } else if (m.isTripletLike()) {
                 allSets.add(new SetUnit(SET_TRIPLET, m.code(), 0));
             }
+        }
+
+        // 混将：两张混牌作将，+5
+        if (pairCode == PAIR_WILD && !flowerPair) {
+            cand.types.add("混将");
+            cand.points += 5;
+            cand.structural = true;
+        }
+        // 混符：三张混牌凑成一坎，每坎 +10
+        int hunFu = 0;
+        for (SetUnit u : allSets) {
+            if (u.type == SET_TRIPLET && u.code == PAIR_WILD) {
+                hunFu++;
+            }
+        }
+        for (int i = 0; i < hunFu; i++) {
+            cand.types.add("混符");
+            cand.points += 10;
+            cand.structural = true;
         }
 
         boolean allTriplets = !hasNiu;
@@ -374,7 +418,7 @@ public final class HandAnalyzer {
             cand.structural = true;
         }
 
-        // 暗刻：手里自己凑成的刻子 + 所有杠；碰出来的不算
+        // 暗刻：手里自己凑成的刻子 + 暗杠；碰和明杠（直杠、续杠）都是亮出来的，不算暗刻
         int anKe = 0;
         for (SetUnit u : handSets) {
             if (u.type == SET_TRIPLET) {
@@ -382,10 +426,12 @@ public final class HandAnalyzer {
             }
         }
         for (Meld m : melds) {
-            if (m.isGang()) {
+            if (m.getType() == MeldType.AN_GANG) {
                 anKe++;
             }
         }
+        // 面子最多 4 副，暗刻数封顶 4；分数照旧叠加：4 副 = 三暗刻 + 四暗刻 两笔都算
+        anKe = Math.min(4, anKe);
         if (anKe >= 4) {
             cand.types.add("三暗刻");
             cand.points += 5;
@@ -432,7 +478,9 @@ public final class HandAnalyzer {
             cand.structural = true;
         }
 
-        // 龙：同一门 123 + 456 + 789 为青龙；2~3 门凑齐为混龙
+        // 龙：同一门花色的 1-9 各一张（拆开就是 123 + 456 + 789）。
+        // 三副顺子用的全是真的牌叫青龙；有混牌补位叫混龙；
+        // 跨花色拼出来的 123 / 456 / 789 不是龙，别拿几门花色凑数。
         List<int[]> seqs = sequences(allSets);
         boolean qingLong = false;
         boolean hunLong = false;
@@ -448,7 +496,10 @@ public final class HandAnalyzer {
                     if (d[1] != 7) {
                         continue;
                     }
-                    if (a[0] == b[0] && b[0] == d[0]) {
+                    if (a[0] != b[0] || b[0] != d[0]) {
+                        continue;
+                    }
+                    if (a[2] + b[2] + d[2] == 0) {
                         qingLong = true;
                     } else {
                         hunLong = true;
@@ -546,6 +597,14 @@ public final class HandAnalyzer {
         return pairCode == PAIR_WILD || (pairCode >= 0 && Tile.isTerminalOrHonor(pairCode));
     }
 
+    /**
+     * 按花色给牌型加分：字一色 10 分、清一色 10 分、混一色 5 分，三者互斥，只记最高的那个。
+     *
+     * @param cand      当前拆法
+     * @param pureSuit  清一色
+     * @param mixedSuit 混一色
+     * @param honorOnly 字一色
+     */
     private static void addSuitType(Candidate cand, boolean pureSuit, boolean mixedSuit, boolean honorOnly) {
         if (honorOnly) {
             cand.types.add("字一色");
@@ -596,6 +655,16 @@ public final class HandAnalyzer {
         }
     }
 
+    /**
+     * 258 将关卡：只有小胡才要求 2/5/8 做将。
+     *
+     * <p>命中结构牌型（清一色、对对胡、七对等）、花牌作将、两张混作将，
+     * 以及天胡 / 地胡都不受约束。
+     *
+     * @param cand 当前拆法
+     * @param ctx  判定上下文
+     * @return 允许胡返回 {@code true}
+     */
     private static boolean allowed258(Candidate cand, WinContext ctx) {
         GameSettings st = ctx.getSettings();
         if (st == null || !st.isRequire258()) {
@@ -605,6 +674,13 @@ public final class HandAnalyzer {
                 || ctx.isTianHu() || ctx.isDiHu();
     }
 
+    /**
+     * 两种拆法取分高的那个；分一样时保留先算出来的（先算的是枚举手牌的自然顺序）。
+     *
+     * @param a 已有拆法，可为 null
+     * @param b 新拆法，可为 null
+     * @return 分高的那个；都为 null 返回 null
+     */
     private static Candidate better(Candidate a, Candidate b) {
         if (a == null) {
             return b;
@@ -615,6 +691,15 @@ public final class HandAnalyzer {
         return b.points > a.points ? b : a;
     }
 
+    /**
+     * 收尾：叠加天胡 / 地胡与手把一等全局加分，乘倍数，打包成 {@link WinInfo}。
+     * <p>
+     * 一个牌型都没命中就是屁胡（已经含在底分里），这里只补个名字给前端显示。
+     *
+     * @param cand 选定的拆法
+     * @param ctx  判定上下文
+     * @return 胡牌结果
+     */
     private static WinInfo finish(Candidate cand, WinContext ctx) {
         addGlobalTypes(cand, ctx);
         addBonuses(cand, ctx);
@@ -770,6 +855,17 @@ public final class HandAnalyzer {
         return result;
     }
 
+    /**
+     * 造一个判定上下文：把计数数组摊成牌列表，混牌按 hun 单独摘出来。
+     *
+     * @param counts    每种牌的张数
+     * @param flowers   手里花牌数（0 或 2）
+     * @param hun       混牌张数
+     * @param melds     已亮出的副露
+     * @param settings  规则开关
+     * @param selfDraw  是否自摸
+     * @return 判定上下文
+     */
     public static WinContext buildContext(int[] counts, int flowers, int hun, List<Meld> melds,
                                           GameSettings settings, boolean selfDraw) {
         WinContext ctx = new WinContext();

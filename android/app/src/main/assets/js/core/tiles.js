@@ -271,9 +271,11 @@ function meldLayIndex(m, seat) {
     return -1;
 }
 
-/** 副露：吃、碰、杠、扭。seat 是这副露属于谁，用来把「谁给的那张」摆到对应的一头 */
-function meldsHTML(melds, size, seat) {
+/** 副露：吃、碰、杠、扭。seat 是这副露属于谁，用来把「谁给的那张」摆到对应的一头。
+ *  fresh 是「从第几组开始是这一帧新添的」，新添的组播一下落桌动画。 */
+function meldsHTML(melds, size, seat, fresh) {
     var html = '';
+    var from = typeof fresh === 'number' ? fresh : (melds || []).length;
     for (var i = 0; i < (melds || []).length; i++) {
         var m = melds[i];
         var isNiu = (m.type === 'NIU_WIND' || m.type === 'NIU_JI_DONG_NAN' || m.type === 'NIU_ZFB');
@@ -282,7 +284,7 @@ function meldsHTML(melds, size, seat) {
             : (m.type === 'AN_GANG' ? '<span class="tag">暗</span>' : '');
         var lay = meldLayIndex(m, seat);
         // 扭的副露张数没谱，允许换行；自己的副露在手牌上方整行摊开，不会再被侧栏裁掉
-        html += '<div class="meld' + (isNiu ? ' niu' : '') + '">' + tag;
+        html += '<div class="meld' + (isNiu ? ' niu' : '') + (i >= from ? ' fresh' : '') + '">' + tag;
         for (var j = 0; j < m.tiles.length; j++) {
             html += tileHTML(m.tiles[j].code, {size: size, cls: j === lay ? 'lay' : ''});
         }

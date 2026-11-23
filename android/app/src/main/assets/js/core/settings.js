@@ -32,14 +32,16 @@ var SKINS = {
 };
 
 var DEFAULTS = {
-    require258: true,
+    require258: false,
     selfDrawOnly: false,
     pingDu8: false,
-    kouTing: false,
+    kouTing: true,
     huangZhuangDouble: true,
     hunEnabled: true,
     allowChi: true,
-    turnSeconds: 15
+    turnSeconds: 15,
+    /* 电脑难度：low / mid / high，默认中级 */
+    aiLevel: 'mid'
 };
 
 function readStore(key) {
@@ -77,10 +79,13 @@ function saveProfile() {
     }
 }
 
-/** 设置里的「当前玩家」跟着昵称输入走 */
+/** 设置里的「当前玩家」跟着昵称输入走；元素不在就跳过（新版直接在输入框里改） */
 function syncPlayerLabel() {
     var name = ($('inputName').value || '').trim();
-    $('playerNow').textContent = name || '未命名玩家';
+    var el = $('playerNow');
+    if (el) {
+        el.textContent = name || '未命名玩家';
+    }
 }
 
 /** 打开设置并把光标放到昵称上；firstTime 时换成新手引导文案 */
@@ -142,7 +147,8 @@ function settingsFromForm() {
         huangZhuangDouble: $('setHuangDouble').checked,
         hunEnabled: $('setHun').checked,
         allowChi: $('setChi').checked,
-        turnSeconds: Math.max(5, Math.min(60, parseInt($('setTurnSeconds').value, 10) || 15))
+        turnSeconds: Math.max(5, Math.min(60, parseInt($('setTurnSeconds').value, 10) || 15)),
+        aiLevel: $('setAiLevel') ? $('setAiLevel').value : 'mid'
     };
 }
 
@@ -155,6 +161,9 @@ function fillForm(s) {
     $('setHun').checked = !!s.hunEnabled;
     $('setChi').checked = !!s.allowChi;
     $('setTurnSeconds').value = s.turnSeconds || 15;
+    if ($('setAiLevel')) {
+        $('setAiLevel').value = s.aiLevel || 'mid';
+    }
 }
 
 /**
@@ -294,6 +303,8 @@ function switchSettingsTab(name) {
     if (!name) {
         return;
     }
+    // 切 tab 时把昵称存了：用户改完名字切去看规则，回来时已经生效，不用专门点完成
+    saveProfile();
     settingsTab = name;
     var tabs = document.querySelectorAll('#setTabs .set-tab');
     for (var i = 0; i < tabs.length; i++) {
@@ -364,9 +375,6 @@ function initSettings() {
         if (typeof syncSoundControls === 'function') {
             syncSoundControls();
         }
-    });
-    $('btnCloseSettings').addEventListener('click', function () {
-        hide($('settingsModal'));
     });
     $('btnCloseSettingsMask').addEventListener('click', function () {
         hide($('settingsModal'));

@@ -10,8 +10,8 @@
     align-items: center;
     justify-content: center;
     padding: 18px;
-    background: rgba(2, 10, 8, .74);
-    backdrop-filter: blur(6px);
+    background: rgba(2, 10, 8, .85);
+    /* Android WebView 上 backdrop-filter 模糊会卡，用更不透明的纯色遮罩代替 */
 }
 
 .dice-card {
@@ -20,7 +20,10 @@
     border-radius: 22px;
     padding: 24px;
     text-align: center;
-    background: linear-gradient(178deg, rgba(21, 46, 37, .98), rgba(8, 21, 17, .99));
+    /* 定庄、翻混、开门都用这张圆角面板：底图铺在面板里，照片隐约透出来 */
+    background:
+        linear-gradient(178deg, rgba(21, 46, 37, .88), rgba(8, 21, 17, .94)),
+        url('../images/dice-bg.jpg') center / cover no-repeat;
     border: 1px solid rgba(227, 195, 123, .35);
     box-shadow: 0 30px 70px rgba(0, 0, 0, .6);
     display: flex;
@@ -242,5 +245,25 @@
 
 .dice-card .btn {
     margin-top: 12px;
+}
+
+/* ------------------------------ 骰子 GIF ------------------------------ */
+/* 1~6 点各一段 GIF：两颗骰子按随机数并排播，播完切回静态骰面 */
+.dice-fx-img {
+    display: block;
+    width: 62px;
+    height: 62px;
+    object-fit: cover;
+    border-radius: 14px;
+    background: #0b1a14;
+    box-shadow: 0 10px 22px rgba(0, 0, 0, .45), 0 0 0 1px rgba(203, 191, 160, .55);
+}
+
+/* 定庄 / 开门 行里的小骰子 */
+.dice-row .dice-fx-img {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    box-shadow: 0 6px 14px rgba(0, 0, 0, .4), 0 0 0 1px rgba(203, 191, 160, .45);
 }
 

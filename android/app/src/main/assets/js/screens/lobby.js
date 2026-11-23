@@ -43,6 +43,8 @@ function renderLobby(view) {
     // 自己那份准备：点过就锁住，等服务端把状态刷回来
     $('btnReady').textContent = me && me.ready ? '已准备' : '准备';
     $('btnReady').disabled = !me || !!me.ready || meBroke;
+    // 能点准备时给个呼吸光环，一眼看到该干什么；准备后自动停
+    $('btnReady').classList.toggle('pulse', !$('btnReady').disabled);
     // 0 分就没什么可点的了：直接把广告拉起来，不再先摆一行提示让人自己找按钮。
     // 只自动弹一次——玩家关掉没看完/没领，按钮还留着，自己再点
     if (meBroke && !S.loanAdShown) {

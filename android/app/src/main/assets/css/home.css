@@ -112,10 +112,11 @@ body[data-theme="sea"] #home .home-bg {
 }
 
 .mode-cards {
+    position: relative;
+    z-index: 1;
     display: grid;
-    /* 联机入口去掉后只剩单机一张卡：限宽居中，不再撑成两个半栏 */
-    grid-template-columns: minmax(0, 520px);
-    justify-content: center;
+    /* 左单机、右联机：等宽两栏；联机挂着「开发中」蒙版 */
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 18px;
 }
 
@@ -128,8 +129,7 @@ body[data-theme="sea"] #home .home-bg {
     padding: 22px;
     border-radius: 20px;
     border: 1px solid rgba(255, 255, 255, .14);
-    background: linear-gradient(165deg, rgba(18, 44, 36, .82), rgba(6, 20, 16, .86));
-    backdrop-filter: blur(10px);
+    background: linear-gradient(165deg, rgba(18, 44, 36, .88), rgba(6, 20, 16, .92));
     color: var(--text);
     font-family: inherit;
     text-align: left;
@@ -148,6 +148,41 @@ body[data-theme="sea"] #home .home-bg {
     border-color: var(--gold);
     box-shadow: 0 0 0 1px var(--gold), 0 20px 44px rgba(0, 0, 0, .45),
     inset 0 0 40px rgba(227, 195, 123, .08);
+}
+
+/* 卡片底图：桌面的照片铺满整张卡，压得很淡，只是隐约透出来 */
+.mode-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    opacity: .15;
+    filter: saturate(.8) blur(.3px);
+    pointer-events: none;
+    z-index: 0;
+}
+
+.mode-card.mode-solo::before {
+    background-image: url('../images/mode-solo.jpg');
+}
+
+.mode-card.mode-online::before {
+    background-image: url('../images/mode-online.jpg');
+    /* 联机卡上面盖着「开发中」蒙版，底图要抬一点才透得出来 */
+    opacity: .34;
+}
+
+/* 底图之上的内容统一抬到上层，标题、说明、按钮不会被照片盖住 */
+.mode-card > .mode-art,
+.mode-card > .mode-title,
+.mode-card > .mode-desc,
+.mode-card > .mode-btn,
+.mode-card > .mode-form {
+    position: relative;
+    z-index: 1;
 }
 
 .mode-title {
@@ -174,6 +209,14 @@ body[data-theme="sea"] #home .home-bg {
 .mode-art svg {
     display: block;
     color: #f6e8c6;
+    filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .45));
+}
+
+/* 动图图标：高度跟原来 svg 一致，GIF 自己会循环播 */
+.mode-art .mode-gif {
+    display: block;
+    height: 44px;
+    width: auto;
     filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .45));
 }
 
@@ -214,6 +257,155 @@ body[data-theme="sea"] #home .home-bg {
     padding: 9px 15px;
     font-size: 13.5px;
     white-space: nowrap;
+}
+
+/* 模式卡背后一团缓慢呼吸的金光，让首页中间不那么干 */
+.home-main::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 56%;
+    width: min(760px, 92vw);
+    aspect-ratio: 1 / 1;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 208, 116, .16), rgba(255, 208, 116, .05) 42%, transparent 68%);
+    pointer-events: none;
+    z-index: 0;
+    animation: home-halo 8s ease-in-out infinite;
+}
+
+@keyframes home-halo {
+    0%, 100% {
+        opacity: .62;
+        transform: translate(-50%, -50%) scale(.94);
+    }
+    50% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1.04);
+    }
+}
+
+/* 卡面隔一段时间扫过一道光，比只在 hover 时才有动静更活 */
+.mode-card::after {
+    content: '';
+    position: absolute;
+    top: -40%;
+    bottom: -40%;
+    left: 0;
+    width: 30%;
+    background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .13), transparent);
+    transform: translateX(-160%) skewX(-14deg);
+    pointer-events: none;
+    animation: card-sheen 7s ease-in-out infinite;
+}
+
+@keyframes card-sheen {
+    0%, 62% {
+        transform: translateX(-160%) skewX(-14deg);
+    }
+    88%, 100% {
+        transform: translateX(480%) skewX(-14deg);
+    }
+}
+
+/* 联机卡：内容压暗，整张盖一层「开发中」蒙版，点击全被蒙版吃掉 */
+.mode-card.locked {
+    cursor: not-allowed;
+}
+
+.mode-card.locked:hover {
+    transform: none;
+    border-color: rgba(255, 255, 255, .14);
+}
+
+.mode-card.locked .mode-art,
+.mode-card.locked .mode-title,
+.mode-card.locked .mode-desc,
+.mode-card.locked .mode-btn {
+    opacity: .38;
+    filter: saturate(.55);
+}
+
+.mode-mask {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    border-radius: inherit;
+    background: radial-gradient(120% 100% at 50% 45%, rgba(5, 16, 13, .5), rgba(3, 10, 8, .9));
+    color: #ffe3a6;
+    text-align: center;
+    letter-spacing: 3px;
+    pointer-events: auto;
+}
+
+.mode-mask .mode-gif {
+    height: 48px;
+    width: auto;
+    margin-bottom: 4px;
+}
+
+.mode-mask b {
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 5px;
+    text-shadow: 0 0 16px rgba(255, 205, 110, .4);
+}
+
+.mode-mask em {
+    font-style: normal;
+    font-size: 12px;
+    color: rgba(255, 227, 166, .72);
+    letter-spacing: 2px;
+}
+
+@keyframes mask-lock {
+    0%, 100% {
+        opacity: .7;
+        transform: translateY(0);
+    }
+    50% {
+        opacity: 1;
+        transform: translateY(-2px);
+    }
+}
+
+/* 首页氛围光点：不接事件，只在边角一闪一闪 */
+.home-sparks {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+}
+
+.home-sparks i {
+    position: absolute;
+    left: var(--x);
+    top: var(--y);
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: #ffe3a6;
+    box-shadow: 0 0 9px 2px rgba(255, 207, 120, .55);
+    opacity: .5;
+    animation: spark-twinkle 3.4s ease-in-out infinite;
+    animation-delay: var(--s, 0s);
+}
+
+@keyframes spark-twinkle {
+    0%, 100% {
+        opacity: .18;
+        transform: scale(.7);
+    }
+    50% {
+        opacity: .85;
+        transform: scale(1.15);
+    }
 }
 
 /* ---------------------------- 更新日志弹窗 ---------------------------- */
@@ -270,4 +462,169 @@ body[data-theme="sea"] #home .home-bg {
     justify-content: flex-end;
     flex-wrap: wrap;
     gap: 10px;
+}
+
+/* 顶栏玩家名片：头像 + 昵称，点开就是「我的档案」 */
+.player-chip {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 10px 5px 6px;
+    border-radius: 999px;
+    border: 1px solid rgba(227, 195, 123, .28);
+    background: rgba(20, 44, 35, .6);
+    color: #e8f1ea;
+    font: inherit;
+    font-size: 12.5px;
+    cursor: pointer;
+}
+
+.player-chip:active {
+    transform: scale(.97);
+}
+
+.chip-face {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 30% 25%, #2a5040, #10251c);
+    font-size: 15px;
+}
+
+.chip-name {
+    max-width: 72px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+    .chip-name {
+        display: none;
+    }
+}
+
+/* ---------------------------- 首页动效 ---------------------------- */
+
+/* 背景光斑：在原有底色上缓慢漂一层暖光，只动 transform/opacity */
+#home .home-bg {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+#home .home-bg::after {
+    content: '';
+    position: absolute;
+    inset: -20%;
+    background: radial-gradient(circle at 50% 46%, rgba(255, 190, 90, .16), transparent 55%);
+    animation: home-drift 12s ease-in-out infinite alternate;
+}
+
+@keyframes home-drift {
+    from {
+        transform: translate3d(-3%, -2%, 0) scale(1);
+        opacity: .65;
+    }
+    to {
+        transform: translate3d(3%, 3%, 0) scale(1.08);
+        opacity: 1;
+    }
+}
+
+/* 牌匾印章：每 6 秒扫过一道金色高光，像被灯照了一下 */
+.seal {
+    position: relative;
+    overflow: hidden;
+}
+
+.seal::after {
+    content: '';
+    position: absolute;
+    top: -60%;
+    bottom: -60%;
+    left: 0;
+    width: 42%;
+    background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .8), transparent);
+    transform: translateX(-180%) rotate(12deg);
+    animation: seal-sheen 6s ease-in-out infinite;
+    pointer-events: none;
+}
+
+@keyframes seal-sheen {
+    0%,
+    66% {
+        transform: translateX(-180%) rotate(12deg);
+    }
+    90%,
+    100% {
+        transform: translateX(360%) rotate(12deg);
+    }
+}
+
+/* 选中的模式卡：金色内发光缓慢呼吸 */
+.mode-card.active {
+    animation: card-breathe 3.6s ease-in-out infinite;
+}
+
+@keyframes card-breathe {
+    0%,
+    100% {
+        box-shadow: 0 0 0 1px var(--gold), 0 20px 44px rgba(0, 0, 0, .45),
+        inset 0 0 40px rgba(227, 195, 123, .08);
+    }
+    50% {
+        box-shadow: 0 0 0 1px var(--gold), 0 20px 52px rgba(0, 0, 0, .5),
+        inset 0 0 60px rgba(227, 195, 123, .18);
+    }
+}
+
+/* 首页 / 等待页的金色按钮：悬停时一道白光扫过 */
+#home .btn.gold,
+#lobby .btn.gold {
+    position: relative;
+    overflow: hidden;
+}
+
+#home .btn.gold::after,
+#lobby .btn.gold::after {
+    content: '';
+    position: absolute;
+    top: -20%;
+    bottom: -20%;
+    left: 0;
+    width: 38%;
+    background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .55), transparent);
+    transform: translateX(-160%) skewX(-12deg);
+    pointer-events: none;
+}
+
+#home .btn.gold:hover::after,
+#lobby .btn.gold:hover::after,
+#lobby .btn.gold.pulse::after {
+    animation: btn-sheen 1.1s ease-out;
+}
+
+@keyframes btn-sheen {
+    to {
+        transform: translateX(420%) skewX(-12deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #home .home-bg::after,
+    .seal::after,
+    .mode-card.active,
+    .mode-card::after,
+    .home-main::before,
+    .mode-mask svg,
+    .home-sparks i,
+    #home .btn.gold::after,
+    #lobby .btn.gold::after {
+        animation: none;
+    }
 }

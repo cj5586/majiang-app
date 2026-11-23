@@ -8,6 +8,14 @@
     padding: 30px 18px 50px;
 }
 
+/* 等待房间的底图铺在中间这块圆角面板上（不是整屏）：包间照片隐约透出来，
+   房号、座位卡、按钮照样清楚 */
+#lobby > .card {
+    background:
+        linear-gradient(180deg, rgba(6, 18, 14, .74), rgba(4, 12, 10, .88)),
+        url('../images/lobby-bg.jpg') center / cover no-repeat;
+}
+
 .code-row {
     display: flex;
     align-items: center;
@@ -101,5 +109,28 @@
 .seat .tag.state.ready {
     background: rgba(127, 208, 168, .18);
     color: #7fd0a8;
+}
+
+/* 可以点「准备」时给个金色呼吸光环：点过或分数见底自动停（screens/lobby.js） */
+#btnReady.pulse {
+    animation: ready-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes ready-pulse {
+    0%,
+    100% {
+        box-shadow: 0 8px 20px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .6),
+        0 0 0 0 rgba(255, 214, 120, .5);
+    }
+    55% {
+        box-shadow: 0 8px 20px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .6),
+        0 0 0 10px rgba(255, 214, 120, 0);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #btnReady.pulse {
+        animation: none;
+    }
 }
 
