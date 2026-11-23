@@ -622,7 +622,7 @@
     flex: 0 0 auto;
     min-height: 0;
     overflow: visible;
-    justify-items: start;
+    justify-items: stretch;
     align-content: start;
 }
 
@@ -632,11 +632,14 @@
     flex-wrap: nowrap;
     align-items: center;
     gap: 1px;
-    padding: 1px;
+    padding: 0;
     margin: 0;
     min-width: 0;
     max-width: 100%;
     flex: 0 1 auto;
+    /* 侧栏不放「牌堆」底色：牌缩窄后才不会露出一大块空底座 */
+    background: none;
+    border-radius: 0;
 }
 
 /* 「扭」「暗」标签跟在牌前面，小一号省宽度 */
