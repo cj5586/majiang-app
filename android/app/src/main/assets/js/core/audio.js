@@ -1913,10 +1913,16 @@ function sayDiscard(raw, speaker) {
         return;
     }
     var now = Date.now();
-    if (SoundBox.lastSfx.discard && now - SoundBox.lastSfx.discard < 180) {
+    // 只去重「同一个人同一张牌」：点牌和日志两条路都会报一次，那种才是重复。
+    // 不能按「180 毫秒内的出牌全部跳过」——网络抖一下、手机卡一下，一次轮询会
+    // 同时带回好几家的出牌，那样只有第一张念得出来，后面的全哑了，
+    // 听感就是「念牌一会有一会没有」
+    var key = (speaker || '') + '|' + raw;
+    if (SoundBox.lastSfx.discardKey === key && now - SoundBox.lastSfx.discard < 250) {
         return;
     }
     SoundBox.lastSfx.discard = now;
+    SoundBox.lastSfx.discardKey = key;
     var ctx = audioCtx();
     if (ctx) {
         SFX.discard(ctx.currentTime + 0.01);
