@@ -473,8 +473,8 @@
 /* ------------------------------------------------------------------
  * 两侧副露栏
  *
- * 吃、碰、杠、扭都摊在左右两条窄栏里：左边上家，右边对家和下家。
- * 中间只留牌海，桌面才不在四角乱飞牌。
+ * 吃、碰、杠、扭都摊在左右两条窄栏里：左边我和上家，右边对家和下家。
+ * 中间只留牌海，桌面才不在四角乱飞牌，自己的副露也压不到牌河。
  * ------------------------------------------------------------------ */
 
 .meld-side {
@@ -520,9 +520,8 @@
     padding: 5px;
     border-radius: 10px;
     background: rgba(0, 0, 0, .2);
-    /* 副露和花牌都让它自然摊开：吃碰杠可以排两行、扭出去的花也可以排两行，
-       不再用 overflow 把多余的裁掉或挤成滚动条 */
-    flex: 1 1 0;
+    /* 每家按内容高度排：两行吃碰杠 + 一行扭花，两个块也不会互相挤压裁切 */
+    flex: 0 0 auto;
     min-height: 0;
     overflow: visible;
 }
@@ -609,79 +608,84 @@
     }
 }
 
-/* 侧栏里的副露不居中，牌多就往下排；吃碰杠最多两行，超出的收起来，把高度让给牌海 */
+/*
+ * 侧栏副露：吃碰杠固定两列（四组正好排两行），扭牌和扭花并成一行。
+ * 牌面做得窄一些、高一些（宽 12~15px、高约 1.9 倍），
+ * 两行副露加一行扭花也占不满侧栏，中间的牌海就不用滑动了。
+ */
 .meld-side .melds {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3px;
     height: auto;
-    max-height: 74px;
+    max-height: none;
     flex: 0 0 auto;
     min-height: 0;
-    overflow: hidden;
-    justify-content: flex-start;
-    align-content: flex-start;
-    flex-wrap: wrap;
-    gap: 4px;
+    overflow: visible;
+    justify-items: start;
+    align-content: start;
 }
 
-/*
- * 吃、碰、杠一律「完整摊开」：不再固定三列。
- * 栏宽一百一十来像素，摆四张小牌（杠含一张横的）正好一行；
- * 真要换行也让它换，宁可多占一行也不能把第四张藏起来——
- * 藏起来的那张往往就是玩家判断能不能胡的那张。
- */
+/* 每组吃碰杠自己一行：牌面不够宽时让牌缩窄，绝不把第四张藏起来 */
 .meld-side .meld {
     display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-start;
-    align-content: flex-start;
+    flex-wrap: nowrap;
+    align-items: center;
     gap: 1px;
-    padding: 2px;
-    margin-bottom: 1px;
+    padding: 1px;
+    margin: 0;
+    min-width: 0;
     max-width: 100%;
-    flex: none;
+    flex: 0 1 auto;
 }
 
-/* 扭出去的一大把张数没谱：也让它换行，四张一定看全（侧栏内可纵向滚动） */
-.meld-side .meld.niu {
-    flex-wrap: wrap;
-    overflow: hidden;
-}
-
-/* 「扭」「暗」标签跟在牌前面，不单独占一行，省高度 */
+/* 「扭」「暗」标签跟在牌前面，小一号省宽度 */
 .meld-side .meld .tag {
     flex: none;
     align-self: center;
-    margin: 0 2px 0 0;
+    font-size: 9px;
+    line-height: 12px;
+    padding: 0 1px;
+    margin: 0 1px 0 0;
 }
 
-/*
- * 侧栏里牌面再收小一档：一张 17~20px 宽、高约 25~29px，
- * 两行副露（含杠和标签）也压得进 74px，不会被裁掉半排。
- */
-.meld-side .tile.tiny {
-    --w: clamp(17px, 1.5vw, 20px);
-}
-
+/* 侧栏牌面收窄加高：一排能多放两张，两行副露也压不爆侧栏 */
+.meld-side .tile.tiny,
 .meld-side .tile.small {
-    --w: clamp(19px, 1.7vw, 23px);
+    --w: clamp(12px, 1.15vw, 15px);
+    height: calc(var(--w) * 1.9);
+    flex: 0 1 auto;
+    min-width: 8px;
 }
 
-/* 扭出去的花牌只占一行：超出的收起来，别把侧栏撑高 */
+/* 扭牌 + 扭花只占一行：都在这一条里，超宽同样靠缩窄牌面兜住 */
 .meld-side .flower-row {
-    flex: none;
-    flex-wrap: wrap;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
     justify-content: flex-start;
-    gap: 2px;
-    max-height: 38px;
+    gap: 1px;
+    flex: 0 0 auto;
+    max-height: none;
     overflow: hidden;
 }
 
-/* 花牌比副露再小一号，一排能多放几张 */
-.meld-side .flower-row .tile.tiny {
-    --w: clamp(16px, 1.45vw, 19px);
+.meld-side .flower-row .meld {
+    padding: 0;
+    margin: 0;
+    background: none;
+    flex: 0 1 auto;
+    min-width: 0;
+    flex-wrap: nowrap;
+    overflow: visible;
 }
 
+.meld-side .flower-row .tile.tiny,
 .meld-side .flower-row .tile.small {
-    --w: clamp(18px, 1.7vw, 23px);
+    --w: clamp(11px, 1.05vw, 14px);
+    height: calc(var(--w) * 1.9);
+    flex: 0 1 auto;
+    min-width: 7px;
 }
 
 .opp {

@@ -195,13 +195,13 @@ public final class HandAnalyzer {
         boolean[] anyShape = {false};
         if (ctx.getFlowerCount() == 2) {
             // 两张花牌作将（不参与顺子 / 刻子）
-            best = better(best, enumeratePair(c, hun, needMelds, PAIR_FLOWER, false, true,
+            best = better(best, enumeratePair(c, hun, needMelds, PAIR_FLOWER, false, true, false,
                     melds, pureSuit, mixedSuit, honorOnly, ctx, anyShape));
         } else {
             for (int p = 0; p < Tile.KIND_COUNT; p++) {
                 if (c[p] >= 2) {
                     c[p] -= 2;
-                    best = better(best, enumeratePair(c, hun, needMelds, p, Tile.is258(p), false,
+                    best = better(best, enumeratePair(c, hun, needMelds, p, Tile.is258(p), false, false,
                             melds, pureSuit, mixedSuit, honorOnly, ctx, anyShape));
                     c[p] += 2;
                 }
@@ -209,14 +209,14 @@ public final class HandAnalyzer {
                     // 混牌是万能牌，配一张普通牌作将时不能再按 258 卡：
                     // 手把一最后只剩一张混，摸到非 2/5/8 的牌也应该能胡
                     c[p] -= 1;
-                    best = better(best, enumeratePair(c, hun - 1, needMelds, p, true, false,
+                    best = better(best, enumeratePair(c, hun - 1, needMelds, p, true, false, true,
                             melds, pureSuit, mixedSuit, honorOnly, ctx, anyShape));
                     c[p] += 1;
                 }
             }
             if (hun >= 2) {
                 // 两张混牌可当任意 2/5/8 作将
-                best = better(best, enumeratePair(c, hun - 2, needMelds, PAIR_WILD, true, false,
+                best = better(best, enumeratePair(c, hun - 2, needMelds, PAIR_WILD, true, false, true,
                         melds, pureSuit, mixedSuit, honorOnly, ctx, anyShape));
             }
         }
@@ -264,13 +264,13 @@ public final class HandAnalyzer {
     }
 
     private static Candidate enumeratePair(int[] c, int hun, int needed, int pairCode, boolean pair258,
-                                           boolean flowerPair, List<Meld> melds, boolean pureSuit,
-                                           boolean mixedSuit, boolean honorOnly, WinContext ctx,
-                                           boolean[] anyShape) {
+                                           boolean flowerPair, boolean hunPair, List<Meld> melds,
+                                           boolean pureSuit, boolean mixedSuit, boolean honorOnly,
+                                           WinContext ctx, boolean[] anyShape) {
         Candidate[] best = {null};
         enumerateSets(c, hun, needed, 0, new ArrayList<>(4), sets -> {
             anyShape[0] = true;
-            Candidate cand = buildCandidate(sets, melds, pairCode, pair258, flowerPair,
+            Candidate cand = buildCandidate(sets, melds, pairCode, pair258, flowerPair, hunPair,
                     pureSuit, mixedSuit, honorOnly);
             if (!allowed258(cand, ctx)) {
                 return;
@@ -360,8 +360,8 @@ public final class HandAnalyzer {
 
     /** 按一种拆法计算命中的牌型（不含天胡 / 地胡 / 手把一等全局项） */
     private static Candidate buildCandidate(List<SetUnit> handSets, List<Meld> melds, int pairCode,
-                                            boolean pair258, boolean flowerPair, boolean pureSuit,
-                                            boolean mixedSuit, boolean honorOnly) {
+                                            boolean pair258, boolean flowerPair, boolean hunPair,
+                                            boolean pureSuit, boolean mixedSuit, boolean honorOnly) {
         Candidate cand = new Candidate();
         cand.pair258 = pair258;
         cand.flowerPair = flowerPair;
@@ -381,8 +381,8 @@ public final class HandAnalyzer {
             }
         }
 
-        // 混将：两张混牌作将，+5
-        if (pairCode == PAIR_WILD && !flowerPair) {
+        // 混将：混牌作将（两张混，或一张混配一张普通牌），+5
+        if ((pairCode == PAIR_WILD || hunPair) && !flowerPair) {
             cand.types.add("混将");
             cand.points += 5;
             cand.structural = true;
@@ -660,7 +660,7 @@ public final class HandAnalyzer {
     /**
      * 258 将关卡：只有小胡才要求 2/5/8 做将。
      *
-     * <p>命中结构牌型（清一色、对对胡、七对等）、花牌作将、两张混作将，
+     * <p>命中结构牌型（清一色、对对胡、七对等）、花牌作将、混牌作将，
      * 以及天胡 / 地胡都不受约束。
      *
      * @param cand 当前拆法

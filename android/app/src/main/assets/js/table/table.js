@@ -197,51 +197,42 @@ function discardLineOf(view) {
 /* ------------------------------------------------------------------ */
 
 /**
- * 对手的副露常驻两侧：左边上家，右边对家（上）和下家（下）。
+ * 副露常驻两侧：左边「我」和上家，右边对家和下家。
  *
  * 桌面本身没有方向，风位又是相对庄家算的，所以三家谁是谁、谁坐庄，
  * 只能靠这两条栏讲清楚：风位徽章 + 座位关系 + 名字，庄家标「庄」。
- * 吃碰杠扭排在同一块里；没有副露的那家只剩块头那一行，位置照样在。
- * 自己的副露另走 renderMyMelds，摆在手牌上方一整行——侧栏太窄，四风扭会被裁掉。
+ * 自己的吃碰扭也摆进左侧栏，牌海在正中，不会被自己的副露压住。
  */
 function renderMeldSides(view) {
     var me = typeof view.mySeat === 'number' ? view.mySeat : 0;
     renderMeldSide($('meldLeft'), [
-        sidePlayer(view, (me + 3) % 4, '上家')   // 上家在上面
+        sidePlayer(view, me, '我'),
+        sidePlayer(view, (me + 3) % 4, '上家')
     ], view);
     renderMeldSide($('meldRight'), [
-        sidePlayer(view, (me + 2) % 4, '对家'),   // 对家在上面
-        sidePlayer(view, (me + 1) % 4, '下家')    // 下家在下面
+        sidePlayer(view, (me + 2) % 4, '对家'),
+        sidePlayer(view, (me + 1) % 4, '下家')
     ], view);
 }
 
-/**
- * 自己的副露和花牌：手牌上方单独一行，整行宽度随便用。
- *
- * <p>以前跟对手一起挤在侧栏里，148px 的宽度放不下四风扭这种宽组，
- * 组内只能横向滚动，关键的那张牌经常露不出来。
- */
-function renderMyMelds(view) {
-    var box = $('myMelds');
-    if (!box) {
-        return;
+/** 副露分两堆：吃碰杠（最多两行）和扭牌（跟扭花一起排一行） */
+function splitMelds(melds, fresh) {
+    var out = {normal: [], niu: [], nFresh: 0, uFresh: 0};
+    for (var i = 0; i < (melds || []).length; i++) {
+        var m = melds[i];
+        if (isNiuMeld(m)) {
+            if (i < fresh) {
+                out.uFresh += 1;
+            }
+            out.niu.push(m);
+        } else {
+            if (i < fresh) {
+                out.nFresh += 1;
+            }
+            out.normal.push(m);
+        }
     }
-    var me = playerBySeat(view, view.mySeat);
-    var melds = (me && me.melds) || [];
-    var out = (me && me.flowersOut) || [];
-    var html = '';
-    if (melds.length) {
-        html += '<div class="melds">' + meldsHTML(melds, 'tiny', me.seat,
-            freshMeldIndex(view, me.seat, melds.length)) + '</div>';
-    }
-    if (out.length) {
-        html += flowersHTML(me, 'tiny');
-    }
-    // 轮询每 300ms 一次，内容没变就不重画，免得把手里的牌图反复换掉
-    if (box.__html !== html) {
-        box.innerHTML = html;
-        box.__html = html;
-    }
+    return out;
 }
 
 /** 给玩家对象补一个座位关系词：上家 / 对家 / 下家 */
@@ -270,14 +261,24 @@ function renderMeldSide(el, list, view) {
         if (isDealer) {
             cls += ' is-dealer';
         }
-        // 侧栏窄，副露用小一号的牌，四张（杠带一张横的）才排得进一行
-        html += '<div class="' + cls + '">'
-            + sideHeadHTML(p, isDealer)
-            + (p.melds && p.melds.length
-                ? '<div class="melds">' + meldsHTML(p.melds, 'tiny', p.seat,
-                    freshMeldIndex(view, p.seat, p.melds.length)) + '</div>'
+        var melds = p.melds || [];
+        var flowers = p.flowersOut || [];
+        // 「我」没有副露也没有扭花时不占位，把宽度留给牌海
+        if (p.rel === '我' && !melds.length && !flowers.length) {
+            continue;
+        }
+        var split = splitMelds(melds, freshMeldIndex(view, p.seat, melds.length));
+        html += '<div class="' + cls + '">' + sideHeadHTML(p, isDealer)
+            + (split.normal.length
+                ? '<div class="melds">' + meldsHTML(split.normal, 'tiny', p.seat, split.nFresh) + '</div>'
                 : '')
-            + flowersHTML(p, 'tiny')
+            // 扭牌和扭出去的花并成一行，侧栏不再纵向挤
+            + (split.niu.length || flowers.length
+                ? '<div class="flower-row">'
+                    + (split.niu.length ? meldsHTML(split.niu, 'tiny', p.seat, split.uFresh) : '')
+                    + flowerTilesHTML(p, 'tiny')
+                    + '</div>'
+                : '')
             + '</div>';
     }
     if (el.__html !== html) {
@@ -410,7 +411,6 @@ function renderGame(view) {
     $('meDelta').className = 'score-delta ' + (delta >= 0 ? 'up' : 'down');
     $('meTing').innerHTML = me.ting ? '<span class="tag">已扣听</span>' : '';
     renderMeldSides(view);
-    renderMyMelds(view);
 
     renderHunPile(view);
     renderWalls(view);

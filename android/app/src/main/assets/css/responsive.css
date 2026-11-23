@@ -226,14 +226,6 @@
         font-size: 9.5px;
     }
 
-    .my-melds .tile.tiny {
-        --w: 20px;
-    }
-
-    .my-melds .flower-row .tile.tiny {
-        --w: 18px;
-    }
-
     .my-hand {
         height: 104px;
         margin-top: -30px;

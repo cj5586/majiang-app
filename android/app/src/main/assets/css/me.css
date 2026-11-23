@@ -88,43 +88,6 @@
     white-space: nowrap;
 }
 
-/* 自己的副露：整行摊开，不换行也不裁切——扭出来的四张必须一眼看全 */
-.my-melds {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex: 1 1 auto;
-    min-width: 0;
-    height: 100%;
-}
-
-.my-melds .melds {
-    height: auto;
-    flex: none;
-    flex-wrap: nowrap;
-    justify-content: flex-start;
-    gap: 5px;
-    min-height: 0;
-}
-
-.my-melds .tile.tiny {
-    --w: 21px;
-}
-
-.my-melds .meld {
-    padding: 1px;
-    flex-wrap: wrap;
-}
-
-.my-melds .flower-row {
-    flex: none;
-    gap: 2px;
-}
-
-.my-melds .flower-row .tile.tiny {
-    --w: 19px;
-}
-
 .melds {
     display: flex;
     gap: 8px;

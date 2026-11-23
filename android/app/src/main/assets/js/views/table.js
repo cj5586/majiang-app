@@ -75,12 +75,10 @@ var VIEW_TABLE = `
                     <span class="score-delta" id="meDelta"></span>
                     <span id="meTing"></span>
                 </div>
-                <!-- 手牌上方一行：混牌浮标 + 自己的副露/花牌。
-                     混牌原来压在牌河下面被手牌挡住；副露原来挤在 148px 的侧栏里，
-                     四风扭这种宽组会被裁掉，现在整行摊开 -->
+                <!-- 手牌上方只剩混牌浮标：自己的副露/花牌已经并到左侧栏，
+                     牌海在正中不会被自己的吃碰扭压住 -->
                 <div class="hand-top">
                     <div class="hun-float hidden" id="hunFloat"></div>
-                    <div class="my-melds" id="myMelds"></div>
                 </div>
                 <div class="my-hand" id="myHand"></div>
             </div>

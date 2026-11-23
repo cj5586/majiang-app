@@ -184,7 +184,6 @@ function repaintFaces() {
     renderHand(view);
     renderRivers(view);
     renderMeldSides(view);
-    renderMyMelds(view);
     renderHunPile(view);
     var meSeat = view.mySeat || 0;
     renderOpp($('oppTop'), playerBySeat(view, (meSeat + 2) % 4), view, view.currentSeat === (meSeat + 2) % 4);
@@ -226,16 +225,23 @@ function tilesHTML(list, opts) {
  * 门前亮着的花牌：扭出去的都在这儿（已经算过分）。
  * 还没扭的花牌就留在手牌里，不再单独摆一趟——它本来就是手上的一张牌。
  */
-function flowersHTML(p, size) {
+function flowerTilesHTML(p, size) {
     var out = (p && p.flowersOut) || [];
-    if (!out.length) {
-        return '';
-    }
     var html = '';
     for (var i = 0; i < out.length; i++) {
         html += tileHTML(out[i].code, {size: size});
     }
-    return '<div class="flower-row">' + html + '</div>';
+    return html;
+}
+
+function flowersHTML(p, size) {
+    var html = flowerTilesHTML(p, size);
+    return html ? '<div class="flower-row">' + html + '</div>' : '';
+}
+
+/** 扭牌（东西南北、鸡东南、中发白）：侧栏里跟扭花并成一行 */
+function isNiuMeld(m) {
+    return !!m && (m.type === 'NIU_WIND' || m.type === 'NIU_JI_DONG_NAN' || m.type === 'NIU_ZFB');
 }
 
 /**
@@ -278,7 +284,7 @@ function meldsHTML(melds, size, seat, fresh) {
     var from = typeof fresh === 'number' ? fresh : (melds || []).length;
     for (var i = 0; i < (melds || []).length; i++) {
         var m = melds[i];
-        var isNiu = (m.type === 'NIU_WIND' || m.type === 'NIU_JI_DONG_NAN' || m.type === 'NIU_ZFB');
+        var isNiu = isNiuMeld(m);
         var tag = isNiu
             ? '<span class="tag">扭</span>'
             : (m.type === 'AN_GANG' ? '<span class="tag">暗</span>' : '');
