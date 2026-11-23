@@ -73,8 +73,8 @@ async function recordResult(view) {
         };
     });
     var mySeat = view.mySeat;
-    // 「第几手」= 这个房间里累计打到的第几局：按同房间已记录的条数往下数。
-    // 不用后端 handNo，因为它每换一桌就归 1，战绩里看着像从头来过
+    // 「第几手」= 这个房间里累计打到的第几局：后端 roomHandNo 换桌也不清零，
+    // 直接用它；老服务端没有这个字段时退回按同房间已记录条数数
     var roomKey = view.roomId || S.roomId || '';
     var playedInRoom = 0;
     for (var i = 0; i < list.length; i++) {
@@ -82,11 +82,12 @@ async function recordResult(view) {
             playedInRoom++;
         }
     }
+    var handNo = view.roomHandNo > 0 ? view.roomHandNo : playedInRoom + 1;
     list.unshift({
         t: Date.now(),
         sig: sig,
         roomId: roomKey,
-        handNo: playedInRoom + 1,
+        handNo: handNo,
         draw: !!r.drawGame,
         winners: winners,
         mySeat: mySeat,

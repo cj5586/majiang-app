@@ -46,6 +46,8 @@ public final class GameView {
         view.put("singlePlayer", room.isSinglePlayer());
         view.put("status", room.getStatus().name());
         view.put("handNo", room.getHandNo());
+        // 本房间累计第几局：换桌不清零，战绩里的「第几手」直接用这个
+        view.put("roomHandNo", room.getHandSeq());
         view.put("dealerSeat", room.getDealerSeat());
         Map<String, Object> dealerDice = new LinkedHashMap<>();
         dealerDice.put("a", room.getDealerDiceA());

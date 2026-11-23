@@ -206,8 +206,10 @@ public final class HandAnalyzer {
                     c[p] += 2;
                 }
                 if (c[p] >= 1 && hun >= 1) {
+                    // 混牌是万能牌，配一张普通牌作将时不能再按 258 卡：
+                    // 手把一最后只剩一张混，摸到非 2/5/8 的牌也应该能胡
                     c[p] -= 1;
-                    best = better(best, enumeratePair(c, hun - 1, needMelds, p, Tile.is258(p), false,
+                    best = better(best, enumeratePair(c, hun - 1, needMelds, p, true, false,
                             melds, pureSuit, mixedSuit, honorOnly, ctx, anyShape));
                     c[p] += 1;
                 }

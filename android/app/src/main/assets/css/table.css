@@ -654,15 +654,15 @@
 }
 
 /*
- * 侧栏里牌面再收小一档：一张 18~23px 宽、高约 25~32px，
- * 竖着排四副露（含杠）也就一百二三十像素，等分后的一块装得下。
+ * 侧栏里牌面再收小一档：一张 17~20px 宽、高约 25~29px，
+ * 两行副露（含杠和标签）也压得进 74px，不会被裁掉半排。
  */
 .meld-side .tile.tiny {
-    --w: clamp(18px, 1.7vw, 23px);
+    --w: clamp(17px, 1.5vw, 20px);
 }
 
 .meld-side .tile.small {
-    --w: clamp(20px, 1.9vw, 26px);
+    --w: clamp(19px, 1.7vw, 23px);
 }
 
 /* 扭出去的花牌只占一行：超出的收起来，别把侧栏撑高 */
@@ -677,11 +677,11 @@
 
 /* 花牌比副露再小一号，一排能多放几张 */
 .meld-side .flower-row .tile.tiny {
-    --w: clamp(17px, 1.6vw, 21px);
+    --w: clamp(16px, 1.45vw, 19px);
 }
 
 .meld-side .flower-row .tile.small {
-    --w: clamp(20px, 1.9vw, 26px);
+    --w: clamp(18px, 1.7vw, 23px);
 }
 
 .opp {

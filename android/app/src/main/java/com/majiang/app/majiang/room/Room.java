@@ -55,6 +55,8 @@ public class Room {
     private Status status = Status.WAITING;
     private Game game;
     private int handNo;
+    /** 本房间累计打过的局数：换桌也不清零，战绩里的「第几手」按这个显示 */
+    private int handSeq;
     private int dealerSeat;
     /** 本桌第几桌（4 圈打完换桌则 +1） */
     private int tableNo = 1;
@@ -454,6 +456,7 @@ public class Room {
             list.add(p);
         }
         handNo++;
+        handSeq++;
         // 只有开局 / 换新桌时才摇骰定庄；庄家连庄、下家坐庄都直接沿用座位
         if (diceDecide) {
             for (int i = 0; i < 4; i++) {

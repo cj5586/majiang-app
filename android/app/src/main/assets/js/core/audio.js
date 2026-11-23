@@ -1467,7 +1467,16 @@ function speak(text, priority, opts, level, urgent) {
     }
     q.splice(at, 0, item);
     while (q.length > SAY_QUEUE_MAX) {
-        q.pop();
+        // 排队满了丢最早的一句（优先丢最低优先级），保住刚打出来的这张牌。
+        // 以前 q.pop() 丢的正是刚进来的这句：一局打到后面出牌快，队伍一直满，
+        // 新打出的牌反而不念，听感就是「念牌一会有一会没有」
+        var drop = 0;
+        for (var d = 1; d < q.length - 1; d++) {
+            if (q[d].priority < q[drop].priority) {
+                drop = d;
+            }
+        }
+        q.splice(drop, 1);
     }
     pumpSay();
     return true;

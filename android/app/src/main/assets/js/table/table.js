@@ -124,13 +124,58 @@ function renderRivers(view) {
     }
     // 牌河一场能积到七十来张，380ms 全量重画在老机器上明显卡；
     // 没新牌打出来（绝大多数轮询）就整段不动
-    if (el.__html === html) {
+    if (el.__html !== html) {
+        el.innerHTML = html;
+        el.__html = html;
+    }
+    // 牌多了自动缩小，保证整条牌海都摊在可见区里，不用滑、也不会被手牌压住
+    fitRiver(el, total);
+}
+
+/**
+ * 按牌数把牌海缩到刚好放得下。
+ *
+ * <p>以前牌宽写死在 CSS 里（22~26px），一局打到后面四家七十来张，
+ * 下面几排就超出手牌上沿，只能靠滚动看，等于看不到。这里从 CSS 的基准宽度
+ * 往下试，找到「行数 × 行高」放得进可视高度的最大牌宽；实在放不下再降到 12px。
+ * 可视高度会避开手牌区上沿，手里的牌不会挡住最后一排。
+ *
+ * @param {Element} el #riverAll
+ * @param {number} count 牌河里一共几张
+ */
+function fitRiver(el, count) {
+    el.style.removeProperty('--river-w');
+    if (!count || !el.clientWidth) {
         return;
     }
-    el.innerHTML = html;
-    el.__html = html;
-    // 牌多到要滚动时，让最新打出的一张始终停在视野里
-    el.scrollTop = el.scrollHeight;
+    var cs = getComputedStyle(el);
+    var gap = parseFloat(cs.gap) || 2;
+    var padTop = parseFloat(cs.paddingTop) || 0;
+    var padBottom = parseFloat(cs.paddingBottom) || 0;
+    var padLeft = parseFloat(cs.paddingLeft) || 0;
+    var padRight = parseFloat(cs.paddingRight) || 0;
+    var availW = Math.max(20, el.clientWidth - padLeft - padRight);
+    var rect = el.getBoundingClientRect();
+    var limitBottom = rect.bottom;
+    var hand = $('myHand');
+    if (hand) {
+        // 手牌区压着牌海的下沿，可用的高度只算到手牌上方
+        limitBottom = Math.min(limitBottom, hand.getBoundingClientRect().top);
+    }
+    var availH = Math.max(20, limitBottom - rect.top - padTop - padBottom);
+    // CSS 里给这一屏定的基准牌宽：手机横屏一般 22px
+    var base = parseFloat(cs.getPropertyValue('--river-w')) || 22;
+    var best = 12;
+    for (var w = Math.min(base, 26); w >= 12; w--) {
+        var perRow = Math.max(1, Math.floor((availW + gap) / (w + gap)));
+        var rows = Math.ceil(count / perRow);
+        var needH = rows * Math.ceil(w * 1.42) + (rows - 1) * gap;
+        if (needH <= availH) {
+            best = w;
+            break;
+        }
+    }
+    el.style.setProperty('--river-w', best + 'px');
 }
 
 /** 优先用服务端的全局顺序；没有这个字段时（老数据、重连）把四家的弃牌拼起来兜底 */

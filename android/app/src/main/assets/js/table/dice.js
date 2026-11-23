@@ -96,31 +96,63 @@ function playDiceFx(pair, a, b, done) {
         // 摇完换成对应的静态骰面：是几点就摆几点的图片，不再用 canvas 冻结 GIF
         for (var i = 0; i < imgs.length; i++) {
             imgs[i].src = DICE_STOP_SRC + values[i] + '.png';
+            // 兜底走到这里时可能有图还没加载好，先亮出来
+            imgs[i].style.visibility = 'visible';
         }
         if (done) {
             done();
         }
     }
 
+    /**
+     * 一颗骰子有了结果（加载成功或失败）：两颗都落定再一起亮出来。
+     * 以前谁先加载好谁先显示，另一颗 GIF 还在路上时就只剩一张牌面，
+     * 看起来就是「一个有图一个没图」。
+     */
+    function settle() {
+        loadedCount++;
+        if (loadedCount < 2) {
+            return;
+        }
+        for (var i = 0; i < imgs.length; i++) {
+            imgs[i].style.visibility = 'visible';
+        }
+        if (gen === diceFxGen) {
+            later(finish, DICE_FX_MS);
+        }
+    }
+
     for (var k = 0; k < 2; k++) {
-        var img = document.createElement('img');
-        img.className = 'dice-fx-img';
-        img.alt = '';
-        // 先挂 onload/onerror 再设 src：否则图片命中缓存时 load 事件可能在挂监听前就触发完了，
-        // loadedCount 永远到不了 2，两颗骰子就会一颗有图一颗空着
-        img.onload = function () {
-            loadedCount++;
-            // 两颗都加载好了才开始计时：不然第一颗先出来第二颗还空着
-            if (loadedCount >= 2 && gen === diceFxGen) {
-                later(finish, DICE_FX_MS);
+        (function (idx) {
+            var img = document.createElement('img');
+            img.className = 'dice-fx-img';
+            img.alt = '';
+            // 先挂 onload/onerror 再设 src：否则图片命中缓存时 load 事件可能在挂监听前就触发完了，
+            // loadedCount 永远到不了 2，两颗骰子就会一颗有图一颗空着
+            var settled = false;
+
+            function mark() {
+                if (settled) {
+                    return;
+                }
+                settled = true;
+                settle();
             }
-        };
-        img.onerror = finish;
-        // 用固定地址（不加时间戳）：跟预加载走同一份缓存，进牌桌时就已经拉好了，
-        // 新 img 元素本来就会从第一帧开始播，不需要靠时间戳强制重载
-        img.src = DICE_FX_SRC + values[k] + '.gif';
-        pair.appendChild(img);
-        imgs.push(img);
+
+            img.onload = mark;
+            img.onerror = function () {
+                // 这颗 GIF 没出来就先贴静态骰面，但仍旧等两颗都落定再显示
+                img.src = DICE_STOP_SRC + values[idx] + '.png';
+                mark();
+            };
+            // 先藏着：两颗都加载好了再一起亮，避免一颗先出一颗空着
+            img.style.visibility = 'hidden';
+            // 用固定地址（不加时间戳）：跟预加载走同一份缓存，进牌桌时就已经拉好了，
+            // 新 img 元素本来就会从第一帧开始播，不需要靠时间戳强制重载
+            img.src = DICE_FX_SRC + values[idx] + '.gif';
+            pair.appendChild(img);
+            imgs.push(img);
+        })(k);
     }
     // 兜底：万一 GIF 加载卡了，1.5 秒后直接出点数，别让骰子层一直空着
     later(finish, DICE_FX_MS + 500);
