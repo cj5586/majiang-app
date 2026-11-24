@@ -10,15 +10,16 @@ var logCursor = { len: -1, last: '' };
 var actFxEl = null;
 var actFxTimer = 0;
 
-/* 吃、碰、杠、扭统一用动图（放在 fx/act 下）：动图自带暗底和居中构图，
+/* 吃、碰、杠、扭统一用短视频（放在 fx/act 下）：视频自带暗底和居中构图，
    只放一轮（约 1.5 秒）就收；下面照样挂一行「吃 五万」这类字幕把牌名报清楚。
+   原来是 GIF，WebView 里同一时刻只能解一路，连着来会卡住或不出；换 MP4 后没这个问题。
    扭只认开新组的三张/四张字牌（中发白、幺鸡东南、东西南北）和扭花；
    续扭是单张接回老组，日志格式不一样，不会走到这里，也就没有动画。 */
-var ACT_IMG = {
-    chi: 'fx/act/chi.gif',
-    peng: 'fx/act/peng.gif',
-    gang: 'fx/act/gang.gif',
-    niu: 'fx/act/niu.gif'
+var ACT_VIDEO = {
+    chi: 'fx/act/chi.mp4',
+    peng: 'fx/act/peng.mp4',
+    gang: 'fx/act/gang.mp4',
+    niu: 'fx/act/niu.mp4'
 };
 var actVideoEl = null;
 var actVideoTimer = 0;
@@ -33,8 +34,20 @@ function removeActVideo() {
         clearTimeout(actVideoTimer);
         actVideoTimer = 0;
     }
-    if (actVideoEl && actVideoEl.parentNode) {
-        actVideoEl.parentNode.removeChild(actVideoEl);
+    if (actVideoEl) {
+        var v = actVideoEl.querySelector('video');
+        if (v) {
+            try {
+                v.pause();
+                v.removeAttribute('src');
+                v.load();
+            } catch (e) {
+                // 释放失败不影响后续动作
+            }
+        }
+        if (actVideoEl.parentNode) {
+            actVideoEl.parentNode.removeChild(actVideoEl);
+        }
     }
     actVideoEl = null;
 }
@@ -57,10 +70,10 @@ function clearActFx() {
 }
 
 /**
- * 放吃/碰/杠/扭的动图：只放一轮（约 1.5 秒）就收；图起不来就退回横幅，别让这一下没动静。
+ * 放吃/碰/杠/扭的动作视频：只放一轮（约 1.5 秒）就收；视频起不来就退回横幅，别让这一下没动静。
  */
 function playActVideo(kind, action, tile, who, onFail) {
-    var src = ACT_IMG[kind];
+    var src = ACT_VIDEO[kind];
     var host = document.querySelector('.table-shell');
     if (!src || !host) {
         onFail();
@@ -70,13 +83,38 @@ function playActVideo(kind, action, tile, who, onFail) {
     var gen = actVideoGen;
     var wrap = document.createElement('div');
     wrap.className = 'act-video ' + kind;
-    wrap.innerHTML = '<img class="act-video-mp4 playing" src="' + src + '" alt="">'
+    wrap.innerHTML = '<video class="act-video-mp4" muted playsinline preload="auto" src="' + src + '"></video>'
         + '<span class="act-video-cap">'
         + (who ? '<i class="act-who">' + escapeHtml(who) + '</i>' : '')
         + '<b>' + action + '</b>'
         + (tile ? '<em>' + escapeHtml(tile) + '</em>' : '') + '</span>';
     host.appendChild(wrap);
     actVideoEl = wrap;
+    var video = wrap.querySelector('video');
+    if (video) {
+        // 首帧真正开始渲染才把视频露出来，避免闪一下内核默认的播放图标
+        video.addEventListener('loadeddata', function () {
+            if (gen === actVideoGen) {
+                video.classList.add('playing');
+            }
+        });
+        video.addEventListener('error', function () {
+            if (gen === actVideoGen) {
+                clearActFx();
+                onFail();
+            }
+        });
+        var p = video.play();
+        if (p && p.catch) {
+            p.catch(function () {
+                // 自动播放被拦或解码不了：退回喊牌横幅，别一片空白
+                if (gen === actVideoGen) {
+                    clearActFx();
+                    onFail();
+                }
+            });
+        }
+    }
     actVideoTimer = setTimeout(function () {
         if (gen === actVideoGen) {
             removeActVideo();
@@ -148,8 +186,8 @@ function actFxForLog(line) {
         var action = ACT_LINES[i].text || m[2];
         var tile = m[3];
         var who = (m[1] || '').trim();
-        if (ACT_IMG[kind]) {
-            // 吃碰杠扭都放动图；图起不来再退回横幅
+        if (ACT_VIDEO[kind]) {
+            // 吃碰杠扭都放动作视频；视频起不来再退回横幅
             playActVideo(kind, action, tile, who, function () {
                 playActCall(kind, action, tile, who);
             });

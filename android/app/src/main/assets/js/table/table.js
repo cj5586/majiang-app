@@ -197,17 +197,17 @@ function discardLineOf(view) {
 /* ------------------------------------------------------------------ */
 
 /**
- * 副露常驻两侧：左边「我」和上家，右边对家和下家。
+ * 副露常驻两侧：左边上家在上一行、我在下一行，右边对家在上一行、下家在下一行。
  *
  * 桌面本身没有方向，风位又是相对庄家算的，所以三家谁是谁、谁坐庄，
  * 只能靠这两条栏讲清楚：风位徽章 + 座位关系 + 名字，庄家标「庄」。
- * 自己的吃碰扭也摆进左侧栏，牌海在正中，不会被自己的副露压住。
+ * 自己的吃碰扭摆进左下角，牌海在正中，不会被自己的副露压住。
  */
 function renderMeldSides(view) {
     var me = typeof view.mySeat === 'number' ? view.mySeat : 0;
     renderMeldSide($('meldLeft'), [
-        sidePlayer(view, me, '我'),
-        sidePlayer(view, (me + 3) % 4, '上家')
+        sidePlayer(view, (me + 3) % 4, '上家'),
+        sidePlayer(view, me, '我')
     ], view);
     renderMeldSide($('meldRight'), [
         sidePlayer(view, (me + 2) % 4, '对家'),

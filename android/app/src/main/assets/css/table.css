@@ -63,10 +63,9 @@
 .table {
     display: grid;
     /* 左右两条窄栏放副露，中间整块留给牌海。
-       窄屏（横屏矮屏）下副露牌只有 18~23px 宽，一行至少要放得下两副露
-       （碰/吃各三张 + 标签约 100px），否则一家四副露要排四行，右侧两家的
-       下半截会被块高裁掉。 */
-    grid-template-columns: minmax(0, 200px) minmax(0, 1fr) minmax(0, 200px);
+       两栏各压到 150px：吃碰杠排两列、扭牌扭花一行，仍然放得下，
+       省出来的宽度全给牌海，荒庄前把四家的弃牌都摊开也不用滑动。 */
+    grid-template-columns: minmax(0, 150px) minmax(0, 1fr) minmax(0, 150px);
     /* 两行：上面牌海吃掉全部剩余高度，底下一行是手牌 */
     grid-template-rows: minmax(0, 1fr) auto;
     gap: 10px;
@@ -491,7 +490,7 @@
      */
     align-self: stretch;
     height: 100%;
-    padding: 6px;
+    padding: 5px;
     border-radius: 14px;
     background: rgba(2, 18, 12, .26);
     border: 1px solid rgba(255, 255, 255, .06);
@@ -516,8 +515,8 @@
 .side-block {
     display: flex;
     flex-direction: column;
-    gap: 3px;
-    padding: 5px;
+    gap: 2px;
+    padding: 4px;
     border-radius: 10px;
     background: rgba(0, 0, 0, .2);
     /* 每家按内容高度排：两行吃碰杠 + 一行扭花，两个块也不会互相挤压裁切 */
@@ -610,13 +609,13 @@
 
 /*
  * 侧栏副露：吃碰杠固定两列（四组正好排两行），扭牌和扭花并成一行。
- * 牌面做得窄一些、高一些（宽 12~15px、高约 1.9 倍），
+ * 牌面做得窄一些、高一些（宽 10~12px、高约 1.95 倍），
  * 两行副露加一行扭花也占不满侧栏，中间的牌海就不用滑动了。
  */
 .meld-side .melds {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 3px;
+    gap: 2px;
     height: auto;
     max-height: none;
     flex: 0 0 auto;
@@ -652,13 +651,13 @@
     margin: 0 1px 0 0;
 }
 
-/* 侧栏牌面收窄加高：一排能多放两张，两行副露也压不爆侧栏 */
+/* 侧栏牌面再收窄：一排能多放两张，两行副露也压不爆侧栏 */
 .meld-side .tile.tiny,
 .meld-side .tile.small {
-    --w: clamp(12px, 1.15vw, 15px);
-    height: calc(var(--w) * 1.9);
+    --w: clamp(10px, .95vw, 12px);
+    height: calc(var(--w) * 1.95);
     flex: 0 1 auto;
-    min-width: 8px;
+    min-width: 7px;
 }
 
 /* 扭牌 + 扭花只占一行：都在这一条里，超宽同样靠缩窄牌面兜住 */
@@ -685,10 +684,10 @@
 
 .meld-side .flower-row .tile.tiny,
 .meld-side .flower-row .tile.small {
-    --w: clamp(11px, 1.05vw, 14px);
-    height: calc(var(--w) * 1.9);
+    --w: clamp(9px, .85vw, 11px);
+    height: calc(var(--w) * 1.95);
     flex: 0 1 auto;
-    min-width: 7px;
+    min-width: 6px;
 }
 
 .opp {
@@ -1138,8 +1137,10 @@
     display: block;
     width: 100%;
     height: auto;
-    /* 动图是 16:9，先占好位置：不然图片加载那一下高度从 0 变实，看着会上下跳 */
+    /* 素材是 16:9，先占好位置：不然视频加载那一下高度从 0 变实，看着会上下跳 */
     aspect-ratio: 16 / 9;
+    object-fit: contain;
+    background: transparent;
     opacity: 0;
     filter: drop-shadow(0 0 26px rgba(255, 205, 120, .32));
     -webkit-mask: radial-gradient(closest-side, #000 82%, rgba(0, 0, 0, .9) 92%, transparent 100%);

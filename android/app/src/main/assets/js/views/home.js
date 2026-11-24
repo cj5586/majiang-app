@@ -14,7 +14,7 @@ var VIEW_HOME = `
         </div>
         <div class="brand-actions">
             <button class="player-chip" id="btnOpenProfile" type="button" title="我的档案">
-                <span class="avatar-face chip-face" id="homeAvatar">&#129172;</span>
+                <span class="avatar-face chip-face" id="homeAvatar">&#127492;</span>
                 <span class="chip-name" id="homePlayerName">玩家</span>
             </button>
             <button class="icon-btn wallet-entry" id="btnOpenWallet" title="充值（1 元 = 20 分）">

@@ -1,14 +1,22 @@
-/* 青岛麻将 · 胡牌 AI 大片：按牌型分档播一段视频，播完/跳过再弹结算 */
+/* 青岛麻将 · 胡牌 AI 大片：按牌型播对应的视频，播完/跳过再弹结算 */
 'use strict';
 
-/* 档位从高到低：w.score 是牌型分 × 倍数（≥20 满贯、10-19 大牌、5-9 中牌、其余小胡）
-   素材没补齐的档位先回落到 S 档：丢进去同名 mp4 就自动用上，不用改代码 */
-var WIN_FX = [
-    {min: 20, src: '/fx/win-s.mp4'},
-    {min: 10, src: '/fx/win-a.mp4', fallback: '/fx/win-s.mp4'},
-    {min: 5, src: '/fx/win-b.mp4', fallback: '/fx/win-s.mp4'},
-    {min: 0, src: '/fx/win-c.mp4', fallback: '/fx/win-s.mp4'}
+/* 按牌型选片：从上往下匹配，命中第一条就用它；都不命中播 win-s.mp4。
+   素材都放在 fx/ 下，缺哪个就自动回落到 win-s，不用改代码。
+   七对系列（七对 / 豪华七对 / 超级豪华七对）→ qixiannv
+   青龙、混龙 → qinglong；清凤、混凤 → fenghuang
+   十三幺、十三不靠 → shisantaibao
+   四混满贯、大/小三元、大/小四喜 → sidatianwang
+   神将、混将 → yiduimenshen */
+var WIN_FX_BY_TYPE = [
+    {re: /七对/, src: '/fx/qixiannv.mp4'},
+    {re: /青龙|混龙/, src: '/fx/qinglong.mp4'},
+    {re: /清凤|混凤/, src: '/fx/fenghuang.mp4'},
+    {re: /十三幺|十三不靠/, src: '/fx/shisantaibao.mp4'},
+    {re: /四混|三元|四喜/, src: '/fx/sidatianwang.mp4'},
+    {re: /神将|混将/, src: '/fx/yiduimenshen.mp4'}
 ];
+var WIN_FX_DEFAULT = '/fx/win-s.mp4';
 
 /* 兜底：视频最长 4 秒，6 秒还没结束就当它卡住了，直接放结算 */
 var WIN_FX_TIMEOUT = 6000;
@@ -173,7 +181,7 @@ function winFxPart(id) {
     return $(id);
 }
 
-/** 本手谁的分最高（并列取第一个），连同该档位的视频地址一起返回 */
+/** 本手谁的分最高（并列取第一个），连同按牌型挑的视频地址一起返回 */
 function pickTopWin(winners) {
     if (!winners || !winners.length) {
         return null;
@@ -184,15 +192,15 @@ function pickTopWin(winners) {
             top = winners[i];
         }
     }
-    var score = top.score || 0;
-    var entry = WIN_FX[WIN_FX.length - 1];
-    for (var j = 0; j < WIN_FX.length; j++) {
-        if (score >= WIN_FX[j].min) {
-            entry = WIN_FX[j];
+    var typeText = (top.types || []).join(' ');
+    var src = WIN_FX_DEFAULT;
+    for (var j = 0; j < WIN_FX_BY_TYPE.length; j++) {
+        if (WIN_FX_BY_TYPE[j].re.test(typeText)) {
+            src = WIN_FX_BY_TYPE[j].src;
             break;
         }
     }
-    return {winner: top, src: entry.src, fallback: entry.fallback || null};
+    return {winner: top, src: src, fallback: src === WIN_FX_DEFAULT ? null : WIN_FX_DEFAULT};
 }
 
 /**

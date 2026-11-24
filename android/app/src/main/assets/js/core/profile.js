@@ -4,7 +4,8 @@
 /* 头像、VIP、身份、称号都存服务端一份：换端口、清缓存也不会丢 */
 var PROFILE_API = '/api/local/profile';
 
-/* 内置头像：全部用 emoji，不额外下图片，飞机上、断网时也能显示 */
+/* 内置头像：全部用 emoji，不额外下图片，飞机上、断网时也能显示。
+   第一个是默认的麻将牌（红中），没选过头像的玩家就用它 */
 var AVATARS = [
     {id: 'a1', face: '\uD83C\uDC04'},
     {id: 'a2', face: '\uD83D\uDC2F'},
@@ -19,6 +20,9 @@ var AVATARS = [
     {id: 'a11', face: '\uD83D\uDC35'},
     {id: 'a12', face: '\uD83D\uDC37'}
 ];
+
+/** 自定义头像统一裁成这个边长（像素），存服务端也就是一个几十 KB 的 data URL */
+var AVATAR_SIZE = 48;
 
 /* 积分门槛与身份名，跟服务端 ProfileController 保持一致 */
 var IDENTITY_STEPS = [
@@ -86,6 +90,92 @@ function avatarFace(id) {
         }
     }
     return AVATARS[0].face;
+}
+
+/** 自定义头像（data URL）就返回图片地址，内置 emoji 返回空串 */
+function avatarImageSrc(id) {
+    var value = String(id || '');
+    if (value.indexOf('data:image/') === 0) {
+        return value;
+    }
+    if (value.indexOf('img:') === 0) {
+        return value.slice(4);
+    }
+    return '';
+}
+
+/** 头像 HTML：自定义图片就是一张 48×48 的圆图，内置头像还是 emoji 字 */
+function avatarHTML(id, cls) {
+    var src = avatarImageSrc(id);
+    if (src) {
+        return '<img class="avatar-img' + (cls ? ' ' + cls : '') + '" src="' + src + '" alt="">';
+    }
+    return '<span class="avatar-emoji' + (cls ? ' ' + cls : '') + '">' + avatarFace(id) + '</span>';
+}
+
+/**
+ * 从相册选一张图，居中裁成方形并缩到 48×48，再交给回调。
+ *
+ * @param {File} file 选中的图片
+ * @param {function(string)} cb 回调收到 data URL
+ */
+function cropAvatarFile(file, cb) {
+    var reader = new FileReader();
+    reader.onload = function () {
+        var img = new Image();
+        img.onload = function () {
+            try {
+                var size = AVATAR_SIZE;
+                var canvas = document.createElement('canvas');
+                canvas.width = size;
+                canvas.height = size;
+                var ctx = canvas.getContext('2d');
+                // 取短边居中裁成正方形，再统一缩到 48×48：不管原图多大，存下来的规格都一样
+                var side = Math.min(img.width, img.height) || 1;
+                var sx = (img.width - side) / 2;
+                var sy = (img.height - side) / 2;
+                ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+                cb(canvas.toDataURL('image/jpeg', 0.82));
+            } catch (e) {
+                toast('这张图片处理失败，换一张试试');
+            }
+        };
+        img.onerror = function () {
+            toast('读不出这张图片，换一张试试');
+        };
+        img.src = reader.result;
+    };
+    reader.onerror = function () {
+        toast('读不出这张图片，换一张试试');
+    };
+    reader.readAsDataURL(file);
+}
+
+/** 打开系统的图片库，选完裁成 48×48 当头像 */
+function pickAvatarImage() {
+    var input = $('avatarFile');
+    if (!input) {
+        input = document.createElement('input');
+        input.type = 'file';
+        input.accept = 'image/*';
+        input.id = 'avatarFile';
+        input.style.display = 'none';
+        document.body.appendChild(input);
+        input.addEventListener('change', function () {
+            var file = input.files && input.files[0];
+            // 清掉选中值：同一张图再选一次也要能触发 change
+            input.value = '';
+            if (!file) {
+                return;
+            }
+            cropAvatarFile(file, function (dataUrl) {
+                if (dataUrl) {
+                    savePlayerProfile({avatar: dataUrl}, '头像已更换');
+                }
+            });
+        });
+    }
+    input.click();
 }
 
 /** 当前称号名：没设过就是「初来乍到」 */
@@ -179,7 +269,7 @@ function renderProfileCard() {
     var data = PROFILE.data || {};
     var points = data.points || 0;
     var vip = data.vip || 0;
-    el.textContent = avatarFace(data.avatar);
+    el.innerHTML = avatarHTML(data.avatar);
     $('profileName').textContent = profileName();
     $('profileVip').textContent = vip > 0 ? ('VIP' + vip) : 'VIP0';
     $('profileVip').className = 'tag-vip' + (vip > 0 ? ' on' : '');
@@ -210,7 +300,7 @@ function pointsLine(points, rechargeYuan) {
 function renderHomeChip() {
     var face = $('homeAvatar');
     if (face) {
-        face.textContent = avatarFace((PROFILE.data || {}).avatar);
+        face.innerHTML = avatarHTML((PROFILE.data || {}).avatar);
     }
     var name = $('homePlayerName');
     if (name) {
@@ -241,6 +331,11 @@ function toggleAvatarGrid() {
             + (a.id === current ? ' active' : '')
             + '" data-avatar="' + a.id + '">' + a.face + '</button>';
     }
+    // 最后一个格子去相册选图：选完裁成 48×48，跟内置头像一样大
+    html += '<button type="button" class="avatar-cell upload'
+        + (avatarImageSrc(current) ? ' active' : '')
+        + '" data-avatar-upload="1" title="从图片库选择">'
+        + '<span class="avatar-upload-ico">＋</span><span class="avatar-upload-txt">相册</span></button>';
     grid.innerHTML = html;
     grid.classList.remove('hidden');
 }
@@ -291,6 +386,11 @@ function initProfile() {
     var grid = $('avatarGrid');
     if (grid) {
         grid.addEventListener('click', function (e) {
+            var up = e.target.closest ? e.target.closest('[data-avatar-upload]') : null;
+            if (up) {
+                pickAvatarImage();
+                return;
+            }
             var cell = e.target.closest ? e.target.closest('[data-avatar]') : null;
             if (!cell) {
                 return;

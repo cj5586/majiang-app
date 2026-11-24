@@ -1213,6 +1213,15 @@
     line-height: 1;
 }
 
+/* 自定义头像：裁好的 48×48 图片铺满圆形头像框，跟 emoji 一样大 */
+.avatar-pick .avatar-img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
 .avatar-tip {
     position: absolute;
     right: -2px;
@@ -1311,6 +1320,26 @@
 .avatar-cell.active {
     border-color: rgba(227, 195, 123, .8);
     background: rgba(227, 195, 123, .16);
+}
+
+/* 「从相册选图」那一格：跟其他头像格子一样大，只是内容换成加号和两个字 */
+.avatar-cell.upload {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    color: #cddcd4;
+}
+
+.avatar-upload-ico {
+    font-size: 16px;
+    line-height: 1;
+}
+
+.avatar-upload-txt {
+    font-size: 10px;
+    letter-spacing: .5px;
 }
 
 .title-list {

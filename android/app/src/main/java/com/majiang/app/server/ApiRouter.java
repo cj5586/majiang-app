@@ -1321,10 +1321,17 @@ public class ApiRouter {
         return loadLocalProfile(name);
     }
 
-    /** 头像只认内置的 a1 ~ a12，别的一律退回 a1 */
+    /**
+     * 头像：内置只认 a1 ~ a12；自定义头像则是前端裁成 48×48 后转出的图片 data URL，
+     * 限制在 32KB 以内（48×48 的 JPEG 正常只有两三 KB），别的一律退回默认的 a1（麻将牌）。
+     */
     private String cleanAvatar(String avatar) {
         String value = avatar == null ? "" : avatar.trim();
         if (value.matches("a(1[0-2]|[1-9])")) {
+            return value;
+        }
+        if (value.length() <= 32768
+                && value.matches("^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$")) {
             return value;
         }
         return "a1";

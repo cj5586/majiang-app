@@ -1,7 +1,9 @@
 package com.majiang.app.majiang.engine;
 
+import com.majiang.app.majiang.rule.GameSettings;
 import com.majiang.app.majiang.rule.HandAnalyzer;
 import com.majiang.app.majiang.rule.HandShape;
+import com.majiang.app.majiang.rule.Meld;
 import com.majiang.app.majiang.rule.Tile;
 import com.majiang.app.majiang.rule.TileItem;
 
@@ -13,12 +15,19 @@ import java.util.concurrent.ThreadLocalRandom;
 /**
  * 电脑玩家：按难度分三档的牌效率出牌 + 碰杠吃胡决策。
  * <p>
- * 核心保证：只要能胡就一定会胡（自摸 / 接炮），三档都一样，因此电脑不会漏胡。
+ * 三档都「能胡必胡」（自摸 / 接炮），电脑不会漏胡。区别在牌效、规则理解和攻守：
  * <ul>
- *   <li>低级：只看向听数，不算进张、不记牌、不防守，见碰就碰、见杠就杠，偶尔随手打一张；</li>
- *   <li>中级：完整向听 + 进张数，基础防守（少打孤张字牌），副露看是否改善牌型；</li>
- *   <li>高级：进张按「牌海里还剩几张」折算，按对手牌河评估危险度做防守，副露兼顾做牌价值。</li>
+ *   <li>低级：只看自己手牌的向听数，258 将只认现成的 258 对子，不记牌、不防守；
+ *       见碰就碰、见吃就吃、能杠就杠、能扭就扭、听牌就扣；</li>
+ *   <li>中级：完整向听 + 进张，258 将作为约束（没将时主动留 258 单张），
+ *       花牌缺将时留着做将，扭牌先看向听是否被破坏，扣听只在听口够宽时扣，
+ *       记下家的舍牌，手牌差时切现物 / 字牌防守；</li>
+ *   <li>高级：进张按牌海里还剩几张折算，三家牌河一起读危险度，
+ *       按「和牌概率 × 打点 − 放铳风险」权衡，荒庄翻倍时更积极，
+ *       杠 / 扭 / 扣听都算收益与代价。</li>
  * </ul>
+ * 所有涉及 258 将、平度 8、扣听、荒庄翻倍、混牌的判断都读房间设置，
+ * 勾选和不勾选的出牌逻辑不一样。
  *
  * @author PC
  */
@@ -30,6 +39,13 @@ public final class Ai {
     private static final int MID = 1;
     /** 难度：高级 */
     private static final int HIGH = 2;
+
+    /** 四风扭：东南西北 */
+    private static final int[] NIU_WIND_CODES = {27, 28, 29, 30};
+    /** 幺鸡东南扭：一条 + 东 + 南 */
+    private static final int[] NIU_JI_CODES = {9, 27, 28};
+    /** 中发白扭 */
+    private static final int[] NIU_ZFB_CODES = {31, 32, 33};
 
     private Ai() {
     }
@@ -81,21 +97,27 @@ public final class Ai {
                 return Action.discard(last.getId());
             }
         }
+        GameSettings st = game.getSettings();
         int[] counts = p.counts();
         int meldCount = p.getMelds().size();
         int hun = p.hunCount(game.getHunCode());
-        // 扭花：花牌不能参与牌型，直接扭掉换分
-        if (opts.contains(Action.Type.NIU_HUA)) {
+        int hunCode = game.getHunCode();
+        // 扭花：低级有花就扭；中 / 高级缺将且春夏都在时留着做将（花将不受 258 限制）
+        if (opts.contains(Action.Type.NIU_HUA)
+                && (lv == LOW || !keepFlowerForPair(p, st, hunCode, hun))) {
             return Action.of(Action.Type.NIU_HUA);
         }
-        // 扭牌：东南西北 / 幺鸡东南 / 中发白 都是字牌组合，扭掉更利于做清一色
-        if (opts.contains(Action.Type.NIU_WIND)) {
+        // 扭牌：低级能扭就扭；中 / 高级先看扭出去会不会把手牌拆散
+        if (opts.contains(Action.Type.NIU_WIND)
+                && niuWorthwhile(counts, meldCount, hun, NIU_WIND_CODES, lv)) {
             return Action.of(Action.Type.NIU_WIND);
         }
-        if (opts.contains(Action.Type.NIU_JI_DONG_NAN)) {
+        if (opts.contains(Action.Type.NIU_JI_DONG_NAN)
+                && niuWorthwhile(counts, meldCount, hun, NIU_JI_CODES, lv)) {
             return Action.of(Action.Type.NIU_JI_DONG_NAN);
         }
-        if (opts.contains(Action.Type.NIU_ZFB)) {
+        if (opts.contains(Action.Type.NIU_ZFB)
+                && niuWorthwhile(counts, meldCount, hun, NIU_ZFB_CODES, lv)) {
             return Action.of(Action.Type.NIU_ZFB);
         }
         // 续扭：又摸到之前扭出去的那张，接着扭（补一张牌，手牌张数不变）
@@ -105,25 +127,78 @@ public final class Ai {
                 return Action.code(Action.Type.NIU_MORE, more.get(0));
             }
         }
-        // 暗杠：低级见杠就杠，中/高级算完向听不亏才杠
+        // 暗杠：低级见杠就杠；中 / 高级算完向听不亏才杠（暗杠 2 分 / 家，但别把牌型拆了）
         List<Integer> anGangs = game.anGangCodes(p.getSeat());
         if (!anGangs.isEmpty() && (lv == LOW
                 || shouldGang(game, p, anGangs.get(0), counts, meldCount, hun))) {
             return Action.code(Action.Type.AN_GANG, anGangs.get(0));
         }
-        // 续杠
+        // 续杠：已经碰出去的牌摸到第四张，杠分当场结清，三档都杠
         List<Integer> buGangs = game.buGangCodes(p.getSeat());
         if (!buGangs.isEmpty()) {
             return Action.code(Action.Type.BU_GANG, buGangs.get(0));
         }
-        // 扣听：低级不会主动扣听，中/高级打完后听牌 ≥ 2 张才扣
-        if (lv != LOW && opts.contains(Action.Type.TING)) {
-            Action ting = tryKouTing(game, p, counts, meldCount, hun);
+        // 扣听：低级听牌就扣；中级只听口够宽才扣；高级再算一下扣完值不值
+        if (opts.contains(Action.Type.TING)) {
+            int minTing = lv == LOW ? 1 : 2;
+            Action ting = tryKouTing(game, p, counts, meldCount, hun, minTing, lv);
             if (ting != null) {
                 return ting;
             }
         }
-        return chooseDiscard(game, p, counts, meldCount, hun, game.getHunCode(), lv);
+        return chooseDiscard(game, p, counts, meldCount, hun, hunCode, lv);
+    }
+
+    /**
+     * 花牌要不要留着做将：只有缺将（手里没有 258 对子、也没有混牌可当将）
+     * 且春夏两张都在手里时才留；否则扭掉换分。
+     */
+    private static boolean keepFlowerForPair(GamePlayer p, GameSettings st, int hunCode, int hun) {
+        if (st == null || !st.isRequire258()) {
+            return false;
+        }
+        if (hun > 0 && hunCode >= 0) {
+            // 有混牌就能做混将，不用留花
+            return false;
+        }
+        boolean spring = false;
+        boolean summer = false;
+        for (TileItem t : p.getFlowers()) {
+            if (t.getCode() == Tile.FLOWER_SPRING) {
+                spring = true;
+            } else if (t.getCode() == Tile.FLOWER_SUMMER) {
+                summer = true;
+            }
+        }
+        if (!spring || !summer) {
+            return false;
+        }
+        return !has258Pair(p.counts());
+    }
+
+    /**
+     * 扭牌值不值：把这一组字牌从手牌里拿掉、当成一副副露，看向听会不会倒退。
+     * 低级「能扭就扭」，直接返回 true。
+     */
+    private static boolean niuWorthwhile(int[] counts, int meldCount, int hun, int[] combo, int lv) {
+        if (lv == LOW) {
+            return true;
+        }
+        int before = HandShape.shanten(counts, meldCount, hun);
+        int[] after = counts.clone();
+        int usedHun = 0;
+        for (int code : combo) {
+            if (after[code] > 0) {
+                after[code]--;
+            } else if (usedHun < hun) {
+                // 组合里缺的那一张用混牌顶（混牌可以参与扭牌）
+                usedHun++;
+            } else {
+                return false;
+            }
+        }
+        int afterShanten = HandShape.shanten(after, meldCount + 1, Math.max(0, hun - usedHun));
+        return afterShanten <= before;
     }
 
     private static boolean shouldGang(Game game, GamePlayer p, int code, int[] counts,
@@ -135,7 +210,8 @@ public final class Ai {
         return now <= before;
     }
 
-    private static Action tryKouTing(Game game, GamePlayer p, int[] counts, int meldCount, int hun) {
+    private static Action tryKouTing(Game game, GamePlayer p, int[] counts, int meldCount, int hun,
+                                     int minTing, int lv) {
         int flowers = p.getFlowers().size();
         for (TileItem t : p.getHand()) {
             // 花牌打不出去，也扣不了听
@@ -143,20 +219,31 @@ public final class Ai {
                 continue;
             }
             int[] after = counts.clone();
-            after[t.getCode()]--;
-            // 打出去的要是混牌，混的张数得跟着减一，不然按多一张混去算，听牌会算错
-            int afterHun = hun - (t.getCode() == game.getHunCode() ? 1 : 0);
-            List<Integer> ting = HandAnalyzer.tingTiles(after, flowers, p.getMelds(), afterHun, game.getSettings());
-            if (ting.size() >= 2) {
-                Action a = Action.of(Action.Type.TING);
-                a.setTileId(t.getId());
-                return a;
+            boolean isHun = t.getCode() == game.getHunCode();
+            if (!isHun) {
+                // 打出去的要是混牌，counts 本来就把它剔掉了，不用再减
+                after[t.getCode()]--;
             }
+            int afterHun = hun - (isHun ? 1 : 0);
+            List<Integer> ting = HandAnalyzer.tingTiles(after, flowers, p.getMelds(), afterHun, game.getSettings());
+            if (ting.size() < minTing) {
+                continue;
+            }
+            if (lv == HIGH) {
+                // 高级再核一次收益：听口张数太少（单吊 / 边张）就不锁死手牌
+                if (ting.size() < 2) {
+                    continue;
+                }
+            }
+            Action a = Action.of(Action.Type.TING);
+            a.setTileId(t.getId());
+            return a;
         }
         return null;
     }
 
     private static Action decideResponse(Game game, GamePlayer p, Set<Action.Type> opts, int lv) {
+        GameSettings st = game.getSettings();
         int[] counts = p.counts();
         int meldCount = p.getMelds().size();
         int hun = p.hunCount(game.getHunCode());
@@ -178,6 +265,7 @@ public final class Ai {
             return Action.of(Action.Type.PASS);
         }
         int current = bestShanten(counts, meldCount, hun);
+        boolean had258 = st != null && st.isRequire258() && has258Pair(counts);
         if (opts.contains(Action.Type.GANG)) {
             int[] after = counts.clone();
             after[code] -= 3;
@@ -188,11 +276,12 @@ public final class Ai {
         if (opts.contains(Action.Type.PENG)) {
             int[] after = counts.clone();
             after[code] -= 2;
-            if (bestShanten(after, meldCount + 1, hun) < current) {
+            if (bestShanten(after, meldCount + 1, hun) < current
+                    && !breaks258Pair(after, had258)) {
                 return Action.of(Action.Type.PENG);
             }
-            // 已有多组刻子倾向碰碰胡时也碰
-            if (current <= 1 && countTriplets(counts) >= 2) {
+            // 已经有两组以上刻子、手牌也近了，才往碰碰胡靠
+            if (current <= 1 && meldCount >= 2 && countTriplets(counts) >= 2) {
                 return Action.of(Action.Type.PENG);
             }
         }
@@ -205,19 +294,27 @@ public final class Ai {
                 after[combos.get(i)[0]]--;
                 after[combos.get(i)[1]]--;
                 int s = bestShanten(after, meldCount + 1, hun);
+                if (breaks258Pair(after, had258)) {
+                    continue;
+                }
                 if (s < best) {
                     best = s;
                     bestIdx = i;
                 }
             }
             if (bestIdx >= 0 && best < current) {
-                // 高级会权衡速度与做牌价值：手牌还远（向听 ≥ 3）时少吃，留住门清做清一色/碰碰胡
+                // 手牌还远（向听 ≥ 3）时少吃，留住门清做清一色 / 碰碰胡
                 if (lv != HIGH || best <= 1 || meldCount <= 1) {
                     return Action.chi(bestIdx);
                 }
             }
         }
         return Action.of(Action.Type.PASS);
+    }
+
+    /** 打之前有 258 对子、打完就没了：中 / 高级不干这种拆将的事 */
+    private static boolean breaks258Pair(int[] after, boolean had258) {
+        return had258 && !has258Pair(after);
     }
 
     private static int countTriplets(int[] counts) {
@@ -244,12 +341,17 @@ public final class Ai {
      */
     public static Action chooseDiscard(Game game, GamePlayer p, int[] counts, int meldCount, int hun,
                                        int hunCode, int lv) {
+        GameSettings st = game.getSettings();
         if (lv == LOW) {
-            return chooseDiscardLow(p, counts, meldCount, hun, hunCode);
+            return chooseDiscardLow(p, counts, meldCount, hun, hunCode, st);
         }
-        // 高级才记牌：把牌海里和各家的副露统统算成「已经见过」
+        // 高级才记全套牌；中级只记下家的舍牌
         int[] visible = lv == HIGH ? visibleCounts(game, p.getSeat()) : null;
-        int[] opponentDiscards = lv == HIGH ? opponentDiscardCounts(game, p.getSeat()) : null;
+        int[] opponentDiscards = lv == HIGH ? opponentDiscardCounts(game, p.getSeat(), -1) : null;
+        int[] xiajiaDiscards = lv == MID
+                ? opponentDiscardCounts(game, p.getSeat(), (p.getSeat() + 1) % 4) : null;
+        int before = HandShape.shanten(counts, meldCount, hun);
+        boolean aggressive = st != null && st.isHuangZhuangDouble() && before <= 1;
         int bestScore = Integer.MAX_VALUE;
         TileItem best = null;
         for (int code = 0; code < Tile.KIND_COUNT; code++) {
@@ -271,16 +373,23 @@ public final class Ai {
             int ukeire = lv == HIGH
                     ? liveUkeire(counts, meldCount, hun, visible)
                     : HandShape.ukeire(counts, meldCount, hun);
-            int keep = keepValue(counts, code);
+            int keep = keepValue(counts, code) + settingKeep(counts, code, st);
             counts[code]++;
             int score = shanten * 1000 - ukeire * (lv == HIGH ? 7 : 4) - keep;
             if (hunCode >= 0 && code == hunCode) {
                 score += 100000;
             }
             if (lv == HIGH) {
-                // 手牌越远越要防铳；快听牌时还是以牌效为主
+                // 手牌越远越要防铳；快听牌时还是以牌效为主。
+                // 荒庄翻倍生效、自己手牌又近时，进攻收益更高，防守让一半
                 int guard = shanten >= 2 ? 26 : 7;
+                if (aggressive) {
+                    guard = guard / 2;
+                }
                 score += danger(game, p.getSeat(), code, opponentDiscards) * guard;
+            } else if (xiajiaDiscards != null && before >= 3) {
+                // 中级基础防守：手牌差时，下家舍过的花色/字牌相对安全
+                score += danger(game, p.getSeat(), code, xiajiaDiscards) * 8;
             }
             if (score < bestScore) {
                 bestScore = score;
@@ -294,10 +403,11 @@ public final class Ai {
     }
 
     /**
-     * 低级出牌：只看打完之后向听数，不算进张；四分之一概率随手打一张，失误更像新手。
+     * 低级出牌：只看打完之后向听数，不算进张；两成概率随手打一张，失误更像新手。
+     * 258 将只有「手里已经有 258 对子」时才认得，不会主动留 258 单张。
      */
     private static Action chooseDiscardLow(GamePlayer p, int[] counts, int meldCount, int hun,
-                                           int hunCode) {
+                                           int hunCode, GameSettings st) {
         List<TileItem> candidates = new ArrayList<>();
         for (TileItem t : p.getHand()) {
             if (!Tile.isFlower(t.getCode())) {
@@ -307,7 +417,7 @@ public final class Ai {
         if (candidates.isEmpty()) {
             return p.getHand().isEmpty() ? null : Action.discard(p.getHand().get(0).getId());
         }
-        if (ThreadLocalRandom.current().nextInt(100) < 25) {
+        if (ThreadLocalRandom.current().nextInt(100) < 20) {
             List<TileItem> randomPool = new ArrayList<>();
             for (TileItem t : candidates) {
                 if (hunCode < 0 || t.getCode() != hunCode) {
@@ -317,15 +427,17 @@ public final class Ai {
             List<TileItem> pool = randomPool.isEmpty() ? candidates : randomPool;
             return Action.discard(pool.get(ThreadLocalRandom.current().nextInt(pool.size())).getId());
         }
+        boolean has258 = st != null && st.isRequire258() && has258Pair(counts);
         int bestShanten = Integer.MAX_VALUE;
         int bestKeep = Integer.MAX_VALUE;
         TileItem best = null;
         for (TileItem t : candidates) {
-            counts[t.getCode()]--;
+            int code = t.getCode();
+            counts[code]--;
             int shanten = HandShape.shanten(counts, meldCount, hun);
-            int keep = keepValue(counts, t.getCode());
-            counts[t.getCode()]++;
-            if (hunCode >= 0 && t.getCode() == hunCode) {
+            int keep = keepValue(counts, code) + lowKeep(counts, code, st, has258);
+            counts[code]++;
+            if (hunCode >= 0 && code == hunCode) {
                 shanten += 1000;
             }
             if (shanten < bestShanten || (shanten == bestShanten && keep < bestKeep)) {
@@ -337,18 +449,92 @@ public final class Ai {
         return Action.discard(best == null ? candidates.get(0).getId() : best.getId());
     }
 
+    /** 低级对规则的粗糙理解：只认现成的 258 对子；平度 8 也只知道别拆主花色 */
+    private static int lowKeep(int[] counts, int code, GameSettings st, boolean has258) {
+        int v = 0;
+        if (has258 && counts[code] >= 2 && Tile.is258(code)) {
+            v += 6;
+        }
+        if (st != null && st.isPingDu8()) {
+            int dom = dominantSuit(counts);
+            if (dom >= 0 && suitCount(counts, dom) < 8 && Tile.suit(code) == dom) {
+                v += 6;
+            }
+        }
+        return v;
+    }
+
+    /**
+     * 规则设置带来的保留价值（中 / 高级）：
+     * 258 将约束、平度 8 的主花色保护。
+     */
+    private static int settingKeep(int[] counts, int code, GameSettings st) {
+        int v = 0;
+        if (st != null && st.isRequire258()) {
+            boolean has258 = has258Pair(counts);
+            if (counts[code] >= 2 && Tile.is258(code)) {
+                // 258 对子现成的将，别拆
+                v += 10;
+            } else if (!has258 && Tile.is258(code)) {
+                // 还没将：主动留 258 单张等对子
+                v += 4;
+            }
+        }
+        if (st != null && st.isPingDu8()) {
+            int dom = dominantSuit(counts);
+            if (dom >= 0 && suitCount(counts, dom) < 8 && Tile.suit(code) == dom) {
+                // 平度 8 还差张：主花色的牌尽量留着
+                v += 12;
+            }
+        }
+        return v;
+    }
+
+    /** 手里有没有 2/5/8 的对子（小胡的将牌候选） */
+    private static boolean has258Pair(int[] counts) {
+        for (int code = 0; code < 27; code++) {
+            if (counts[code] >= 2 && Tile.is258(code)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 一门花色有几张（不含字牌） */
+    private static int suitCount(int[] counts, int suit) {
+        int n = 0;
+        for (int i = suit * 9; i < suit * 9 + 9; i++) {
+            n += counts[i];
+        }
+        return n;
+    }
+
+    /** 手里张数最多的数牌花色，一张数牌都没有时返回 -1 */
+    private static int dominantSuit(int[] counts) {
+        int best = -1;
+        int bestCount = 0;
+        for (int s = 0; s < 3; s++) {
+            int n = suitCount(counts, s);
+            if (n > bestCount) {
+                bestCount = n;
+                best = s;
+            }
+        }
+        return best;
+    }
+
     /**
      * 牌海里已经见到的牌（弃牌 + 四家副露），高级 AI 用来自查「还剩几张」。
      */
     private static int[] visibleCounts(Game game, int mySeat) {
         int[] visible = new int[Tile.KIND_COUNT];
-        for (TileItem t : game.discardLine) {
-            if (Tile.isValid(t.getCode())) {
-                visible[t.getCode()]++;
-            }
-        }
         for (GamePlayer gp : game.getPlayers()) {
-            for (com.majiang.app.majiang.rule.Meld meld : gp.getMelds()) {
+            for (TileItem t : gp.getDiscards()) {
+                if (Tile.isValid(t.getCode())) {
+                    visible[t.getCode()]++;
+                }
+            }
+            for (Meld meld : gp.getMelds()) {
                 for (TileItem t : meld.getTiles()) {
                     if (Tile.isValid(t.getCode())) {
                         visible[t.getCode()]++;
@@ -356,17 +542,21 @@ public final class Ai {
                 }
             }
         }
-        // 自己的弃牌已经算在 discardLine 里，不用重复加
         return visible;
     }
 
     /**
-     * 其他三家的弃牌按牌编码计数，用来判断「现物 / 筋」。
+     * 其他家的弃牌按牌编码计数，用来判断「现物 / 筋」。
+     *
+     * @param onlySeat 只统计这一家（中级记下家用），传 -1 表示三家都算
      */
-    private static int[] opponentDiscardCounts(Game game, int mySeat) {
+    private static int[] opponentDiscardCounts(Game game, int mySeat, int onlySeat) {
         int[] discards = new int[Tile.KIND_COUNT];
         for (GamePlayer gp : game.getPlayers()) {
             if (gp.getSeat() == mySeat) {
+                continue;
+            }
+            if (onlySeat >= 0 && gp.getSeat() != onlySeat) {
                 continue;
             }
             for (TileItem t : gp.getDiscards()) {

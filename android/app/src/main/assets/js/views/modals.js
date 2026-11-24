@@ -38,7 +38,7 @@ var VIEW_MODALS = `
                 <h3>我的档案</h3>
                 <div class="profile-head">
                     <button class="avatar-pick" id="btnPickAvatar" type="button" title="换头像">
-                        <span class="avatar-face" id="profileAvatar">&#129172;</span>
+                        <span class="avatar-face" id="profileAvatar">&#127492;</span>
                         <span class="avatar-tip">换</span>
                     </button>
                     <div class="profile-meta">

@@ -55,23 +55,34 @@ function hideDice() {
 }
 
 /* ------------------------------------------------------------------
-   骰子动画：1~6 点各一段 GIF 素材，两颗骰子并排播。
-   一开始 pair 是空的，GIF 播完（最短展示 1 秒）再换回静态骰面。
+   骰子动画：1~6 点各一段 MP4 素材，两颗骰子并排播。
+   一开始 pair 是空的，视频播够最短时长（1 秒）再换回静态骰面。
+   原来用 GIF，WebView 同一时刻只能解一路，两颗常常一颗有图一颗空着；换 MP4 后正常。
    ------------------------------------------------------------------ */
 var DICE_FX_SRC = '/fx/dice/dice-';
 /** 摇完之后展示的静态骰面：1.png ~ 6.png，是几就摆几 */
 var DICE_STOP_SRC = '/fx/dice/';
-/** 每颗骰子最短展示时长：GIF 本身只有 0.1~0.5 秒，循环播够 1 秒再定点数 */
+/** 每颗骰子最短展示时长：视频本身只有一两秒，循环播够 1 秒再定点数 */
 var DICE_FX_MS = 1000;
 var diceFxGen = 0;
+/** 正在播的骰子视频：换下一段动画时统一暂停，别让上一段的声音/解码继续占着 */
+var diceFxVideos = [];
 
 /** 作废正在播的骰子动画（回调里会检查代数，作废后不会再切骰面） */
 function stopDiceFx() {
     diceFxGen++;
+    for (var i = 0; i < diceFxVideos.length; i++) {
+        try {
+            diceFxVideos[i].pause();
+        } catch (e) {
+            // 已经停掉就算了
+        }
+    }
+    diceFxVideos = [];
 }
 
 /**
- * 在 pair 容器里播两颗骰子的 GIF，播完换成对应点数的静态骰面，再回调 done。
+ * 在 pair 容器里播两颗骰子的视频，播够时长换成对应点数的静态骰面，再回调 done。
  */
 function playDiceFx(pair, a, b, done) {
     if (!pair) {
@@ -81,9 +92,10 @@ function playDiceFx(pair, a, b, done) {
         return;
     }
     var gen = ++diceFxGen;
-    // 一开始是空着的，等 GIF 加载并播完再出点数
+    diceFxVideos = [];
+    // 一开始是空着的，等视频加载并播起来再出点数
     pair.innerHTML = '';
-    var imgs = [];
+    var items = [];
     var values = [Math.max(1, Math.min(6, a || 1)), Math.max(1, Math.min(6, b || 1))];
     var finished = false;
     var loadedCount = 0;
@@ -93,11 +105,19 @@ function playDiceFx(pair, a, b, done) {
             return;
         }
         finished = true;
-        // 摇完换成对应的静态骰面：是几点就摆几点的图片，不再用 canvas 冻结 GIF
-        for (var i = 0; i < imgs.length; i++) {
-            imgs[i].src = DICE_STOP_SRC + values[i] + '.png';
+        // 摇完换成对应的静态骰面：是几点就摆几点的图片
+        for (var i = 0; i < items.length; i++) {
+            var it = items[i];
+            try {
+                it.video.pause();
+            } catch (e) {
+                // 忽略
+            }
+            it.video.style.display = 'none';
+            it.img.src = DICE_STOP_SRC + values[i] + '.png';
+            it.img.style.display = 'block';
             // 兜底走到这里时可能有图还没加载好，先亮出来
-            imgs[i].style.visibility = 'visible';
+            it.img.style.visibility = 'visible';
         }
         if (done) {
             done();
@@ -106,7 +126,7 @@ function playDiceFx(pair, a, b, done) {
 
     /**
      * 一颗骰子有了结果（加载成功或失败）：两颗都落定再一起亮出来。
-     * 以前谁先加载好谁先显示，另一颗 GIF 还在路上时就只剩一张牌面，
+     * 以前谁先加载好谁先显示，另一颗还在路上时就只剩一张牌面，
      * 看起来就是「一个有图一个没图」。
      */
     function settle() {
@@ -114,8 +134,14 @@ function playDiceFx(pair, a, b, done) {
         if (loadedCount < 2) {
             return;
         }
-        for (var i = 0; i < imgs.length; i++) {
-            imgs[i].style.visibility = 'visible';
+        for (var i = 0; i < items.length; i++) {
+            // 素材缺失的那颗直接用静态骰面顶上
+            if (items[i].failed) {
+                items[i].img.style.display = 'block';
+                items[i].img.style.visibility = 'visible';
+            } else {
+                items[i].video.style.visibility = 'visible';
+            }
         }
         if (gen === diceFxGen) {
             later(finish, DICE_FX_MS);
@@ -124,11 +150,20 @@ function playDiceFx(pair, a, b, done) {
 
     for (var k = 0; k < 2; k++) {
         (function (idx) {
+            var video = document.createElement('video');
+            video.className = 'dice-fx-img';
+            video.muted = true;
+            video.autoplay = true;
+            video.loop = true;
+            video.setAttribute('muted', '');
+            video.setAttribute('playsinline', '');
+            video.preload = 'auto';
             var img = document.createElement('img');
             img.className = 'dice-fx-img';
             img.alt = '';
-            // 先挂 onload/onerror 再设 src：否则图片命中缓存时 load 事件可能在挂监听前就触发完了，
-            // loadedCount 永远到不了 2，两颗骰子就会一颗有图一颗空着
+            img.style.display = 'none';
+            img.style.visibility = 'hidden';
+            var item = {video: video, img: img, failed: false};
             var settled = false;
 
             function mark() {
@@ -139,35 +174,50 @@ function playDiceFx(pair, a, b, done) {
                 settle();
             }
 
-            img.onload = mark;
-            img.onerror = function () {
-                // 这颗 GIF 没出来就先贴静态骰面，但仍旧等两颗都落定再显示
+            function fallback() {
+                // 这段视频没出来：先备好静态骰面，但仍旧等两颗都落定再显示
+                item.failed = true;
                 img.src = DICE_STOP_SRC + values[idx] + '.png';
                 mark();
-            };
+            }
+
+            video.addEventListener('loadeddata', mark);
+            video.addEventListener('error', fallback);
             // 先藏着：两颗都加载好了再一起亮，避免一颗先出一颗空着
-            img.style.visibility = 'hidden';
-            // 用固定地址（不加时间戳）：跟预加载走同一份缓存，进牌桌时就已经拉好了，
-            // 新 img 元素本来就会从第一帧开始播，不需要靠时间戳强制重载
-            img.src = DICE_FX_SRC + values[idx] + '.gif';
+            video.style.visibility = 'hidden';
+            // 用固定地址（不加时间戳）：跟预加载走同一份缓存，进牌桌时就已经拉好了
+            video.src = DICE_FX_SRC + values[idx] + '.mp4';
+            pair.appendChild(video);
             pair.appendChild(img);
-            imgs.push(img);
+            items.push(item);
+            diceFxVideos.push(video);
+            var p = video.play();
+            if (p && p.catch) {
+                // 自动播放被拦：仍然当作已加载，两张一起亮静态骰面兜底
+                p.catch(function () {
+                    if (gen === diceFxGen) {
+                        fallback();
+                    }
+                });
+            }
         })(k);
     }
-    // 兜底：万一 GIF 加载卡了，1.5 秒后直接出点数，别让骰子层一直空着
+    // 兜底：万一视频加载卡了，1.5 秒后直接出点数，别让骰子层一直空着
     later(finish, DICE_FX_MS + 500);
 }
 
 /**
- * 预加载 1~6 点的骰子 GIF。
+ * 预加载 1~6 点的骰子视频。
  *
- * <p>进牌桌时先把 6 段 GIF 拉进缓存：第一次摇骰时两颗图都在缓存里，
+ * <p>进牌桌时先把 6 段视频拉进缓存：第一次摇骰时两颗视频都已就绪，
  * 一起出图，不会再出现「一个有图一个空着」。
  */
 function preloadDiceFx() {
     for (var v = 1; v <= 6; v++) {
-        var img = new Image();
-        img.src = DICE_FX_SRC + v + '.gif';
+        var el = document.createElement('video');
+        el.preload = 'auto';
+        el.muted = true;
+        el.src = DICE_FX_SRC + v + '.mp4';
     }
 }
 
