@@ -18,6 +18,7 @@ import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.ConsoleMessage;
 import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -63,6 +64,9 @@ public class MainActivity extends AppCompatActivity {
     private View splashView;
     /** 当前 WebView 内核版本；从应用市场更新完回来，版本一变就自动重载进游戏 */
     private String lastWebViewVersion;
+    /** 选头像时系统图片库的回调：页面里的 <input type="file"> 靠它把选中的图片交回去 */
+    private ValueCallback<Uri[]> filePathCallback;
+    private static final int REQ_PICK_IMAGE = 1001;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -136,6 +140,39 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /* ------------------------------------------------------------------ */
+    /* 选图回调                                                            */
+    /* ------------------------------------------------------------------ */
+
+    /**
+     * 系统图片库 / 文件选择器回来：把选中的一张（或多张）交回给页面里的 file input。
+     * 用户取消时必须回 null，否则页面上的 file input 会一直「卡住」，下次点没反应。
+     */
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode != REQ_PICK_IMAGE) {
+            super.onActivityResult(requestCode, resultCode, data);
+            return;
+        }
+        if (filePathCallback == null) {
+            return;
+        }
+        Uri[] results = null;
+        if (resultCode == RESULT_OK && data != null) {
+            if (data.getClipData() != null) {
+                int count = data.getClipData().getItemCount();
+                results = new Uri[count];
+                for (int i = 0; i < count; i++) {
+                    results[i] = data.getClipData().getItemAt(i).getUri();
+                }
+            } else if (data.getData() != null) {
+                results = new Uri[]{data.getData()};
+            }
+        }
+        filePathCallback.onReceiveValue(results);
+        filePathCallback = null;
+    }
+
+    /* ------------------------------------------------------------------ */
     /* 本地服务                                                            */
     /* ------------------------------------------------------------------ */
 
@@ -202,9 +239,10 @@ public class MainActivity extends AppCompatActivity {
         s.setJavaScriptEnabled(true);
         // localStorage：设置项、昵称、主题都靠它持久化
         s.setDomStorageEnabled(true);
-        // 页面全部走 http://127.0.0.1，不需要也不应该开放文件访问
+        // 页面全部走 http://127.0.0.1，不需要文件系统浏览；但选头像要能从系统图片库里取一张，
+        // 图片库给的是 content:// 地址，所以 content 访问得开着（只在这条链路上用到）
         s.setAllowFileAccess(false);
-        s.setAllowContentAccess(false);
+        s.setAllowContentAccess(true);
         s.setJavaScriptCanOpenWindowsAutomatically(false);
         s.setSupportMultipleWindows(false);
         s.setUseWideViewPort(true);
@@ -233,6 +271,29 @@ public class MainActivity extends AppCompatActivity {
                 String where = msg.sourceId() == null ? "" : msg.sourceId() + ":" + msg.lineNumber();
                 Log.i("WVConsole", where + " " + msg.message());
                 return true;
+            }
+
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
+                                             FileChooserParams params) {
+                // 页面里点「相册」会走到这里：拉起系统图片库，选完在 onActivityResult 交回给页面。
+                // 不实现这个方法的话，<input type="file"> 点了什么都不会发生。
+                if (filePathCallback != null) {
+                    filePathCallback.onReceiveValue(null);
+                }
+                filePathCallback = callback;
+                Intent intent = params.createIntent();
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                try {
+                    startActivityForResult(intent, REQ_PICK_IMAGE);
+                    return true;
+                } catch (Exception e) {
+                    Log.w(TAG, "打不开系统图片库", e);
+                    filePathCallback = null;
+                    callback.onReceiveValue(null);
+                    Toast.makeText(MainActivity.this, "打不开图片库", Toast.LENGTH_SHORT).show();
+                    return false;
+                }
             }
         });
 

@@ -66,16 +66,28 @@
     overscroll-behavior: contain;
 }
 
-/* 设置分成 6 组，一屏塞不下：顶上排一行 tab，点哪个只显示哪组，不用上下来回翻 */
+/* 设置分成 6 组：左边竖排 tab，右边只显示当前这一组，省出横向空间给内容 */
 .settings-card {
+    display: grid;
+    grid-template-columns: 92px minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+        "head head"
+        "tabs body";
     max-width: 620px;
     max-height: 94vh;
 }
 
+.settings-head {
+    grid-area: head;
+}
+
 /* 设置弹窗：玩家/规则/声音控制在一屏内不滚动；配色/桌面/牌面套系多，允许上下滑 */
 .settings-card .modal-body {
+    grid-area: body;
+    min-height: 0;
     overflow: auto;
-    padding: 14px 20px 18px;
+    padding: 14px 18px 18px;
 }
 
 /* 顶部：恢复默认在左、设置居中、完成在右 */
@@ -103,14 +115,19 @@
 }
 
 .set-tabs {
+    grid-area: tabs;
     display: flex;
-    flex-wrap: wrap;
+    flex-direction: column;
+    flex-wrap: nowrap;
     gap: 6px;
-    padding: 12px 20px 0;
+    padding: 7px 8px 14px 14px;
+    border-right: 1px solid rgba(255, 255, 255, .08);
+    overflow-y: auto;
 }
 
 .set-tab {
-    padding: 6px 14px;
+    width: 100%;
+    padding: 8px 4px;
     border-radius: 9px;
     border: 1px solid rgba(255, 255, 255, .12);
     background: rgba(255, 255, 255, .04);
@@ -1191,6 +1208,35 @@
     align-items: center;
 }
 
+/* 头像挪到昵称这一行：左边小圆头像，右边昵称输入框，省掉单独一行 */
+.name-row {
+    align-items: center;
+    gap: 10px;
+}
+
+.name-row .avatar-pick {
+    width: 42px;
+    height: 42px;
+    flex: 0 0 auto;
+}
+
+.name-row .avatar-face {
+    font-size: 22px;
+}
+
+.name-row .avatar-tip {
+    width: 16px;
+    height: 16px;
+    font-size: 9px;
+    right: -1px;
+    bottom: -1px;
+}
+
+.name-row input[type="text"] {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
 .avatar-pick {
     position: relative;
     width: 64px;
@@ -1340,6 +1386,87 @@
 .avatar-upload-txt {
     font-size: 10px;
     letter-spacing: .5px;
+}
+
+/* 头像裁剪浮层：选完图先在这里拖动 / 缩放，确认后才存成 48×48 */
+.avatar-crop {
+    position: fixed;
+    inset: 0;
+    z-index: 120;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(2, 12, 8, .78);
+}
+
+.avatar-crop.hidden {
+    display: none;
+}
+
+.avatar-crop-card {
+    width: min(92vw, 340px);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px 16px 14px;
+    border-radius: 18px;
+    background: linear-gradient(180deg, #123326, #0b2118);
+    border: 1px solid rgba(227, 195, 123, .35);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, .5);
+}
+
+.avatar-crop-head {
+    text-align: center;
+    font-size: 14px;
+    letter-spacing: 2px;
+    color: var(--gold, #e3c37b);
+}
+
+.avatar-crop-stage {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    border-radius: 14px;
+    overflow: hidden;
+    background: #071710;
+}
+
+.avatar-crop-stage canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    cursor: grab;
+}
+
+.avatar-crop-ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 14px;
+    box-shadow: inset 0 0 0 2px rgba(227, 195, 123, .55);
+    pointer-events: none;
+}
+
+.avatar-crop-zoom {
+    width: 100%;
+    accent-color: #e3c37b;
+}
+
+.avatar-crop-hint {
+    margin: 0;
+    text-align: center;
+    font-size: 11px;
+    color: var(--text-dim, #9db3a8);
+}
+
+.avatar-crop-actions {
+    display: flex;
+    gap: 10px;
+}
+
+.avatar-crop-actions .btn {
+    flex: 1;
 }
 
 .title-list {

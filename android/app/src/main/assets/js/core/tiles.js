@@ -245,9 +245,9 @@ function isNiuMeld(m) {
 }
 
 /**
- * 副露里那张「别人给的牌」横过来摆，站在最左、中间还是最右代表是谁给的：
- * 上家给的放左边、对家给的放中间、下家给的放右边——这张牌指向谁，以后开杠就由谁掏那 1 分。
- * 暗杠是自己摸的四张、扭牌是手里凑的，都没有来路，返回 -1 不横。
+ * 副露里那张「别人给的牌」翻成牌背扣在最左、中间还是最右，代表是谁给的：
+ * 上家给的放左边、对家给的放中间、下家给的放右边——这张牌扣向谁，以后开杠就由谁掏那 1 分。
+ * 暗杠是自己摸的四张、扭牌是手里凑的，都没有来路，返回 -1 不扣。
  */
 function meldLayIndex(m, seat) {
     if (!m || !m.tiles || m.tiles.length < 3) {
@@ -292,7 +292,8 @@ function meldsHTML(melds, size, seat, fresh) {
         // 扭的副露张数没谱，允许换行；自己的副露在手牌上方整行摊开，不会再被侧栏裁掉
         html += '<div class="meld' + (isNiu ? ' niu' : '') + (i >= from ? ' fresh' : '') + '">' + tag;
         for (var j = 0; j < m.tiles.length; j++) {
-            html += tileHTML(m.tiles[j].code, {size: size, cls: j === lay ? 'lay' : ''});
+            // 别人给的那张不躺倒，直接扣成牌背：位置本身就能说明是谁给的，也不挡旁边的牌
+            html += tileHTML(m.tiles[j].code, {size: size, cls: j === lay ? 'face-down' : ''});
         }
         html += '</div>';
     }

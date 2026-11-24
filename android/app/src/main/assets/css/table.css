@@ -478,16 +478,13 @@
 
 .meld-side {
     grid-row: 1;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-start;
+    display: grid;
+    /* 左右两栏各两家：第一家贴顶，第二家落在整栏的中间，左右完全对称 */
+    grid-template-rows: 1fr 1fr;
+    align-content: stretch;
     gap: 6px;
     min-width: 0;
     min-height: 0;
-    /*
-     * 左栏只有上家、右栏是对家和下家，各自按内容从顶部往下排。
-     * 以前四家等分，只剩一家时会被拉成半屏高，底下一大片空白。
-     */
     align-self: stretch;
     height: 100%;
     padding: 5px;
@@ -521,11 +518,13 @@
     background: rgba(0, 0, 0, .2);
     /* 每家按内容高度排：两行吃碰杠 + 一行扭花，两个块也不会互相挤压裁切 */
     flex: 0 0 auto;
+    /* 格子给的是半个栏高，块本身还是贴合内容，别被拉成一大片 */
+    align-self: start;
     min-height: 0;
     overflow: visible;
 }
 
-/* 左栏只剩上家一家：按内容高度排，别再拉成半屏 */
+/* 左栏只剩上家一家：留在最上面，别把半个栏高撑满 */
 .side-block:only-child {
     flex: 0 0 auto;
     max-height: 100%;
@@ -609,8 +608,8 @@
 
 /*
  * 侧栏副露：吃碰杠固定两列（四组正好排两行），扭牌和扭花并成一行。
- * 牌面做得窄一些、高一些（宽 10~12px、高约 1.95 倍），
- * 两行副露加一行扭花也占不满侧栏，中间的牌海就不用滑动了。
+ * 栏宽刚好放得下两副露，牌面仍是原来的大小（宽 12~15px、高约 1.9 倍），
+ * 手把一时两行吃碰杠加一行扭花，侧栏够高，牌海也不用滑动。
  */
 .meld-side .melds {
     display: grid;
@@ -651,13 +650,13 @@
     margin: 0 1px 0 0;
 }
 
-/* 侧栏牌面再收窄：一排能多放两张，两行副露也压不爆侧栏 */
+/* 侧栏牌面保持原来的大小：一排最多挤两副露，宽度不够时再让牌自己缩一点 */
 .meld-side .tile.tiny,
 .meld-side .tile.small {
-    --w: clamp(10px, .95vw, 12px);
-    height: calc(var(--w) * 1.95);
+    --w: clamp(12px, 1.15vw, 15px);
+    height: calc(var(--w) * 1.9);
     flex: 0 1 auto;
-    min-width: 7px;
+    min-width: 8px;
 }
 
 /* 扭牌 + 扭花只占一行：都在这一条里，超宽同样靠缩窄牌面兜住 */
@@ -684,10 +683,10 @@
 
 .meld-side .flower-row .tile.tiny,
 .meld-side .flower-row .tile.small {
-    --w: clamp(9px, .85vw, 11px);
-    height: calc(var(--w) * 1.95);
+    --w: clamp(11px, 1.05vw, 14px);
+    height: calc(var(--w) * 1.9);
     flex: 0 1 auto;
-    min-width: 6px;
+    min-width: 7px;
 }
 
 .opp {

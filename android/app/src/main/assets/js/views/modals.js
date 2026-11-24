@@ -12,7 +12,7 @@ var VIEW_MODALS = `
             <button class="btn gold settings-done" id="btnSaveSettings">完成</button>
         </header>
 
-        <!-- 设置项多，一屏塞不下，改成横向 tab：点哪个只显示哪一组，不用上下找 -->
+        <!-- 设置项多，改成纵向 tab：左边竖排，点哪个右边只显示哪一组 -->
         <nav class="set-tabs" id="setTabs">
             <button class="set-tab active" type="button" data-tab="player">玩家</button>
             <button class="set-tab" type="button" data-tab="rules">规则</button>
@@ -26,21 +26,23 @@ var VIEW_MODALS = `
             <div class="set-panel" data-tab="player">
             <section class="set-group">
                 <h3>玩家</h3>
-                <div class="set-row set-row-inline">
-                    <label class="set-inline-label" for="inputName">昵称：</label>
-                    <input id="inputName" type="text" maxlength="12" placeholder="玩家"/>
-                </div>
-                <p class="hint" id="nameHint">昵称只存在本机浏览器，随时可以在这里改。</p>
-            </section>
-
-            <!-- 我的档案：头像、VIP、身份、称号都从这里改，改完存服务端，换端口也不丢 -->
-            <section class="set-group">
-                <h3>我的档案</h3>
-                <div class="profile-head">
+                <!-- 头像和昵称挤一行：头像点一下就能换，右边直接写名字 -->
+                <div class="set-row set-row-inline name-row">
                     <button class="avatar-pick" id="btnPickAvatar" type="button" title="换头像">
                         <span class="avatar-face" id="profileAvatar">&#127492;</span>
                         <span class="avatar-tip">换</span>
                     </button>
+                    <label class="set-inline-label" for="inputName">昵称：</label>
+                    <input id="inputName" type="text" maxlength="12" placeholder="玩家"/>
+                </div>
+                <div class="avatar-grid hidden" id="avatarGrid"></div>
+                <p class="hint" id="nameHint">点头像可以选内置头像，或从相册里挑一张自己裁；昵称只存在本机浏览器。</p>
+            </section>
+
+            <!-- 我的档案：VIP、身份、称号都从这里改，改完存服务端，换端口也不丢 -->
+            <section class="set-group">
+                <h3>我的档案</h3>
+                <div class="profile-head">
                     <div class="profile-meta">
                         <div class="profile-line">
                             <b id="profileName">玩家</b>
@@ -54,7 +56,6 @@ var VIEW_MODALS = `
                         </div>
                     </div>
                 </div>
-                <div class="avatar-grid hidden" id="avatarGrid"></div>
                 <div class="title-list hidden" id="titleList"></div>
                 <p class="hint" id="profileHint">VIP 按累计充值升级；身份随积分成长；称号达成后即可领取更换。</p>
             </section>

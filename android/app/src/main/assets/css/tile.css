@@ -84,6 +84,26 @@
     margin: 0 calc(var(--w) * .21);
 }
 
+/* 副露里「别人给的那张」扣成牌背：位置（左/中/右）表示上家/对家/下家，不再把牌躺倒 */
+.tile.face-down {
+    background: var(--back-bg, linear-gradient(180deg, #37a874, #0e4530));
+    border-color: var(--back-edge, rgba(255, 255, 255, .22));
+    box-shadow: inset 0 0 0 1px var(--back-edge, rgba(255, 255, 255, .22)),
+        0 2px 0 var(--back-3d, #07301f), 0 3px 5px rgba(0, 0, 0, .3);
+}
+
+.tile.face-down .face {
+    display: none;
+}
+
+.tile.face-down::after {
+    content: '';
+    position: absolute;
+    inset: 14%;
+    border-radius: calc(var(--w) * .08);
+    background: rgba(255, 255, 255, .1);
+}
+
 .tile.just-drawn {
     /* 从牌墙那边飞进手牌：一看就知道这张是新摸的 */
     animation: draw-in .26s cubic-bezier(.22, 1.4, .5, 1) both;

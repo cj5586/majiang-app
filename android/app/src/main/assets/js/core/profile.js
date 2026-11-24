@@ -113,32 +113,23 @@ function avatarHTML(id, cls) {
     return '<span class="avatar-emoji' + (cls ? ' ' + cls : '') + '">' + avatarFace(id) + '</span>';
 }
 
+/** 裁剪预览框的边长（画布内部分辨率），导出时再统一缩到 48×48 */
+var AVATAR_CROP_STAGE = 264;
+/** 当前正在调整的裁剪状态：图片、回调、缩放和偏移 */
+var avatarCropState = null;
+
 /**
- * 从相册选一张图，居中裁成方形并缩到 48×48，再交给回调。
+ * 从相册读一张图，弹出裁剪框让玩家自己缩放、拖动，确认后才缩到 48×48。
  *
  * @param {File} file 选中的图片
- * @param {function(string)} cb 回调收到 data URL
+ * @param {function(string)} cb 回调收到裁剪后的 data URL（取消时不回调）
  */
 function cropAvatarFile(file, cb) {
     var reader = new FileReader();
     reader.onload = function () {
         var img = new Image();
         img.onload = function () {
-            try {
-                var size = AVATAR_SIZE;
-                var canvas = document.createElement('canvas');
-                canvas.width = size;
-                canvas.height = size;
-                var ctx = canvas.getContext('2d');
-                // 取短边居中裁成正方形，再统一缩到 48×48：不管原图多大，存下来的规格都一样
-                var side = Math.min(img.width, img.height) || 1;
-                var sx = (img.width - side) / 2;
-                var sy = (img.height - side) / 2;
-                ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
-                cb(canvas.toDataURL('image/jpeg', 0.82));
-            } catch (e) {
-                toast('这张图片处理失败，换一张试试');
-            }
+            openAvatarCrop(img, cb);
         };
         img.onerror = function () {
             toast('读不出这张图片，换一张试试');
@@ -149,6 +140,169 @@ function cropAvatarFile(file, cb) {
         toast('读不出这张图片，换一张试试');
     };
     reader.readAsDataURL(file);
+}
+
+/** 打开裁剪浮层：把选中的原图放进去，等玩家拖位置、拉缩放 */
+function openAvatarCrop(img, cb) {
+    var overlay = $('avatarCrop');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'avatarCrop';
+        overlay.className = 'avatar-crop hidden';
+        overlay.innerHTML = '<div class="avatar-crop-card">'
+            + '<div class="avatar-crop-head">调整头像</div>'
+            + '<div class="avatar-crop-stage">'
+            + '<canvas id="avatarCropCanvas" width="' + AVATAR_CROP_STAGE + '" height="' + AVATAR_CROP_STAGE + '"></canvas>'
+            + '<span class="avatar-crop-ring"></span>'
+            + '</div>'
+            + '<input type="range" id="avatarCropZoom" class="avatar-crop-zoom" min="100" max="300" value="100">'
+            + '<p class="avatar-crop-hint">拖动图片调整位置，滑动滑块缩放</p>'
+            + '<div class="avatar-crop-actions">'
+            + '<button type="button" class="btn ghost" data-crop-action="cancel">取消</button>'
+            + '<button type="button" class="btn gold" data-crop-action="ok">用这张</button>'
+            + '</div>'
+            + '</div>';
+        document.body.appendChild(overlay);
+        bindAvatarCropEvents(overlay);
+    }
+    avatarCropState = {
+        img: img,
+        cb: cb,
+        zoom: 1,
+        dx: 0,
+        dy: 0,
+        dragging: false,
+        lastX: 0,
+        lastY: 0
+    };
+    var slider = $('avatarCropZoom');
+    if (slider) {
+        slider.value = '100';
+    }
+    overlay.classList.remove('hidden');
+    drawAvatarCrop();
+}
+
+/** 裁剪浮层上的一次性事件绑定（只绑一次，后面复用同一个节点） */
+function bindAvatarCropEvents(overlay) {
+    var slider = $('avatarCropZoom');
+    if (slider) {
+        slider.addEventListener('input', function () {
+            if (!avatarCropState) {
+                return;
+            }
+            avatarCropState.zoom = Math.max(1, Math.min(3, (parseInt(slider.value, 10) || 100) / 100));
+            drawAvatarCrop();
+        });
+    }
+    var canvas = $('avatarCropCanvas');
+    if (canvas) {
+        canvas.addEventListener('pointerdown', function (e) {
+            if (!avatarCropState) {
+                return;
+            }
+            avatarCropState.dragging = true;
+            avatarCropState.lastX = e.clientX;
+            avatarCropState.lastY = e.clientY;
+            try {
+                canvas.setPointerCapture(e.pointerId);
+            } catch (err) {
+                // 老内核没有 pointer capture，靠 pointermove 也能拖
+            }
+        });
+        canvas.addEventListener('pointermove', function (e) {
+            var st = avatarCropState;
+            if (!st || !st.dragging) {
+                return;
+            }
+            // 画布 CSS 尺寸可能和内部像素不同，按比例换成画布坐标
+            var scale = AVATAR_CROP_STAGE / (canvas.clientWidth || AVATAR_CROP_STAGE);
+            st.dx += (e.clientX - st.lastX) * scale;
+            st.dy += (e.clientY - st.lastY) * scale;
+            st.lastX = e.clientX;
+            st.lastY = e.clientY;
+            drawAvatarCrop();
+            e.preventDefault();
+        });
+        function endDrag() {
+            if (avatarCropState) {
+                avatarCropState.dragging = false;
+            }
+        }
+        canvas.addEventListener('pointerup', endDrag);
+        canvas.addEventListener('pointercancel', endDrag);
+    }
+    overlay.addEventListener('click', function (e) {
+        var btn = e.target.closest ? e.target.closest('[data-crop-action]') : null;
+        if (!btn) {
+            return;
+        }
+        if (btn.getAttribute('data-crop-action') === 'ok') {
+            confirmAvatarCrop();
+        } else {
+            closeAvatarCrop();
+        }
+    });
+}
+
+/** 把预览画布上的画面画出来：图片始终铺满正方形，偏移量限制在不露底 */
+function drawAvatarCrop() {
+    var st = avatarCropState;
+    var canvas = $('avatarCropCanvas');
+    if (!st || !canvas) {
+        return;
+    }
+    var stage = AVATAR_CROP_STAGE;
+    var iw = st.img.width || 1;
+    var ih = st.img.height || 1;
+    // 先按「短边铺满」算出基准比例，再乘玩家拉的缩放
+    var cover = Math.max(stage / iw, stage / ih) * st.zoom;
+    var dw = iw * cover;
+    var dh = ih * cover;
+    var maxX = Math.max(0, (dw - stage) / 2);
+    var maxY = Math.max(0, (dh - stage) / 2);
+    st.dx = Math.max(-maxX, Math.min(maxX, st.dx));
+    st.dy = Math.max(-maxY, Math.min(maxY, st.dy));
+    var ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, stage, stage);
+    ctx.drawImage(st.img, (stage - dw) / 2 + st.dx, (stage - dh) / 2 + st.dy, dw, dh);
+}
+
+/** 确认裁剪：把预览画布缩到 48×48 存成 JPEG，再交给回调 */
+function confirmAvatarCrop() {
+    var st = avatarCropState;
+    var preview = $('avatarCropCanvas');
+    if (!st || !preview) {
+        return;
+    }
+    try {
+        var out = document.createElement('canvas');
+        out.width = AVATAR_SIZE;
+        out.height = AVATAR_SIZE;
+        var ctx = out.getContext('2d');
+        if (ctx.imageSmoothingQuality) {
+            ctx.imageSmoothingQuality = 'high';
+        }
+        // 预览已经是正方形画面，直接等比缩到目标规格
+        ctx.drawImage(preview, 0, 0, AVATAR_SIZE, AVATAR_SIZE);
+        var dataUrl = out.toDataURL('image/jpeg', 0.86);
+        var cb = st.cb;
+        closeAvatarCrop();
+        if (cb) {
+            cb(dataUrl);
+        }
+    } catch (e) {
+        toast('这张图片处理失败，换一张试试');
+    }
+}
+
+/** 关掉裁剪浮层（取消时不回调，页面保持原头像） */
+function closeAvatarCrop() {
+    var overlay = $('avatarCrop');
+    if (overlay) {
+        overlay.classList.add('hidden');
+    }
+    avatarCropState = null;
 }
 
 /** 打开系统的图片库，选完裁成 48×48 当头像 */
@@ -170,6 +324,10 @@ function pickAvatarImage() {
             }
             cropAvatarFile(file, function (dataUrl) {
                 if (dataUrl) {
+                    var grid = $('avatarGrid');
+                    if (grid) {
+                        grid.classList.add('hidden');
+                    }
                     savePlayerProfile({avatar: dataUrl}, '头像已更换');
                 }
             });
