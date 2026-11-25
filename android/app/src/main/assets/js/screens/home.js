@@ -111,7 +111,7 @@ function bindHome() {
                 $('homeMsg').textContent = '已加入 ' + target.roomId;
                 enterRoom(target.roomId, joinData.token);
                 if (typeof LanWs !== 'undefined') {
-                    var wsPort = target.wsPort || 8890;
+                    var wsPort = target.wsPort || 8889;
                     LanWs.connect('ws://' + ip + ':' + wsPort);
                     LanWs.bind(target.roomId, joinData.token);
                 }

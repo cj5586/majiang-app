@@ -29,59 +29,53 @@ public class LanDiscovery {
     /** 过期阈值：时间戳差超过 TTL 毫秒的广播视为陈旧 */
     private static final long TTL_MS = 4_000L;
 
-    public static class RoomInfo {
-        public final String ip;
-        public final int wsPort;
-        public final String roomId;
-        public final long ts;
-        public RoomInfo(String ip, int wsPort, String roomId, long ts) {
-            this.ip = ip; this.wsPort = wsPort; this.roomId = roomId; this.ts = ts;
+    private static RoomInfo parse(String msg) {
+        if (msg == null || !msg.startsWith(PREFIX)) return null;
+        String[] parts = msg.substring(PREFIX.length()).split(":");
+        // ip:httpPort:wsPort:roomId:timestamp
+        if (parts.length != 5) return null;
+        try {
+            return new RoomInfo(parts[0], Integer.parseInt(parts[1]), Integer.parseInt(parts[2]),
+                    parts[3], Long.parseLong(parts[4]));
+        } catch (Exception e) {
+            return null;
         }
     }
 
     public interface OnRoomFound { void onRoom(RoomInfo r); }
 
-    /** 房主用：每秒发一条广播。调 stop() 停止 */
-    public static class Broadcaster {
-        private DatagramSocket socket;
-        private String bindIp;
-        private int wsPort;
-        private String roomId;
-        private volatile boolean running;
-        private Thread t;
-
-        public Broadcaster(int wsPort, String roomId) {
-            this.wsPort = wsPort; this.roomId = roomId;
-        }
-
-        public synchronized void start() {
-            if (running) return;
-            bindIp = getLanIp();
-            if (bindIp == null) { Log.w(TAG, "没连 WiFi，不发广播"); return; }
-            try { socket = new DatagramSocket(); socket.setBroadcast(true); }
-            catch (SocketException e) { Log.e(TAG, "广播 socket 失败", e); return; }
-            running = true;
-            t = new Thread(() -> {
-                while (running) {
-                    try {
-                        String msg = PREFIX + bindIp + ":" + wsPort + ":" + roomId + ":" + System.currentTimeMillis();
-                        byte[] data = msg.getBytes(StandardCharsets.UTF_8);
-                        socket.send(new DatagramPacket(data, data.length,
-                                InetAddress.getByName("255.255.255.255"), UDP_PORT));
-                    } catch (IOException e) { Log.w(TAG, "广播发送失败: " + e.getMessage()); }
-                    try { Thread.sleep(1000); } catch (InterruptedException e) { break; }
+    /**
+     * 取本机局域网 IP：遍历网卡，跳过 loopback / virtual / p2p / 蜂窝网卡，
+     * 优先返回 wlan / eth 的私网 IPv4（192.168.x.x、10.x.x.x、172.16~31.x.x）。
+     *
+     * <p>之前只认 192.168.*，导致 10.x / 172.16.x 网段的路由器和 Android 模拟器（10.0.2.15）
+     * 直接返回 null，房主连广播都发不出去。
+     */
+    public static String getLanIp() {
+        String fallback = null;
+        try {
+            Enumeration<NetworkInterface> ifs = NetworkInterface.getNetworkInterfaces();
+            while (ifs != null && ifs.hasMoreElements()) {
+                NetworkInterface ni = ifs.nextElement();
+                if (!ni.isUp() || ni.isLoopback() || ni.isVirtual() || ni.isPointToPoint())
+                    continue;
+                String name = ni.getName() == null ? "" : ni.getName().toLowerCase();
+                if (name.startsWith("rmnet") || name.startsWith("tun") || name.startsWith("p2p")
+                        || name.startsWith("dummy") || name.startsWith("ccmni")) continue;
+                Enumeration<InetAddress> addrs = ni.getInetAddresses();
+                while (addrs.hasMoreElements()) {
+                    InetAddress a = addrs.nextElement();
+                    if (!(a instanceof Inet4Address) || a.isLoopbackAddress()) continue;
+                    String ip = a.getHostAddress();
+                    if (!isPrivateIpv4(ip)) continue;
+                    // WiFi / 有线优先，其他私网网卡兜底
+                    if (name.startsWith("wlan") || name.startsWith("eth")) return ip;
+                    if (fallback == null) fallback = ip;
                 }
-            }, "udp-broadcast");
-            t.setDaemon(true);
-            t.start();
+            }
+        } catch (SocketException ignored) {
         }
-
-        public synchronized void stop() {
-            running = false;
-            closeQuietly(socket); socket = null;
-        }
-
-        public void updateRoomId(String id) { roomId = id; }
+        return fallback;
     }
 
     /** 加入者用：监听 UDP_PORT 毫秒，返回所有发现的房间 */
@@ -110,35 +104,113 @@ public class LanDiscovery {
         return out;
     }
 
-    private static RoomInfo parse(String msg) {
-        if (msg == null || !msg.startsWith(PREFIX)) return null;
-        String[] parts = msg.substring(PREFIX.length()).split(":");
-        if (parts.length != 4) return null;
-        try { return new RoomInfo(parts[0], Integer.parseInt(parts[1]), parts[2], Long.parseLong(parts[3])); }
-        catch (Exception e) { return null; }
-    }
-
     /**
-     * 取本机局域网 IP：遍历所有网卡，跳过 loopback / virtual / p2p，
-     * 返回第一个 192.168.x.x 的 IPv4。
+     * 是否是私网 IPv4（10/8、172.16/12、192.168/16）
      */
-    public static String getLanIp() {
-        try {
-            Enumeration<NetworkInterface> ifs = NetworkInterface.getNetworkInterfaces();
-            while (ifs != null && ifs.hasMoreElements()) {
-                NetworkInterface ni = ifs.nextElement();
-                if (!ni.isUp() || ni.isLoopback() || ni.isVirtual() || ni.isPointToPoint()) continue;
-                Enumeration<InetAddress> addrs = ni.getInetAddresses();
-                while (addrs.hasMoreElements()) {
-                    InetAddress a = addrs.nextElement();
-                    if (a instanceof Inet4Address && !a.isLoopbackAddress()) {
-                        String ip = a.getHostAddress();
-                        if (ip.startsWith("192.168.")) return ip;
-                    }
+    private static boolean isPrivateIpv4(String ip) {
+        if (ip == null) return false;
+        if (ip.startsWith("10.") || ip.startsWith("192.168.")) return true;
+        if (ip.startsWith("172.")) {
+            String[] p = ip.split("\\.");
+            if (p.length == 4) {
+                try {
+                    int second = Integer.parseInt(p[1]);
+                    return second >= 16 && second <= 31;
+                } catch (NumberFormatException ignored) {
                 }
             }
-        } catch (SocketException ignored) {}
-        return null;
+        }
+        return false;
+    }
+
+    public static class RoomInfo {
+        /**
+         * 房主 IP
+         */
+        public final String ip;
+        /**
+         * 房主 HTTP 端口（实际监听端口，可能因占用从 8888 顺延）
+         */
+        public final int httpPort;
+        /** 房主 WebSocket 端口 */
+        public final int wsPort;
+        public final String roomId;
+        public final long ts;
+
+        public RoomInfo(String ip, int httpPort, int wsPort, String roomId, long ts) {
+            this.ip = ip;
+            this.httpPort = httpPort;
+            this.wsPort = wsPort;
+            this.roomId = roomId; this.ts = ts;
+        }
+    }
+
+    /** 房主用：每秒发一条广播。调 stop() 停止 */
+    public static class Broadcaster {
+        private DatagramSocket socket;
+        private String bindIp;
+        private final int httpPort;
+        private final int wsPort;
+        private String roomId;
+        private volatile boolean running;
+        private Thread t;
+
+        /**
+         * @param httpPort 房主 HTTP 实际监听端口（加入者 fetch 用，必须一起广播，否则会打到错误端口）
+         * @param wsPort   房主 WebSocket 实际监听端口
+         * @param roomId   房间号
+         */
+        public Broadcaster(int httpPort, int wsPort, String roomId) {
+            this.httpPort = httpPort;
+            this.wsPort = wsPort;
+            this.roomId = roomId;
+        }
+
+        public synchronized void start() {
+            if (running) return;
+            bindIp = getLanIp();
+            if (bindIp == null) { Log.w(TAG, "没连 WiFi，不发广播"); return; }
+            try { socket = new DatagramSocket(); socket.setBroadcast(true); }
+            catch (SocketException e) { Log.e(TAG, "广播 socket 失败", e);
+                return;
+            }
+            running = true;
+            // 同时发全局广播和网段广播：部分路由器会拦 255.255.255.255，但放行 x.x.x.255
+            final java.util.List<InetAddress> targets = new java.util.ArrayList<>();
+            try {
+                targets.add(InetAddress.getByName("255.255.255.255"));
+                String[] pa = bindIp.split("\\.");
+                if (pa.length == 4) {
+                    InetAddress subnet = InetAddress.getByName(pa[0] + "." + pa[1] + "." + pa[2] + ".255");
+                    if (!targets.contains(subnet)) targets.add(subnet);
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "组装广播地址失败", e);
+            }
+            t = new Thread(() -> {
+                while (running) {
+                    try {
+                        // 格式：MAJIA:ip:httpPort:wsPort:roomId:timestamp
+                        String msg = PREFIX + bindIp + ":" + httpPort + ":" + wsPort + ":"
+                                + roomId + ":" + System.currentTimeMillis();
+                        byte[] data = msg.getBytes(StandardCharsets.UTF_8);
+                        for (InetAddress a : targets) {
+                            socket.send(new DatagramPacket(data, data.length, a, UDP_PORT));
+                        }
+                    } catch (IOException e) { Log.w(TAG, "广播发送失败: " + e.getMessage()); }
+                    try { Thread.sleep(1000); } catch (InterruptedException e) { break; }
+                }
+            }, "udp-broadcast");
+            t.setDaemon(true);
+            t.start();
+        }
+
+        public synchronized void stop() {
+            running = false;
+            closeQuietly(socket); socket = null;
+        }
+
+        public void updateRoomId(String id) { roomId = id; }
     }
 
     private static void closeQuietly(AutoCloseable c) { if (c != null) { try { c.close(); } catch (Throwable ignored) {} } }

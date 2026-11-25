@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  只对本机回环地址放行明文 HTTP，其余域名一律要求 HTTPS。
-  前端通过 http://127.0.0.1:8888 加载，属于安全上下文（secure context），
-  因此 localStorage / clipboard 等 API 行为与浏览器一致。
+  局域网联机要访问房主手机的 http://192.168.x.x:8888（或 10.x / 172.16~31.x），
+  之前只放行 127.0.0.1，加入者请求会被系统按"明文流量被禁止"直接掐断，
+  表现为 Failed to fetch / NetworkError。这里对局域网整体放行明文 HTTP。
+  前端仍通过 http://127.0.0.1:8888 加载，属于安全上下文，localStorage / clipboard 行为不变。
 -->
 <network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
     <domain-config cleartextTrafficPermitted="true">
         <domain includeSubdomains="false">127.0.0.1</domain>
         <domain includeSubdomains="false">localhost</domain>

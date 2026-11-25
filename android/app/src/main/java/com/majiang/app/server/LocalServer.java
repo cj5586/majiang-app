@@ -167,7 +167,7 @@ public class LocalServer extends NanoHTTPD {
                                 Room room = router.gameService().find(roomId);
                                 if (room != null) {
                                     boolean rc = room.markReconnected(token);
-                                    Log.i(TAG, "WS bind 后 markReconnected: " + (Boolean.toString(rc)) + " roomId=" + roomId);
+                                    Log.i(TAG, "WS bind 后 markReconnected: " + (rc) + " roomId=" + roomId);
                                 }
                             } catch (Throwable t) {
                                 Log.w(TAG, "markReconnected 异常", t);
@@ -189,9 +189,11 @@ public class LocalServer extends NanoHTTPD {
 
         // --- 第三步：起 UDP 广播 ---
         try {
-            lanBroadcaster = new LanDiscovery.Broadcaster(wsServer.actualPort(), roomId);
+            // 广播必须带上 HTTP 实际端口：8888 被占时会顺延到 8889，加入者不能写死 8888
+            lanBroadcaster = new LanDiscovery.Broadcaster(port, wsServer.actualPort(), roomId);
             lanBroadcaster.start();
-            Log.i(TAG, "✓ UDP 广播已启动：8890，roomId=" + roomId);
+            Log.i(TAG, "✓ UDP 广播已启动：8890，roomId=" + roomId
+                    + ", HTTP=" + port + ", WS=" + wsServer.actualPort());
         } catch (Exception e) {
             Log.e(TAG, "✗ UDP 广播启动失败", e);
             stopLanInternal();

@@ -409,6 +409,7 @@ public class MainActivity extends AppCompatActivity {
                 for (com.majiang.app.server.LanDiscovery.RoomInfo r : rooms) {
                     java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
                     m.put("ip", r.ip);
+                    m.put("port", r.httpPort);
                     m.put("wsPort", r.wsPort);
                     m.put("roomId", r.roomId);
                     out.add(m);
