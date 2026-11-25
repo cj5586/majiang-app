@@ -284,10 +284,23 @@ function showChatBubble(seat, name, text) {
     var view = S.view;
     if (!view) return;
     var meSeat = typeof view.mySeat === 'number' ? view.mySeat : 0;
-    var rel = ((seat - meSeat) % 4 + 4) % 4;
-    var sel = (typeof PLAYER_ANCHORS !== 'undefined' ? PLAYER_ANCHORS[rel] : '') || '#myHand';
-    var anchor = document.querySelector(sel);
+    var rel = (typeof seat === 'number') ? (((seat - meSeat) % 4 + 4) % 4) : 0;
+    // 头像 / seat-* 那套 DOM 在精简牌桌里是隐藏的（宽高为 0），
+    // 直接拿它当锚点会导致气泡永远不显示。优先用侧栏里带 data-seat 的玩家块。
+    var anchor = null;
+    if (rel !== 0) {
+        anchor = document.querySelector('.side-block[data-seat="' + seat + '"] .side-head')
+            || document.querySelector('.side-block[data-seat="' + seat + '"]');
+    }
+    if (!anchor) {
+        var sel = (typeof PLAYER_ANCHORS !== 'undefined' ? PLAYER_ANCHORS[rel] : '') || '#myHand';
+        anchor = document.querySelector(sel);
+    }
     if (!anchor) return;
+    var anchorRect = anchor.getBoundingClientRect();
+    if (anchorRect.width <= 0 || anchorRect.height <= 0) {
+        anchor = document.querySelector('#myHand') || anchor;
+    }
     // 懒创建气泡 DOM：只在第一次用时插，不影响初始加载
     var box = $('chatBubbleFloat');
     if (!box) {

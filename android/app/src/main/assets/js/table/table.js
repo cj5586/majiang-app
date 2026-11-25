@@ -268,7 +268,7 @@ function renderMeldSide(el, list, view) {
             continue;
         }
         var split = splitMelds(melds, freshMeldIndex(view, p.seat, melds.length));
-        html += '<div class="' + cls + '">' + sideHeadHTML(p, isDealer)
+        html += '<div class="' + cls + '" data-seat="' + p.seat + '">' + sideHeadHTML(p, isDealer)
             + (split.normal.length
                 ? '<div class="melds">' + meldsHTML(split.normal, 'tiny', p.seat, split.nFresh) + '</div>'
                 : '')

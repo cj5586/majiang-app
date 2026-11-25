@@ -33,16 +33,15 @@ public class WsServer {
         void onDisconnect(Client client);
     }
 
-    public static class Client {
-        public final String id;
-        public final Socket socket;
-        public volatile boolean alive = true;
-        public String roomId;
-        public String token;
-        public volatile long lastActivity = System.currentTimeMillis();
-
-        Client(String id, Socket s) { this.id = id; this.socket = s; }
-        public void bind(String roomId, String token) { this.roomId = roomId; this.token = token; }
+    private void heartbeatTick() {
+        long now = System.currentTimeMillis();
+        byte[] pingFrame = encodeFrame(0x9, new byte[0]);
+        for (Client c : clients) {
+            if (!c.alive || !c.ready) continue;
+            long idle = now - c.lastActivity;
+            if (idle > PING_TIMEOUT_MS) { try { c.socket.close(); } catch (IOException ignored) {} continue; }
+            sendRaw(c, pingFrame);
+        }
     }
 
     private final int port;
@@ -108,14 +107,40 @@ public class WsServer {
 
     public Set<Client> clients() { return clients; }
 
-    private void heartbeatTick() {
-        long now = System.currentTimeMillis();
-        byte[] pingFrame = encodeFrame(0x9, new byte[0]);
-        for (Client c : clients) {
-            if (!c.alive) continue;
-            long idle = now - c.lastActivity;
-            if (idle > PING_TIMEOUT_MS) { try { c.socket.close(); } catch (IOException ignored) {} continue; }
-            sendRaw(c, pingFrame);
+    private void handleClient(Client c) {
+        try {
+            InputStream in = c.socket.getInputStream();
+            OutputStream out = c.socket.getOutputStream();
+            if (!doHandshake(in, out)) { closeQuietly(c.socket);
+                return;
+            }
+            c.ready = true;
+            try { listener.onConnect(c); } catch (Throwable t) {}
+            while (running && c.alive) {
+                Frame f = readFrame(in);
+                if (f == null) break;
+                c.lastActivity = System.currentTimeMillis();
+                switch (f.opcode) {
+                    case 0x1:
+                        try { listener.onMessage(c, new String(f.payload, StandardCharsets.UTF_8)); } catch (Throwable t) {}
+                        break;
+                    case 0x8:
+                        writeClose(c, f.payload);
+                        break;
+                    case 0x9:
+                        writePong(c, f.payload); break;
+                    default: break;
+                }
+                if (f.opcode == 0x8) break;
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "client " + c.id + " 崩溃: " + t.getMessage());
+        } finally {
+            c.alive = false;
+            closeQuietly(c.socket);
+            if (clients.remove(c)) {
+                try { listener.onDisconnect(c); } catch (Throwable t) {}
+            }
         }
     }
 
@@ -137,34 +162,11 @@ public class WsServer {
         } catch (Throwable t) { Log.e(TAG, "acceptLoop 崩溃", t); }
     }
 
-    private void handleClient(Client c) {
-        try {
-            InputStream in = c.socket.getInputStream();
+    private void writePong(Client c, byte[] payload) throws IOException {
+        synchronized (c.socket) {
             OutputStream out = c.socket.getOutputStream();
-            if (!doHandshake(in, out)) { closeQuietly(c.socket); return; }
-            try { listener.onConnect(c); } catch (Throwable t) {}
-            while (running && c.alive) {
-                Frame f = readFrame(in);
-                if (f == null) break;
-                c.lastActivity = System.currentTimeMillis();
-                switch (f.opcode) {
-                    case 0x1:
-                        try { listener.onMessage(c, new String(f.payload, StandardCharsets.UTF_8)); } catch (Throwable t) {}
-                        break;
-                    case 0x8: writeClose(out, f.payload); break;
-                    case 0x9: writePong(out, f.payload); break;
-                    default: break;
-                }
-                if (f.opcode == 0x8) break;
-            }
-        } catch (Throwable t) {
-            Log.w(TAG, "client " + c.id + " 崩溃: " + t.getMessage());
-        } finally {
-            c.alive = false;
-            closeQuietly(c.socket);
-            if (clients.remove(c)) {
-                try { listener.onDisconnect(c); } catch (Throwable t) {}
-            }
+            out.write(encodeFrame(0xA, payload));
+            out.flush();
         }
     }
 
@@ -237,17 +239,49 @@ public class WsServer {
         return out;
     }
 
-    private void writePong(OutputStream out, byte[] payload) throws IOException { out.write(encodeFrame(0xA, payload)); out.flush(); }
-    private void writeClose(OutputStream out, byte[] payload) throws IOException { out.write(encodeFrame(0x8, payload)); out.flush(); }
+    private void writeClose(Client c, byte[] payload) throws IOException {
+        synchronized (c.socket) {
+            OutputStream out = c.socket.getOutputStream();
+            out.write(encodeFrame(0x8, payload));
+            out.flush();
+        }
+    }
 
     public void broadcast(String text) {
         byte[] frame = encodeText(text);
-        for (Client c : clients) sendRaw(c, frame);
+        for (Client c : clients) {
+            if (!c.ready) continue;
+            sendRaw(c, frame);
+        }
     }
 
     public void sendRaw(Client c, byte[] data) {
-        try { c.socket.getOutputStream().write(data); c.socket.getOutputStream().flush(); }
+        try {
+            // 心跳 ping、房间广播、pong 回包分别在不同线程写同一个 socket，
+            // 不串行化会把帧字节写花，浏览器收到坏帧会直接断开连接
+            synchronized (c.socket) {
+                OutputStream out = c.socket.getOutputStream();
+                out.write(data);
+                out.flush();
+            }
+        }
         catch (IOException e) { c.alive = false; closeQuietly(c.socket); clients.remove(c); try { listener.onDisconnect(c); } catch (Throwable t) {} }
+    }
+
+    public static class Client {
+        public final String id;
+        public final Socket socket;
+        public volatile boolean alive = true;
+        /**
+         * 握手完成才允许往这个 socket 写数据，否则会把 101 响应写花
+         */
+        public volatile boolean ready = false;
+        public String roomId;
+        public String token;
+        public volatile long lastActivity = System.currentTimeMillis();
+
+        Client(String id, Socket s) { this.id = id; this.socket = s; }
+        public void bind(String roomId, String token) { this.roomId = roomId; this.token = token; }
     }
 
     private static byte[] sha1(byte[] data) throws IOException {

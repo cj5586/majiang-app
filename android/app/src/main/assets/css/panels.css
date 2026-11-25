@@ -685,7 +685,8 @@
 /* ------------------------------ 聊天飘气泡 ------------------------------ */
 .chat-bubble-float {
     position: fixed;
-    z-index: 92;
+    /* 要盖过聊天抽屉（120）和遮罩（110），否则开着聊天时气泡永远看不见 */
+    z-index: 130;
     max-width: 280px;
     padding: 8px 12px 10px;
     border-radius: 14px;

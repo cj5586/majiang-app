@@ -8,6 +8,28 @@
  */
 var apiBase = '';
 
+/**
+ * 取本机设备 token（Android 壳通过 MajiangNative 暴露）。
+ *
+ * 联机加入时房主的服务器就是 API 服务端，它拿到的 deviceIdentity 是「房主自己」的。
+ * 加入者必须把自己的 token 带在请求体里，否则会被当成房主本人（同一个 token 直接命中
+ * 已在座的房主，永远占不到新座位）。浏览器调试拿不到桥接对象，返回空串由服务端兜底。
+ */
+function myDeviceToken() {
+    try {
+        var bridge = window.MajiangNative;
+        if (bridge && bridge.getDeviceToken) {
+            var info = JSON.parse(bridge.getDeviceToken());
+            if (info && info.deviceToken) {
+                return info.deviceToken;
+            }
+        }
+    } catch (e) {
+        /* 忽略：拿不到就让服务端按默认逻辑处理 */
+    }
+    return '';
+}
+
 async function api(path, options) {
     options = options || {};
     var url = (path && path.indexOf('http') === 0) ? path : (apiBase + path);

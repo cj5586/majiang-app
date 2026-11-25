@@ -3,11 +3,12 @@ package com.majiang.app.majiang.engine;
 import com.majiang.app.majiang.rule.Meld;
 import com.majiang.app.majiang.rule.Tile;
 import com.majiang.app.majiang.rule.TileItem;
-import lombok.Getter;
-import lombok.Setter;
 
 import java.util.ArrayList;
 import java.util.List;
+
+import lombok.Getter;
+import lombok.Setter;
 
 /**
  * 一局游戏中的玩家。
@@ -27,17 +28,23 @@ public class GamePlayer {
     private boolean disconnected;
     /** 联机模式：掉线的时间戳，60s 超时后托管 */
     private long offlineSince;
+    /**
+     * 最近一次收到该玩家请求（HTTP 轮询 / WS 消息）的时间。
+     * 联机掉线判定以它为准：WS 长连接在模拟器互连时会被中间层静默掐断，
+     * 只要客户端还在轮询就不能算掉线。
+     */
+    private final long lastSeen = System.currentTimeMillis();
 
     /** 手牌（普通牌，含混牌；花牌单独存放） */
-    private List<TileItem> hand = new ArrayList<>();
+    private final List<TileItem> hand = new ArrayList<>();
     /** 花牌（还没扭出去的，亮在门前等玩家点「扭花」） */
-    private List<TileItem> flowers = new ArrayList<>();
+    private final List<TileItem> flowers = new ArrayList<>();
     /** 已经扭出去的花牌（亮在门前一直保留到本局结束，分数已结算） */
-    private List<TileItem> flowersOut = new ArrayList<>();
+    private final List<TileItem> flowersOut = new ArrayList<>();
     /** 副露 */
-    private List<Meld> melds = new ArrayList<>();
+    private final List<Meld> melds = new ArrayList<>();
     /** 弃牌 */
-    private List<TileItem> discards = new ArrayList<>();
+    private final List<TileItem> discards = new ArrayList<>();
 
     /** 已扣听 */
     private boolean ting;
@@ -46,7 +53,7 @@ public class GamePlayer {
     /** 是否已经摸过牌（地胡判定） */
     private boolean drawnOnce;
     /** 是否还没有打出过牌（地胡判定） */
-    private boolean firstDraw = true;
+    private final boolean firstDraw = true;
 
     /** 本局得分 */
     private int score;

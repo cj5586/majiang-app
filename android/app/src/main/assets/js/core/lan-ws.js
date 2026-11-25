@@ -32,6 +32,20 @@ var LanWs = (function () {
     var shouldReconnect = true;
     /** 收到事件时调用的外部回调 */
     var onEventCallback = null;
+    /** 保活定时器：模拟器之间的 NAT / 端口转发会静默回收空闲长连接，必须定期发小包 */
+    var pingTimer = null;
+    /** 最近一次收到房主任何消息的时间（看门狗用） */
+    var lastRecvAt = 0;
+    /** 保活间隔：15s。小于 emulator NAT 的 ~25s 空闲回收时间 */
+    var PING_INTERVAL_MS = 15000;
+    /** 超过 45s 一个包都没收到 → 认为连接已被中间层静默掐断，强制重连 */
+    var WATCHDOG_MS = 45000;
+    /** 本次连接建立的时间（判断是不是“连上就断”的抖动） */
+    var openedAt = 0;
+    /** 连续「连上不到 3s 就断」的次数 */
+    var shortFailures = 0;
+    /** 连续抖动这么多次就放弃 WS，改用状态轮询（轮询本来就在跑） */
+    var MAX_SHORT_FAILURES = 5;
 
     /**
      * 连上房主 WebSocket。
@@ -43,7 +57,42 @@ var LanWs = (function () {
         if (cb) onEventCallback = cb;
         shouldReconnect = true;
         backoff = 1000;
+        shortFailures = 0;
+        startKeepAlive();
         tryOpen();
+    }
+
+    /**
+     * 保活 + 看门狗。
+     *
+     * 两个模拟器互连时链路是 guest → 10.0.2.2 → 电脑 → adb forward → 房主模拟器，
+     * 中间 NAT 会悄悄回收空闲 TCP（实测约 25s），而浏览器侧 Socket 仍是 OPEN，
+     * 收不到 onclose。表现就是「掉线但界面不知道」，60s 后被房主判掉线踢出。
+     * 所以：每 15s 发一个 ping，45s 收不到任何回包就主动重连。
+     */
+    function startKeepAlive() {
+        stopKeepAlive();
+        lastRecvAt = Date.now();
+        pingTimer = setInterval(function () {
+            if (!ws || ws.readyState !== WebSocket.OPEN) return;
+            if (Date.now() - lastRecvAt > WATCHDOG_MS) {
+                console.warn('[LanWs] 45s 未收到房主消息，强制重连');
+                var dead = ws;
+                ws = null;
+                try { dead.close(); } catch (e) {}
+                tryOpen();
+                return;
+            }
+            try {
+                ws.send(JSON.stringify({ action: 'ping' }));
+            } catch (e) {
+                /* 发送失败交给 onclose / 下一轮看门狗 */
+            }
+        }, PING_INTERVAL_MS);
+    }
+
+    function stopKeepAlive() {
+        if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
     }
 
     /** 真正 new WebSocket 并挂事件 */
@@ -54,12 +103,15 @@ var LanWs = (function () {
             ws = new WebSocket(wsUrl);
             ws.onopen = function () {
                 console.log('[LanWs] 已连接 ' + wsUrl);
+                openedAt = Date.now();
+                lastRecvAt = Date.now();
                 // 连上后自动重发 bind（如果之前发过）
                 if (bindRoomId && bindToken) {
                     sendBind();
                 }
             };
             ws.onmessage = function (ev) {
+                lastRecvAt = Date.now();
                 try {
                     var data = JSON.parse(ev.data);
                     handleEvent(data);
@@ -67,9 +119,27 @@ var LanWs = (function () {
                     console.warn('[LanWs] 消息解析失败:', ev.data, e);
                 }
             };
-            ws.onclose = function () {
-                console.log('[LanWs] 连接关闭');
+            ws.onclose = function (ev) {
+                console.log('[LanWs] 连接关闭 code=' + (ev && ev.code) + ' reason=' + (ev && ev.reason)
+                    + ' clean=' + (ev && ev.wasClean));
                 ws = null;
+                if (!shouldReconnect) {
+                    return;
+                }
+                // 模拟器互连链路上 WS 可能反复「连上就断」，重连只会一直刷。
+                // 连上不到 3s 就断算一次抖动；连续 5 次就放弃 WS，
+                // 反正客户端每 1s 还在轮询 /state，状态照样实时更新。
+                if (openedAt && Date.now() - openedAt < 3000) {
+                    shortFailures++;
+                } else {
+                    shortFailures = 0;
+                }
+                if (shortFailures >= MAX_SHORT_FAILURES) {
+                    shouldReconnect = false;
+                    stopKeepAlive();
+                    console.warn('[LanWs] 连接持续抖动，停止 WS，改用状态轮询');
+                    return;
+                }
                 scheduleReconnect();
             };
             ws.onerror = function (e) {
@@ -133,6 +203,7 @@ var LanWs = (function () {
     /** 主动断开（退出房间、离开页面时调，不再重连） */
     function disconnect() {
         shouldReconnect = false;
+        stopKeepAlive();
         if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
         if (ws) { try { ws.close(); } catch (e) {} ws = null; }
     }

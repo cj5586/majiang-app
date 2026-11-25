@@ -665,6 +665,10 @@ public final class HandAnalyzer {
      * <p>命中结构牌型（清一色、对对胡、七对等）、花牌作将、混牌作将，
      * 以及天胡 / 地胡都不受约束。
      *
+     * <p>手里有混牌时也直接放行：混牌是万能牌，能补顺子 / 刻子的缺张，
+     * 牌型已经因为混牌变宽，再拿 258 卡将就会出现「一对普通将 + 混牌补嵌张」
+     * 明明成牌却胡不了的情况（有混不卡将）。
+     *
      * @param cand 当前拆法
      * @param ctx  判定上下文
      * @return 允许胡返回 {@code true}
@@ -672,6 +676,9 @@ public final class HandAnalyzer {
     private static boolean allowed258(Candidate cand, WinContext ctx) {
         GameSettings st = ctx.getSettings();
         if (st == null || !st.isRequire258()) {
+            return true;
+        }
+        if (ctx.getHunCount() > 0) {
             return true;
         }
         return cand.structural || cand.pair258 || cand.flowerPair

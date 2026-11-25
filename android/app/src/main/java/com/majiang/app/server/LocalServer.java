@@ -4,6 +4,7 @@ import android.content.Context;
 import android.util.Log;
 
 import com.google.gson.Gson;
+import com.majiang.app.majiang.engine.GamePlayer;
 import com.majiang.app.majiang.room.Room;
 
 import java.io.ByteArrayInputStream;
@@ -17,6 +18,9 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 import fi.iki.elonen.NanoHTTPD;
 
@@ -55,6 +59,14 @@ public class LocalServer extends NanoHTTPD {
     private WsServer wsServer;
     /** LAN 模式下的 UDP 广播（房主用，延迟初始化） */
     private LanDiscovery.Broadcaster lanBroadcaster;
+    /**
+     * 多久没轮询算掉线（毫秒）
+     */
+    private static final long PRESENCE_TIMEOUT_MS = 30_000L;
+    /**
+     * LAN 模式下的在场巡检：超过 30s 没有 HTTP 轮询才算掉线
+     */
+    private ScheduledExecutorService presenceSweeper;
     /** Gson，用于 LAN 广播事件序列化 */
     private final Gson gson = new Gson();
 
@@ -138,22 +150,10 @@ public class LocalServer extends NanoHTTPD {
                 }
                 @Override public void onDisconnect(WsServer.Client c) {
                     Log.i(TAG, "WS 断开: " + c.id + " room=" + c.roomId);
-                    // 客户端绑定过房间和 token → 调 Room.markDisconnected
-                    // 房间里这个玩家会被标记为掉线，60秒后转 AI 接管
-                    if (c.roomId != null && c.token != null) {
-                        try {
-                            Room room = router.gameService().find(c.roomId);
-                            if (room != null) {
-                                boolean marked = room.markDisconnected(c.token);
-                                Log.i(TAG, marked ? "✓ markDisconnected: " + c.roomId
-                                        : "markDisconnected=false（可能单机模式或已是 AI）");
-                            }
-                        } catch (Throwable t) {
-                            Log.w(TAG, "markDisconnected 异常", t);
-                        }
-                        // 断线后房间状态变了 → 广播新状态告诉其他加入者
-                        broadcastRoomState(c.roomId, "{}");
-                    }
+                    // 故意不在这里 markDisconnected：
+                    // 模拟器互连（guest→10.0.2.2→adb forward）时 WS 长连接会被中间层静默掐断，
+                    // 但客户端仍在每秒 HTTP 轮询。掉线判定统一交给 presenceSweeper，
+                    // 避免「明明还在打牌却被判掉线，60 秒后转 AI」。
                 }
                 @Override public void onMessage(WsServer.Client c, String text) {
                     try {
@@ -173,6 +173,9 @@ public class LocalServer extends NanoHTTPD {
                                 Log.w(TAG, "markReconnected 异常", t);
                             }
                             wsServer.sendRaw(c, WsServer.encodeText(gson.toJson(Collections.singletonMap("ok", true))));
+                        } else if ("ping".equals(m.get("action"))) {
+                            // 加入者保活用：回一个 pong，既刷新双向 NAT 映射，也帮客户端看门狗确认链路
+                            wsServer.sendRaw(c, WsServer.encodeText("{\"type\":\"pong\"}"));
                         }
                     } catch (Exception e) {
                         Log.w(TAG, "WS 消息解析失败: " + text, e);
@@ -201,12 +204,68 @@ public class LocalServer extends NanoHTTPD {
         }
 
         Log.i(TAG, "★ LAN 联机全部就绪：HTTP=" + port + " WS=" + wsServer.actualPort() + " UDP=8890");
+
+        // --- 第四步：起在场巡检（HTTP 轮询为准的掉线判定） ---
+        startPresenceSweeper();
+    }
+
+    private synchronized void startPresenceSweeper() {
+        stopPresenceSweeper();
+        presenceSweeper = Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "lan-presence");
+            t.setDaemon(true);
+            return t;
+        });
+        presenceSweeper.scheduleWithFixedDelay(this::sweepPresence, 10, 5, TimeUnit.SECONDS);
+    }
+
+    private synchronized void stopPresenceSweeper() {
+        if (presenceSweeper != null) {
+            presenceSweeper.shutdownNow();
+            presenceSweeper = null;
+        }
+    }
+
+    /**
+     * 掉线判定：以「客户端还在不在 HTTP 轮询」为准。
+     * <p>
+     * 客户端每 1s 拉一次 /api/rooms/{id}/state，ApiRouter.state 里会刷新 lastSeen。
+     * 超过 30s 既没有轮询也没有 WS 消息，才认为真的掉线（之后 Room 里 60s 转 AI）。
+     */
+    private void sweepPresence() {
+        try {
+            long now = System.currentTimeMillis();
+            for (Room room : router.gameService().rooms().values()) {
+                if (room.isSinglePlayer()) {
+                    continue;
+                }
+                boolean changed = false;
+                for (GamePlayer p : room.getSeats()) {
+                    if (p == null || p.isAi() || p.isDisconnected()) {
+                        continue;
+                    }
+                    if (now - p.getLastSeen() <= PRESENCE_TIMEOUT_MS) {
+                        continue;
+                    }
+                    if (room.markDisconnected(p.getToken())) {
+                        Log.i(TAG, "✗ 轮询超时，标记掉线: " + p.getName() + " @" + room.getId());
+                        changed = true;
+                    }
+                }
+                if (changed) {
+                    broadcastRoomState(room.getId(), "{}");
+                }
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "在场巡检异常", t);
+        }
     }
 
     /**
      * 只停 LAN 组件，不切回 localhost（停 LAN 调用 stopLan() 才会切回）
      */
     private synchronized void stopLanInternal() {
+        stopPresenceSweeper();
         if (lanBroadcaster != null) {
             try {
                 lanBroadcaster.stop();
@@ -225,6 +284,7 @@ public class LocalServer extends NanoHTTPD {
 
     /** 退出 LAN 模式：停 WS 和 UDP 广播；HTTP 监听继续保持（但回到 localhost） */
     public synchronized void stopLan() {
+        stopPresenceSweeper();
         if (lanBroadcaster != null) {
             lanBroadcaster.stop();
             lanBroadcaster = null;

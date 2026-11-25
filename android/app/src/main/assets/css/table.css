@@ -65,7 +65,7 @@
     /* 统一牌面宽度：侧栏和牌海吃同一个变量，任何断点都不会一边大一边小 */
     --game-tile-w: 26px;
     /* 整桌按 4 份分：左栏 1 / 牌海 2 / 右栏 1，窗口一变宽窄三边一起跟着变。
-       侧栏一行一副露（三张牌 + 扭/暗标签），副露多了往下叠、靠变高来放。 */
+       侧栏一行两副露（吃碰杠），多出来的往下换行，避免纵向把半栏撑爆。 */
     grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
     /* 两行：上面牌海吃掉全部剩余高度，底下一行是手牌 */
     grid-template-rows: minmax(0, 1fr) auto;
@@ -614,14 +614,13 @@
 }
 
 /*
- * 侧栏副露：一行一副露，宽度只够放三张牌（四张的杠会在行内自己缩窄），
- * 副露一多就往下叠，靠变高来放，不再把栏撑宽。
- * 牌面和牌海里一样是 26px 宽（原来缩到 12~15px，斜着看根本认不出是几万）。
+ * 侧栏副露：一行**两副**露，正好两套换行；三张的吃/碰和四张的杠都在格子里自己缩窄。
+ * 原来一行一副，副露多了纵向叠起来会把半个栏高撑爆、压到下一家身上。
  */
 .meld-side .melds {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 3px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3px 4px;
     height: auto;
     max-height: none;
     flex: 0 0 auto;

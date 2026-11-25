@@ -368,9 +368,26 @@ public class ApiRouter {
         public GameSettings settings;
     }
 
-    public static class JoinRequest {
-        public String roomId;
-        public String playerName;
+    private Result joinRoom(String body) {
+        JoinRequest req = parse(body, JoinRequest.class);
+        if (req == null) {
+            throw new ApiException("参数错误");
+        }
+        String playerName = clean(req.playerName, "玩家");
+        // 加入者带了设备 token 就用他的：LAN 模式下服务端在本机（房主），
+        // 直接用 deviceIdentity 会把所有加入者都识别成房主本人，永远占不到新座位
+        String joinToken = req.deviceToken == null ? "" : req.deviceToken.trim();
+        GamePlayer me = gameService.joinRoom(req.roomId, playerName,
+                joinToken.isEmpty() ? deviceIdentity.token() : joinToken);
+        Room room = gameService.require(req.roomId);
+        // 之前充的分还在钱包里，坐下就上桌
+        mergeWallet(room, playerName, me.getToken());
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("roomId", room.getId());
+        data.put("token", me.getToken());
+        data.put("seat", me.getSeat());
+        data.put("state", GameView.build(room, me));
+        return broadcast(json(ok(data)), room.getId());
     }
 
     public static class TokenRequest {
@@ -443,22 +460,21 @@ public class ApiRouter {
         return broadcast(json(ok(data)), room.getId());
     }
 
-    private Result joinRoom(String body) {
-        JoinRequest req = parse(body, JoinRequest.class);
-        if (req == null) {
-            throw new ApiException("参数错误");
+    private Map<String, Object> state(Room room, String token) {
+        room.checkFinished();
+        GamePlayer me = room.findByToken(token);
+        if (me == null) {
+            throw new ApiException("你已不在该房间中");
         }
-        String playerName = clean(req.playerName, "玩家");
-        GamePlayer me = gameService.joinRoom(req.roomId, playerName, deviceIdentity.token());
-        Room room = gameService.require(req.roomId);
-        // 之前充的分还在钱包里，坐下就上桌
-        mergeWallet(room, playerName, me.getToken());
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("roomId", room.getId());
-        data.put("token", me.getToken());
-        data.put("seat", me.getSeat());
-        data.put("state", GameView.build(room, me));
-        return broadcast(json(ok(data)), room.getId());
+        // 每一次状态轮询都算「还活着」：联机掉线判定看这个时间戳，而不是看 WS 是否连着。
+        // 之前被判掉线但人又回来轮询了 → 顺便恢复在线，避免只能靠 WS 重连来复位。
+        if (!me.isAi()) {
+            if (me.isDisconnected()) {
+                room.markReconnected(token);
+            }
+            me.setLastSeen(System.currentTimeMillis());
+        }
+        return GameView.build(room, me);
     }
 
     private Result listRooms() {
@@ -974,13 +990,14 @@ public class ApiRouter {
         return json(ok(state(room, token)));
     }
 
-    private Map<String, Object> state(Room room, String token) {
-        room.checkFinished();
-        GamePlayer me = room.findByToken(token);
-        if (me == null) {
-            throw new ApiException("你已不在该房间中");
-        }
-        return GameView.build(room, me);
+    public static class JoinRequest {
+        public String roomId;
+        public String playerName;
+        /**
+         * 加入者自己的设备 token。LAN 联机时 API 跑在房主手机上，
+         * 服务端的 deviceIdentity 是房主身份；不带上加入者的 token 会被当成房主本人。
+         */
+        public String deviceToken;
     }
 
     /* ================================================================== */

@@ -106,8 +106,8 @@ function bindHome() {
                 $('inputName').value = name;
                 saveProfile();
                 $('homeMsg').textContent = '连接 ' + ip + ' 中...';
-                var joinData = await api('/api/rooms/' + target.roomId + '/join', {
-                    body: { playerName: name }
+                var joinData = await api('/api/rooms/join', {
+                    body: { roomId: target.roomId, playerName: name, deviceToken: myDeviceToken() }
                 });
                 $('homeMsg').textContent = '已加入 ' + target.roomId;
                 enterRoom(target.roomId, joinData.token);
@@ -142,7 +142,10 @@ function bindHome() {
             try { remember = localStorage.getItem('manualHost') || ''; } catch (e) {}
             var addr = await openPrompt({
                 title: '手动连接房主',
-                text: '输入房主地址（IP:端口）。模拟器请先在电脑上执行：adb forward tcp:18888 tcp:8888，然后这里填 10.0.2.2:18888',
+                text: '输入房主地址（IP:端口）。两个模拟器互连时，先在电脑执行两条命令（emulator-5554 换成房主的序列号）：'
+                    + 'adb -s emulator-5554 forward tcp:18888 tcp:8888；'
+                    + 'adb -s emulator-5554 forward tcp:18889 tcp:8889；'
+                    + '然后这里填 10.0.2.2:18888',
                 value: remember || '10.0.2.2:18888',
                 placeholder: '10.0.2.2:18888'
             });
@@ -172,8 +175,8 @@ function bindHome() {
                 var name = ($('inputName').value || '').trim().slice(0, 5) || '玩家';
                 $('inputName').value = name;
                 saveProfile();
-                var joinData = await api('/api/rooms/' + target.roomId + '/join', {
-                    body: { playerName: name }
+                var joinData = await api('/api/rooms/join', {
+                    body: { roomId: target.roomId, playerName: name, deviceToken: myDeviceToken() }
                 });
                 $('homeMsg').textContent = '已加入 ' + target.roomId;
                 enterRoom(target.roomId, joinData.token);
@@ -185,7 +188,7 @@ function bindHome() {
             } catch (e) {
                 var msg = (e && e.message) ? String(e.message) : '';
                 if (msg.indexOf('Failed to fetch') >= 0 || msg.indexOf('NetworkError') >= 0) {
-                    msg = '连不上该地址，请检查端口转发是否已执行（adb forward tcp:18888 tcp:8888）';
+                    msg = '连不上该地址，请检查端口转发是否已执行（adb -s emulator-5554 forward tcp:18888 tcp:8888 / tcp:18889 tcp:8889）';
                 } else if (!msg) {
                     msg = '加入失败，请稍后再试';
                 }
