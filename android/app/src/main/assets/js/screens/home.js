@@ -36,13 +36,19 @@ function bindHome() {
     var lanHostBtn = $('btnLanHost');
     if (lanHostBtn) {
         lanHostBtn.addEventListener('click', async function () {
+            var bridge = window.MajiangNative;
+            if (!bridge || !bridge.startLan) {
+                toast('当前不是 Android 端，LAN 启动不可用', true);
+                return;
+            }
             var name = ($('inputName').value || '').trim().slice(0, 5) || '玩家';
             $('inputName').value = name;
             saveProfile();
+            var oldText = this.textContent;
             this.disabled = true;
+            this.textContent = '创建中...';
             $('homeMsg').textContent = '';
             try {
-                // 先在本机 HTTP 服务器上创建房间（和单机一样）
                 var data = await api('/api/rooms', {
                     body: {
                         playerName: name,
@@ -51,26 +57,22 @@ function bindHome() {
                         settings: loadSettings()
                     }
                 });
-                // 再启动 LAN 模式：切换 HTTP 到 0.0.0.0 + 起 WS + 起 UDP 广播
-                var bridge = window.MajiangNative;
-                if (bridge && bridge.startLan) {
-                    var res = bridge.startLan(data.roomId);
-                    // startLan 在 Android 里是同步返回 JSON 字符串（@JavascriptInterface）
-                    var lanInfo = {};
-                    try { lanInfo = JSON.parse(res); } catch (e) {}
-                    if (!lanInfo.ok) {
-                        throw new Error((lanInfo.msg || 'LAN 启动失败'));
-                    }
-                    S.lanIp = lanInfo.ip;
-                    S.lanPort = lanInfo.port;
-                    S.lanWsPort = lanInfo.wsPort;
+                var res = bridge.startLan(data.roomId);
+                var lanInfo = {};
+                try { lanInfo = JSON.parse(res); } catch (e) {}
+                if (!lanInfo.ok) {
+                    throw new Error((lanInfo.msg || 'LAN 启动失败'));
                 }
-                $('homeMsg').textContent = '联机已就绪 · 分享房间号 ' + data.roomId + ' 或 IP ' + (S.lanIp || '');
+                S.lanIp = lanInfo.ip;
+                S.lanPort = lanInfo.port;
+                S.lanWsPort = lanInfo.wsPort;
+                $('homeMsg').textContent = '联机已就绪 · 房间号 ' + data.roomId + ' · IP ' + (S.lanIp || '');
                 enterRoom(data.roomId, data.token);
             } catch (e) {
                 $('homeMsg').textContent = e.message;
             } finally {
                 this.disabled = false;
+                this.textContent = oldText;
             }
         });
     }
@@ -84,22 +86,21 @@ function bindHome() {
                 toast('当前不是 Android 端，LAN 搜索不可用', true);
                 return;
             }
+            var oldText = this.textContent;
             this.disabled = true;
-            $('homeMsg').textContent = '扫描中...';
+            this.textContent = '扫描中...';
+            $('homeMsg').textContent = '正在搜索附近房间...';
             try {
                 var res = bridge.scanLan('4000');
                 var rooms = [];
                 try { rooms = JSON.parse(res); } catch (e) {}
                 if (!rooms || rooms.length === 0) {
-                    $('homeMsg').textContent = '没搜到房间，请确认两台手机在同一 WiFi 下';
+                    $('homeMsg').textContent = '没找到房间 — 请确认两台手机在同一 WiFi 下，或让房主先启动「创建房间」';
                     return;
                 }
-                // 目前只取第一个，后面可以做选择弹窗
                 var target = rooms[0];
                 var ip = target.ip;
-                // 临时切 API 基地址到房主 IP
                 apiBase = 'http://' + ip + ':' + (target.port || 8888);
-                // 用自己的名字加入
                 var name = ($('inputName').value || '').trim().slice(0, 5) || '玩家';
                 $('inputName').value = name;
                 saveProfile();
@@ -109,7 +110,6 @@ function bindHome() {
                 });
                 $('homeMsg').textContent = '已加入 ' + target.roomId;
                 enterRoom(target.roomId, joinData.token);
-                // 连上房主的 WebSocket 接收实时事件（断线自动重连 + 重发 bind）
                 if (typeof LanWs !== 'undefined') {
                     var wsPort = target.wsPort || 8890;
                     LanWs.connect('ws://' + ip + ':' + wsPort);
@@ -117,20 +117,18 @@ function bindHome() {
                 }
             } catch (e) {
                 var msg = (e && e.message) ? String(e.message) : '';
-                // 把常见英文技术错误翻译成中文
                 if (msg.indexOf('Failed to fetch') >= 0 || msg.indexOf('NetworkError') >= 0) {
-                    msg = '连接不上房主的服务器，请确认两台手机在同一 WiFi 下，或让房主先启动「创建房间」';
+                    msg = '连接不上房主的服务器，请确认两台手机在同一 WiFi 下';
                 } else if (msg.indexOf('服务器返回异常') >= 0) {
                     msg = '房主那边出了点问题，请让房主重新启动房间';
-                } else if (msg.indexOf('权限') >= 0 && msg.indexOf('跨域') < 0) {
-                    msg = '被房主服务器拒绝了，请稍后再试';
                 } else if (!msg) {
                     msg = '加入失败，请稍后再试';
                 }
                 $('homeMsg').textContent = msg;
-                apiBase = '';  // 失败了把 base 切回本机
+                apiBase = '';
             } finally {
                 this.disabled = false;
+                this.textContent = oldText;
             }
         });
     }

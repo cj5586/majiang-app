@@ -327,6 +327,10 @@ public class ApiRouter {
             if ("leave".equals(op)) {
                 return leave(roomId, body);
             }
+            // 房主踢人：房主踢掉任意玩家（包括 AI），被踢者牌局中转 AI 托管、等待中直接移除
+            if ("kick".equals(op)) {
+                return kick(roomId, body);
+            }
             if ("action".equals(op)) {
                 return action(roomId, body);
             }
@@ -883,6 +887,47 @@ public class ApiRouter {
                 gameService.remove(roomId);
             }
         }
+        return broadcast(json(ok(null)), roomId);
+    }
+
+    /**
+     * 房主踢人：房主（ownerToken 对得上）可以踢掉任意玩家，包括电脑。
+     * <p>
+     * 规则：
+     * - 房主踢自己 = leave；
+     * - 被踢者如果在等待中 → 直接 removeByToken（座位让出来）；
+     * - 被踢者如果在牌局中 → 转电脑托管（quitByToken），牌局不中断，分数照记账；
+     * - 房间里最后一个真人被踢走 → 整间散掉。
+     *
+     * @param roomId 房间号
+     * @param body   {token: 房主token, targetToken: 被踢者token}
+     */
+    private Result kick(String roomId, String body) {
+        Map<?, ?> m = parse(body, Map.class);
+        String token = m == null ? null : String.valueOf(m.get("token"));
+        String target = m == null ? null : String.valueOf(m.get("targetToken"));
+        Room room = gameService.require(roomId);
+        if (!room.isOwner(token)) {
+            throw new ApiException("只有房主才能踢人");
+        }
+        if (target == null || target.equals(token)) {
+            throw new ApiException("不能踢自己");
+        }
+        GamePlayer victim = room.findByToken(target);
+        if (victim == null) {
+            throw new ApiException("这个玩家已经不在房间里了");
+        }
+        room.persistScores();
+        // 等待中（WAITING）→ 直接移除；牌局中（PLAYING）→ 转 AI 托管
+        boolean removed = room.removeByToken(target);
+        if (!removed) {
+            room.quitByToken(target);
+        }
+        if (!room.hasHuman()) {
+            room.close();
+            gameService.remove(roomId);
+        }
+        Log.i(TAG, "kick: room=" + roomId + " 房主踢 " + victim.getName() + "(" + target + ") removed=" + removed);
         return broadcast(json(ok(null)), roomId);
     }
 

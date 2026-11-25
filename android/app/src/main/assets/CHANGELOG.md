@@ -1,5 +1,24 @@
 # 变更日志
 
+## 2026-11-25 · 断线检测 + WebSocket 重连 + AI 接管 v1.4.5
+
+- **WsServer 心跳 ↔ Room.markDisconnected 接通**：WsServer 内置 60 秒 ping/pong 心跳，任何客户端超过
+  60 秒没 pong → onDisconnect → LocalServer 查 client.roomId + token → 调
+  `room.markDisconnected(token)` 把这个玩家标记为掉线；Room 里已有 scheduleDisconnectAi ()， **60 秒后自动
+  quitByToken (intentional=false) 转 AI 接管**，牌局不中断
+- **WsServer bind ↔ Room.markReconnected 接通**：客户端 WebSocket 连上后发
+  `{"action":"bind","roomId":"xxx","token":"yyy"}` → LocalServer 调 `room.markReconnected(token)`
+  ；如果之前是掉线状态 → 标记回来，玩家可以继续玩
+- **新增前端 lan-ws.js**：加入者 enterRoom 后自动 `LanWs.connect('ws://房主IP:wsPort')` +
+  `LanWs.bind(roomId, token)`；断线自动指数退避重连（1s→2s→4s…上限30s），重连成功后自动重发 bind
+- **房主 = 权威（不变）**：房主自己不连 WebSocket（跑完整引擎，前端直接 fetch 本机 HTTP）；只有 **加入者**
+  才连房主的 WS 收实时广播
+- **积分落盘在每个玩家自己手机**：ScoreArchive 写 `filesDir/scores.json`，升级覆盖安装天然保留 +
+  Google Play 自动备份（allowBackup=true）确保卸载重装也能恢复
+- **房主故障转移（TODO）**：房主挂了后把权威转移给第一个加入者需要 Room.fromJson 重建 + LocalServer
+  snapshot 序列化，改动量大 → 本轮先把断线检测 + AI 接管 + 重连这三块打通，房主故障转移后续迭代
+- 版本 **App 1.4.5**（versionCode 1400005，versionName "1.4.5"）
+
 ## 2026-11-25 · Pad 适配 + 积分备份 + 代码优化 v1.4.4
 
 - **安卓 Pad 竖屏适配**：新增 `@media (orientation: portrait) and (min-width: 800px)` 断点，牌面放大到
