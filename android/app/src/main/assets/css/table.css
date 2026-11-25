@@ -63,9 +63,9 @@
 .table {
     display: grid;
     /* 左右两条窄栏放副露，中间整块留给牌海。
-       栏宽按「两副露 × 三张牌」算：侧栏牌和牌海一样 26px 宽，两列 162px，
-       加上栏内边距刚好 186px，牌面看得清，中间牌海也不用滑动。 */
-    grid-template-columns: minmax(0, 186px) minmax(0, 1fr) minmax(0, 186px);
+       整桌按 12 份分：左右各 2 份、中间牌海 8 份，窗口一变宽窄三边一起跟着变。
+       一行一副露（三张 26px 的牌），副露多了往下叠、靠变高来放，不撑宽栏。 */
+    grid-template-columns: minmax(0, 2fr) minmax(0, 8fr) minmax(0, 2fr);
     /* 两行：上面牌海吃掉全部剩余高度，底下一行是手牌 */
     grid-template-rows: minmax(0, 1fr) auto;
     gap: 10px;
@@ -607,14 +607,14 @@
 }
 
 /*
- * 侧栏副露：吃碰杠固定两列（四组正好排两行），扭牌和扭花并成一行。
- * 牌面跟牌海里一样是 26px 宽（原来缩到 12~15px，斜着看根本认不出是几万），
- * 挤不下（四张的杠）时再让牌自己缩窄，绝不把第四张藏起来。
+ * 侧栏副露：一行一副露，宽度只够放三张牌（四张的杠会在行内自己缩窄），
+ * 副露一多就往下叠，靠变高来放，不再把栏撑宽。
+ * 牌面和牌海里一样是 26px 宽（原来缩到 12~15px，斜着看根本认不出是几万）。
  */
 .meld-side .melds {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 2px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
     height: auto;
     max-height: none;
     flex: 0 0 auto;

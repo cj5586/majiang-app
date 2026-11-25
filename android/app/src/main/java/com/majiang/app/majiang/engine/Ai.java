@@ -93,7 +93,7 @@ public final class Ai {
         // 才会走到这里，照着规矩打刚摸的那张
         if (p.isTingLocked()) {
             TileItem last = game.lastDrawTile;
-            if (last != null && p.getHand().indexOf(last) >= 0) {
+            if (last != null && p.getHand().contains(last)) {
                 return Action.discard(last.getId());
             }
         }
@@ -345,7 +345,7 @@ public final class Ai {
         // 高级才记全套牌；中级只记下家的舍牌
         int[] visible = lv == HIGH ? visibleCounts(game, p.getSeat()) : null;
         int[] opponentDiscards = lv == HIGH ? opponentDiscardCounts(game, p.getSeat(), -1) : null;
-        int[] xiajiaDiscards = lv == MID
+        int[] nextDiscards = lv == MID
                 ? opponentDiscardCounts(game, p.getSeat(), (p.getSeat() + 1) % 4) : null;
         int before = HandShape.shanten(counts, meldCount, hun);
         boolean aggressive = st != null && st.isHuangZhuangDouble() && before <= 1;
@@ -384,9 +384,9 @@ public final class Ai {
                     guard = guard / 2;
                 }
                 score += danger(game, p.getSeat(), code, opponentDiscards) * guard;
-            } else if (xiajiaDiscards != null && before >= 3) {
+            } else if (nextDiscards != null && before >= 3) {
                 // 中级基础防守：手牌差时，下家舍过的花色/字牌相对安全
-                score += danger(game, p.getSeat(), code, xiajiaDiscards) * 8;
+                score += danger(game, p.getSeat(), code, nextDiscards) * 8;
             }
             if (score < bestScore) {
                 bestScore = score;
