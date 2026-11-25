@@ -906,7 +906,10 @@ public class ApiRouter {
         Map<?, ?> m = parse(body, Map.class);
         String token = m == null ? null : String.valueOf(m.get("token"));
         String target = m == null ? null : String.valueOf(m.get("targetToken"));
-        Room room = gameService.require(roomId);
+        Room room = gameService.find(roomId);
+        if (room == null) {
+            throw new ApiException("房间不存在或已关闭");
+        }
         if (!room.isOwner(token)) {
             throw new ApiException("只有房主才能踢人");
         }
