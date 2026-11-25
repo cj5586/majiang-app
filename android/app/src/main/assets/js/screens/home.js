@@ -30,6 +30,109 @@ function bindHome() {
         }
     });
 
+    // ============ WiFi 局域网联机 ============
+
+    // 房主：创建房间 → 切换 LAN 模式 → 拿到 IP → 进入大厅
+    var lanHostBtn = $('btnLanHost');
+    if (lanHostBtn) {
+        lanHostBtn.addEventListener('click', async function () {
+            var name = ($('inputName').value || '').trim().slice(0, 5) || '玩家';
+            $('inputName').value = name;
+            saveProfile();
+            this.disabled = true;
+            $('homeMsg').textContent = '';
+            try {
+                // 先在本机 HTTP 服务器上创建房间（和单机一样）
+                var data = await api('/api/rooms', {
+                    body: {
+                        playerName: name,
+                        roomName: name + ' 的联机局',
+                        mode: 'lan',
+                        settings: loadSettings()
+                    }
+                });
+                // 再启动 LAN 模式：切换 HTTP 到 0.0.0.0 + 起 WS + 起 UDP 广播
+                var bridge = window.MajiangNative;
+                if (bridge && bridge.startLan) {
+                    var res = bridge.startLan(data.roomId);
+                    // startLan 在 Android 里是同步返回 JSON 字符串（@JavascriptInterface）
+                    var lanInfo = {};
+                    try { lanInfo = JSON.parse(res); } catch (e) {}
+                    if (!lanInfo.ok) {
+                        throw new Error((lanInfo.msg || 'LAN 启动失败'));
+                    }
+                    S.lanIp = lanInfo.ip;
+                    S.lanPort = lanInfo.port;
+                    S.lanWsPort = lanInfo.wsPort;
+                }
+                $('homeMsg').textContent = '联机已就绪 · 分享房间号 ' + data.roomId + ' 或 IP ' + (S.lanIp || '');
+                enterRoom(data.roomId, data.token);
+            } catch (e) {
+                $('homeMsg').textContent = e.message;
+            } finally {
+                this.disabled = false;
+            }
+        });
+    }
+
+    // 加入者：扫描附近房间 → 列表里选 → 进入
+    var lanJoinBtn = $('btnLanJoin');
+    if (lanJoinBtn) {
+        lanJoinBtn.addEventListener('click', async function () {
+            var bridge = window.MajiangNative;
+            if (!bridge || !bridge.scanLan) {
+                toast('当前不是 Android 端，LAN 搜索不可用', true);
+                return;
+            }
+            this.disabled = true;
+            $('homeMsg').textContent = '扫描中...';
+            try {
+                var res = bridge.scanLan('4000');
+                var rooms = [];
+                try { rooms = JSON.parse(res); } catch (e) {}
+                if (!rooms || rooms.length === 0) {
+                    $('homeMsg').textContent = '没搜到房间，请确认两台手机在同一 WiFi 下';
+                    return;
+                }
+                // 目前只取第一个，后面可以做选择弹窗
+                var target = rooms[0];
+                var ip = target.ip;
+                // 临时切 API 基地址到房主 IP
+                apiBase = 'http://' + ip + ':' + (target.port || 8888);
+                // 用自己的名字加入
+                var name = ($('inputName').value || '').trim().slice(0, 5) || '玩家';
+                $('inputName').value = name;
+                saveProfile();
+                $('homeMsg').textContent = '连接 ' + ip + ' 中...';
+                var joinData = await api('/api/rooms/' + target.roomId + '/join', {
+                    body: { playerName: name }
+                });
+                // 连上后：WebSocket 也连到房主
+                if (bridge.startLan) {
+                    bridge.startLan(target.roomId);
+                }
+                $('homeMsg').textContent = '已加入 ' + target.roomId;
+                enterRoom(target.roomId, joinData.token);
+            } catch (e) {
+                var msg = (e && e.message) ? String(e.message) : '';
+                // 把常见英文技术错误翻译成中文
+                if (msg.indexOf('Failed to fetch') >= 0 || msg.indexOf('NetworkError') >= 0) {
+                    msg = '连接不上房主的服务器，请确认两台手机在同一 WiFi 下，或让房主先启动「创建房间」';
+                } else if (msg.indexOf('服务器返回异常') >= 0) {
+                    msg = '房主那边出了点问题，请让房主重新启动房间';
+                } else if (msg.indexOf('权限') >= 0 && msg.indexOf('跨域') < 0) {
+                    msg = '被房主服务器拒绝了，请稍后再试';
+                } else if (!msg) {
+                    msg = '加入失败，请稍后再试';
+                }
+                $('homeMsg').textContent = msg;
+                apiBase = '';  // 失败了把 base 切回本机
+            } finally {
+                this.disabled = false;
+            }
+        });
+    }
+
     $('btnCopyCode').addEventListener('click', function () {
         var code = $('lobbyCode').textContent;
         if (navigator.clipboard) {

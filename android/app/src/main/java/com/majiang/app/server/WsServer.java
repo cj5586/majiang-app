@@ -51,19 +51,51 @@ public class WsServer {
     private final Set<Client> clients = new CopyOnWriteArraySet<>();
     private volatile boolean running;
     private ScheduledExecutorService heartbeater;
+    /**
+     * 实际监听的端口（端口冲突时自动 +1 找到可用的，调用方用这个）
+     */
+    private int actualPort;
 
-    public WsServer(int port, Listener l) { this.port = port; this.listener = l; }
+    public WsServer(int port, Listener l) {
+        this.port = port;
+        this.actualPort = port;
+        this.listener = l;
+    }
+
+    /**
+     * 实际监听的端口 —— 端口冲突时返回 fallback 后的端口号
+     */
+    public int actualPort() {
+        return actualPort;
+    }
+
+    public boolean isRunning() {
+        return running; }
 
     public synchronized void start() throws IOException {
         if (running) return;
-        server = new ServerSocket(port);
-        running = true;
-        new Thread(this::acceptLoop, "ws-accept").start();
-        heartbeater = Executors.newSingleThreadScheduledExecutor(r -> {
-            Thread t = new Thread(r, "ws-heartbeat"); t.setDaemon(true); return t;
-        });
-        heartbeater.scheduleAtFixedRate(this::heartbeatTick, PING_INTERVAL_MS, PING_INTERVAL_MS, TimeUnit.MILLISECONDS);
-        Log.i(TAG, "WebSocket 监听 0.0.0.0:" + port);
+        IOException last = null;
+        // 端口被占就自动 +1 重试，最多试 10 个
+        for (int tryPort = port; tryPort <= port + 10; tryPort++) {
+            try {
+                server = new ServerSocket(tryPort);
+                actualPort = tryPort;
+                running = true;
+                new Thread(this::acceptLoop, "ws-accept").start();
+                heartbeater = Executors.newSingleThreadScheduledExecutor(r -> {
+                    Thread t = new Thread(r, "ws-heartbeat");
+                    t.setDaemon(true);
+                    return t;
+                });
+                heartbeater.scheduleAtFixedRate(this::heartbeatTick, PING_INTERVAL_MS, PING_INTERVAL_MS, TimeUnit.MILLISECONDS);
+                Log.i(TAG, "WebSocket 监听 0.0.0.0:" + actualPort);
+                return;
+            } catch (IOException e) {
+                last = e;
+                Log.w(TAG, "端口 " + tryPort + " 被占，尝试下一个");
+            }
+        }
+        throw new IOException("WebSocket 启动失败：端口 " + port + "~" + (port + 10) + " 全部被占", last);
     }
 
     public synchronized void stop() {

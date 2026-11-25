@@ -435,3 +435,61 @@
     }
 }
 
+/* -------------------- 安卓 Pad 竖屏：>= 800px 宽 -------------------- */
+/*
+ * 常见安卓 Pad 竖屏分辨率：
+ *   1280×800  (Moto Tab G7 / Galaxy Tab A7 Lite)
+ *   1920×1200 (Galaxy Tab S7 FE / Lenovo P11)
+ *   2048×1536 (iPad Pro 10.5")
+ *
+ * Pad 空间大 → 牌面放大、侧栏加宽、首页模式卡更宽敞。
+ * 横屏 Pad 自然命中上面的 landscape 断点，这里只管竖屏 Pad。
+ */
+@media (orientation: portrait) and (min-width: 800px) {
+    /* 牌面放大：手机 32px → Pad 42px；副露牌面 26px → 32px */
+    :root {
+        --tile-w: 42px;
+        --tile-h: 60px;
+        --game-tile-w: 32px;
+        --game-tile-h: 45px;
+        --river-w: 26px;
+    }
+
+    /* 顶栏加大：Pad 上 12px 字看不清 */
+    .topbar {
+        padding: 8px 20px 10px;
+        font-size: 15px;
+        gap: 16px;
+    }
+    .topbar .pill {
+        padding: 6px 15px;
+        font-size: 14px;
+    }
+    .topbar .btn.small {
+        padding: 7px 14px;
+        font-size: 13px;
+    }
+
+    /* 牌桌两侧栏加宽：手机 120px → Pad 200px，副露不用滚 */
+    .seat-col {
+        width: 200px;
+    }
+
+    /* 首页模式卡更宽，双卡间距拉开 */
+    .mode-cards {
+        gap: 28px;
+    }
+
+    /* 大厅座位列表头像更大 */
+    .seat-avatar {
+        width: 100px;
+        height: 100px;
+    }
+    .seat-name {
+        font-size: 16px;
+    }
+    .room-code {
+        font-size: 36px;
+    }
+}
+

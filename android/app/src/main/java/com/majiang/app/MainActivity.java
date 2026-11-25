@@ -350,23 +350,31 @@ public class MainActivity extends AppCompatActivity {
         public String startLan(String roomId) {
             try {
                 if (server == null) {
+                    Log.e(TAG, "startLan: server 为 null");
                     return "{\"ok\":false,\"msg\":\"本地服务未启动\"}";
                 }
+                Log.i(TAG, "startLan 开始: roomId=" + roomId);
                 server.startLan(roomId == null ? "" : roomId);
                 String ip = com.majiang.app.server.LanDiscovery.getLanIp();
                 if (ip == null) ip = "0.0.0.0";
+                int wsPort = com.majiang.app.server.LocalServer.WS_PORT;
+                if (server.isLanMode() && server.wsServer() != null) {
+                    wsPort = server.wsServer().actualPort();
+                }
                 java.util.Map<String, Object> resp = new java.util.LinkedHashMap<>();
                 resp.put("ok", true);
                 resp.put("ip", ip);
                 resp.put("port", server.port());
-                resp.put("wsPort", com.majiang.app.server.LocalServer.WS_PORT);
-                return gson.toJson(resp);
+                resp.put("wsPort", wsPort);
+                String json = gson.toJson(resp);
+                Log.i(TAG, "startLan 成功: " + json);
+                return json;
             } catch (IOException e) {
-                Log.e(TAG, "startLan 失败", e);
+                Log.e(TAG, "startLan 失败(IOException)", e);
                 return "{\"ok\":false,\"msg\":\"启动 LAN 失败: " + e.getMessage() + "\"}";
             } catch (Throwable t) {
                 Log.e(TAG, "startLan 异常", t);
-                return "{\"ok\":false,\"msg\":\"startLan异常: " + t.getMessage() + "\"}";
+                return "{\"ok\":false,\"msg\":\"startLan异常: " + t.getClass().getSimpleName() + ": " + t.getMessage() + "\"}";
             }
         }
 

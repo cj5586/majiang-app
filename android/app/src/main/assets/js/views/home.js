@@ -16,15 +16,17 @@ var VIEW_HOME = `
             <button class="player-chip" id="btnOpenProfile" type="button" title="我的档案">
                 <span class="avatar-face chip-face" id="homeAvatar">&#127492;</span>
                 <span class="chip-name" id="homePlayerName">玩家</span>
+                <span class="chip-score-wrap">
+                    <b class="chip-score" id="homeBalance">--</b>
+                    <span class="chip-score-unit">分</span>
+                </span>
             </button>
-            <button class="icon-btn wallet-entry" id="btnOpenWallet" title="充值（1 元 = 20 分）">
+            <button class="icon-btn" id="btnOpenWallet" title="充值（1 元 = 20 分）">
                 <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
                     <path fill="currentColor"
                           d="M4 6.5A2.5 2.5 0 0 1 6.5 4H18a2 2 0 0 1 2 2v1H6.5a.5.5 0 0 0 0 1H20a2 2 0 0 1 2 2v7.5A2.5 2.5 0 0 1 19.5 20h-13A2.5 2.5 0 0 1 4 17.5v-11zm3.2 8.2h3.4v1.6H7.2v-1.6zm5.1-2.6h4.5v1.6h-4.5v-1.6zm0 5.2h4.5v1.6h-4.5v-1.6z"/>
                 </svg>
-                <span class="wallet-entry-text">充值</span>
-                <b class="wallet-entry-score" id="homeBalance">--</b>
-                <span class="wallet-entry-unit">分</span>
+                <span>充值</span>
             </button>
             <button class="icon-btn" id="btnOpenHistory" title="最近战绩">
                 <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
@@ -61,11 +63,14 @@ var VIEW_HOME = `
             </div>
 
             <div class="mode-card mode-online" id="modeOnline">
+                <span class="mode-art art-online" aria-hidden="true">
+                    <img class="mode-gif" src="images/mode-online.gif" alt="">
+                </span>
                 <span class="mode-title">快快，就等你了</span>
                 <span class="mode-desc">和好友同桌，房间号一键开局</span>
                 <div class="mode-online-btns">
-                    <button class="btn mode-btn" id="btnLanHost" type="button">创建房间</button>
-                    <button class="btn mode-btn" id="btnLanJoin" type="button">搜索加入</button>
+                    <button class="btn gold mode-btn" id="btnLanHost" type="button">创建房间</button>
+                    <button class="btn gold mode-btn" id="btnLanJoin" type="button">搜索加入</button>
                 </div>
             </div>
         </div>

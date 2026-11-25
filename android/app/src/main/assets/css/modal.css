@@ -1059,15 +1059,13 @@
     font-size: 12px;
 }
 
-/* AI 难度 inline 单选：和规则里的 toggle 同一行显示 */
+/* AI 难度 inline 单选：强制横排三档并排显示，不换行 */
 .set-radio-row {
-    display: inline-flex;
-    flex: 1;
-    min-width: 0;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
     gap: 8px;
     align-items: center;
-    flex-wrap: nowrap;
-    overflow-x: auto;
 }
 
 .set-radio-row label {
