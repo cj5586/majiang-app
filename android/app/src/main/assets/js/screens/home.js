@@ -107,12 +107,14 @@ function bindHome() {
                 var joinData = await api('/api/rooms/' + target.roomId + '/join', {
                     body: { playerName: name }
                 });
-                // 连上后：WebSocket 也连到房主
-                if (bridge.startLan) {
-                    bridge.startLan(target.roomId);
-                }
                 $('homeMsg').textContent = '已加入 ' + target.roomId;
                 enterRoom(target.roomId, joinData.token);
+                // 连上房主的 WebSocket 接收实时事件（断线自动重连 + 重发 bind）
+                if (typeof LanWs !== 'undefined') {
+                    var wsPort = target.wsPort || 8890;
+                    LanWs.connect('ws://' + ip + ':' + wsPort);
+                    LanWs.bind(target.roomId, joinData.token);
+                }
             } catch (e) {
                 var msg = (e && e.message) ? String(e.message) : '';
                 // 把常见英文技术错误翻译成中文
