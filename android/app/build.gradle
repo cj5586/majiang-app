@@ -3,36 +3,36 @@ plugins {
 }
 
 android {
-    namespace 'com.majiang.app'
-    compileSdk 34
+    namespace = 'com.majiang.app'
+    compileSdk = 34
 
     defaultConfig {
-        applicationId "com.majiang.app"
+        applicationId = "com.majiang.app"
         // Android 7.0 起可以装；真正能不能玩取决于系统 WebView 内核（见首页的版本自检）
-        minSdk 24
-        targetSdk 34
+        minSdk = 24
+        targetSdk = 34
         // 版本号规则：1.<小版本>.<构建号>，构建号 0-999，满 1000 进小版本；大改版才升 2.x
         // versionCode = 主*1000000 + 次*1000 + 构建号，保证单调递增且随进位自然增长
-        versionCode 1400012
-        versionName "1.4.12"
+        versionCode = 1400012
+        versionName = "1.4.12"
     }
 
     buildTypes {
         release {
             // 代码压缩 + 资源压缩；Gson 反射所需的字段名/枚举在 proguard-rules.pro 里保留
-            minifyEnabled true
-            shrinkResources true
+            minifyEnabled = true
+            shrinkResources = true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
         debug {
-            minifyEnabled false
+            minifyEnabled = false
         }
     }
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_1_8
-        targetCompatibility JavaVersion.VERSION_1_8
-        encoding "UTF-8"
+        sourceCompatibility = JavaVersion.VERSION_1_8
+        targetCompatibility = JavaVersion.VERSION_1_8
+        encoding = "UTF-8"
     }
 
     // 前端静态资源：js/css/html 保持不压缩（Service Worker 缓存和 assets 读取更稳）；
