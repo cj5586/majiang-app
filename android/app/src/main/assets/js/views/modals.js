@@ -32,7 +32,7 @@ var VIEW_MODALS = `
                         <span class="avatar-face" id="profileAvatar">&#127492;</span>
                         <span class="avatar-tip">换</span>
                     </button>
-                    <input id="inputName" class="name-input" type="text" maxlength="12" placeholder="昵称"/>
+                    <input id="inputName" class="name-input" type="text" maxlength="5" placeholder="昵称（最多5个汉字）"/>
                     <button class="title-pick" id="btnPickTitle" type="button" title="换称号">
                         <span class="title-pick-label">称号</span>
                         <span class="title-pick-val" id="profileTitle">初来乍到</span>
@@ -94,12 +94,13 @@ var VIEW_MODALS = `
                     <p class="hint set-inline-hint">超时未出牌自动打一张；超时未响应吃碰杠胡则自动过。</p>
                 </div>
                 <div class="set-row set-row-inline">
-                    <label class="set-inline-label" for="setAiLevel">电脑难度</label>
-                    <select id="setAiLevel">
-                        <option value="low">低级（新手陪练）</option>
-                        <option value="mid" selected>中级（普通对手）</option>
-                        <option value="high">高级（高手压迫感）</option>
-                    </select>
+                    <label class="set-inline-label">电脑难度</label>
+                    <div class="field set-radio-row" id="setAiLevelRow">
+                        <label><input type="radio" name="setAiLevel" value="low"/>低级</label>
+                        <label><input type="radio" name="setAiLevel" value="mid" checked/>中级</label>
+                        <label><input type="radio" name="setAiLevel" value="high"/>高级</label>
+                    </div>
+                    <p class="hint set-inline-hint">低级不记牌不防守；中级看进张看听口；高级读牌河危险度、攻守权衡。</p>
                 </div>
             </section>
 

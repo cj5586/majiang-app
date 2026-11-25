@@ -381,13 +381,15 @@ public final class HandAnalyzer {
             }
         }
 
-        // 混将：混牌作将（两张混，或一张混配一张普通牌），+5
-        if ((pairCode == PAIR_WILD || hunPair) && !flowerPair) {
+        // 混将：**必须两张都是混牌**当将（pairCode==PAIR_WILD）。
+        // 一张混配一张普通牌做将不算混将——那种就是普通 258 将，不该额外加分。
+        if (pairCode == PAIR_WILD && !flowerPair) {
             cand.types.add("混将");
             cand.points += 5;
             cand.structural = true;
         }
-        // 混符：三张混牌凑成一坎，每坎 +10
+        // 混符：三张混牌**自己凑成一暗刻**才算（PAIR_WILD 的 triplet）。
+        // 混牌拿去补顺子、补普通刻子的缺口不算——混符就是看手里有没有一坎真混。
         int hunFu = 0;
         for (SetUnit u : allSets) {
             if (u.type == SET_TRIPLET && u.code == PAIR_WILD) {

@@ -8,7 +8,7 @@ function bindHome() {
     refreshHomeRules();
 
     $('btnSingleStart').addEventListener('click', async function () {
-        var name = ($('inputName').value || '').trim() || '玩家';
+        var name = ($('inputName').value || '').trim().slice(0, 5) || '玩家';
         $('inputName').value = name;
         saveProfile();
         this.disabled = true;

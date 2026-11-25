@@ -41,6 +41,9 @@ public class GameResult {
     /** 这一局杠分的净变化（直杠 / 暗杠 / 续杠） */
     private int[] gangDeltas = new int[4];
 
+    /** 第 X 手：每一家本局的摸牌 + 吃碰杠 + 打 + 最后胡，扭牌不计。4 家都算，结算面板和战绩都要用 */
+    private int[] handTurns = new int[4];
+
     private String summary = "";
 
     /** 本局结束后分数见底的玩家座位（需要借分才能继续） */
@@ -63,5 +66,7 @@ public class GameResult {
         private int winTile = -1;
         /** 支付说明：自摸各家分别付多少、庄家翻倍，服务端拼好给前端显示 */
         private String payText = "";
+        /** 第 X 手：该玩家本局摸牌 + 吃碰杠 + 打 + 最后胡，扭牌不计 */
+        private int handTurn = 1;
     }
 }

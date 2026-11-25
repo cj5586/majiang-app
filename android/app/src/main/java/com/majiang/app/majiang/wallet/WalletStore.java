@@ -43,8 +43,8 @@ public class WalletStore {
     private static final String TAG = "WalletStore";
     /** 存档文件名，放在 filesDir 下 */
     private static final String FILE_NAME = "wallet.json";
-    /** 昵称上限，跟开桌时的清洗规则一致（12 字） */
-    private static final int NAME_MAX = 12;
+    /** 昵称上限，跟开桌时的清洗规则一致（最多 5 个汉字 / 字符） */
+    private static final int NAME_MAX = 5;
     /** 昵称兜底，跟开桌时一致，免得账记在空名字上 */
     private static final String FALLBACK_NAME = "玩家";
     /** 开局分：跟开桌时的默认分一致，没记过账的名字按它显示 */
@@ -64,9 +64,8 @@ public class WalletStore {
     }
 
     /**
-     * 昵称清洗：去空白、截到 12 字、空名字给兜底名。
-     *
-     * <p>必须跟开桌时用同一个规则，否则同一个人会记成两份账。
+     * 昵称清洗：去空白、截到 5 个字符、空名字给兜底名。
+     * 最多 5 个汉字——用户在 UI 上受限，后端再兜一次以防绕过。
      *
      * @param raw 玩家输入的名字
      * @return 记账用的名字

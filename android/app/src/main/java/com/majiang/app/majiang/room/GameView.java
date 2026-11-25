@@ -299,6 +299,8 @@ public final class GameView {
             // 这一笔胡牌到底谁付多少（自摸 ×2、牵扯庄家再 ×2 都算在里面）：
             // 前端照着念，别自己拿 score ×3 拼，那样跟账目对不上
             wv.put("payText", w.getPayText());
+            // 第 X 手：前端战绩和结算面板要显示「第 X 手胡的」
+            wv.put("handTurn", w.getHandTurn());
             winners.add(wv);
         }
         r.put("winners", winners);
@@ -325,6 +327,10 @@ public final class GameView {
         }
         r.put("flowerDeltas", flowerD);
         r.put("gangDeltas", gangD);
+        // 第 X 手：4 家各一个，结算面板和战绩里要显示
+        List<Integer> hts = new ArrayList<>();
+        for (int i = 0; i < 4; i++) hts.add(result.getHandTurns()[i]);
+        r.put("handTurns", hts);
         List<Integer> broke = new ArrayList<>(result.getBankruptSeats());
         r.put("bankruptSeats", broke);
         return r;

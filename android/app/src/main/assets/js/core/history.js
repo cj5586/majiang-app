@@ -69,25 +69,28 @@ async function recordResult(view) {
             name: w.name,
             selfDraw: !!w.selfDraw,
             fromName: w.fromName || '',
-            types: (w.types || []).slice()
+            types: (w.types || []).slice(),
+            handTurn: w.handTurn > 0 ? w.handTurn : 1
         };
     });
     var mySeat = view.mySeat;
-    // 「第几手」= 这个房间里累计打到的第几局：后端 roomHandNo 换桌也不清零，
-    // 直接用它；老服务端没有这个字段时退回按同房间已记录条数数
-    var roomKey = view.roomId || S.roomId || '';
-    var playedInRoom = 0;
-    for (var i = 0; i < list.length; i++) {
-        if (list[i].roomId === roomKey) {
-            playedInRoom++;
+    // 记录我这桌的第 X 手胡（不是总第几局）：后端算好 handTurns 直接拿，
+    // 没有就退回用 melds + discards + 1 在前端算
+    var myHandTurn = 1;
+    if (r.handTurns && r.handTurns[mySeat] > 0) {
+        myHandTurn = r.handTurns[mySeat];
+    } else {
+        var me = playerBySeat(view, mySeat);
+        if (me) {
+            myHandTurn = (me.melds ? me.melds.length : 0) + (me.discards ? me.discards.length : 0) + 1;
         }
     }
-    var handNo = view.roomHandNo > 0 ? view.roomHandNo : playedInRoom + 1;
+    var roomKey = view.roomId || S.roomId || '';
     list.unshift({
         t: Date.now(),
         sig: sig,
         roomId: roomKey,
-        handNo: handNo,
+        handNo: myHandTurn,
         draw: !!r.drawGame,
         winners: winners,
         mySeat: mySeat,

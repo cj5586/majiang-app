@@ -129,6 +129,11 @@ class SettleFlow {
             win.setFromName(fromSeat < 0 ? "自摸" : g.players.get(fromSeat).getName());
             win.setWinTile(winTile == null ? -1 : winTile.getCode());
             win.setPayText(payText);
+            // 第 X 手：melds + discards + 1（最后胡这一下）。
+            // 扭牌不算——扭花/扭四风都走 flowersOut，不进 melds / discards，自动被排除。
+            // 吃/碰/杠 每条进 melds，每打出一张进 discards。
+            int handTurn = wp.getMelds().size() + wp.getDiscards().size() + 1;
+            win.setHandTurn(Math.max(1, handTurn));
             res.getWinners().add(win);
             // 接炮胡的那张牌不在手里，亮牌时补上
             if (fromSeat >= 0 && winTile != null) {
@@ -166,6 +171,12 @@ class SettleFlow {
         }
         res.setFlowerDeltas(flowerDeltas);
         res.setGangDeltas(gangDeltas);
+        // 第 X 手：每家单独算， melds + discards + 1。扭牌走 flowersOut 不进这里，自动被排除。
+        int[] handTurns = new int[4];
+        for (GamePlayer p : g.players) {
+            handTurns[p.getSeat()] = Math.max(1, p.getMelds().size() + p.getDiscards().size() + 1);
+        }
+        res.setHandTurns(handTurns);
         res.setSummary(sb.toString());
         finish(res);
     }
@@ -190,6 +201,11 @@ class SettleFlow {
         }
         res.setFlowerDeltas(flowerDeltas);
         res.setGangDeltas(gangDeltas);
+        int[] drawHandTurns = new int[4];
+        for (GamePlayer p : g.players) {
+            drawHandTurns[p.getSeat()] = Math.max(1, p.getMelds().size() + p.getDiscards().size() + 1);
+        }
+        res.setHandTurns(drawHandTurns);
         res.setSummary("荒庄：牌墙已摸完，本局无人胡牌" + (g.settings.isHuangZhuangDouble() ? "，下局胡牌翻倍" : "，庄家连庄"));
         g.log("荒庄，本局结束");
         finish(res);

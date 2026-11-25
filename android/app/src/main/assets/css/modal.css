@@ -1059,6 +1059,31 @@
     font-size: 12px;
 }
 
+/* AI 难度 inline 单选：和规则里的 toggle 同一行显示 */
+.set-radio-row {
+    display: inline-flex;
+    gap: 10px;
+    align-items: center;
+}
+
+.set-radio-row label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 8px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, .18);
+    background: rgba(255, 255, 255, .04);
+    font-size: 12.5px;
+    color: #e8f1ea;
+    cursor: pointer;
+}
+
+.set-radio-row input[type="radio"] {
+    margin: 0;
+    accent-color: var(--gold);
+}
+
 .wallet-card .hint {
     margin-top: 6px;
     line-height: 1.5;

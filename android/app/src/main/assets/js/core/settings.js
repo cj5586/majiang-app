@@ -148,7 +148,10 @@ function settingsFromForm() {
         hunEnabled: $('setHun').checked,
         allowChi: $('setChi').checked,
         turnSeconds: Math.max(5, Math.min(60, parseInt($('setTurnSeconds').value, 10) || 15)),
-        aiLevel: $('setAiLevel') ? $('setAiLevel').value : 'mid'
+        aiLevel: (function () {
+            var r = document.querySelector('input[name="setAiLevel"]:checked');
+            return r ? r.value : 'mid';
+        })()
     };
 }
 
@@ -161,9 +164,10 @@ function fillForm(s) {
     $('setHun').checked = !!s.hunEnabled;
     $('setChi').checked = !!s.allowChi;
     $('setTurnSeconds').value = s.turnSeconds || 15;
-    if ($('setAiLevel')) {
-        $('setAiLevel').value = s.aiLevel || 'mid';
-    }
+    var target = s.aiLevel || 'mid';
+    document.querySelectorAll('input[name="setAiLevel"]').forEach(function (el) {
+        el.checked = el.value === target;
+    });
 }
 
 /**
