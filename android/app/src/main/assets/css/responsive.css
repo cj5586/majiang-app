@@ -493,3 +493,75 @@
     }
 }
 
+/* -------------------- 小屏横屏（约 720p 手机 / 小模拟器）：结算亮牌单行放满 -------------------- */
+/*
+ * 触发条件只看高度 ≤ 400px：1080p 横屏（安卓实机 / 大模拟器）视口高度约 410px 以上，
+ * 完全不会命中，结算牌面保持原尺寸。
+ *
+ * 小屏结算一行要放：14 张手牌（含副露）+ 最多 2 张花 + 座位名 + 进出分。
+ * 原来牌宽 9vh≈32px，一行放不下，花牌被挤成竖排、行高被撑开，压到下一家。
+ * 这里把牌宽降一档，并允许再按比例缩几像素兜底，保证四家永远一行放完。
+ */
+@media (orientation: landscape) and (max-height: 400px) {
+    /* 小屏高度本来就紧：四行摊开很容易放不下。改成从上往下排、行距收紧，
+       放不下就整块纵向滚动，行内绝不再压缩（.reveal-row 已 flex:none） */
+    .reveal-hands {
+        justify-content: flex-start;
+        gap: 6px;
+        overflow-y: auto;
+        overflow-x: hidden;
+        -webkit-overflow-scrolling: touch;
+        padding-right: 2px;
+    }
+
+    .reveal-row {
+        gap: 3px;
+        padding: 2px 6px;
+    }
+
+    .reveal-row .rv-who {
+        max-width: 86px;
+        padding: 2px 5px;
+        font-size: 10px;
+    }
+
+    .reveal-row .rv-delta {
+        gap: 5px;
+        padding-left: 4px;
+        font-size: 11px;
+    }
+
+    .reveal-row .rv-delta .left {
+        font-size: 10.5px;
+    }
+
+    .reveal-row .rv-hand .tile {
+        --w: clamp(18px, 6.4vh, 25px);
+    }
+
+    .reveal-row .rv-melds .tile {
+        --w: clamp(17px, 6vh, 24px);
+    }
+
+    .reveal-row .rv-flowers .tile {
+        --w: clamp(16px, 5.6vh, 22px);
+    }
+
+    /* 花牌永远和手牌同一行，不再竖着叠（之前被挤成一列，看着像跑到手牌上面去了） */
+    .reveal-row .rv-flowers {
+        flex-wrap: nowrap;
+        margin-left: 3px;
+        padding-left: 4px;
+    }
+
+    /* 再窄一点的机器：牌按比例继续缩，height 用 aspect-ratio 跟着宽度走，不会变形 */
+    .reveal-row .rv-hand .tile,
+    .reveal-row .rv-melds .tile,
+    .reveal-row .rv-flowers .tile {
+        flex: 0 1 auto;
+        height: auto;
+        aspect-ratio: 1 / 1.42;
+        min-width: 10px;
+    }
+}
+

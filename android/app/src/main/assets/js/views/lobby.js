@@ -31,6 +31,8 @@ var VIEW_LOBBY = `
             </div>
             <button class="btn ghost" id="btnCopyCode">复制房号</button>
         </div>
+        <!-- 开房时把这一桌的规则列出来：联机进来的牌友也能先看清怎么打 -->
+        <div class="lobby-rules" id="lobbyRules"></div>
         <div class="seat-list" id="lobbySeats"></div>
         <div class="row" style="margin-top:18px">
             <button class="btn gold" id="btnReady">准备</button>

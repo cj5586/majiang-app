@@ -152,3 +152,17 @@
     }
 }
 
+/* 房间等待页的规则行：开房时把这一桌的实际规则列在房号下面 */
+.lobby-rules {
+    margin-top: 10px;
+    font-size: 11.5px;
+    line-height: 1.55;
+    color: rgba(227, 195, 123, .92);
+    word-break: break-word;
+}
+
+.lobby-rules:empty {
+    display: none;
+}
+
+

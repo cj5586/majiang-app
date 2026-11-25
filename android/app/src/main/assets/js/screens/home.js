@@ -345,40 +345,12 @@ function bindHome() {
 /* ------------------------------------------------------------------ */
 
 /**
- * 牌匾下面那行规则：按当前设置现拼。
- *
- * <p>关掉的不写（不是写成「不可吃」），玩家一眼看到的就是这桌实际怎么打；
- * 花牌作将、字牌可扭是这套牌的基本盘，没有开关，永远写上。
+ * 牌匾下面那行规则：按当前设置现拼（拼接逻辑和房间等待页共用 rulesSummary）。
  *
  * @returns {string} 用「 · 」连起来的规则串
  */
 function homeRulesText() {
-    var s = loadSettings();
-    var list = [];
-    if (s.require258) {
-        list.push('258 做将');
-    }
-    list.push('花牌作将');
-    if (s.hunEnabled) {
-        list.push('混牌');
-    }
-    if (s.allowChi) {
-        list.push('可吃');
-    }
-    if (s.selfDrawOnly) {
-        list.push('只准自摸');
-    }
-    if (s.pingDu8) {
-        list.push('平度 8 张');
-    }
-    if (s.kouTing) {
-        list.push('可扣听');
-    }
-    if (s.huangZhuangDouble) {
-        list.push('荒庄翻倍');
-    }
-    list.push('字牌可扭');
-    return list.join(' · ');
+    return rulesSummary(loadSettings());
 }
 
 /** 规则行和版本号都刷一遍：进首页、改完设置回首页都要调 */

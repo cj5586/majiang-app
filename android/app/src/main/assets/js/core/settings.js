@@ -6,6 +6,8 @@
 /* ------------------------------------------------------------------ */
 
 var STORE_KEY = 'qingdao.mahjong.settings';
+/* 设置存档版本：v2 起「258 做将」默认关，旧的存档升级时会被拨回默认关一次 */
+var SETTINGS_VERSION = 2;
 var THEME_KEY = 'qingdao.mahjong.theme';
 /* 桌面材质与牌面花纹各有各的开关：换桌面不动主题配色，换牌面也不动桌面 */
 var DESK_KEY = 'qingdao.mahjong.desk';
@@ -131,11 +133,56 @@ function restoreProfile() {
 
 function loadSettings() {
     var saved = readStore(STORE_KEY) || {};
+    // 旧存档里「258 做将」可能还是 old 默认的 true，升级到 v2 时统一改回默认关；
+    // 之后玩家自己勾上会带着 __v 存回去，不会再被重置。
+    if (!saved.__v || saved.__v < SETTINGS_VERSION) {
+        saved.require258 = DEFAULTS.require258;
+        saved.__v = SETTINGS_VERSION;
+        writeStore(STORE_KEY, saved);
+    }
     var out = {};
     for (var k in DEFAULTS) {
         out[k] = saved[k] === undefined ? DEFAULTS[k] : saved[k];
     }
     return out;
+}
+
+/**
+ * 把一份设置拼成规则摘要：首页牌匾和房间等待页共用。
+ *
+ * <p>关掉的不写（不是写成「不可吃」），玩家一眼看到的就是这桌实际怎么打；
+ * 花牌作将、字牌可扭是这套牌的基本盘，没有开关，永远写上。
+ *
+ * @param {Object} s 设置对象
+ * @returns {string} 用「 · 」连起来的规则串
+ */
+function rulesSummary(s) {
+    s = s || {};
+    var list = [];
+    if (s.require258) {
+        list.push('258 做将');
+    }
+    list.push('花牌作将');
+    if (s.hunEnabled) {
+        list.push('混牌');
+    }
+    if (s.allowChi) {
+        list.push('可吃');
+    }
+    if (s.selfDrawOnly) {
+        list.push('只准自摸');
+    }
+    if (s.pingDu8) {
+        list.push('平度 8 张');
+    }
+    if (s.kouTing) {
+        list.push('可扣听');
+    }
+    if (s.huangZhuangDouble) {
+        list.push('荒庄翻倍');
+    }
+    list.push('字牌可扭');
+    return list.join(' · ');
 }
 
 function settingsFromForm() {
@@ -385,6 +432,7 @@ function initSettings() {
     });
     $('btnSaveSettings').addEventListener('click', function () {
         var s = settingsFromForm();
+        s.__v = SETTINGS_VERSION;
         writeStore(STORE_KEY, s);
         if (!($('inputName').value || '').trim()) {
             $('inputName').value = '玩家';
@@ -400,7 +448,7 @@ function initSettings() {
     });
     $('btnResetSettings').addEventListener('click', function () {
         fillForm(DEFAULTS);
-        writeStore(STORE_KEY, DEFAULTS);
+        writeStore(STORE_KEY, Object.assign({}, DEFAULTS, {__v: SETTINGS_VERSION}));
         resetSkins();
         // 规则拨回默认了，首页那行摘要跟着重画
         if (typeof refreshHomeRules === 'function') {

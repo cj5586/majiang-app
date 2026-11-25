@@ -298,6 +298,9 @@
     background: rgba(255, 255, 255, .04);
     border: 1px solid rgba(255, 255, 255, .05);
     min-width: 0;
+    /* 容器高度不够时不许纵向压缩：行一缩，里面牌还按原高画，就叠到下一行了。
+       宁可行高不变、整个亮牌区滚动，也不要叠牌 */
+    flex: 0 0 auto;
 }
 
 .reveal-row.me {

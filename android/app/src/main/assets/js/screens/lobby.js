@@ -4,6 +4,12 @@
 function renderLobby(view) {
     $('lobbyCode').textContent = view.roomId;
     $('lobbyName').textContent = view.roomName || ('房间 ' + view.roomId);
+    // 房间里实时列出这桌规则：房主开房时用的设置，加入者也能看到（服务端随房间返回 settings）
+    if ($('lobbyRules')) {
+        $('lobbyRules').textContent = view.settings
+            ? '规则：' + rulesSummary(view.settings)
+            : '';
+    }
     var seats = view.players || [];
     var html = '';
     for (var i = 0; i < seats.length; i++) {

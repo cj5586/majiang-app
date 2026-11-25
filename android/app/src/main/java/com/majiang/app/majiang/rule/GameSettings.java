@@ -14,7 +14,7 @@ import lombok.ToString;
 public class GameSettings {
 
     /** 258 将：小胡（屁胡）必须以 2/5/8 做将 */
-    private boolean require258 = true;
+    private boolean require258 = false;
 
     /** 自摸胡：勾选后只能自摸，不能接炮 */
     private boolean selfDrawOnly = false;
