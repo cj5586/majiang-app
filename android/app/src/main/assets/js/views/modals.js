@@ -414,6 +414,25 @@ var VIEW_MODALS = `
         </footer>
     </div>
 </div>
+
+<!-- ============================ 文字输入 ============================ -->
+<!-- 手动连接房主（模拟器 / 跨网段调试用）：输入 IP:端口 -->
+<div class="modal hidden" id="promptModal">
+    <div class="modal-mask" id="btnClosePromptMask"></div>
+    <div class="modal-card confirm-card">
+        <header class="modal-head">
+            <h2 id="promptTitle">请输入</h2>
+        </header>
+        <div class="modal-body">
+            <p class="confirm-text" id="promptText"></p>
+            <input class="prompt-input" id="promptInput" type="text" autocomplete="off" spellcheck="false" />
+        </div>
+        <footer class="modal-foot">
+            <button class="btn ghost" id="btnPromptCancel" type="button">取消</button>
+            <button class="btn gold" id="btnPromptOk" type="button">确定</button>
+        </footer>
+    </div>
+</div>
 `;
 
 /* ------------------------------------------------------------------ */
@@ -453,4 +472,70 @@ function initConfirm() {
     });
     $('btnConfirmCancel').addEventListener('click', closeConfirm);
     $('btnCloseConfirmMask').addEventListener('click', closeConfirm);
+}
+
+/* ------------------------------------------------------------------ */
+/* 文字输入弹窗                                                        */
+/* ------------------------------------------------------------------ */
+
+/** 当前输入弹窗的 Promise 回调；关闭时清空 */
+var promptResolve = null;
+/** 弹窗按钮事件只绑一次 */
+var promptInited = false;
+
+/**
+ * 打开输入框，返回 Promise：确定 → 输入内容（已去空格），取消/关闭 → null。
+ *
+ * @param {Object} opts {title, text, value, placeholder}
+ * @returns {Promise<string|null>}
+ */
+function openPrompt(opts) {
+    opts = opts || {};
+    if (!promptInited) {
+        promptInited = true;
+        $('btnPromptOk').addEventListener('click', function () {
+            finishPrompt(($('promptInput').value || '').trim());
+        });
+        $('btnPromptCancel').addEventListener('click', function () {
+            finishPrompt(null);
+        });
+        $('btnClosePromptMask').addEventListener('click', function () {
+            finishPrompt(null);
+        });
+        $('promptInput').addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') {
+                finishPrompt(($('promptInput').value || '').trim());
+            }
+        });
+    }
+    return new Promise(function (resolve) {
+        promptResolve = resolve;
+        $('promptTitle').textContent = opts.title || '请输入';
+        $('promptText').textContent = opts.text || '';
+        var input = $('promptInput');
+        input.value = opts.value || '';
+        input.placeholder = opts.placeholder || '';
+        show($('promptModal'));
+        // 等弹窗动画起来再聚焦，否则移动端键盘会把布局顶乱
+        setTimeout(function () {
+            try {
+                input.focus();
+                input.select();
+            } catch (e) { /* 忽略 */ }
+        }, 80);
+    });
+}
+
+/** 关闭输入弹窗并把结果交给 Promise */
+function closePrompt() {
+    finishPrompt(null);
+}
+
+function finishPrompt(value) {
+    hide($('promptModal'));
+    var r = promptResolve;
+    promptResolve = null;
+    if (r) {
+        r(value);
+    }
 }

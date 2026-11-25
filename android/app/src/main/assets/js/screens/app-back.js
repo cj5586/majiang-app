@@ -38,6 +38,11 @@ window.appBack = function () {
         closeConfirm();
         return 'handled';
     }
+    if (appLayerOpen('promptModal')) {
+        // 返回键等同于取消输入
+        closePrompt();
+        return 'handled';
+    }
     // 胡牌大片播放中：返回先跳过视频，接着才轮到退出牌局
     if (appLayerOpen('winFx')) {
         if (typeof skipWinFx === 'function') {

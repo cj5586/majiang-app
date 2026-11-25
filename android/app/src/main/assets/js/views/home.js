@@ -77,6 +77,8 @@ var VIEW_HOME = `
                     <button class="btn mode-btn" id="btnBtBattle" type="button"
                             disabled title="蓝牙对战即将开放">蓝牙对战</button>
                 </div>
+                <!-- 模拟器 / 跨网段调试：直接输入房主 IP:端口，绕过 UDP 发现 -->
+                <button class="manual-link" id="btnManualJoin" type="button">手动连接房主</button>
             </div>
         </div>
 

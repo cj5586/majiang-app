@@ -262,6 +262,19 @@ body[data-theme="sea"] #home .home-bg {
     filter: grayscale(1);
 }
 
+/* 手动连接：小号文字链接，不占额外高度 */
+.manual-link {
+    margin-top: 6px;
+    align-self: flex-end;
+    background: none;
+    border: none;
+    padding: 2px 4px;
+    font-size: 11px;
+    color: rgba(255, 255, 255, .55);
+    text-decoration: underline;
+    cursor: pointer;
+}
+
 .mode-form {
     display: flex;
     gap: 8px;

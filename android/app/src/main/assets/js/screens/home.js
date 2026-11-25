@@ -66,7 +66,8 @@ function bindHome() {
                 S.lanIp = lanInfo.ip;
                 S.lanPort = lanInfo.port;
                 S.lanWsPort = lanInfo.wsPort;
-                $('homeMsg').textContent = '联机已就绪 · 房间号 ' + data.roomId + ' · IP ' + (S.lanIp || '');
+                $('homeMsg').textContent = '联机已就绪 · 房间号 ' + data.roomId
+                    + ' · 地址 ' + (S.lanIp || '') + ':' + (S.lanPort || '') + '（WS ' + (S.lanWsPort || '') + '）';
                 enterRoom(data.roomId, data.token);
             } catch (e) {
                 $('homeMsg').textContent = e.message;
@@ -129,6 +130,69 @@ function bindHome() {
             } finally {
                 this.disabled = false;
                 this.textContent = oldText;
+            }
+        });
+    }
+
+    // 手动连接：模拟器之间网络隔离、UDP 广播过不去时，用 host 端口转发直连房主
+    var manualBtn = $('btnManualJoin');
+    if (manualBtn) {
+        manualBtn.addEventListener('click', async function () {
+            var remember = '';
+            try { remember = localStorage.getItem('manualHost') || ''; } catch (e) {}
+            var addr = await openPrompt({
+                title: '手动连接房主',
+                text: '输入房主地址（IP:端口）。模拟器请先在电脑上执行：adb forward tcp:18888 tcp:8888，然后这里填 10.0.2.2:18888',
+                value: remember || '10.0.2.2:18888',
+                placeholder: '10.0.2.2:18888'
+            });
+            if (!addr) {
+                return;
+            }
+            addr = addr.replace(/^https?:\/\//, '').replace(/\/+$/, '');
+            var host = addr.split(':')[0];
+            var port = parseInt(addr.split(':')[1] || '8888', 10);
+            if (!host || isNaN(port)) {
+                $('homeMsg').textContent = '地址格式不对，应为 IP:端口，例如 10.0.2.2:18888';
+                return;
+            }
+            try { localStorage.setItem('manualHost', addr); } catch (e) {}
+            this.disabled = true;
+            $('homeMsg').textContent = '连接 ' + host + ':' + port + ' 中...';
+            // 加入者所有请求打到房主；失败时在 finally 里还原
+            apiBase = 'http://' + host + ':' + port;
+            try {
+                var rooms = await api('/api/rooms');
+                if (!rooms || !rooms.length) {
+                    $('homeMsg').textContent = '连上了房主，但对方还没创建房间';
+                    apiBase = '';
+                    return;
+                }
+                var target = rooms[0];
+                var name = ($('inputName').value || '').trim().slice(0, 5) || '玩家';
+                $('inputName').value = name;
+                saveProfile();
+                var joinData = await api('/api/rooms/' + target.roomId + '/join', {
+                    body: { playerName: name }
+                });
+                $('homeMsg').textContent = '已加入 ' + target.roomId;
+                enterRoom(target.roomId, joinData.token);
+                // 端口转发时约定 WS 端口 = HTTP 端口 + 1（18888 → 18889）；连不上就靠轮询
+                if (typeof LanWs !== 'undefined') {
+                    LanWs.connect('ws://' + host + ':' + (port + 1));
+                    LanWs.bind(target.roomId, joinData.token);
+                }
+            } catch (e) {
+                var msg = (e && e.message) ? String(e.message) : '';
+                if (msg.indexOf('Failed to fetch') >= 0 || msg.indexOf('NetworkError') >= 0) {
+                    msg = '连不上该地址，请检查端口转发是否已执行（adb forward tcp:18888 tcp:8888）';
+                } else if (!msg) {
+                    msg = '加入失败，请稍后再试';
+                }
+                $('homeMsg').textContent = msg;
+                apiBase = '';
+            } finally {
+                this.disabled = false;
             }
         });
     }
