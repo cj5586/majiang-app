@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?><!--
+  数据备份规则：Google Play 自动备份 + 手动备份。
+
+  scores.json 是用户积分账本，一旦清零玩家就会流失，
+  必须在卸载重装 / 换设备迁移时自动恢复。
+
+  其他临时文件（房间缓存、临时图片）不备份，避免占云空间。
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <!-- 所有积分、钱包、皮肤档案都在 filesDir 下，默认全量备份 -->
+        <include
+            domain="root"
+            path="." />
+        <!-- 排除缓存目录，避免占云空间 -->
+        <exclude
+            domain="cache"
+            path="." />
+        <exclude
+            domain="file-cache"
+            path="." />
+        <exclude
+            domain="no-backup"
+            path="." />
+    </cloud-backup>
+    <device-transfer>
+        <include
+            domain="root"
+            path="." />
+        <exclude
+            domain="cache"
+            path="." />
+        <exclude
+            domain="file-cache"
+            path="." />
+        <exclude
+            domain="no-backup"
+            path="." />
+    </device-transfer>
+</data-extraction-rules>

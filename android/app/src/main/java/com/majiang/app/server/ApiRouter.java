@@ -98,6 +98,13 @@ public class ApiRouter {
     }
 
     /**
+     * 把 GameService 暴露给 LocalServer / WsServer 的 Listener 用来查房间、调 markDisconnected / markReconnected
+     */
+    public GameService gameService() {
+        return gameService;
+    }
+
+    /**
      * 老存档对账：以前的版本充值时会把同一笔分同时写进钱包和账本，
      * 下次坐进牌桌再 {@code mergeWallet} 一次，等于加了两遍。
      *
