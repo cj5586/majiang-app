@@ -582,10 +582,57 @@ function initProfile() {
             loadPlayerProfile(true);
         });
     }
-    // 昵称改了之后档案跟着换一份（昵称就是档案的键）
+    // 昵称修改：默认禁用，点小铅笔才能改；失焦自动保存并锁回去
     var nameInput = $('inputName');
+    var editBtn = $('btnEditName');
+    var nameField = nameInput ? nameInput.parentElement : null;
+    function enterNameEdit() {
+        if (!nameInput) return;
+        nameInput.disabled = false;
+        if (nameField) nameField.classList.add('editing');
+        if (editBtn) editBtn.textContent = '✓';
+        setTimeout(function () {
+            nameInput.focus();
+            nameInput.select();
+        }, 0);
+    }
+    function exitNameEdit() {
+        if (!nameInput) return;
+        nameInput.disabled = true;
+        if (nameField) nameField.classList.remove('editing');
+        if (editBtn) editBtn.textContent = '✎';
+    }
+    if (editBtn) {
+        editBtn.addEventListener('click', function () {
+            if (nameInput && !nameInput.disabled) {
+                exitNameEdit();
+                // 手动触发 change 保存
+                var ev = new Event('change', {bubbles: true});
+                nameInput.dispatchEvent(ev);
+            } else {
+                enterNameEdit();
+            }
+        });
+    }
     if (nameInput) {
+        nameInput.addEventListener('blur', function () {
+            if (!nameInput.disabled) {
+                exitNameEdit();
+            }
+        });
+        nameInput.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                nameInput.blur();
+            }
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                exitNameEdit();
+            }
+        });
         nameInput.addEventListener('change', function () {
+            var v = (nameInput.value || '').trim();
+            nameInput.value = v.slice(0, 5);
             loadPlayerProfile(true);
         });
     }

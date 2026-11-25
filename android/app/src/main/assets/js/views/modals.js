@@ -26,13 +26,17 @@ var VIEW_MODALS = `
             <div class="set-panel" data-tab="player">
             <section class="set-group">
                 <h3>玩家</h3>
-                <!-- 一行三列：头像 1 / 昵称 1 / 称号 1，省掉单独的档案行 -->
+                <!-- 一行三列：头像带提示 1 / 昵称输入组 1 / 称号选择 1 -->
                 <div class="set-row set-row-inline name-row">
-                    <button class="avatar-pick" id="btnPickAvatar" type="button" title="换头像">
+                    <button class="avatar-pick" id="btnPickAvatar" type="button" title="点击更换头像">
                         <span class="avatar-face" id="profileAvatar">&#127492;</span>
-                        <span class="avatar-tip">换</span>
+                        <span class="avatar-caption">点头像换</span>
                     </button>
-                    <input id="inputName" class="name-input" type="text" maxlength="5" placeholder="昵称（最多5个汉字）"/>
+                    <label class="name-field">
+                        <span class="name-field-label">昵称</span>
+                        <input id="inputName" class="name-input" type="text" maxlength="5" disabled placeholder="未命名"/>
+                        <button class="name-edit-btn" id="btnEditName" type="button" title="修改昵称">✎</button>
+                    </label>
                     <button class="title-pick" id="btnPickTitle" type="button" title="换称号">
                         <span class="title-pick-label">称号</span>
                         <span class="title-pick-val" id="profileTitle">初来乍到</span>
@@ -41,7 +45,7 @@ var VIEW_MODALS = `
                 </div>
                 <div class="avatar-grid hidden" id="avatarGrid"></div>
                 <div class="title-list hidden" id="titleList"></div>
-                <p class="hint" id="nameHint">点头像换图片，点称号换荣誉称号。</p>
+                <p class="hint" id="nameHint">点头像换图片，点称号换荣誉称号。昵称点小铅笔才能改。</p>
             </section>
 
             <!-- 我的档案：只留 VIP、身份、积分，昵称和称号已经挪到上面一行了 -->

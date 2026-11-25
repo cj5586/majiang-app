@@ -1233,7 +1233,7 @@
     align-items: center;
 }
 
-/* 头像、昵称、称号挤在同一行：三列等分，省掉档案卡里单独的昵称/称号行 */
+/* 头像、昵称、称号挤在同一行：三列等分 */
 .name-row {
     display: grid;
     grid-template-columns: 1fr 1fr 1fr;
@@ -1241,28 +1241,106 @@
     align-items: center;
 }
 
+/* 头像块：小圆形头像 + 下面提示文字，整块居中 */
 .name-row .avatar-pick {
-    width: 42px;
-    height: 42px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    width: auto;
+    height: auto;
     margin: 0 auto;
+    padding: 6px 10px;
+    border-radius: 10px;
+    border: 1px dashed rgba(227, 195, 123, .35);
+    background: rgba(255, 255, 255, .03);
+    cursor: pointer;
+}
+
+.name-row .avatar-pick:active {
+    background: rgba(227, 195, 123, .12);
+    border-style: solid;
 }
 
 .name-row .avatar-face {
-    font-size: 22px;
+    font-size: 18px;
+    width: 36px;
+    height: 36px;
+    line-height: 36px;
+    text-align: center;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, .25);
+    border: 1px solid rgba(227, 195, 123, .35);
 }
 
-.name-row .avatar-tip {
-    width: 16px;
-    height: 16px;
-    font-size: 9px;
-    right: -1px;
-    bottom: -1px;
+/* 提示文字："点头像换" */
+.name-row .avatar-caption {
+    font-size: 10.5px;
+    color: var(--text-dim);
+    line-height: 1;
+}
+
+/* 昵称输入组：标签 + 输入框 + 铅笔按钮 */
+.name-field {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 8px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, .18);
+    background: rgba(255, 255, 255, .04);
+    min-width: 0;
+}
+
+.name-field-label {
+    font-size: 11px;
+    color: var(--text-dim);
+    flex: none;
 }
 
 .name-row .name-input {
     flex: 1 1 auto;
     min-width: 0;
-    width: 100%;
+    width: auto;
+    background: transparent;
+    border: none;
+    padding: 0;
+    color: #e8f1ea;
+    font-size: 12.5px;
+}
+
+.name-row .name-input:disabled {
+    color: rgba(232, 241, 234, .55);
+    cursor: default;
+}
+
+.name-edit-btn {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 1px solid rgba(227, 195, 123, .45);
+    background: rgba(227, 195, 123, .1);
+    color: var(--gold);
+    font-size: 11px;
+    line-height: 20px;
+    text-align: center;
+    cursor: pointer;
+    padding: 0;
+}
+
+.name-edit-btn:active {
+    background: rgba(227, 195, 123, .25);
+}
+
+/* 昵称编辑中：铅笔换成勾，输入框放开 */
+.name-field.editing .name-input {
+    color: #e8f1ea;
+}
+
+.name-field.editing .name-edit-btn {
+    background: rgba(227, 195, 123, .35);
+    color: #4a3510;
 }
 
 /* 称号选择按钮：带小箭头，点了弹出称号列表 */
