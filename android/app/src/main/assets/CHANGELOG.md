@@ -1,5 +1,19 @@
 # 变更日志
 
+## 2026-11-25 · 踢人真的踢出去了 + 自定义弹窗 v1.4.7
+
+- **踢人功能修复（之前踢不出）**：根因是 `GameView.build` 返回的 players 列表里 **没有 token 字段** —
+  前端拿 `p.token` 是 undefined → kick 接口 `targetToken=null` → 后端找不到人。给每个 player map 加了
+  `pv.put("token", p.getToken())`，现在后端能找到被踢者真实身份
+- **踢人确认换自定义弹窗**：之前用的是原生 `confirm()` — 样式丑、在部分安卓浏览器里还显示 HTML
+  源码。换成项目里已有的 `openConfirm({title, text, okText, onOk})`（底层是 `confirmModal` +
+  modal-card + 金色确定按钮），和充值弹窗、退出大厅二次确认同款美观度
+- **蓝牙联机现状说明**：AndroidManifest 权限都在（BLUETOOTH_CONNECT/SCAN/ADVERTISE），`BtClient.java` +
+  `BtRelay.java` 骨架也编译通过了，但 **没接 NativeBridge、没有 UI 入口、也没有 SPP socket 通信实现**
+  。目前蓝牙功能 = "有权限 + 有骨架 + 没接线"。先用 WiFi 联机，如果 WiFi 联机跑通确认架构没问题，蓝牙可以复用同一套
+  Room/GameService，只把 LocalServer 的 HTTP+WS+UDP 换成 RFCOMM socket 双向转发
+- 版本 **App 1.4.7**（versionCode 1400007，versionName "1.4.7"）
+
 ## 2026-11-25 · 房主踢人 + 按钮防重复点击 v1.4.6
 
 - **房主踢人功能**：

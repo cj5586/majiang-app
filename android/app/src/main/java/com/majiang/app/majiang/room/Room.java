@@ -5,13 +5,15 @@ import com.majiang.app.majiang.engine.Game;
 import com.majiang.app.majiang.engine.GamePlayer;
 import com.majiang.app.majiang.engine.GameResult;
 import com.majiang.app.majiang.rule.GameSettings;
-import lombok.Getter;
-import lombok.Setter;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ScheduledExecutorService;
+
+import lombok.Getter;
+import lombok.Setter;
 
 /**
  * 房间：4 个座位，可容纳真人与电脑。单机模式即「1 个真人 + 3 个电脑」的房间。
@@ -110,12 +112,47 @@ public class Room {
         this.aiDelayMs = aiDelayMs;
     }
 
+    /**
+     * 真人入座（兼容老调用）：没有设备 token 时退回随机 UUID。
+     *
+     * @param playerName 昵称
+     * @return 入座的玩家，满员返回 null
+     */
     public synchronized GamePlayer addHuman(String playerName) {
+        return addHuman(playerName, null);
+    }
+
+    /**
+     * 真人入座，优先用「设备 token」当作玩家身份。
+     *
+     * <p>设备 token 由 {@code DeviceIdentity} 生成并落盘，一台机器终身不变。好处：
+     * <ul>
+     *   <li>掉线重连、退出再进，房主和服务端都认得出是同一个人；</li>
+     *   <li>同一台设备重复加入同一房间时直接当作重连，返回已在座的那位，不新占座位。</li>
+     * </ul>
+     *
+     * @param playerName  昵称
+     * @param deviceToken 设备 token，可为 null（为 null 时退回随机 UUID）
+     * @return 入座的玩家，满员返回 null
+     */
+    public synchronized GamePlayer addHuman(String playerName, String deviceToken) {
+        String fixed = deviceToken == null ? "" : deviceToken.trim();
+        // 同一台设备已在座：当成重连，直接返回原来那位，不重复占座
+        if (!fixed.isEmpty()) {
+            for (GamePlayer other : seats) {
+                if (other != null && !other.isAi() && fixed.equals(other.getToken())) {
+                    touch();
+                    return other;
+                }
+            }
+        }
         int seat = freeSeat();
         if (seat < 0) {
             return null;
         }
-        String token = UUID.randomUUID().toString().replace("-", "");
+        String token = fixed.isEmpty()
+                ? UUID.randomUUID().toString().replace("-", "")
+                : fixed;
         GamePlayer p = new GamePlayer(seat, playerName, token, false);
         // 上次下桌时剩多少分就接着用；只有新玩家（账本里没这个名字）才给开局分，
         // 输光就是 0 分——退出去再进来不白送分，否则看广告借分这条就形同虚设
@@ -513,9 +550,7 @@ public class Room {
 
     private void startHand() {
         List<GamePlayer> list = new ArrayList<>(4);
-        for (GamePlayer p : seats) {
-            list.add(p);
-        }
+        Collections.addAll(list, seats);
         handNo++;
         handSeq++;
         // 只有开局 / 换新桌时才摇骰定庄；庄家连庄、下家坐庄都直接沿用座位
@@ -959,7 +994,7 @@ public class Room {
             return "座位异常，请重新进桌";
         }
         String want = loanTickets[seat];
-        if (want == null || ticket == null || !want.equals(ticket)) {
+        if (want == null || !want.equals(ticket)) {
             return "请先看完广告再领取";
         }
         long now = System.currentTimeMillis();

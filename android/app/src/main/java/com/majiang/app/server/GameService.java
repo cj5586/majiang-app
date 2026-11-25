@@ -92,6 +92,21 @@ public class GameService {
     /* ------------------------------------------------------------------ */
 
     public Room createRoom(String roomName, String playerName, GameSettings settings, boolean single) {
+        return createRoom(roomName, playerName, settings, single, null);
+    }
+
+    /**
+     * 建房。
+     *
+     * @param roomName    房间名
+     * @param playerName  房主昵称
+     * @param settings    规则
+     * @param single      是否单机（自带三家电脑）
+     * @param deviceToken 房主设备 token，可为 null（退回随机 UUID）
+     * @return 新房间
+     */
+    public Room createRoom(String roomName, String playerName, GameSettings settings,
+                           boolean single, String deviceToken) {
         GameSettings st = normalize(settings);
         String id = newRoomId();
         String name = roomName == null || roomName.trim().isEmpty()
@@ -99,7 +114,7 @@ public class GameService {
         Room room = new Room(id, name, st, single, scheduler, single ? AI_DELAY_SINGLE_MS : AI_DELAY_MS);
         // 账本要在 addHuman 之前挂上：入座那一下就要把上次的分读回来
         room.setScoreArchive(scoreArchive);
-        GamePlayer host = room.addHuman(playerName);
+        GamePlayer host = room.addHuman(playerName, deviceToken);
         if (host == null) {
             throw new ApiException("房间创建失败");
         }
@@ -116,6 +131,18 @@ public class GameService {
     }
 
     public GamePlayer joinRoom(String roomId, String playerName) {
+        return joinRoom(roomId, playerName, null);
+    }
+
+    /**
+     * 加入房间。
+     *
+     * @param roomId      房间号
+     * @param playerName  昵称
+     * @param deviceToken 加入者设备 token，可为 null（退回随机 UUID）
+     * @return 入座的玩家
+     */
+    public GamePlayer joinRoom(String roomId, String playerName, String deviceToken) {
         Room room = require(roomId);
         if (room.getStatus() == Room.Status.PLAYING) {
             throw new ApiException("该房间已经开始游戏");
@@ -123,7 +150,7 @@ public class GameService {
         if (room.freeSeat() < 0) {
             throw new ApiException("房间已满（4 人）");
         }
-        GamePlayer p = room.addHuman(playerName);
+        GamePlayer p = room.addHuman(playerName, deviceToken);
         if (p == null) {
             throw new ApiException("房间已满（4 人）");
         }

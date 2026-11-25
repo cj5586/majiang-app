@@ -86,12 +86,17 @@ public class ApiRouter {
     private final WalletStore walletStore;
     /** 充值订单账：钱没到账之前，谁也不能凭订单加分 */
     private final OrderStore orderStore;
+    /**
+     * 本机设备身份：一台机器一个不可变 token，入座时当玩家身份用
+     */
+    private final DeviceIdentity deviceIdentity;
 
     public ApiRouter(Context context, GameService gameService) {
         this.context = context.getApplicationContext();
         this.gameService = gameService;
         this.walletStore = new WalletStore(this.context);
         this.orderStore = new OrderStore(this.context);
+        this.deviceIdentity = DeviceIdentity.get(this.context);
         // 不要序列化 null，和 Spring 的 Jackson 默认行为保持一致，省流量也更干净
         this.gson = new GsonBuilder().serializeNulls().create();
         dedupeWalletAgainstArchive();
@@ -210,6 +215,13 @@ public class ApiRouter {
                 return saveLocalProfile(body);
             }
             return loadLocalProfile(first(query, "playerName"));
+        }
+
+        /* ---------------------- 本机设备身份 -------------------------- */
+        // 一台机器一个不可变 token（IP + 时间戳生成，落盘 device-id.json），
+        // 只读，不提供修改入口，避免被前端或玩家改掉身份
+        if ("local".equals(p[2]) && p.length == 4 && "device".equals(p[3])) {
+            return json(ok(deviceIdentity.toMap()));
         }
 
         /* ---------------------- 皮肤存档 ------------------------------ */
@@ -415,7 +427,7 @@ public class ApiRouter {
         }
         String playerName = clean(req.playerName, "玩家");
         boolean single = "single".equalsIgnoreCase(req.mode);
-        Room room = gameService.createRoom(req.roomName, playerName, req.settings, single);
+        Room room = gameService.createRoom(req.roomName, playerName, req.settings, single, deviceIdentity.token());
         GamePlayer host = room.getSeats()[0] == null ? room.getSeats()[1] : room.getSeats()[0];
         if (host == null) {
             throw new ApiException("房间创建失败");
@@ -437,7 +449,7 @@ public class ApiRouter {
             throw new ApiException("参数错误");
         }
         String playerName = clean(req.playerName, "玩家");
-        GamePlayer me = gameService.joinRoom(req.roomId, playerName);
+        GamePlayer me = gameService.joinRoom(req.roomId, playerName, deviceIdentity.token());
         Room room = gameService.require(req.roomId);
         // 之前充的分还在钱包里，坐下就上桌
         mergeWallet(room, playerName, me.getToken());
@@ -1343,6 +1355,8 @@ public class ApiRouter {
         data.put("rechargeYuan", rechargeYuan);
         data.put("vip", vipLevel(rechargeYuan));
         data.put("identity", identityName(peak));
+        // 设备 token 跟着档案一起返回：前端可以存一份，但服务端这份才是准的，且不可修改
+        data.put("deviceToken", deviceIdentity.token());
         return json(ok(data));
     }
 

@@ -426,6 +426,21 @@ public class MainActivity extends AppCompatActivity {
             String ip = com.majiang.app.server.LanDiscovery.getLanIp();
             return ip == null ? "127.0.0.1" : ip;
         }
+
+        /**
+         * 本机设备 token：IP + 时间戳生成，落盘 device-id.json，终身不变。
+         *
+         * @return JSON 字符串 {deviceToken, ip, createdAt}
+         */
+        @JavascriptInterface
+        public String getDeviceToken() {
+            try {
+                return gson.toJson(com.majiang.app.server.DeviceIdentity.get(getApplicationContext()).toMap());
+            } catch (Throwable t) {
+                Log.e(TAG, "getDeviceToken 失败", t);
+                return "{\"deviceToken\":\"\"}";
+            }
+        }
     }
 
     /** 当前系统 WebView 的包信息；API 26 起有官方接口，24/25 只能按常见包名查 */
