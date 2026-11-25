@@ -179,6 +179,34 @@ public class Room {
      */
     private static final String[] AI_NICKNAMES = {"张大爷", "小豆子", "王奶奶", "妞妞"};
 
+    /**
+     * 三个电脑的固定 token：三台手机各自加电脑，联机时同一位置的电脑能对上号、数据统一
+     */
+    private static final String[] AI_TOKENS = {"ai-1", "ai-2", "ai-3"};
+
+    /**
+     * 取一个当前没人占用的固定电脑 token（ai-1 / ai-2 / ai-3）。
+     * 三个都占满时退回按座位号生成，保证不重号。
+     *
+     * @param fallbackSeat 兜底用的座位号
+     * @return 未被占用的电脑 token
+     */
+    private String nextAiToken(int fallbackSeat) {
+        for (String t : AI_TOKENS) {
+            boolean used = false;
+            for (GamePlayer other : seats) {
+                if (other != null && t.equals(other.getToken())) {
+                    used = true;
+                    break;
+                }
+            }
+            if (!used) {
+                return t;
+            }
+        }
+        return "ai-seat-" + fallbackSeat;
+    }
+
     public synchronized GamePlayer addAi() {
         int seat = freeSeat();
         if (seat < 0) {
@@ -190,7 +218,10 @@ public class Room {
                 index++;
             }
         }
-        GamePlayer p = new GamePlayer(seat, aiNickname(index), "AI-" + seat, true);
+        // 按 AI_TOKENS 顺序取第一个还没被占用的固定 token；
+        // 这样不管在哪个座位、哪台设备上，第一个电脑永远是 ai-1，第二个 ai-2……
+        String token = nextAiToken(seat);
+        GamePlayer p = new GamePlayer(seat, aiNickname(index), token, true);
         p.setTotalScore(settings.getInitialScore());
         // 电脑不用等人点准备：入座即算准备好
         p.setReady(true);
@@ -307,7 +338,8 @@ public class Room {
                     p.setDisconnected(false);
                     p.setOfflineSince(0);
                     p.setAi(true);
-                    p.setToken("AI-" + i);
+                    // 真人转电脑后也换成固定电脑 token，和 addAi 加的电脑保持同一套身份
+                    p.setToken(nextAiToken(i));
                 } else {
                     seats[i] = null;
                 }

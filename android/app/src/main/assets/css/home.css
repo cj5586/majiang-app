@@ -248,6 +248,15 @@ body[data-theme="sea"] #home .home-bg {
     width: auto;
 }
 
+/* 蓝牙对战：功能未上线，整行置灰不可点 */
+.bt-mode-btn {
+    width: 100%;
+    margin-top: 8px;
+    opacity: .5;
+    cursor: not-allowed;
+    filter: grayscale(1);
+}
+
 .mode-form {
     display: flex;
     gap: 8px;

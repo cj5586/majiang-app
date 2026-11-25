@@ -1,5 +1,18 @@
 # 变更日志
 
+## 2026-11-25 · 设备唯一 Token v1.4.8
+
+- **一台机器一个不可变 token**：新增 `DeviceIdentity`，首次启动时用「本机 WiFi IP 四段转八位十六进制 +
+  毫秒时间戳 36 进制 + 6 位随机」拼出唯一 token，落盘 `filesDir/device-id.json`；之后无论重启、升级、IP
+  变化都原样读取， **绝不重算、不可修改**
+- **token 和用户数据放一起**：`device-id.json` 与积分账本 `scores.json`、玩家档案 `local-profile.json`
+  同在 filesDir，升级覆盖天然保留，云备份/换机迁移一并带走
+- **玩家身份改用设备 token**：`Room.addHuman(name, deviceToken)` 不再每次随机
+  UUID；同一台设备退出再进 / 断线重连时，直接认回原来的座位（不重复占座），房主和服务端都认得出是同一个人
+- **接口与桥接**：`GET /api/local/device` 返回设备身份（只读）；玩家档案 `/api/local/profile` 响应里附带
+  `deviceToken`；NativeBridge 新增 `getDeviceToken()`
+- 版本 **App 1.4.8**（versionCode 1400008，versionName "1.4.8"）
+
 ## 2026-11-25 · 踢人真的踢出去了 + 自定义弹窗 v1.4.7
 
 - **踢人功能修复（之前踢不出）**：根因是 `GameView.build` 返回的 players 列表里 **没有 token 字段** —

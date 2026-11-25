@@ -72,6 +72,8 @@ var VIEW_HOME = `
                     <button class="btn gold mode-btn" id="btnLanHost" type="button">创建房间</button>
                     <button class="btn gold mode-btn" id="btnLanJoin" type="button">搜索加入</button>
                 </div>
+                <button class="btn mode-btn bt-mode-btn" id="btnBtBattle" type="button"
+                        disabled title="蓝牙对战即将开放">蓝牙对战（即将开放）</button>
             </div>
         </div>
 

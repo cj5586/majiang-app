@@ -24,7 +24,7 @@ function renderLobby(view) {
             // 房主能踢非自己的玩家（真人 + 电脑都能踢）
             if (view.isOwner && !p.isMe) {
                 html += '<button class="btn tiny danger kick-btn" data-token="' + escapeHtml(p.token)
-                    + '" data-name="' + escapeHtml(p.name) + '" title="踢出房间">× 踢</button>';
+                    + '" data-name="' + escapeHtml(p.name) + '" title="踢出房间">叉出去</button>';
             }
             html += '</div>';
         }
@@ -41,8 +41,8 @@ function renderLobby(view) {
                 okText: '踢出',
                 onOk: async function () {
                     try {
-                        await api('/api/rooms/' + S.roomId + '/op', {
-                            body: { op: 'kick', token: S.token, targetToken: targetToken }
+                        await api('/api/rooms/' + S.roomId + '/kick', {
+                            body: { token: S.token, targetToken: targetToken }
                         });
                         toast('已踢出 ' + targetName, false);
                     } catch (e) {
