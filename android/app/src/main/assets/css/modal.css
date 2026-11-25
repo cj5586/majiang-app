@@ -1208,16 +1208,18 @@
     align-items: center;
 }
 
-/* 头像挪到昵称这一行：左边小圆头像，右边昵称输入框，省掉单独一行 */
+/* 头像、昵称、称号挤在同一行：三列等分，省掉档案卡里单独的昵称/称号行 */
 .name-row {
-    align-items: center;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
     gap: 10px;
+    align-items: center;
 }
 
 .name-row .avatar-pick {
     width: 42px;
     height: 42px;
-    flex: 0 0 auto;
+    margin: 0 auto;
 }
 
 .name-row .avatar-face {
@@ -1232,9 +1234,53 @@
     bottom: -1px;
 }
 
-.name-row input[type="text"] {
+.name-row .name-input {
     flex: 1 1 auto;
     min-width: 0;
+    width: 100%;
+}
+
+/* 称号选择按钮：带小箭头，点了弹出称号列表 */
+.title-pick {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, .18);
+    background: rgba(255, 255, 255, .05);
+    color: #e8f1ea;
+    font-size: 12.5px;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+    width: 100%;
+}
+
+.title-pick:active {
+    background: rgba(255, 255, 255, .1);
+}
+
+.title-pick-label {
+    color: var(--text-dim);
+    font-size: 11px;
+    flex: none;
+}
+
+.title-pick-val {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 600;
+}
+
+.title-pick-caret {
+    color: var(--text-dim);
+    font-size: 10px;
+    flex: none;
 }
 
 .avatar-pick {

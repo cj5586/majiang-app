@@ -104,18 +104,23 @@
     border-radius: 3px;
 }
 
-/* 公共牌河：四家的弃牌排成一条线，横向铺满，排满一行换行。
-   以前分上下左右四条，手机横屏上左右两条基本落在可视区之外 */
+/* 公共牌河：四家的弃牌排成一条线，横向铺满，排不下时牌自己缩窄（绝不滚动）。
+   --river-w 和侧栏 tile 共用父级 --game-tile-w，任何断点都不会一边大一边小。
+   游戏区里不让滑：弃牌全展示在可见区域，靠 flex 自动缩 */
 .river-all {
-    /* 手牌上方腾出一整行放混牌和副露，牌河宽度跟着收一档，行数不变 */
-    --river-w: 26px;
+    --river-w: var(--game-tile-w, 26px);
     flex: 1;
     width: 100%;
     align-self: stretch;
     align-content: flex-start;
-    justify-content: center;
-    /* 牌海里的牌全部摊开显示，不再内部滚动：牌多了自动换行缩小，看全为止 */
+    justify-content: flex-start;
     overflow: hidden;
+}
+
+/* 公共牌河里的弃牌：宽度吃 --river-w，空间不够时自动缩窄，绝不溢出 */
+.river-all .tile.small {
+    flex: 1 1 var(--river-w);
+    min-width: 8px;
 }
 
 /* 牌河下面一行：刚打出的那张的文字提示 */
@@ -184,14 +189,12 @@
     }
 }
 
-/* 窄屏：牌河里的牌再小一号，一条河也塞得下更多张 */
+/* 窄屏：牌河里的牌再小一号，一条河也塞得下更多张。
+   .river-all 吃父级 --game-tile-w（responsive.css 里 .table 设为 22px），
+   这里不再单独写，保证和侧栏完全一致 */
 @media (max-width: 860px) {
     .river {
         --river-w: 17px;
-    }
-
-    .river-all {
-        --river-w: 22px;
     }
 }
 

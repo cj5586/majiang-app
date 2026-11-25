@@ -119,10 +119,8 @@ function renderResult(view) {
             : '<span class="' + (d >= 0 ? 'up' : 'down') + '">' + fmtScore(d) + '</span>';
         handRows += '<div class="reveal-row' + (p.isMe ? ' me' : '') + (isWinner ? ' winner' : '')
             + (p.seat === dealerSeat ? ' dealer' : '') + (isBroke ? ' broke' : '') + '">'
-            + (p.seat === dealerSeat ? '<i class="dealer-tag">庄</i>' : '')
             + '<span class="rv-who">' + escapeHtml(p.wind || '') + ' '
             + escapeHtml(p.name) + '</span>'
-            + (isWinner ? '<i class="win-tag">胡</i>' : '')
             + (isBroke ? '<i class="broke-tag">分数见底</i>' : '')
             + '<div class="rv-hand">' + tiles + '</div>'
             + (p.melds && p.melds.length

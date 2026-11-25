@@ -221,39 +221,17 @@
     flex: none;
 }
 
-/* 胡牌那一家：金黄色底 + 金边，四家里一眼认出赢家 */
+/* 胡牌那一家：金黄色底 + 金边，四家里一眼认出赢家
+   不再单独加「胡」字标签，光靠颜色就够了 */
 .delta.winner {
     background: linear-gradient(90deg, rgba(255, 199, 68, .3), rgba(255, 199, 68, .08));
     box-shadow: inset 0 0 0 1px rgba(255, 208, 96, .55);
 }
 
-.win-tag {
-    font-style: normal;
-    font-size: 10.5px;
-    line-height: 1.2;
-    padding: 1px 6px;
-    border-radius: 6px;
-    background: linear-gradient(180deg, #ffd777, #e0a72a);
-    color: #46290a;
-    font-weight: 700;
-    flex: none;
-}
-
-/* 本局庄家：青边 + 「庄」字标，结算面板里一眼看出谁坐庄（牵扯庄家的分都 ×2） */
-.dealer-tag {
-    font-style: normal;
-    font-size: 10.5px;
-    line-height: 1.2;
-    padding: 1px 6px;
-    border-radius: 6px;
-    background: linear-gradient(180deg, #8fe3d6, #3a9c94);
-    color: #06231f;
-    font-weight: 700;
-    flex: none;
-}
-
+/* 本局庄家：整行 / 整块染青边 + 青字，不再单独加「庄」字标签 */
 .delta.dealer {
-    box-shadow: inset 0 0 0 1px rgba(120, 226, 210, .45);
+    box-shadow: inset 0 0 0 1.5px rgba(120, 226, 210, .75), 0 0 12px rgba(60, 220, 200, .22);
+    background: rgba(60, 220, 200, .08);
 }
 
 .delta.dealer .who {
@@ -261,7 +239,8 @@
 }
 
 .reveal-row.dealer {
-    box-shadow: inset 0 0 0 1px rgba(120, 226, 210, .4);
+    box-shadow: inset 0 0 0 1.5px rgba(120, 226, 210, .7), 0 0 14px rgba(60, 220, 200, .18);
+    background: rgba(60, 220, 200, .06);
 }
 
 .reveal-row.broke {
@@ -702,3 +681,71 @@
     vertical-align: middle;
 }
 
+
+/* ------------------------------ 聊天飘气泡 ------------------------------ */
+.chat-bubble-float {
+    position: fixed;
+    z-index: 92;
+    max-width: 280px;
+    padding: 8px 12px 10px;
+    border-radius: 14px;
+    background: rgba(12, 26, 21, .94);
+    border: 1px solid rgba(227, 195, 123, .35);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, .45);
+    color: #e7efe9;
+    font-size: 13px;
+    line-height: 1.55;
+    animation: chatBubbleIn .22s ease-out;
+    transition: opacity .25s, transform .25s;
+    pointer-events: none;
+}
+
+.chat-bubble-float.out {
+    opacity: 0;
+    transform: translateY(4px);
+}
+
+.chat-bubble-float b {
+    display: block;
+    font-size: 11.5px;
+    color: var(--gold);
+    margin-bottom: 2px;
+    font-weight: 700;
+    letter-spacing: .5px;
+}
+
+.chat-bubble-float span {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.chat-bubble-float .chat-bubble-tail {
+    position: absolute;
+    left: 14px;
+    bottom: -8px;
+    width: 14px;
+    height: 14px;
+    background: rgba(12, 26, 21, .94);
+    border-right: 1px solid rgba(227, 195, 123, .35);
+    border-bottom: 1px solid rgba(227, 195, 123, .35);
+    transform: rotate(45deg);
+}
+
+/* 气泡在锚点上面：尾巴朝下放 */
+.chat-bubble-float.below .chat-bubble-tail {
+    top: -8px;
+    bottom: auto;
+    transform: rotate(-135deg);
+}
+
+@keyframes chatBubbleIn {
+    from {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}

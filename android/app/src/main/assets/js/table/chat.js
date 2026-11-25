@@ -222,10 +222,12 @@ async function pollChat(force) {
             if (!mine) {
                 appendChatMessage(list[j], true);
             }
+            // 抽屉开着也飘气泡，这样不用打开抽屉也知道谁在说
+            showChatBubble(list[j].seat, list[j].name, list[j].text);
         }
     } else if (latest && !(S.view && latest.seat === S.view.mySeat)) {
-        // 抽屉关着也让人知道有人说话：冒一条提示 + 红点
-        toast((latest.name || '牌友') + '：' + latest.text);
+        // 抽屉关着也让人知道有人说话：飘气泡 + 红点，不再只弹 toast
+        showChatBubble(latest.seat, latest.name, latest.text);
         CHAT.unread++;
         updateChatDot();
     } else if (latest) {
@@ -261,9 +263,71 @@ async function sendChatText(text) {
         }
     }
     renderChatMessages();
+    // 自己发的消息也飘一下气泡：从手牌那边冒出来，确认发出去了
+    if (S.view && typeof S.view.mySeat === 'number') {
+        var myLatest = list[list.length - 1];
+        if (myLatest) showChatBubble(myLatest.seat, myLatest.name, myLatest.text);
+    }
 }
 
-/** 进新房间时清空聊天状态，别把上一桌的话带过来 */
+/** 聊天气泡计时器：清掉旧的再出一条，免得多条叠在一起 */
+var chatBubbleTimers = [];
+
+/**
+ * 聊天飘气泡：消息弹出现在**发消息的那家附近**，箭头冲着它，
+ * 自己发的从手牌那边冒，别家从各自的头像/手牌冒，3 秒自动收。
+ *
+ * 定位沿用 showDealerSay 的那套 PLAYER_ANCHORS：seat 是服务端坐次（0~3），
+ * 先转成相对坐次再查锚点。
+ */
+function showChatBubble(seat, name, text) {
+    var view = S.view;
+    if (!view) return;
+    var meSeat = typeof view.mySeat === 'number' ? view.mySeat : 0;
+    var rel = ((seat - meSeat) % 4 + 4) % 4;
+    var sel = (typeof PLAYER_ANCHORS !== 'undefined' ? PLAYER_ANCHORS[rel] : '') || '#myHand';
+    var anchor = document.querySelector(sel);
+    if (!anchor) return;
+    // 懒创建气泡 DOM：只在第一次用时插，不影响初始加载
+    var box = $('chatBubbleFloat');
+    if (!box) {
+        box = document.createElement('div');
+        box.id = 'chatBubbleFloat';
+        box.className = 'chat-bubble-float hidden';
+        document.body.appendChild(box);
+    }
+    // 清掉旧气泡：新消息一来旧的就别占位置了
+    for (var i = 0; i < chatBubbleTimers.length; i++) clearTimeout(chatBubbleTimers[i]);
+    chatBubbleTimers = [];
+    box.innerHTML = '<b>' + escapeHtml(name || '牌友') + '</b>'
+        + '<span>' + escapeHtml(text || '') + '</span>'
+        + '<i class="chat-bubble-tail"></i>';
+    box.classList.remove('hidden', 'out', 'below');
+    // 定位：贴着锚点那一侧，尾巴冲着锚点
+    var vw = window.innerWidth;
+    var vh = window.innerHeight;
+    var w = Math.min(280, Math.max(180, vw - 40));
+    box.style.width = w + 'px';
+    var rect = anchor.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    var cx = rect.left + rect.width / 2;
+    var cy = rect.top + rect.height / 2;
+    var h = box.offsetHeight || 40;
+    var left = Math.min(Math.max(10, cx - w / 2), vw - w - 10);
+    var below = cy > vh * 0.5; // 锚点在下半屏：气泡浮在它上面，尾巴朝下
+    var top = below ? rect.top - h - 10 : rect.bottom + 10;
+    top = Math.min(Math.max(10, top), vh - h - 10);
+    box.style.left = left + 'px';
+    box.style.top = top + 'px';
+    box.classList.toggle('below', below);
+    // 尾巴对准锚点
+    var tail = box.querySelector('.chat-bubble-tail');
+    if (tail) tail.style.left = Math.min(Math.max(14, cx - left - 6), w - 28) + 'px';
+    chatBubbleTimers.push(setTimeout(function () { box.classList.add('out'); }, 2700));
+    chatBubbleTimers.push(setTimeout(function () { box.classList.add('hidden'); }, 3000));
+}
+
+/** 进新房间时清掉所有气泡，别把上一桌的话带过来 */
 function resetChat() {
     CHAT.messages = [];
     CHAT.seq = 0;
@@ -272,6 +336,8 @@ function resetChat() {
     updateChatDot();
     toggleChat(false);
     renderChatMessages();
+    var box = $('chatBubbleFloat');
+    if (box) { box.classList.add('hidden'); box.innerHTML = ''; }
 }
 
 /** 绑定聊天按钮；牌桌 DOM 是静态挂载的，启动时调一次就够 */

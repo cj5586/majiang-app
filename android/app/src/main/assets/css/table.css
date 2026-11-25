@@ -62,10 +62,11 @@
 
 .table {
     display: grid;
-    /* 左右两条窄栏放副露，中间整块留给牌海。
-       整桌按 12 份分：左右各 2 份、中间牌海 8 份，窗口一变宽窄三边一起跟着变。
-       一行一副露（三张 26px 的牌），副露多了往下叠、靠变高来放，不撑宽栏。 */
-    grid-template-columns: minmax(0, 2fr) minmax(0, 8fr) minmax(0, 2fr);
+    /* 统一牌面宽度：侧栏和牌海吃同一个变量，任何断点都不会一边大一边小 */
+    --game-tile-w: 26px;
+    /* 整桌按 4 份分：左栏 1 / 牌海 2 / 右栏 1，窗口一变宽窄三边一起跟着变。
+       侧栏一行一副露（三张牌 + 扭/暗标签），副露多了往下叠、靠变高来放。 */
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
     /* 两行：上面牌海吃掉全部剩余高度，底下一行是手牌 */
     grid-template-rows: minmax(0, 1fr) auto;
     gap: 10px;
@@ -74,6 +75,12 @@
     height: 100%;
     border-radius: 26px;
     background-color: #062318;
+    /* 游戏区里不让滑：所有区域都是纯展示，绝不拦截手指滑动
+       （只有设置/文档/日志页才允许滚） */
+    touch-action: none;
+    overscroll-behavior: none;
+    -webkit-user-select: none;
+    user-select: none;
     /* desk skin: --desk-art is one extra pattern layer, none when no skin picked */
     background-image: var(--desk-art, none),
     radial-gradient(ellipse at 50% 42%, var(--desk-glow, rgba(38, 160, 110, .5)), transparent 62%),
@@ -650,10 +657,11 @@
     margin: 0 1px 0 0;
 }
 
-/* 侧栏牌面和牌海同尺寸（26px 宽、1.42 倍高），看着才不费劲 */
+/* 侧栏牌面和牌海同尺寸（26px 宽、1.42 倍高），看着才不费劲。
+   吃 `--game-tile-w` 变量，和 river-all 的弃牌宽度绑在一起，任何断点都不会不一致 */
 .meld-side .tile.tiny,
 .meld-side .tile.small {
-    --w: 26px;
+    --w: var(--game-tile-w);
     flex: 0 1 auto;
     min-width: 10px;
 }
@@ -682,7 +690,7 @@
 
 .meld-side .flower-row .tile.tiny,
 .meld-side .flower-row .tile.small {
-    --w: 26px;
+    --w: var(--game-tile-w);
     flex: 0 1 auto;
     min-width: 10px;
 }

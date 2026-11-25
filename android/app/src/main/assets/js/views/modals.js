@@ -26,38 +26,37 @@ var VIEW_MODALS = `
             <div class="set-panel" data-tab="player">
             <section class="set-group">
                 <h3>玩家</h3>
-                <!-- 头像和昵称挤一行：头像点一下就能换，右边直接写名字 -->
+                <!-- 一行三列：头像 1 / 昵称 1 / 称号 1，省掉单独的档案行 -->
                 <div class="set-row set-row-inline name-row">
                     <button class="avatar-pick" id="btnPickAvatar" type="button" title="换头像">
                         <span class="avatar-face" id="profileAvatar">&#127492;</span>
                         <span class="avatar-tip">换</span>
                     </button>
-                    <label class="set-inline-label" for="inputName">昵称：</label>
-                    <input id="inputName" type="text" maxlength="12" placeholder="玩家"/>
+                    <input id="inputName" class="name-input" type="text" maxlength="12" placeholder="昵称"/>
+                    <button class="title-pick" id="btnPickTitle" type="button" title="换称号">
+                        <span class="title-pick-label">称号</span>
+                        <span class="title-pick-val" id="profileTitle">初来乍到</span>
+                        <span class="title-pick-caret">▾</span>
+                    </button>
                 </div>
                 <div class="avatar-grid hidden" id="avatarGrid"></div>
-                <p class="hint" id="nameHint">点头像可以选内置头像，或从相册里挑一张自己裁；昵称只存在本机浏览器。</p>
+                <div class="title-list hidden" id="titleList"></div>
+                <p class="hint" id="nameHint">点头像换图片，点称号换荣誉称号。</p>
             </section>
 
-            <!-- 我的档案：VIP、身份、称号都从这里改，改完存服务端，换端口也不丢 -->
+            <!-- 我的档案：只留 VIP、身份、积分，昵称和称号已经挪到上面一行了 -->
             <section class="set-group">
                 <h3>我的档案</h3>
                 <div class="profile-head">
                     <div class="profile-meta">
                         <div class="profile-line">
-                            <b id="profileName">玩家</b>
                             <span class="tag-vip" id="profileVip">VIP0</span>
                             <span class="tag-identity" id="profileIdentity">白丁</span>
                         </div>
                         <div class="profile-points" id="profilePoints">积分 0</div>
-                        <div class="profile-line title-line">
-                            <span>称号：<b id="profileTitle">初来乍到</b></span>
-                            <button class="btn ghost small" id="btnPickTitle" type="button">更换</button>
-                        </div>
                     </div>
                 </div>
-                <div class="title-list hidden" id="titleList"></div>
-                <p class="hint" id="profileHint">VIP 按累计充值升级；身份随积分成长；称号达成后即可领取更换。</p>
+                <p class="hint" id="profileHint">VIP 按累计充值升级；身份随积分成长。</p>
             </section>
 
             <!-- 首页顶栏只留「充值 + 分数」和设置：规则、日志收进设置里，想看的自然会进来找 -->

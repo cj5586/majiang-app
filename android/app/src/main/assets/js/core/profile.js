@@ -428,12 +428,18 @@ function renderProfileCard() {
     var points = data.points || 0;
     var vip = data.vip || 0;
     el.innerHTML = avatarHTML(data.avatar);
-    $('profileName').textContent = profileName();
+    var nameEl = $('profileName');
+    if (nameEl) {
+        nameEl.textContent = profileName();
+    }
     $('profileVip').textContent = vip > 0 ? ('VIP' + vip) : 'VIP0';
     $('profileVip').className = 'tag-vip' + (vip > 0 ? ' on' : '');
     $('profileIdentity').textContent = data.identity || '白丁';
     $('profilePoints').textContent = pointsLine(points, data.rechargeYuan || 0);
-    $('profileTitle').textContent = currentTitle();
+    var titleEl = $('profileTitle');
+    if (titleEl) {
+        titleEl.textContent = currentTitle();
+    }
 }
 
 /** 积分 / VIP 的下一档提示，让玩家知道再攒多少能升 */

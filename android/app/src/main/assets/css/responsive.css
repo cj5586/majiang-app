@@ -13,7 +13,7 @@
     }
 
     .table {
-        grid-template-columns: minmax(0, 132px) minmax(0, 1fr) minmax(0, 132px);
+        grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
         padding: 10px;
         gap: 6px;
         grid-template-rows: minmax(0, 1fr) auto;
@@ -54,6 +54,11 @@
 
     .tile.tiny {
         --w: 24px;
+    }
+
+    /* 窄屏统一缩档：牌海和侧栏吃同一个变量，一起缩不会再一边大一边小 */
+    .table {
+        --game-tile-w: 22px;
     }
 
     .my-hand .tile {
@@ -184,7 +189,7 @@
     }
 
     .table {
-        grid-template-columns: minmax(0, 236px) minmax(0, 1fr) minmax(0, 236px);
+        grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
         grid-template-rows: minmax(0, 1fr) auto;
         padding: 10px;
         gap: 6px;
