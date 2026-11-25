@@ -78,7 +78,50 @@ function bindHome() {
         });
     }
 
-    // 加入者：扫描附近房间 → 列表里选 → 进入
+    // 直连房主：模拟器 / 跨网段时 UDP 广播过不去，直接按 IP:端口 加入
+    async function joinByAddress(addr) {
+        addr = String(addr).replace(/^https?:\/\//, '').replace(/\/+$/, '');
+        var host = addr.split(':')[0];
+        var port = parseInt(addr.split(':')[1] || '8888', 10);
+        if (!host || isNaN(port)) {
+            throw new Error('地址格式不对，应为 IP:端口，例如 10.0.2.2:18888');
+        }
+        try { localStorage.setItem('manualHost', addr); } catch (e) {}
+        $('homeMsg').textContent = '连接 ' + host + ':' + port + ' 中...';
+        // 加入者所有请求打到房主；失败时还原，别让首页后面的请求还指着对面
+        apiBase = 'http://' + host + ':' + port;
+        try {
+            var rooms = await api('/api/rooms');
+            if (!rooms || !rooms.length) {
+                throw new Error('连上了房主，但对方还没创建房间');
+            }
+            var target = rooms[0];
+            var name = ($('inputName').value || '').trim().slice(0, 5) || '玩家';
+            $('inputName').value = name;
+            saveProfile();
+            var joinData = await api('/api/rooms/join', {
+                body: { roomId: target.roomId, playerName: name, deviceToken: myDeviceToken() }
+            });
+            $('homeMsg').textContent = '已加入 ' + target.roomId;
+            enterRoom(target.roomId, joinData.token);
+            // 端口转发时约定 WS 端口 = HTTP 端口 + 1（18888 → 18889）；连不上就靠轮询
+            if (typeof LanWs !== 'undefined') {
+                LanWs.connect('ws://' + host + ':' + (port + 1));
+                LanWs.bind(target.roomId, joinData.token);
+            }
+        } catch (e) {
+            apiBase = '';
+            var msg = (e && e.message) ? String(e.message) : '';
+            if (msg.indexOf('Failed to fetch') >= 0 || msg.indexOf('NetworkError') >= 0) {
+                msg = '连接不上房主的服务器，请确认两台手机在同一 WiFi 下';
+            } else if (!msg) {
+                msg = '加入失败，请稍后再试';
+            }
+            throw new Error(msg);
+        }
+    }
+
+    // 加入者：扫描附近房间 → 进入；扫不到就让玩家填房主地址直连
     var lanJoinBtn = $('btnLanJoin');
     if (lanJoinBtn) {
         lanJoinBtn.addEventListener('click', async function () {
@@ -91,12 +134,28 @@ function bindHome() {
             this.disabled = true;
             this.textContent = '扫描中...';
             $('homeMsg').textContent = '正在搜索附近房间...';
+            // 搜索本身失败（无原生桥 / 广播被拦）也算没搜到，统一走手填地址
+            var rooms = [];
             try {
                 var res = bridge.scanLan('4000');
-                var rooms = [];
-                try { rooms = JSON.parse(res); } catch (e) {}
-                if (!rooms || rooms.length === 0) {
-                    $('homeMsg').textContent = '没找到房间 — 请确认两台手机在同一 WiFi 下，或让房主先启动「创建房间」';
+                try { rooms = JSON.parse(res) || []; } catch (e) { rooms = []; }
+            } catch (e) {
+                rooms = [];
+            }
+            try {
+                if (!rooms.length) {
+                    $('homeMsg').textContent = '没搜到房间，可以手动填写房主地址';
+                    var remember = '';
+                    try { remember = localStorage.getItem('manualHost') || ''; } catch (e) {}
+                    var addr = await openPrompt({
+                        title: '手动连接房主',
+                        text: '没搜到附近的房间。输入房主地址（IP:端口）直连；两个模拟器互连时，先在电脑执行 adb -s emulator-5554 forward tcp:18888 tcp:8888 与 tcp:18889 tcp:8889，再填 10.0.2.2:18888。',
+                        value: remember || '10.0.2.2:18888',
+                        placeholder: '10.0.2.2:18888'
+                    });
+                    if (addr) {
+                        await joinByAddress(addr);
+                    }
                     return;
                 }
                 var target = rooms[0];
@@ -130,72 +189,6 @@ function bindHome() {
             } finally {
                 this.disabled = false;
                 this.textContent = oldText;
-            }
-        });
-    }
-
-    // 手动连接：模拟器之间网络隔离、UDP 广播过不去时，用 host 端口转发直连房主
-    var manualBtn = $('btnManualJoin');
-    if (manualBtn) {
-        manualBtn.addEventListener('click', async function () {
-            var remember = '';
-            try { remember = localStorage.getItem('manualHost') || ''; } catch (e) {}
-            var addr = await openPrompt({
-                title: '手动连接房主',
-                text: '输入房主地址（IP:端口）。两个模拟器互连时，先在电脑执行两条命令（emulator-5554 换成房主的序列号）：'
-                    + 'adb -s emulator-5554 forward tcp:18888 tcp:8888；'
-                    + 'adb -s emulator-5554 forward tcp:18889 tcp:8889；'
-                    + '然后这里填 10.0.2.2:18888',
-                value: remember || '10.0.2.2:18888',
-                placeholder: '10.0.2.2:18888'
-            });
-            if (!addr) {
-                return;
-            }
-            addr = addr.replace(/^https?:\/\//, '').replace(/\/+$/, '');
-            var host = addr.split(':')[0];
-            var port = parseInt(addr.split(':')[1] || '8888', 10);
-            if (!host || isNaN(port)) {
-                $('homeMsg').textContent = '地址格式不对，应为 IP:端口，例如 10.0.2.2:18888';
-                return;
-            }
-            try { localStorage.setItem('manualHost', addr); } catch (e) {}
-            this.disabled = true;
-            $('homeMsg').textContent = '连接 ' + host + ':' + port + ' 中...';
-            // 加入者所有请求打到房主；失败时在 finally 里还原
-            apiBase = 'http://' + host + ':' + port;
-            try {
-                var rooms = await api('/api/rooms');
-                if (!rooms || !rooms.length) {
-                    $('homeMsg').textContent = '连上了房主，但对方还没创建房间';
-                    apiBase = '';
-                    return;
-                }
-                var target = rooms[0];
-                var name = ($('inputName').value || '').trim().slice(0, 5) || '玩家';
-                $('inputName').value = name;
-                saveProfile();
-                var joinData = await api('/api/rooms/join', {
-                    body: { roomId: target.roomId, playerName: name, deviceToken: myDeviceToken() }
-                });
-                $('homeMsg').textContent = '已加入 ' + target.roomId;
-                enterRoom(target.roomId, joinData.token);
-                // 端口转发时约定 WS 端口 = HTTP 端口 + 1（18888 → 18889）；连不上就靠轮询
-                if (typeof LanWs !== 'undefined') {
-                    LanWs.connect('ws://' + host + ':' + (port + 1));
-                    LanWs.bind(target.roomId, joinData.token);
-                }
-            } catch (e) {
-                var msg = (e && e.message) ? String(e.message) : '';
-                if (msg.indexOf('Failed to fetch') >= 0 || msg.indexOf('NetworkError') >= 0) {
-                    msg = '连不上该地址，请检查端口转发是否已执行（adb -s emulator-5554 forward tcp:18888 tcp:8888 / tcp:18889 tcp:8889）';
-                } else if (!msg) {
-                    msg = '加入失败，请稍后再试';
-                }
-                $('homeMsg').textContent = msg;
-                apiBase = '';
-            } finally {
-                this.disabled = false;
             }
         });
     }

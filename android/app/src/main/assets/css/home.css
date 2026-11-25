@@ -262,18 +262,7 @@ body[data-theme="sea"] #home .home-bg {
     filter: grayscale(1);
 }
 
-/* 手动连接：小号文字链接，不占额外高度 */
-.manual-link {
-    margin-top: 6px;
-    align-self: flex-end;
-    background: none;
-    border: none;
-    padding: 2px 4px;
-    font-size: 11px;
-    color: rgba(255, 255, 255, .55);
-    text-decoration: underline;
-    cursor: pointer;
-}
+/* 手动连接入口已并入「搜索加入」的兜底，不再单独占位置 */
 
 .mode-form {
     display: flex;
@@ -571,8 +560,14 @@ body[data-theme="sea"] #home .home-bg {
 }
 
 @media (max-width: 720px) {
-    .chip-name {
+    /* 手机顶栏放不下全部入口：「战绩」收进「设置 → 最近战绩」，
+       把位置让给昵称，首页一眼能看见当前玩家是谁 */
+    #btnOpenHistory {
         display: none;
+    }
+
+    .chip-name {
+        display: inline-block;
     }
 }
 

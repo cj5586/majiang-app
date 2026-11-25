@@ -503,6 +503,36 @@
  * 这里把牌宽降一档，并允许再按比例缩几像素兜底，保证四家永远一行放完。
  */
 @media (orientation: landscape) and (max-height: 400px) {
+    /* 小屏顶栏放不下全部按钮，但「聊天 / 退出」不能被顶出屏幕：
+       间距和内边距各收一档，最长的房间信息 pill 允许省略，功能按钮全部留在一行里 */
+    .topbar {
+        gap: 3px;
+        font-size: 11px;
+    }
+
+    .topbar .pill {
+        padding: 3px 6px;
+        font-size: 11px;
+    }
+
+    .topbar .pill:first-child {
+        flex: 0 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .topbar .btn.small {
+        padding: 4px 7px;
+        font-size: 11px;
+    }
+
+    .topbar .btn.icon-only {
+        min-width: 30px;
+        padding: 4px 7px;
+        font-size: 14px;
+    }
+
     /* 小屏高度本来就紧：四行摊开很容易放不下。改成从上往下排、行距收紧，
        放不下就整块纵向滚动，行内绝不再压缩（.reveal-row 已 flex:none） */
     .reveal-hands {
