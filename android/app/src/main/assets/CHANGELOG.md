@@ -1,5 +1,21 @@
 # 变更日志
 
+## 2026-11-25 · 房主踢人 + 按钮防重复点击 v1.4.6
+
+- **房主踢人功能**：
+    - 后端 ApiRouter 新增 `POST /api/rooms/{id}/op?op=kick`，房主 token 校验 →
+      `room.removeByToken(target)`（等待中）或 `room.quitByToken(target)`（牌局中转 AI
+      托管），最后一个真人被踢走则整间散掉
+    - 大厅 UI：每个非房主的座位卡片右侧显示红色「× 踢」按钮（房主才能看到），点了弹确认框 → 调后端 kick →
+      所有客户端收到广播刷新座位列表
+    - 电脑（AI）也能踢掉 — 房主可以踢 AI 让座位空出来给真人进
+- **按钮防重复点击**：
+    - 首页「创建房间」→ 点后变 disabled + 文字切「创建中...」，成功/失败 finally 自动恢复
+    - 首页「搜索加入」→ 点后变 disabled + 文字切「扫描中...」，找不到房间给中文提示「没找到房间 —
+      请确认两台手机在同一 WiFi 下」，finally 恢复
+    - disabled 样式已有 `opacity .45 + cursor not-allowed + filter none`
+- 版本 **App 1.4.6**（versionCode 1400006，versionName "1.4.6"）
+
 ## 2026-11-25 · 断线检测 + WebSocket 重连 + AI 接管 v1.4.5
 
 - **WsServer 心跳 ↔ Room.markDisconnected 接通**：WsServer 内置 60 秒 ping/pong 心跳，任何客户端超过

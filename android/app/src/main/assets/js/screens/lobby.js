@@ -32,18 +32,24 @@ function renderLobby(view) {
     $('lobbySeats').innerHTML = html;
     // 给刚渲染出来的踢人按钮绑点击事件（每帧重渲染所以必须每次重新绑）
     document.querySelectorAll('.kick-btn').forEach(function (btn) {
-        btn.addEventListener('click', async function () {
+        btn.addEventListener('click', function () {
             var targetToken = this.getAttribute('data-token');
             var targetName = this.getAttribute('data-name');
-            if (!confirm('确定要把「' + targetName + '」踢出房间吗？')) return;
-            try {
-                await api('/api/rooms/' + S.roomId + '/op', {
-                    body: { op: 'kick', token: S.token, targetToken: targetToken }
-                });
-                toast('已踢出 ' + targetName, false);
-            } catch (e) {
-                toast(e.message || '踢人失败', true);
-            }
+            openConfirm({
+                title: '确认踢出',
+                text: '确定要把「' + targetName + '」踢出房间吗？',
+                okText: '踢出',
+                onOk: async function () {
+                    try {
+                        await api('/api/rooms/' + S.roomId + '/op', {
+                            body: { op: 'kick', token: S.token, targetToken: targetToken }
+                        });
+                        toast('已踢出 ' + targetName, false);
+                    } catch (e) {
+                        toast(e.message || '踢人失败', true);
+                    }
+                }
+            });
         });
     });
     // 自己还剩多少分：见底了就把借分入口顶出来，别等点了「准备」才被服务端打回来

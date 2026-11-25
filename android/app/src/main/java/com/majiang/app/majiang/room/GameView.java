@@ -8,7 +8,6 @@ import com.majiang.app.majiang.engine.GameResult;
 import com.majiang.app.majiang.rule.Meld;
 import com.majiang.app.majiang.rule.Tile;
 import com.majiang.app.majiang.rule.TileItem;
-import com.majiang.app.majiang.rule.WinInfo;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -114,6 +113,7 @@ public final class GameView {
             }
             pv.put("empty", false);
             pv.put("name", p.getName());
+            pv.put("token", p.getToken());
             pv.put("ai", p.isAi());
             pv.put("disconnected", p.isDisconnected());
             pv.put("isMe", p.getSeat() == me.getSeat());
