@@ -1,5 +1,20 @@
 # 变更日志
 
+## 2026-11-25 · 联机修复 + 项目清理 v1.4.11
+
+- **联机连不上的根因修复**：
+    - `network_security_config.xml` 原来只放行 127.0.0.1，访问房主 `http://192.168.x.x:8888`
+      被系统按明文流量拦截（表现为 Failed to fetch），改为局域网整体放行
+    - UDP 广播漏带 HTTP 端口：8888 被占时房主实际在 8889，加入者却写死 8888。广播格式升级为
+      `MAJIA:ip:httpPort:wsPort:roomId:ts`
+    - `getLanIp()` 原来只认 192.168.*，10.x / 172.16~31.x 网段（含模拟器 10.0.2.15）直接返回 null
+      导致房主不发广播；改为识别全部私网地址并优先 wlan/eth
+    - 广播同时发 255.255.255.255 和网段广播 x.x.x.255，规避部分路由器拦截全局广播
+- **清理无用文件**：删除 `assets/README.md`（旧技术说明，已由 RULES.md 取代）、`majiang.png`、7 个 scene-*
+  .svg、`stack-back.jpg`、`skins.json`，以及 app 分支不该有的 PC 端残留 `target/`(261MB)、`logs/`、
+  `data/`、`.screenshots/`
+- 版本 **App 1.4.11**（versionCode 1400011，versionName "1.4.11"）
+
 ## 2026-11-25 · 联机低延迟 + 首页图标 mp4 + 蓝牙入口对齐 v1.4.10
 
 - **联机延迟优化**：

@@ -2,7 +2,7 @@
 'use strict';
 
 /* 版本号：每改一次就往上加一格，首页右下角显示，装完机一眼认出是不是新包 */
-var APP_VERSION = '1.4.10';
+var APP_VERSION = '1.4.11';
 
 function init() {
     // 内核太老的机器停在说明页，别再往破版面上硬铺
