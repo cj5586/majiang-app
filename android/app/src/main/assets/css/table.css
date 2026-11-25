@@ -63,9 +63,9 @@
 .table {
     display: grid;
     /* 左右两条窄栏放副露，中间整块留给牌海。
-       两栏各压到 150px：吃碰杠排两列、扭牌扭花一行，仍然放得下，
-       省出来的宽度全给牌海，荒庄前把四家的弃牌都摊开也不用滑动。 */
-    grid-template-columns: minmax(0, 150px) minmax(0, 1fr) minmax(0, 150px);
+       栏宽按「两副露 × 三张牌」算：侧栏牌和牌海一样 26px 宽，两列 162px，
+       加上栏内边距刚好 186px，牌面看得清，中间牌海也不用滑动。 */
+    grid-template-columns: minmax(0, 186px) minmax(0, 1fr) minmax(0, 186px);
     /* 两行：上面牌海吃掉全部剩余高度，底下一行是手牌 */
     grid-template-rows: minmax(0, 1fr) auto;
     gap: 10px;
@@ -608,8 +608,8 @@
 
 /*
  * 侧栏副露：吃碰杠固定两列（四组正好排两行），扭牌和扭花并成一行。
- * 栏宽刚好放得下两副露，牌面仍是原来的大小（宽 12~15px、高约 1.9 倍），
- * 手把一时两行吃碰杠加一行扭花，侧栏够高，牌海也不用滑动。
+ * 牌面跟牌海里一样是 26px 宽（原来缩到 12~15px，斜着看根本认不出是几万），
+ * 挤不下（四张的杠）时再让牌自己缩窄，绝不把第四张藏起来。
  */
 .meld-side .melds {
     display: grid;
@@ -650,13 +650,12 @@
     margin: 0 1px 0 0;
 }
 
-/* 侧栏牌面保持原来的大小：一排最多挤两副露，宽度不够时再让牌自己缩一点 */
+/* 侧栏牌面和牌海同尺寸（26px 宽、1.42 倍高），看着才不费劲 */
 .meld-side .tile.tiny,
 .meld-side .tile.small {
-    --w: clamp(12px, 1.15vw, 15px);
-    height: calc(var(--w) * 1.9);
+    --w: 26px;
     flex: 0 1 auto;
-    min-width: 8px;
+    min-width: 10px;
 }
 
 /* 扭牌 + 扭花只占一行：都在这一条里，超宽同样靠缩窄牌面兜住 */
@@ -683,10 +682,9 @@
 
 .meld-side .flower-row .tile.tiny,
 .meld-side .flower-row .tile.small {
-    --w: clamp(11px, 1.05vw, 14px);
-    height: calc(var(--w) * 1.9);
+    --w: 26px;
     flex: 0 1 auto;
-    min-width: 7px;
+    min-width: 10px;
 }
 
 .opp {

@@ -178,26 +178,23 @@ public final class Ai {
 
     /**
      * 扭牌值不值：把这一组字牌从手牌里拿掉、当成一副副露，看向听会不会倒退。
-     * 低级「能扭就扭」，直接返回 true。
+     * 低级「能扭就扭」，缺的牌直接拿混牌顶；
+     * 中 / 高级不许拿混牌去扭——混牌留着做混将、当任意一张更值钱，
+     * 宁可这组不扭，也不把两个混子浪费在一副字牌上。
      */
     private static boolean niuWorthwhile(int[] counts, int meldCount, int hun, int[] combo, int lv) {
         if (lv == LOW) {
             return true;
         }
-        int before = HandShape.shanten(counts, meldCount, hun);
         int[] after = counts.clone();
-        int usedHun = 0;
         for (int code : combo) {
-            if (after[code] > 0) {
-                after[code]--;
-            } else if (usedHun < hun) {
-                // 组合里缺的那一张用混牌顶（混牌可以参与扭牌）
-                usedHun++;
-            } else {
+            if (after[code] <= 0) {
                 return false;
             }
+            after[code]--;
         }
-        int afterShanten = HandShape.shanten(after, meldCount + 1, Math.max(0, hun - usedHun));
+        int before = HandShape.shanten(counts, meldCount, hun);
+        int afterShanten = HandShape.shanten(after, meldCount + 1, hun);
         return afterShanten <= before;
     }
 
