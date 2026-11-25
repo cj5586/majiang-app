@@ -125,6 +125,8 @@ public class ApiRouter {
     public static class Result {
         public final String body;
         public final String mimeType;
+        /** 写操作后需要广播的房间号（null 表示不需要广播） */
+        public String broadcastRoomId;
 
         Result(String body, String mimeType) {
             this.body = body;

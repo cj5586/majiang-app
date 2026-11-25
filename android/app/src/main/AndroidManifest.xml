@@ -12,6 +12,18 @@
       服务器实际绑定的地址是 127.0.0.1，外部设备无法访问。
     -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 局域网联机：取本机 IP / UDP 扫附近房间 -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- 蓝牙联机：两台手机没有 WiFi 时用 RFCOMM socket -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
+    <!-- Android 6-11 蓝牙发现需要位置权限；12+ 用 BLUETOOTH_SCAN -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
 
     <application
         android:name=".MajiangApp"

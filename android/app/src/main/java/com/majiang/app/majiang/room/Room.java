@@ -247,6 +247,10 @@ public class Room {
      * @return 是否真退掉了
      */
     public synchronized boolean quitByToken(String token) {
+        return quitByToken(token, true);
+    }
+
+    public synchronized boolean quitByToken(String token, boolean intentional) {
         if (token == null) {
             return false;
         }
@@ -254,32 +258,89 @@ public class Room {
             GamePlayer p = seats[i];
             if (p != null && token.equals(p.getToken())) {
                 if (status == Status.PLAYING) {
-                    // 局已经结束（结算页）就不算「没打完」，不扣分
                     if (game != null && game.getPhase() != Game.Phase.FINISHED) {
-                        p.setTotalScore(Math.max(0, p.getTotalScore() - QUIT_PENALTY));
-                        lastEvent = p.getName() + " 中途退出，扣 " + QUIT_PENALTY + " 分";
-                        persistScores();
+                        if (intentional) {
+                            p.setTotalScore(Math.max(0, p.getTotalScore() - QUIT_PENALTY));
+                            lastEvent = p.getName() + " 中途退出，扣 " + QUIT_PENALTY + " 分";
+                            persistScores();
+                        } else {
+                            lastEvent = p.getName() + " 掉线，电脑接管";
+                        }
                     }
-                    // 托管：名字留着（结算照常显示），只是不再等这个人操作
+                    p.setDisconnected(false);
+                    p.setOfflineSince(0);
                     p.setAi(true);
                     p.setToken("AI-" + i);
                 } else {
                     seats[i] = null;
                 }
-                if (token.equals(ownerToken)) {
-                    ownerToken = null;
-                    for (GamePlayer other : seats) {
-                        if (other != null) {
-                            ownerToken = other.getToken();
-                            break;
-                        }
-                    }
-                }
+                if (token.equals(ownerToken)) transferOwner();
                 touch();
                 return true;
             }
         }
         return false;
+    }
+
+    private void transferOwner() {
+        ownerToken = null;
+        for (GamePlayer other : seats) {
+            if (other != null && !other.isAi() && !other.isDisconnected()) {
+                ownerToken = other.getToken();
+                lastEvent = other.getName() + " 接任房主";
+                return;
+            }
+        }
+        for (GamePlayer other : seats) {
+            if (other != null) { ownerToken = other.getToken(); return; }
+        }
+    }
+
+    public synchronized boolean markDisconnected(String token) {
+        if (token == null || singlePlayer) return false;
+        for (GamePlayer p : seats) {
+            if (p != null && !p.isAi() && token.equals(p.getToken())) {
+                if (p.isDisconnected()) return false;
+                p.setDisconnected(true);
+                p.setOfflineSince(System.currentTimeMillis());
+                lastEvent = p.getName() + " 掉线，等待重连…";
+                if (token.equals(ownerToken)) transferOwner();
+                scheduleDisconnectAi(token);
+                touch();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public synchronized boolean markReconnected(String token) {
+        if (token == null) return false;
+        for (GamePlayer p : seats) {
+            if (p != null && token.equals(p.getToken()) && p.isDisconnected()) {
+                p.setDisconnected(false);
+                p.setOfflineSince(0);
+                lastEvent = p.getName() + " 已重连";
+                touch();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static final long DISCONNECT_AI_DELAY_MS = 60_000L;
+    private int disconnectToken;
+
+    private void scheduleDisconnectAi(final String token) {
+        if (scheduler == null) return;
+        final int myToken = ++disconnectToken;
+        scheduler.schedule(() -> {
+            synchronized (Room.this) {
+                if (myToken != disconnectToken) return;
+                GamePlayer p = findByToken(token);
+                if (p == null || !p.isDisconnected()) return;
+                quitByToken(token, false);
+            }
+        }, DISCONNECT_AI_DELAY_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
     }
 
     /** 房间里还有没有真人（没有就整间收掉，别留电脑空转） */

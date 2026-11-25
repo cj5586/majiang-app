@@ -237,6 +237,18 @@ body[data-theme="sea"] #home .home-bg {
     padding-bottom: 13px;
 }
 
+/* 联机卡两个按钮一行 */
+.mode-online .mode-btn#btnLanHost {
+    width: calc(50% - 4px);
+    margin-right: 8px;
+    display: inline-block;
+}
+
+.mode-online .mode-btn#btnLanJoin {
+    width: calc(50% - 4px);
+    display: inline-block;
+}
+
 .mode-form {
     display: flex;
     gap: 8px;

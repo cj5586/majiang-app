@@ -115,6 +115,7 @@ public final class GameView {
             pv.put("empty", false);
             pv.put("name", p.getName());
             pv.put("ai", p.isAi());
+            pv.put("disconnected", p.isDisconnected());
             pv.put("isMe", p.getSeat() == me.getSeat());
             // 电脑入座即算准备好，真人要点「准备」
             pv.put("ready", p.isAi() || p.isReady());

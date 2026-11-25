@@ -1229,16 +1229,24 @@
 /* 头像、VIP、身份、称号挤在一张卡里：左边头像按钮，右边三行信息 */
 .profile-head {
     display: flex;
-    gap: 12px;
+    gap: 6px;
     align-items: center;
 }
 
-/* 头像、昵称、称号挤在同一行：三列等分 */
+/* 紧凑不换行 */
 .name-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
-    gap: 10px;
+    display: flex;
+    gap: 4px;
     align-items: center;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+}
+
+.name-row .title-text {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 80px;
 }
 
 /* 头像块：小圆形头像 + 下面提示文字，整块居中 */

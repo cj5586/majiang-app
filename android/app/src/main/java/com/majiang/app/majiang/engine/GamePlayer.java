@@ -23,6 +23,10 @@ public class GamePlayer {
     private boolean ai;
     /** 等待房间里的「准备」：四家都点了就自动开局（电脑入座即视为已准备） */
     private boolean ready;
+    /** 联机模式：此座位的真人客户端掉线了 */
+    private boolean disconnected;
+    /** 联机模式：掉线的时间戳，60s 超时后托管 */
+    private long offlineSince;
 
     /** 手牌（普通牌，含混牌；花牌单独存放） */
     private List<TileItem> hand = new ArrayList<>();

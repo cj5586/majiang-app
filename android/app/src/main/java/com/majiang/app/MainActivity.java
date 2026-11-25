@@ -67,6 +67,8 @@ public class MainActivity extends AppCompatActivity {
     /** 选头像时系统图片库的回调：页面里的 <input type="file"> 靠它把选中的图片交回去 */
     private ValueCallback<Uri[]> filePathCallback;
     private static final int REQ_PICK_IMAGE = 1001;
+    // 必须 static，防止 WebView GC 回收 bridge 对象导致 "non-injected object"
+    private static NativeBridge nativeBridge;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -260,7 +262,7 @@ public class MainActivity extends AppCompatActivity {
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         applyPageScale(webView);
         // 内核太旧时页面只剩一块说明 + 一个按钮，按钮通过这个桥把应用市场直接叫起来
-        webView.addJavascriptInterface(new NativeBridge(), "MajiangNative");
+        webView.addJavascriptInterface(nativeBridge = new NativeBridge(), "MajiangNative");
         lastWebViewVersion = currentWebViewVersion();
 
         // 页面里抛的 JS 异常默认只留在 WebView 内部，logcat 里什么都看不到。
@@ -334,6 +336,65 @@ public class MainActivity extends AppCompatActivity {
                     MainActivity.this.openWebViewUpdate();
                 }
             });
+        }
+
+        // === 局域网联机桥接方法 ===
+
+        @JavascriptInterface
+        public String startLan(String roomId) {
+            try {
+                // TODO: 补全 LAN 服务器启动逻辑（WsServer + UDP 广播）
+                // 暂时返回 mock 成功，让前端流程跑通
+                String ip = "127.0.0.1";
+                try {
+                    java.util.Enumeration<java.net.NetworkInterface> nis =
+                            java.net.NetworkInterface.getNetworkInterfaces();
+                    while (nis.hasMoreElements()) {
+                        java.net.NetworkInterface ni = nis.nextElement();
+                        java.util.Enumeration<java.net.InetAddress> addrs = ni.getInetAddresses();
+                        while (addrs.hasMoreElements()) {
+                            java.net.InetAddress a = addrs.nextElement();
+                            if (!a.isLoopbackAddress() && a instanceof java.net.Inet4Address) {
+                                ip = a.getHostAddress();
+                                break;
+                            }
+                        }
+                        if (!ip.equals("127.0.0.1")) break;
+                    }
+                } catch (Exception ignored) {}
+                return "{\"ok\":true,\"ip\":\"" + ip + "\",\"port\":8888}";
+            } catch (Exception e) {
+                return "{\"ok\":false,\"msg\":\"startLan失败: " + e.getMessage() + "\"}";
+            }
+        }
+
+        @JavascriptInterface
+        public String stopLan() {
+            return "{\"ok\":true}";
+        }
+
+        @JavascriptInterface
+        public String scanLan(String ms) {
+            return "[]";
+        }
+
+        @JavascriptInterface
+        public String getLocalIp() {
+            try {
+                java.util.Enumeration<java.net.NetworkInterface> nis =
+                        java.net.NetworkInterface.getNetworkInterfaces();
+                while (nis.hasMoreElements()) {
+                    java.net.NetworkInterface ni = nis.nextElement();
+                    java.util.Enumeration<java.net.InetAddress> addrs = ni.getInetAddresses();
+                    while (addrs.hasMoreElements()) {
+                        java.net.InetAddress a = addrs.nextElement();
+                        if (!a.isLoopbackAddress() && a instanceof java.net.Inet4Address) {
+                            return a.getHostAddress();
+                        }
+                    }
+                }
+            } catch (Exception ignored) {}
+            return "127.0.0.1";
         }
     }
 
