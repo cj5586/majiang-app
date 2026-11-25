@@ -54,8 +54,9 @@ var VIEW_HOME = `
         <div class="mode-cards">
             <div class="mode-card active mode-solo" id="modeSingle" role="button" tabindex="0">
                 <span class="mode-art art-single" aria-hidden="true">
-                    <!-- 单机：循环播放的动图图标 -->
-                    <img class="mode-gif" src="images/mode-solo.gif" alt="">
+                    <!-- 单机：循环播放的动图图标（mp4，静音自动循环） -->
+                    <video class="mode-gif" src="images/mode-solo.mp4"
+                           autoplay loop muted playsinline webkit-playsinline disablepictureinpicture></video>
                 </span>
                 <span class="mode-title">来来，三缺一了</span>
                 <span class="mode-desc">与三位电脑同桌，随时开局，无需等人</span>
@@ -64,16 +65,18 @@ var VIEW_HOME = `
 
             <div class="mode-card mode-online" id="modeOnline">
                 <span class="mode-art art-online" aria-hidden="true">
-                    <img class="mode-gif" src="images/mode-online.gif" alt="">
+                    <!-- 联机：循环播放的动图图标（mp4，静音自动循环） -->
+                    <video class="mode-gif" src="images/mode-online.mp4"
+                           autoplay loop muted playsinline webkit-playsinline disablepictureinpicture></video>
                 </span>
                 <span class="mode-title">快快，就等你了</span>
                 <span class="mode-desc">和好友同桌，房间号一键开局</span>
                 <div class="mode-online-btns">
                     <button class="btn gold mode-btn" id="btnLanHost" type="button">创建房间</button>
                     <button class="btn gold mode-btn" id="btnLanJoin" type="button">搜索加入</button>
+                    <button class="btn mode-btn" id="btnBtBattle" type="button"
+                            disabled title="蓝牙对战即将开放">蓝牙对战</button>
                 </div>
-                <button class="btn mode-btn bt-mode-btn" id="btnBtBattle" type="button"
-                        disabled title="蓝牙对战即将开放">蓝牙对战（即将开放）</button>
             </div>
         </div>
 

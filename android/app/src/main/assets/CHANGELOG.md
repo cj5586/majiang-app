@@ -1,5 +1,30 @@
 # 变更日志
 
+## 2026-11-25 · 联机低延迟 + 首页图标 mp4 + 蓝牙入口对齐 v1.4.10
+
+- **联机延迟优化**：
+    - WebSocket 推送到达后立刻刷新（新增 `refreshIfCurrentRoom`），不再干等 380ms 轮询周期；加
+      `pollBusy` 防并发叠请求
+    - WebSocket 连接开启 `setTcpNoDelay(true)`，关掉 Nagle 攒包，出牌小包不再多等几十毫秒
+- **首页两张模式卡图标换成 mp4**：`mode-solo.mp4` / `mode-online.mp4`，
+  `autoplay loop muted playsinline` 静音循环，高度与原来一致
+- **蓝牙对战按钮对齐**：移入「创建房间 / 搜索加入」同一行，三颗按钮等宽等高（`flex:1` + `min-width:0` +
+  文字不换行），不再额外撑高卡片；未实现前保持 `disabled` 置灰
+- **安装包瘦身**：`md/json/svg` 从 noCompress 移除改为压缩存储；`packagingOptions` 排除
+  LICENSE/NOTICE/kotlin 等无用条目。（体积大头仍是 7 个胡牌特效 mp4 约 24MB 和 debug 版 dex，后续可考虑转码或出
+  minify 版）
+- 版本 **App 1.4.10**（versionCode 1400010，versionName "1.4.10"）
+
+## 2026-11-25 · 固定电脑 token + 踢人修复 + 蓝牙入口占位 v1.4.9
+
+- **三个电脑固定 token**：`Room` 新增 `AI_TOKENS = {ai-1, ai-2, ai-3}`，加电脑时按顺序取第一个空闲的固定
+  token（真人掉线转托管也换成这套 token），三台手机各自加电脑时同一位置的电脑能对上号，联机数据统一
+- **踢电脑报「接口不存在」修复**：前端请求地址写成了 `/api/rooms/{id}/op`，而后端路由只认
+  `/api/rooms/{id}/kick`，已改为正确路径；实测日志 `kick: room=292068 房主踢 张大爷(ai-1) removed=true`
+- **踢人按钮文案**：「× 踢」→「叉出去」
+- **蓝牙对战入口占位**：联机卡片新增「蓝牙对战（即将开放）」按钮，`disabled` + 置灰，功能未实现前不可点
+- 版本 **App 1.4.9**（versionCode 1400009，versionName "1.4.9"）
+
 ## 2026-11-25 · 设备唯一 Token v1.4.8
 
 - **一台机器一个不可变 token**：新增 `DeviceIdentity`，首次启动时用「本机 WiFi IP 四段转八位十六进制 +

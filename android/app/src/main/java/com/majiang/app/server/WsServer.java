@@ -125,6 +125,11 @@ public class WsServer {
             while (running) {
                 Socket s;
                 try { s = server.accept(); } catch (IOException e) { if (running) Log.w(TAG, "accept 中断"); break; }
+                try {
+                    // 关掉 Nagle 算法：联机出牌都是小包，攒包会凭空多出几十毫秒延迟
+                    s.setTcpNoDelay(true);
+                } catch (Throwable ignored) {
+                }
                 Client c = new Client("ws-" + (++seq), s);
                 clients.add(c);
                 new Thread(() -> handleClient(c), "ws-handle-" + seq).start();

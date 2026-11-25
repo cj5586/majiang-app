@@ -13,8 +13,8 @@ android {
         targetSdk 34
         // 版本号规则：1.<小版本>.<构建号>，构建号 0-999，满 1000 进小版本；大改版才升 2.x
         // versionCode = 主*1000000 + 次*1000 + 构建号，保证单调递增且随进位自然增长
-        versionCode 1400009
-        versionName "1.4.9"
+        versionCode 1400010
+        versionName "1.4.10"
     }
 
     buildTypes {
@@ -35,14 +35,17 @@ android {
         encoding "UTF-8"
     }
 
-    // 前端静态资源直接以 assets 形式打进 APK，不做压缩（否则 Service Worker / 文本读取可能有坑）
+    // 前端静态资源：js/css/html 保持不压缩（Service Worker 缓存和 assets 读取更稳）；
+    // md/json/svg 不参与前端加载链路，交给 aapt 压缩，能省一点安装包体积
     androidResources {
-        noCompress 'js', 'css', 'html', 'md', 'json', 'svg'
+        noCompress 'js', 'css', 'html'
     }
 
     packagingOptions {
         resources {
-            excludes += ['META-INF/*.kotlin_module', 'META-INF/DEPENDENCIES']
+            excludes += ['META-INF/*.kotlin_module', 'META-INF/DEPENDENCIES',
+                         'META-INF/LICENSE*', 'META-INF/NOTICE*', 'META-INF/*.version',
+                         'DebugProbesKt.bin', 'kotlin/**']
         }
     }
 }

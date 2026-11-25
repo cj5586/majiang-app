@@ -116,6 +116,7 @@ function tryResumeSeat() {
 
 function leaveToHome(notice) {
     stopPolling();
+    S.pollBusy = false;
     forgetSeat();
     var token = S.token;
     var roomId = S.roomId;
@@ -191,6 +192,31 @@ function enterRoom(roomId, token) {
     // 记住座位：刷新页面、断网重连都靠它回到原位
     rememberSeat(roomId, token);
     stopPolling();
+    S.pollBusy = false;
+    pollOnce();
+}
+
+/**
+ * WebSocket 推送到达时调用（lan-ws.js 里触发）。
+ * 如果推的就是当前房间，立刻拉一次状态，不用干等下一个轮询周期，
+ * 加入者看到的出牌/摸牌反馈能快近一个 POLL_MS。
+ *
+ * @param roomId 广播里的房间号
+ */
+function refreshIfCurrentRoom(roomId) {
+    if (!S.roomId || !S.token) {
+        return;
+    }
+    if (roomId && roomId !== S.roomId) {
+        return;
+    }
+    if (S.paused || S.pollBusy) {
+        return;
+    }
+    if (S.pollTimer) {
+        clearTimeout(S.pollTimer);
+        S.pollTimer = null;
+    }
     pollOnce();
 }
 
@@ -198,12 +224,18 @@ async function pollOnce() {
     if (!S.roomId || !S.token) {
         return;
     }
+    // 上一轮请求还在路上就别再叠一个，避免 WS 推送 + 轮询同时打过来
+    if (S.pollBusy) {
+        return;
+    }
+    S.pollBusy = true;
     stopPolling();
     var delay = POLL_MS;
     try {
         var view = await api('/api/rooms/' + S.roomId + '/state?token=' + encodeURIComponent(S.token));
         // 请求飞在路上时切到了后台：这一份先不画，回前台会立刻重新拉一次
         if (S.paused) {
+            S.pollBusy = false;
             return;
         }
         if (S.netDown) {
@@ -227,6 +259,7 @@ async function pollOnce() {
         }
     } catch (e) {
         if (/房间|不存在|失效/.test(e.message)) {
+            S.pollBusy = false;
             leaveToHome(e.message);
             return;
         }
@@ -242,6 +275,7 @@ async function pollOnce() {
         delay = 1500;
     }
     // 后台待着时不排下一轮：回前台 appResume 会立刻补一次
+    S.pollBusy = false;
     if (S.paused) {
         return;
     }

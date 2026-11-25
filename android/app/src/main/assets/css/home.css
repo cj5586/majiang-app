@@ -212,11 +212,13 @@ body[data-theme="sea"] #home .home-bg {
     filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .45));
 }
 
-/* 动图图标：高度跟原来 svg 一致，GIF 自己会循环播 */
+/* 动图图标：高度跟原来 svg 一致，mp4 自己会静音循环播 */
 .mode-art .mode-gif {
     display: block;
     height: 44px;
     width: auto;
+    max-width: 100%;
+    object-fit: contain;
     filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .45));
 }
 
@@ -245,13 +247,16 @@ body[data-theme="sea"] #home .home-bg {
 
 .mode-online-btns .mode-btn {
     flex: 1;
+    min-width: 0;
     width: auto;
+    padding-left: 6px;
+    padding-right: 6px;
+    font-size: 13px;
+    white-space: nowrap;
 }
 
-/* 蓝牙对战：功能未上线，整行置灰不可点 */
-.bt-mode-btn {
-    width: 100%;
-    margin-top: 8px;
+/* 蓝牙对战：和另外两个按钮同高同宽、同一行；功能未上线，整颗置灰不可点 */
+.mode-online-btns .mode-btn#btnBtBattle {
     opacity: .5;
     cursor: not-allowed;
     filter: grayscale(1);
