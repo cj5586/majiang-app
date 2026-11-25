@@ -3,6 +3,8 @@ package com.majiang.app.server;
 import android.content.Context;
 import android.util.Log;
 
+import com.google.gson.Gson;
+
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -10,7 +12,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.Map;
 
 import fi.iki.elonen.NanoHTTPD;
 
@@ -25,7 +30,8 @@ import fi.iki.elonen.NanoHTTPD;
  *   在本机起一个 http://127.0.0.1:8888 后，这些问题全部消失，
  *   前端代码与跑在电脑上的 Spring Boot 时完全一致，一行都不用改。
  *
- * 只监听回环地址，局域网内其他设备无法访问，安全。
+ * 默认只监听回环地址（安全）。调用 {@link #startLan(String)} 后切换到 0.0.0.0，
+ * 同时启动 WebSocket (8889) 和 UDP 广播 (8890)，局域网内其他设备可以加入。
  *
  * @author PC
  */
@@ -33,18 +39,30 @@ public class LocalServer extends NanoHTTPD {
 
     private static final String TAG = "LocalServer";
 
-    /** 首选端口。被占用时 MainActivity 会依次往后试，所以这里不是写死的 */
+    /** 首选 HTTP 端口。被占用时 MainActivity 会依次往后试，所以这里不是写死的 */
     public static final int DEFAULT_PORT = 8888;
+    /** WebSocket 端口（局域网联机的实时事件推送） */
+    public static final int WS_PORT = 8889;
 
     private final Context context;
     private final ApiRouter router;
     private final int port;
+    /** LAN 模式下监听 0.0.0.0 而不是 127.0.0.1 */
+    private volatile boolean lanBind;
+
+    /** LAN 模式下的 WebSocket 服务器（延迟初始化） */
+    private WsServer wsServer;
+    /** LAN 模式下的 UDP 广播（房主用，延迟初始化） */
+    private LanDiscovery.Broadcaster lanBroadcaster;
+    /** Gson，用于 LAN 广播事件序列化 */
+    private final Gson gson = new Gson();
 
     public LocalServer(Context context, GameService gameService, int port) {
         super("127.0.0.1", port);
         this.context = context.getApplicationContext();
         this.router = new ApiRouter(this.context, gameService);
         this.port = port;
+        this.lanBind = false;
     }
 
     /** 实际监听地址，页面加载和同源判断都用它 */
@@ -61,11 +79,136 @@ public class LocalServer extends NanoHTTPD {
         Log.i(TAG, "本地服务已启动：" + baseUrl());
     }
 
+    /* ================================================================== */
+    /* 局域网联机控制                                                       */
+    /* ================================================================== */
+
+    /**
+     * 切换到局域网模式：关闭当前 127.0.0.1 监听，重新绑定 0.0.0.0；
+     * 同时启动 WebSocket 服务器和 UDP 房间广播。
+     *
+     * <p>必须先 stop 再 start，因为 NanoHTTPD 的 host 只在构造函数里指定，运行时改不了。
+     * 为了让前端不感知这个重启，端口保持不变。
+     *
+     * @param roomId 房间号，用在 UDP 广播里让加入者能看到
+     */
+    public synchronized void startLan(String roomId) throws IOException {
+        if (lanBind && wsServer != null) {
+            lanBroadcaster.updateRoomId(roomId);
+            return;
+        }
+        // 先停掉 localhost 监听
+        try { super.stop(); } catch (Exception ignored) {}
+        lanBind = true;
+        // 通过反射把 hostname 从 "127.0.0.1" 改成 "0.0.0.0"
+        try {
+            java.lang.reflect.Field hostField = NanoHTTPD.class.getDeclaredField("hostname");
+            hostField.setAccessible(true);
+            hostField.set(this, "0.0.0.0");
+        } catch (Exception e) {
+            Log.w(TAG, "反射修改 host 失败，继续尝试启动（可能绑定失败）", e);
+        }
+        start(SOCKET_READ_TIMEOUT, false);
+        Log.i(TAG, "LAN HTTP 已启动：0.0.0.0:" + port);
+
+        // 启动 WebSocket（加入者通过它接收实时事件）
+        if (wsServer == null) {
+            wsServer = new WsServer(WS_PORT, new WsServer.Listener() {
+                @Override public void onConnect(WsServer.Client c) {
+                    Log.i(TAG, "WS 连接: " + c.id);
+                }
+                @Override public void onDisconnect(WsServer.Client c) {
+                    Log.i(TAG, "WS 断开: " + c.id + " room=" + c.roomId);
+                }
+                @Override public void onMessage(WsServer.Client c, String text) {
+                    // 客户端可以发绑定消息：{"action":"bind","roomId":"xxx","token":"yyy"}
+                    // 绑定后服务端只往这个客户端自己的房间推送事件，不过目前简单起见先全房间广播
+                    try {
+                        Map<?, ?> m = gson.fromJson(text, Map.class);
+                        if ("bind".equals(m.get("action"))) {
+                            c.bind(String.valueOf(m.get("roomId")), String.valueOf(m.get("token")));
+                            wsServer.sendRaw(c, WsServer.encodeText(gson.toJson(Collections.singletonMap("ok", true))));
+                        }
+                    } catch (Exception e) {
+                        Log.w(TAG, "WS 消息解析失败: " + text, e);
+                    }
+                }
+            });
+            wsServer.start();
+        }
+
+        // 启动 UDP 广播（让同 WiFi 下的加入者能搜到这个房间）
+        if (lanBroadcaster == null) {
+            lanBroadcaster = new LanDiscovery.Broadcaster(WS_PORT, roomId);
+            lanBroadcaster.start();
+        } else {
+            lanBroadcaster.updateRoomId(roomId);
+        }
+        Log.i(TAG, "LAN 联机已就绪：HTTP=" + port + " WS=" + WS_PORT + " UDP广播=8890");
+    }
+
+    /** 退出 LAN 模式：停 WS 和 UDP 广播；HTTP 监听继续保持（但回到 localhost） */
+    public synchronized void stopLan() {
+        if (lanBroadcaster != null) {
+            lanBroadcaster.stop();
+            lanBroadcaster = null;
+        }
+        if (wsServer != null) {
+            wsServer.stop();
+            wsServer = null;
+        }
+        // 把 HTTP 监听也切回 localhost（停掉 0.0.0.0 监听）
+        if (lanBind) {
+            try { super.stop(); } catch (Exception ignored) {}
+            try {
+                java.lang.reflect.Field hostField = NanoHTTPD.class.getDeclaredField("hostname");
+                hostField.setAccessible(true);
+                hostField.set(this, "127.0.0.1");
+                start(SOCKET_READ_TIMEOUT, false);
+            } catch (Exception e) {
+                Log.w(TAG, "切回 localhost 失败", e);
+            }
+        }
+        lanBind = false;
+        Log.i(TAG, "LAN 联机已停止");
+    }
+
+    /** 是否在 LAN 模式下（0.0.0.0 监听 + WS + UDP 都在跑） */
+    public boolean isLanMode() { return lanBind; }
+
+    /** 暴露给 ApiRouter 用于触发广播 */
+    public ApiRouter router() { return router; }
+
+    /** 写操作后调这个，把房间状态推给所有 LAN 加入者 */
+    public void broadcastRoomState(String roomId, String stateJson) {
+        if (wsServer == null || roomId == null) return;
+        try {
+            Map<String, Object> evt = new LinkedHashMap<>();
+            evt.put("type", "room-state");
+            evt.put("roomId", roomId);
+            evt.put("data", gson.fromJson(stateJson, Object.class));
+            wsServer.broadcast(gson.toJson(evt));
+        } catch (Exception e) {
+            Log.w(TAG, "广播房间状态失败", e);
+        }
+    }
+
+    /* ================================================================== */
+    /* HTTP 路由                                                            */
+    /* ================================================================== */
+
     @Override
     public Response serve(IHTTPSession session) {
         String uri = session.getUri();
         if (uri == null) {
             uri = "/";
+        }
+
+        // CORS preflight —— LAN 模式下，加入者手机跨域请求时会先打 OPTIONS
+        if (Method.OPTIONS == session.getMethod()) {
+            Response r = newFixedLengthResponse(Response.Status.OK, "text/plain", "");
+            addCorsHeaders(r);
+            return r;
         }
 
         // 去掉可能的 query（NanoHTTPD 的 getUri() 一般不含 query，这里兜一层）
@@ -74,14 +217,25 @@ public class LocalServer extends NanoHTTPD {
             uri = uri.substring(0, q);
         }
 
+        Response resp;
         if (uri.startsWith("/api/")) {
-            return serveApi(session, uri);
+            resp = serveApi(session, uri);
+        } else if (uri.startsWith("/thumbs/")) {
+            resp = serveSkinThumb(uri.substring("/thumbs/".length()));
+        } else {
+            resp = serveStatic(uri);
         }
-        // 皮肤缩略图：本机现缩、缓存在 cacheDir，卡片只拉这张小图
-        if (uri.startsWith("/thumbs/")) {
-            return serveSkinThumb(uri.substring("/thumbs/".length()));
+        if (lanBind) {
+            addCorsHeaders(resp);
         }
-        return serveStatic(uri);
+        return resp;
+    }
+
+    /** LAN 模式下给每个响应加跨域头，否则加入者手机 fetch 会被浏览器拦掉 */
+    private void addCorsHeaders(Response r) {
+        r.addHeader("Access-Control-Allow-Origin", "*");
+        r.addHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
+        r.addHeader("Access-Control-Allow-Headers", "Content-Type");
     }
 
     /**
@@ -122,6 +276,14 @@ public class LocalServer extends NanoHTTPD {
 
         ApiRouter.Result result = router.handle(
                 session.getMethod().name(), uri, session.getParameters(), body);
+
+        // LAN 模式下，如果写操作标记了需要广播，把新房间状态推给所有加入者
+        if (lanBind && result.broadcastRoomId != null && wsServer != null) {
+            final String roomId = result.broadcastRoomId;
+            final String stateBody = result.body;
+            // 广播在单独线程，别阻塞 HTTP 响应
+            new Thread(() -> broadcastRoomState(roomId, stateBody), "lan-broadcast").start();
+        }
 
         // 显式按 UTF-8 输出字节：不让 NanoHTTPD 从 Content-Type 反推字符集，
         // 否则中文昵称、牌名可能在响应里被按 ISO-8859-1 编码成乱码。
@@ -252,7 +414,6 @@ public class LocalServer extends NanoHTTPD {
                 return "image/x-icon";
             case "ogg":
             case "oga":
-                // 语音包的录音：computer 三副嗓子都是 ogg，给错类型部分 WebView 会拒播
                 return "audio/ogg";
             case "mp3":
                 return "audio/mpeg";

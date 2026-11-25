@@ -417,7 +417,7 @@ public class ApiRouter {
         data.put("seat", host.getSeat());
         data.put("single", room.isSinglePlayer());
         data.put("state", GameView.build(room, host));
-        return json(ok(data));
+        return broadcast(json(ok(data)), room.getId());
     }
 
     private Result joinRoom(String body) {
@@ -435,7 +435,7 @@ public class ApiRouter {
         data.put("token", me.getToken());
         data.put("seat", me.getSeat());
         data.put("state", GameView.build(room, me));
-        return json(ok(data));
+        return broadcast(json(ok(data)), room.getId());
     }
 
     private Result listRooms() {
@@ -474,7 +474,7 @@ public class ApiRouter {
         if (err != null) {
             throw new ApiException(err);
         }
-        return json(ok(state(room, token)));
+        return broadcast(json(ok(state(room, token))), roomId);
     }
 
     /** 等待房间里点「准备」：四家都准备好就自动开局 */
@@ -486,7 +486,7 @@ public class ApiRouter {
         if (err != null) {
             throw new ApiException(err);
         }
-        return json(ok(state(room, token)));
+        return broadcast(json(ok(state(room, token))), roomId);
     }
 
     private Result addAi(String roomId, String body) {
@@ -504,7 +504,7 @@ public class ApiRouter {
         }
         room.addAi();
         room.touch();
-        return json(ok(state(room, token)));
+        return broadcast(json(ok(state(room, token))), roomId);
     }
 
     /** 玩家点「投骰子」：开局摇骰这一步等真人点了才滚骰子 */
@@ -516,7 +516,7 @@ public class ApiRouter {
         if (err != null) {
             throw new ApiException(err);
         }
-        return json(ok(state(room, token)));
+        return broadcast(json(ok(state(room, token))), roomId);
     }
 
     private Result next(String roomId, String body) {
@@ -527,7 +527,7 @@ public class ApiRouter {
         if (err != null) {
             throw new ApiException(err);
         }
-        return json(ok(state(room, token)));
+        return broadcast(json(ok(state(room, token))), roomId);
     }
 
     private Result loan(String roomId, String body) {
@@ -538,7 +538,7 @@ public class ApiRouter {
         if (err != null) {
             throw new ApiException(err);
         }
-        return json(ok(state(room, token)));
+        return broadcast(json(ok(state(room, token))), roomId);
     }
 
     /**
@@ -876,7 +876,7 @@ public class ApiRouter {
                 gameService.remove(roomId);
             }
         }
-        return json(ok(null));
+        return broadcast(json(ok(null)), roomId);
     }
 
     private Result action(String roomId, String body) {
@@ -899,7 +899,7 @@ public class ApiRouter {
         if (err != null) {
             throw new ApiException(err);
         }
-        return json(ok(state(room, req.token)));
+        return broadcast(json(ok(state(room, req.token))), roomId);
     }
 
     private Result state(String roomId, String token) {
@@ -1517,6 +1517,18 @@ public class ApiRouter {
 
     private Result json(Object obj) {
         return new Result(gson.toJson(obj), "application/json; charset=utf-8");
+    }
+
+    /**
+     * 把 Result 标记为需要 LAN 广播。
+     *
+     * <p>写操作（建房/加入/开局/准备/摇骰/打牌/离开/聊天）成功后，
+     * 房主手机会把新房间状态推给所有 WebSocket 连接上的加入者。
+     * 单机模式下这个字段被 LocalServer 忽略，不会广播。
+     */
+    private Result broadcast(Result r, String roomId) {
+        r.broadcastRoomId = roomId;
+        return r;
     }
 
     private Map<String, Object> ok(Object data) {

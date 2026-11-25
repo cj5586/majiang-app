@@ -1,5 +1,16 @@
 # 变更日志
 
+## 2026-11-25 · 局域网联机 v1.4.2
+
+- **WiFi 局域网联机**：房主在首页点「创建房间」启动 0.0.0.0 HTTP + WebSocket(8889) + UDP 广播(8890)，同 WiFi 下其他设备点「搜索加入」自动搜到附近房间，加入后房主出牌 → 所有加入者 WebSocket 实时收到房间状态更新，掉线重连后 fetch `/api/rooms/{id}/state` 补最新状态。
+- **房主 = 权威**：房主手机跑完整 `Game.java` 引擎，加入者只渲染 UI、发操作请求，所有操作都走房主的 `/api/rooms/{id}/*` 接口，房主确认合法后广播新牌局状态。
+- **NativeBridge 修复 + 实装**：`static NativeBridge` 防 GC（之前出现过 "non-injected object" bridge 被回收）；`startLan/stopLan/scanLan/getLocalIp` 从 mock 改成真实实现。
+- **ApiRouter 写操作广播**：建房 / 加入 / 开局 / 准备 / 加电脑 / 摇骰 / 下一手 / 打牌 / 离开 等写操作成功后自动标记 `broadcastRoomId`，LocalServer 在 LAN 模式下触发 WebSocket 推送。
+- **CORS 跨域头**：LAN 模式下 LocalServer 给所有响应加 `Access-Control-Allow-Origin: *`、`OPTIONS` preflight 直接返回，否则加入者手机 fetch 192.168.x.x:8888 会被浏览器拦掉。
+- **UI 修复**：首页联机卡解锁（去掉「开发中」蒙版）、两个按钮一行 flex 布局；AI 难度单选强制横排、加 `flex: 1 min-width: 0` 不让父容器换行；头像裁剪弹窗横屏时 `max-height: calc(100vh - 30px)` 不溢出；公共牌河 `flex-grow: 1` → `flex-grow: 0`，牌按基础宽度 `--river-w` 显示、空间不够时缩窄、绝不撑满。
+- **蓝牙联机**：BtRelay / BtClient 骨架已在 server 包中，编译通过，后续补 Android Shell 需要的权限 + UI 对接后启用。
+- 版本 **App 1.4.2**。
+
 ## 2026-11-25 · 整桌三等分、牌面统一、牌海可滚动
 
 - **整桌三等分**：左栏 1 / 牌海 1 / 右栏 1，窗口怎么变三边都同比例。

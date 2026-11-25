@@ -238,15 +238,14 @@ body[data-theme="sea"] #home .home-bg {
 }
 
 /* 联机卡两个按钮一行 */
-.mode-online .mode-btn#btnLanHost {
-    width: calc(50% - 4px);
-    margin-right: 8px;
-    display: inline-block;
+.mode-online-btns {
+    display: flex;
+    gap: 8px;
 }
 
-.mode-online .mode-btn#btnLanJoin {
-    width: calc(50% - 4px);
-    display: inline-block;
+.mode-online-btns .mode-btn {
+    flex: 1;
+    width: auto;
 }
 
 .mode-form {

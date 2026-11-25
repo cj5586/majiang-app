@@ -117,9 +117,9 @@
     overflow: hidden;
 }
 
-/* 公共牌河里的弃牌：宽度吃 --river-w，空间不够时自动缩窄，绝不溢出 */
+/* 公共牌河里的弃牌：有基础宽度 --river-w，空间不够时按比例缩窄，绝不撑满 */
 .river-all .tile.small {
-    flex: 1 1 var(--river-w);
+    flex: 0 1 var(--river-w);
     min-width: 8px;
 }
 

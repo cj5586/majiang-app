@@ -328,6 +328,8 @@ public class MainActivity extends AppCompatActivity {
 
     /** 页面里那块提示上的按钮走这里；JS 回调在子线程，必须回主线程再启动 Activity */
     private class NativeBridge {
+        private final com.google.gson.Gson gson = new com.google.gson.Gson();
+
         @JavascriptInterface
         public void openWebViewUpdate() {
             runOnUiThread(new Runnable() {
@@ -340,61 +342,81 @@ public class MainActivity extends AppCompatActivity {
 
         // === 局域网联机桥接方法 ===
 
+        /**
+         * 房主调用：切换到 LAN 模式，启动 0.0.0.0 HTTP + WebSocket + UDP 广播。
+         * 返回 {ok, ip, port, wsPort} 或 {ok:false, msg}。
+         */
         @JavascriptInterface
         public String startLan(String roomId) {
             try {
-                // TODO: 补全 LAN 服务器启动逻辑（WsServer + UDP 广播）
-                // 暂时返回 mock 成功，让前端流程跑通
-                String ip = "127.0.0.1";
-                try {
-                    java.util.Enumeration<java.net.NetworkInterface> nis =
-                            java.net.NetworkInterface.getNetworkInterfaces();
-                    while (nis.hasMoreElements()) {
-                        java.net.NetworkInterface ni = nis.nextElement();
-                        java.util.Enumeration<java.net.InetAddress> addrs = ni.getInetAddresses();
-                        while (addrs.hasMoreElements()) {
-                            java.net.InetAddress a = addrs.nextElement();
-                            if (!a.isLoopbackAddress() && a instanceof java.net.Inet4Address) {
-                                ip = a.getHostAddress();
-                                break;
-                            }
-                        }
-                        if (!ip.equals("127.0.0.1")) break;
-                    }
-                } catch (Exception ignored) {}
-                return "{\"ok\":true,\"ip\":\"" + ip + "\",\"port\":8888}";
-            } catch (Exception e) {
-                return "{\"ok\":false,\"msg\":\"startLan失败: " + e.getMessage() + "\"}";
+                if (server == null) {
+                    return "{\"ok\":false,\"msg\":\"本地服务未启动\"}";
+                }
+                server.startLan(roomId == null ? "" : roomId);
+                String ip = com.majiang.app.server.LanDiscovery.getLanIp();
+                if (ip == null) ip = "0.0.0.0";
+                java.util.Map<String, Object> resp = new java.util.LinkedHashMap<>();
+                resp.put("ok", true);
+                resp.put("ip", ip);
+                resp.put("port", server.port());
+                resp.put("wsPort", com.majiang.app.server.LocalServer.WS_PORT);
+                return gson.toJson(resp);
+            } catch (IOException e) {
+                Log.e(TAG, "startLan 失败", e);
+                return "{\"ok\":false,\"msg\":\"启动 LAN 失败: " + e.getMessage() + "\"}";
+            } catch (Throwable t) {
+                Log.e(TAG, "startLan 异常", t);
+                return "{\"ok\":false,\"msg\":\"startLan异常: " + t.getMessage() + "\"}";
             }
         }
 
+        /** 房主调用：退出 LAN 模式，停 WS 和 UDP 广播 */
         @JavascriptInterface
         public String stopLan() {
-            return "{\"ok\":true}";
+            try {
+                if (server != null) {
+                    server.stopLan();
+                }
+                return "{\"ok\":true}";
+            } catch (Throwable t) {
+                return "{\"ok\":false,\"msg\":\"stopLan异常: " + t.getMessage() + "\"}";
+            }
         }
 
+        /**
+         * 加入者调用：扫描附近的房间。
+         * @param ms 扫描时长（毫秒），建议 3000~5000
+         * @return JSON 数组，每项 {ip, wsPort, roomId}
+         */
         @JavascriptInterface
         public String scanLan(String ms) {
-            return "[]";
+            try {
+                int scanMs = 4000;
+                if (ms != null) {
+                    try { scanMs = Integer.parseInt(ms); } catch (Exception ignored) {}
+                }
+                java.util.List<com.majiang.app.server.LanDiscovery.RoomInfo> rooms =
+                        com.majiang.app.server.LanDiscovery.scan(scanMs);
+                java.util.List<java.util.Map<String, Object>> out = new java.util.ArrayList<>();
+                for (com.majiang.app.server.LanDiscovery.RoomInfo r : rooms) {
+                    java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+                    m.put("ip", r.ip);
+                    m.put("wsPort", r.wsPort);
+                    m.put("roomId", r.roomId);
+                    out.add(m);
+                }
+                return gson.toJson(out);
+            } catch (Throwable t) {
+                Log.e(TAG, "scanLan 异常", t);
+                return "[]";
+            }
         }
 
+        /** 获取本机 WiFi IP，LAN 模式下房主/加入者都能用 */
         @JavascriptInterface
         public String getLocalIp() {
-            try {
-                java.util.Enumeration<java.net.NetworkInterface> nis =
-                        java.net.NetworkInterface.getNetworkInterfaces();
-                while (nis.hasMoreElements()) {
-                    java.net.NetworkInterface ni = nis.nextElement();
-                    java.util.Enumeration<java.net.InetAddress> addrs = ni.getInetAddresses();
-                    while (addrs.hasMoreElements()) {
-                        java.net.InetAddress a = addrs.nextElement();
-                        if (!a.isLoopbackAddress() && a instanceof java.net.Inet4Address) {
-                            return a.getHostAddress();
-                        }
-                    }
-                }
-            } catch (Exception ignored) {}
-            return "127.0.0.1";
+            String ip = com.majiang.app.server.LanDiscovery.getLanIp();
+            return ip == null ? "127.0.0.1" : ip;
         }
     }
 

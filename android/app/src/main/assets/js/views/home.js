@@ -60,16 +60,13 @@ var VIEW_HOME = `
                 <button class="btn gold mode-btn" id="btnSingleStart" type="button">开始单机对局</button>
             </div>
 
-            <div class="mode-card locked mode-online" id="modeOnline" aria-disabled="true">
+            <div class="mode-card mode-online" id="modeOnline">
                 <span class="mode-title">快快，就等你了</span>
                 <span class="mode-desc">和好友同桌，房间号一键开局</span>
-                <button class="btn mode-btn" type="button" disabled>联机对战</button>
-                <span class="mode-mask">
-                    <!-- 联机：循环播放的动图图标（原来这里是锁图标） -->
-                    <img class="mode-gif" src="images/mode-online.gif" alt="">
-                    <b>开发中</b>
-                    <em>请等待</em>
-                </span>
+                <div class="mode-online-btns">
+                    <button class="btn mode-btn" id="btnLanHost" type="button">创建房间</button>
+                    <button class="btn mode-btn" id="btnLanJoin" type="button">搜索加入</button>
+                </div>
             </div>
         </div>
 

@@ -1062,11 +1062,16 @@
 /* AI 难度 inline 单选：和规则里的 toggle 同一行显示 */
 .set-radio-row {
     display: inline-flex;
-    gap: 10px;
+    flex: 1;
+    min-width: 0;
+    gap: 8px;
     align-items: center;
+    flex-wrap: nowrap;
+    overflow-x: auto;
 }
 
 .set-radio-row label {
+    flex: 0 0 auto;
     display: inline-flex;
     align-items: center;
     gap: 4px;
@@ -1077,6 +1082,7 @@
     font-size: 12.5px;
     color: #e8f1ea;
     cursor: pointer;
+    white-space: nowrap;
 }
 
 .set-radio-row input[type="radio"] {
@@ -1563,14 +1569,17 @@
 
 .avatar-crop-card {
     width: min(92vw, 340px);
+    max-height: calc(100vh - 30px);
     display: flex;
     flex-direction: column;
     gap: 10px;
     padding: 16px 16px 14px;
+    box-sizing: border-box;
     border-radius: 18px;
     background: linear-gradient(180deg, #123326, #0b2118);
     border: 1px solid rgba(227, 195, 123, .35);
     box-shadow: 0 18px 50px rgba(0, 0, 0, .5);
+    overflow: hidden;
 }
 
 .avatar-crop-head {
