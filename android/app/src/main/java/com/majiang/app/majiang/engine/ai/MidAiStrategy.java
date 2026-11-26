@@ -41,7 +41,7 @@ public class MidAiStrategy extends BaseAiStrategy {
     }
 
     @Override
-    protected int dangerFor(AiContext c, int code) {
+    protected int dangerFor(AiContext c, int code, int[] visible) {
         // 中级只盯下家：尽量让下家胡不了
         return AiHelper.nextSeatDanger(c.game, c.seat, code);
     }

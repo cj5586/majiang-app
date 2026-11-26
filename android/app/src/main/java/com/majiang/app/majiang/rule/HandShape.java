@@ -140,6 +140,97 @@ public final class HandShape {
         return std;
     }
 
+    /**
+     * 预先把「同花色点数两两差 ≥3」的 9 位掩码筛出来
+     */
+    private static final boolean[] UNRELATED_MASK_OK = buildUnrelatedMaskOk();
+
+    /**
+     * 十三幺向听：13 种幺九字牌里还差几种，有对子少差一张。
+     *
+     * @param counts 手牌计数（不含混牌、不含花牌）
+     * @param hun    混牌张数
+     * @return 向听数，-1 表示已胡牌
+     */
+    public static int thirteenOrphansShanten(int[] counts, int hun) {
+        int kinds = 0;
+        boolean pair = false;
+        for (int code : Tile.THIRTEEN_ORPHANS_KINDS) {
+            if (counts[code] > 0) {
+                kinds++;
+                if (counts[code] >= 2) {
+                    pair = true;
+                }
+            }
+        }
+        return Math.max(-1, 13 - kinds - (pair ? 1 : 0) - hun);
+    }
+
+    /**
+     * 十三不靠向听：14 张全不同，同花色任意两张点数差 ≥3。
+     * <p>
+     * 每门数牌枚举「能同时留下的牌」，取最多的一种；字牌每种最多留一张。
+     * 混牌可以顶任意还没出现的牌。
+     *
+     * @param counts 手牌计数（不含混牌、不含花牌）
+     * @param hun    混牌张数
+     * @return 向听数，-1 表示已胡牌
+     */
+    public static int thirteenUnrelatedShanten(int[] counts, int hun) {
+        return Math.max(-1, 13 - maxUnrelatedKept(counts) - hun);
+    }
+
+    private static int maxUnrelatedKept(int[] counts) {
+        int kept = 0;
+        for (int suit = 0; suit < 3; suit++) {
+            kept += bestUnrelatedInSuit(counts, suit);
+        }
+        for (int i = 27; i < Tile.KIND_COUNT; i++) {
+            if (counts[i] > 0) {
+                kept++;
+            }
+        }
+        return kept;
+    }
+
+    private static int bestUnrelatedInSuit(int[] counts, int suit) {
+        int best = 0;
+        for (int mask = 0; mask < 512; mask++) {
+            if (!UNRELATED_MASK_OK[mask]) {
+                continue;
+            }
+            int n = 0;
+            for (int r = 0; r < 9; r++) {
+                if ((mask & (1 << r)) != 0 && counts[suit * 9 + r] > 0) {
+                    n++;
+                }
+            }
+            if (n > best) {
+                best = n;
+            }
+        }
+        return best;
+    }
+
+    private static boolean[] buildUnrelatedMaskOk() {
+        boolean[] ok = new boolean[512];
+        for (int mask = 0; mask < 512; mask++) {
+            int last = -10;
+            boolean good = true;
+            for (int r = 0; r < 9; r++) {
+                if ((mask & (1 << r)) != 0) {
+                    if (r - last < 3) {
+                        good = false;
+                        break;
+                    }
+                    last = r;
+                }
+            }
+            ok[mask] = good;
+        }
+        return ok;
+    }
+
     private static void dfs(int[] c, int start, int melds, int taatsu, int pair, int[] best) {
         if (melds + taatsu > 4) {
             return;

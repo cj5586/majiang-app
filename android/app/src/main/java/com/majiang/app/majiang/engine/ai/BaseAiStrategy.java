@@ -279,6 +279,10 @@ public abstract class BaseAiStrategy implements AiStrategy {
         if (after < current && !breaks258(real, c, had258)) {
             return true;
         }
+        // 已有三副露：再碰就是四副露 + 单吊，胡了有手把一 +5
+        if (c.meldCount == 3 && after <= current && !breaks258(real, c, had258)) {
+            return true;
+        }
         // 已经有两组以上刻子、手牌也近了，才往碰碰胡靠
         return current <= 1 && c.meldCount >= 2
                 && AiHelper.countTriplets(real) >= 2;
@@ -309,7 +313,8 @@ public abstract class BaseAiStrategy implements AiStrategy {
                 bestIdx = i;
             }
         }
-        if (bestIdx >= 0 && best < current && allowChiByLevel(c, best)) {
+        if (bestIdx >= 0 && (best < current || (c.meldCount == 3 && best <= current))
+                && allowChiByLevel(c, best)) {
             return Action.chi(bestIdx);
         }
         return null;
@@ -387,7 +392,7 @@ public abstract class BaseAiStrategy implements AiStrategy {
             score -= discardBias(c, code, visible);
             int guard = defenseGuard(c, sh, aggressive);
             if (guard > 0) {
-                score += dangerFor(c, code) * guard;
+                score += dangerFor(c, code, visible) * guard;
             }
             if (score < bestScore) {
                 bestScore = score;
@@ -433,7 +438,7 @@ public abstract class BaseAiStrategy implements AiStrategy {
         return aggressive ? guard / 2 : guard;
     }
 
-    protected int dangerFor(AiContext c, int code) {
+    protected int dangerFor(AiContext c, int code, int[] visible) {
         return AiHelper.nextSeatDanger(c.game, c.seat, code);
     }
 

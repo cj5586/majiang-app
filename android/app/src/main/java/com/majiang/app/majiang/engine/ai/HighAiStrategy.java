@@ -1,5 +1,10 @@
 package com.majiang.app.majiang.engine.ai;
 
+import com.majiang.app.majiang.engine.Action;
+import com.majiang.app.majiang.engine.GamePlayer;
+import com.majiang.app.majiang.rule.TileItem;
+import com.majiang.app.majiang.rule.WinInfo;
+
 /**
  * 高级电脑：会读牌河、算真进张、拆死搭子、优先防庄家。
  * <p>
@@ -10,7 +15,8 @@ package com.majiang.app.majiang.engine.ai;
  *   <li>提前拆掉「两头都堵死」的搭子——比如混牌是 7 万时，手里的 8 万 9 万只等这张
  *       没人会打的 7 万，宁可拆了打出去换活搭子；</li>
  *   <li>手牌还远时重防守，胡不了也不放炮；听牌后才把重心放回牌效；</li>
- *   <li>看累计分排名：领先时稳守、落后时更敢冲。</li>
+ *   <li>看累计分排名：领先时稳守、落后时更敢冲；</li>
+ *   <li>大幅领先时可以让掉小牌等自摸；牌墙见底会冲海底捞。</li>
  * </ul>
  * 高分路线同样有阈值：{@link AiHelper#planRoute} 过了止损巡目就回标准型。
  * 目标强度：让玩家明显掉分。
@@ -56,19 +62,27 @@ public final class HighAiStrategy extends MidAiStrategy {
                 guard = guard * 2 / 3;
             }
         }
+        // 最后几巡：海底捞 +5，先把牌做完，防守让一半
+        if (c.wallLeft <= 6) {
+            guard = Math.max(1, guard / 2);
+        }
         return aggressive ? guard / 2 : guard;
     }
 
     @Override
-    protected int dangerFor(AiContext c, int code) {
-        // 三家一起看，庄家 ×2，可能听牌的加重
-        return AiHelper.threatDanger(c.game, c.seat, code);
+    protected int dangerFor(AiContext c, int code, int[] visible) {
+        // 三家一起看，庄家 ×2，可能听牌的加重；再按牌河剩余和对手舍牌倾向微调
+        return AiHelper.threatDanger(c.game, c.seat, code, visible);
     }
 
     @Override
     protected boolean isAggressive(AiContext c, int before) {
         // 落后时手牌不远就主动抢分；领先时只靠荒庄翻倍才冒险
         if (c.hasScoreSpread() && c.rank() >= 2 && before <= 2) {
+            return true;
+        }
+        // 牌墙见底：冲海底捞，手牌只要不远就进攻
+        if (c.wallLeft <= 8 && before <= 1) {
             return true;
         }
         return c.settings != null && c.settings.isHuangZhuangDouble() && before <= 1;
@@ -90,5 +104,51 @@ public final class HighAiStrategy extends MidAiStrategy {
     protected boolean allowChiByLevel(AiContext c, int after) {
         // 手牌还远时少吃，留住门清做清一色 / 碰碰胡
         return after <= 1 || c.meldCount <= 1;
+    }
+
+    /**
+     * 让牌：只在「已经大幅领先、胡的又是小牌、还是早巡、不是庄家的炮」时，
+     * 放掉别人点的小胡，等自摸多收两家。其余情况（尤其抢杠胡 +5）照胡。
+     * <p>
+     * 让牌本身是负期望操作，条件刻意收得很窄；不满足任何一条都直接胡。
+     */
+    @Override
+    public boolean shouldYieldWin(AiContext c) {
+        if (!c.opts.contains(Action.Type.PASS)) {
+            return false;
+        }
+        // 抢杠胡 +5，不让
+        if (c.game.isQiangGangWindow()) {
+            return false;
+        }
+        int from = c.game.pendingDiscardSeat();
+        // 自摸 / 庄家点炮 / 自己坐庄：都不让
+        if (from < 0 || from == c.dealerSeat || c.isDealer()) {
+            return false;
+        }
+        if (!c.hasScoreSpread() || c.rank() != 0) {
+            return false;
+        }
+        // 晚巡先把到手的分拿住，不赌自摸
+        if (c.late()) {
+            return false;
+        }
+        if (leadOverSecond(c) < 10) {
+            return false;
+        }
+        WinInfo info = c.game.checkWinWith(c.seat,
+                new TileItem(-1, c.game.pendingCode()), false, false);
+        // 只让很小的屁胡，大牌照胡
+        return info != null && info.isWin() && info.getScore() <= 6;
+    }
+
+    private int leadOverSecond(AiContext c) {
+        int second = Integer.MIN_VALUE;
+        for (GamePlayer p : c.game.getPlayers()) {
+            if (p.getSeat() != c.seat) {
+                second = Math.max(second, p.getTotalScore());
+            }
+        }
+        return c.me.getTotalScore() - second;
     }
 }

@@ -108,28 +108,6 @@ public final class AiHelper {
     /* ------------------------------------------------------------------ */
 
     /**
-     * 十三不靠能留下的牌数（同花色至少隔两张，字牌各算一张）
-     */
-    public static int unrelatedKinds(int[] real) {
-        int count = 0;
-        for (int s = 0; s < 3; s++) {
-            int last = -100;
-            for (int r = 0; r < 9; r++) {
-                if (real[s * 9 + r] > 0 && r - last >= 3) {
-                    count++;
-                    last = r;
-                }
-            }
-        }
-        for (int i = 27; i < Tile.KIND_COUNT; i++) {
-            if (real[i] > 0) {
-                count++;
-            }
-        }
-        return count;
-    }
-
-    /**
      * 选一条本局该走的高分路线。
      * <p>
      * 低级不走路线；中级只在早巡、且牌型确实有希望时才靠；
@@ -163,31 +141,12 @@ public final class AiHelper {
 
         // 闭门大牌：十三幺 / 十三不靠 / 七对
         if (c.meldCount == 0 && c.flowers == 0) {
-            // 十三幺的真实工作量：既要补缺的幺九字牌，又要把非幺九字牌换掉，取较大者
-            int orphanKinds = 0;
-            boolean orphanPair = false;
-            int orphanTiles = 0;
-            for (int code : Tile.THIRTEEN_ORPHANS_KINDS) {
-                if (c.realCounts[code] > 0) {
-                    orphanKinds++;
-                    orphanTiles += c.realCounts[code];
-                    if (c.realCounts[code] >= 2) {
-                        orphanPair = true;
-                    }
-                }
-            }
-            int orphanMissing = Math.max(0,
-                    13 - orphanKinds - (orphanPair ? 1 : 0) - c.hun);
-            int orphanDist = Math.max(orphanMissing, total - orphanTiles);
+            // 真实的特殊牌型向听，不再用「大概还差几张」估
+            int orphanDist = HandShape.thirteenOrphansShanten(c.realCounts, c.hun);
             if (orphanDist <= (high ? 3 : 2)) {
                 return new Route(ROUTE_THIRTEEN_ORPHANS, -1, orphanDist);
             }
-
-            // 十三不靠：不只要「种类够」，还要把重复牌 / 相邻牌换掉
-            int kept = unrelatedKinds(c.realCounts);
-            int unrelIncompatible = total - kept;
-            int unrelMissing = Math.max(0, 14 - kept - c.hun);
-            int unrelDist = Math.max(unrelIncompatible, unrelMissing);
+            int unrelDist = HandShape.thirteenUnrelatedShanten(c.realCounts, c.hun);
             if (unrelDist <= (high ? 2 : 1)) {
                 return new Route(ROUTE_THIRTEEN_UNRELATED, -1, unrelDist);
             }
@@ -234,13 +193,16 @@ public final class AiHelper {
             return 0;
         }
         int have = c.realCounts[code];
+        // 十三幺 / 十三不靠一旦决定做，就要真留牌；否则每张牌都被「标准向听」拉回去，等于白规划
+        int specialFactor = c.level >= AiContext.LEVEL_HIGH ? 20 : 6;
         switch (route.kind) {
             case ROUTE_SEVEN_PAIRS:
                 return have >= 2 ? 8 : (have == 1 ? 3 : 0);
             case ROUTE_THIRTEEN_ORPHANS:
-                return isOrphanKind(code) ? 10 : -8;
+                return (isOrphanKind(code) ? 10 : -8) * specialFactor;
             case ROUTE_THIRTEEN_UNRELATED:
-                return Tile.isHonor(code) ? 7 : (Tile.isTerminalOrHonor(code) ? 4 : 0);
+                return (Tile.isHonor(code) ? 7 : (Tile.isTerminalOrHonor(code) ? 4 : 0))
+                        * specialFactor;
             case ROUTE_PURE_SUIT:
                 return Tile.suit(code) == route.suit ? 10 : -9;
             case ROUTE_MIXED_SUIT:
@@ -395,15 +357,23 @@ public final class AiHelper {
 
     /**
      * 三家一起看，按威胁加权：庄家翻倍（点庄代价 ×2），已经两组副露 / 打了很多轮的，
-     * 按「可能听牌」再加重。取最危险的那一家。
+     * 按「可能听牌」再加重；已扣听的再翻一档。
      */
-    public static int threatDanger(Game game, int mySeat, int code) {
+    public static int threatDanger(Game game, int mySeat, int code, int[] visible) {
         int worst = 0;
         for (GamePlayer o : game.getPlayers()) {
             if (o.getSeat() == mySeat) {
                 continue;
             }
             int d = dangerAgainst(o, code);
+            if (d == 0) {
+                continue;
+            }
+            if (Tile.isHonor(code) && visible != null && visible[code] >= 3) {
+                d = Math.max(0, d - 1);
+            } else if (Tile.isNumber(code)) {
+                d = adjustBySuitTendency(o, code, d);
+            }
             if (d == 0) {
                 continue;
             }
@@ -414,13 +384,37 @@ public final class AiHelper {
             if (o.getMelds().size() >= 2 || o.getDiscards().size() >= 8) {
                 weight = weight * 3 / 2;
             }
-            // 已经扣听：明牌听口，威胁再翻一档
             if (o.isTingLocked()) {
                 weight *= 2;
             }
             worst = Math.max(worst, d * weight);
         }
         return worst;
+    }
+
+    /**
+     * 对手这门牌打得多，越可能不要；几乎不打，越可能在憋这门
+     */
+    private static int adjustBySuitTendency(GamePlayer opponent, int code, int base) {
+        int all = opponent.getDiscards().size();
+        if (all < 6) {
+            return base;
+        }
+        int suit = Tile.suit(code);
+        int same = 0;
+        for (TileItem t : opponent.getDiscards()) {
+            int c = t.getCode();
+            if (Tile.isNumber(c) && Tile.suit(c) == suit) {
+                same++;
+            }
+        }
+        if (same * 2 >= all) {
+            return Math.max(0, base - 1);
+        }
+        if (same <= 1) {
+            return Math.min(4, base + 1);
+        }
+        return base;
     }
 
     /**

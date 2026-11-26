@@ -47,12 +47,15 @@ public final class Ai {
         if (opts.contains(Action.Type.ROLL_HUN)) {
             return Action.of(Action.Type.ROLL_HUN);
         }
-        // 三档难度都「能胡必胡」，保证电脑不会漏胡
-        if (opts.contains(Action.Type.HU)) {
-            return Action.of(Action.Type.HU);
-        }
         AiContext context = AiContext.of(game, seat, opts);
         AiStrategy strategy = strategyOf(context.level);
+        if (opts.contains(Action.Type.HU)) {
+            // 高级在「大幅领先 + 小牌 + 早巡」时可能让牌等自摸，其余情况照胡
+            if (strategy.shouldYieldWin(context)) {
+                return Action.of(Action.Type.PASS);
+            }
+            return Action.of(Action.Type.HU);
+        }
         if (game.getPhase() == Game.Phase.TURN && seat == game.getCurrentSeat()) {
             return strategy.decideTurn(context);
         }
