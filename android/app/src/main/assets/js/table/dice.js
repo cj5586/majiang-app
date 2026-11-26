@@ -494,7 +494,10 @@ function showRollPrompt(view) {
     var who = playerBySeat(view, view.rollSeat) || {name: '庄家'};
     var dealer = playerBySeat(view, view.dealerSeat) || {name: '庄家'};
     var d1 = view.dealDice || {};
-    var promptKey = handKeyOf(view) + '|' + (view.rollKind || '');
+    // 定庄是四家各摇各的：我摇过之后提示要变（按钮收起、改等别人），
+    // 所以「我摇没摇」也要算进缓存键，不然界面停在"摇骰子中…"不动
+    var rolled = !!view.myRolled;
+    var promptKey = handKeyOf(view) + '|' + (view.rollKind || '') + (deal ? (rolled ? '|done' : '|wait') : '');
     diceBusy = false;
     diceBusyAt = 0;
     if (rollPromptShown && rollPromptKey === promptKey) return;
@@ -510,7 +513,16 @@ function showRollPrompt(view) {
     $('hunNote').innerHTML = '';
     var lead;
     if (deal) {
-        lead = '四家各摇两颗骰子比点数定庄，你也要摇自己那一颗。';
+        // 还有哪几家没摇：列出来，先摇完的人能看见还等谁
+        var pending = [];
+        var rolledSeats = view.rolledSeats || [];
+        (view.players || []).forEach(function (p) {
+            if (!p.empty && !p.ai && rolledSeats.indexOf(p.seat) < 0) {
+                pending.push(p.name);
+            }
+        });
+        lead = '四家各摇两颗骰子比点数定庄，你也要摇自己那一颗。'
+            + (pending.length ? '还没摇：<b>' + escapeHtml(pending.join('、')) + '</b>。' : '');
     } else if (pick) {
         lead = '庄家 <b>' + escapeHtml(dealer.name) + '</b> 摇 <b>'
             + (d1.a || '?') + ' + ' + (d1.b || '?') + ' = ' + (d1.total || '?')
@@ -521,7 +533,7 @@ function showRollPrompt(view) {
         lead = '抓牌前每局都要摇一次：庄家 <b>' + escapeHtml(who.name)
             + '</b> 摇两颗骰子，数到哪家就由那家再摇，定从谁家的墙、第几叠开始抓。';
     }
-    var mine = deal || view.rollSeat === view.mySeat;
+    var mine = deal ? !rolled : view.rollSeat === view.mySeat;
     var btn = $('btnRollDice');
     hide($('btnCloseDice'));
     if (mine) {
@@ -529,6 +541,10 @@ function showRollPrompt(view) {
             + '点一下掷出去；不投也没事，' + (view.rollWaitSeconds || 9) + ' 秒后自动帮你摇。';
         show(btn); btn.disabled = false; btn.textContent = '投骰子';
         rollMode = 'DEAL';
+    } else if (deal && rolled) {
+        // 自己这一颗已经摇出去了：剩的是别人的骰子
+        $('dealerNote').innerHTML = lead + '你已经摇过了，等其他人都摇完就定庄。';
+        hide(btn);
     } else {
         $('dealerNote').innerHTML = lead + '等 <b>' + escapeHtml(who.name)
             + '</b> 摇完就好，不用你动手。';

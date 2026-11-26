@@ -78,6 +78,18 @@ public final class GameView {
                 ? game.getOpenSeat() : room.getDealerSeat();
         view.put("rollSeat", rollSeat);
         view.put("rollKind", stage == 1 ? "DEALER" : stage == 3 ? "OPEN2" : "OPEN");
+        // 定庄是四家各摇各的：前端要知道「我摇过没有」「还有哪几家没摇」，
+        // 这样每个真人点一次自己的骰子，不是一个人点完全场就定了
+        view.put("myRolled", stage == 1 && room.hasDealerRolled(me.getSeat()));
+        List<Integer> rolledSeats = new ArrayList<>();
+        if (stage == 1) {
+            for (int i = 0; i < 4; i++) {
+                if (room.hasDealerRolled(i)) {
+                    rolledSeats.add(i);
+                }
+            }
+        }
+        view.put("rolledSeats", rolledSeats);
         view.put("rollWaitSeconds", Room.ROLL_WAIT_MS / 1000);
         view.put("tableNo", room.getTableNo());
         // 局名：东一局 / 南一局 / 西一局 / 北一局 / 东二局 …（连庄不变）

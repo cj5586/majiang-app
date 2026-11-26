@@ -2,7 +2,7 @@
 'use strict';
 
 /* 版本号：每改一次就往上加一格，首页右下角显示，装完机一眼认出是不是新包 */
-var APP_VERSION = '1.4.16';
+var APP_VERSION = '1.4.17';
 
 /**
  * 初始化分步容错：某个模块在个别机型上抛错时，不能把后面的绑定一起带崩。
@@ -119,9 +119,12 @@ function bootModeVideos() {
         } catch (e) { /* 忽略 */ }
     }
 
-    /** 确认画面真的在走才露出视频；时间没动就不算 */
+    /** 确认画面真的在走才露出视频；时间没动、或根本解不出画面都不算 */
     function markPlaying(v) {
         if (v.__frozen || !v.parentNode || v.paused || v.currentTime <= 0.15) {
+            return;
+        }
+        if (v.readyState < 2 || v.videoWidth <= 0) {
             return;
         }
         v.__playing = true;

@@ -426,8 +426,7 @@ body[data-theme="sea"] #home .home-bg {
 
 /* 静态底牌：视频没出画面时显示它，彻底播不起来时也落在它上面，
    比留一个卡住的原生播放按钮体面 */
-.mode-tile,
-.mode-gif-ph {
+.mode-tile {
     display: block;
     width: 34px;
     height: 44px;
@@ -439,9 +438,7 @@ body[data-theme="sea"] #home .home-bg {
 }
 
 .mode-tile::before,
-.mode-tile::after,
-.mode-gif-ph::before,
-.mode-gif-ph::after {
+.mode-tile::after {
     content: '';
     position: absolute;
     left: 50%;
@@ -450,15 +447,13 @@ body[data-theme="sea"] #home .home-bg {
     transform: translateX(-50%);
 }
 
-.mode-tile::before,
-.mode-gif-ph::before {
+.mode-tile::before {
     top: 9px;
     width: 12px;
     height: 4px;
 }
 
-.mode-tile::after,
-.mode-gif-ph::after {
+.mode-tile::after {
     top: 19px;
     width: 12px;
     height: 4px;

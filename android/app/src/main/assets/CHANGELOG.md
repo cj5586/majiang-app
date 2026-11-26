@@ -1,5 +1,15 @@
 # 变更日志
 
+## 2026-11-26 · 定庄骰改为每位真人各点一次 v1.4.17
+
+- **问题**：联机开局摇骰定庄时，四家骰子只有一个人点一下就全部摇完，其他真人没有参与
+- **修复**：`Room` 新增 `dealerRolled[4]` 记录每家是否已摇；定庄那段改成「各摇各的」——电脑座位开局
+  即算摇过，每个真人点一次自己的两颗骰子，四家都摇完才播定庄结果、进入开门。中途有人一直不点，
+  超时后自动补齐其余骰子并继续走开门，不会卡住牌局
+- **前端**：`GameView` 输出 `myRolled` / `rolledSeats`；定庄弹窗里摇过的人按钮收起、显示「等其他人摇完」，
+  并列出还没摇的玩家昵称
+- 版本 **App 1.4.17**（versionCode 1400017，versionName "1.4.17"）
+
 ## 2026-11-26 · 首页 mp4 图标彻底不再露播放按钮 v1.4.16
 
 - **根因修复：本地服务把 mp4 当成了 `application/octet-stream`**，而且是 200 + chunked、不回
@@ -52,21 +62,3 @@
 - **清理无用文件**：删除 `assets/README.md`、`majiang.png`、7 个 scene-*.svg、`stack-back.jpg`、
   `skins.json`，以及 app 分支不该有的 PC 端残留 `target/`(261MB)、`logs/`、`data/`、`.screenshots/`
 - 版本 **App 1.4.11 / 1.4.12**（versionCode 1400011 / 1400012）
-
-## 2026-11-25 · 联机核心能力 v1.4.5–1.4.10
-
-- **WiFi 局域网联机**：首页「创建房间」把本机 HTTP 切到 `0.0.0.0` 并起 WebSocket + UDP 广播，前端进大厅；
-  「搜索加入」搜广播（4 秒）→ 把 `apiBase` 切到房主 IP → join。房主 = 权威，跑完整 `Game` 引擎，
-  所有写操作成功后通过 WsServer 广播给加入者
-- **断线重连 + AI 接管**：WsServer 60 秒心跳 → `Room.markDisconnected`，60 秒后自动转 AI 托管，牌局不中断；
-  加入者 `lan-ws.js` 指数退避重连（1s→2s→4s…上限 30s），重连后自动补 `bind` 认回座位
-- **房主踢人**：`POST /api/rooms/{id}/kick`，房主 token 校验，等待中直接移除、牌局中转 AI；大厅座位卡片
-  右侧红色「叉出去」按钮（房主可见），确认用项目自有的 `openConfirm` 弹窗。AI 也能踢
-- **设备唯一 token**：`DeviceIdentity` 首次启动用「IP 四段转八进制串 + 毫秒时间戳 36 进制 + 随机」
-  生成，落盘 `filesDir/device-id.json`，与积分账本同目录，升级天然保留、不可修改；三个电脑固定
-  `ai-1/ai-2/ai-3`，多端同位置电脑能对上号
-- **低延迟与瘦身**：WebSocket 推送到达立刻刷新（`refreshIfCurrentRoom`，不再干等 380ms 轮询）+
-  `pollBusy` 防并发；`setTcpNoDelay(true)` 关 Nagle；`md/json/svg` 改为压缩存储
-- **首页图标换 mp4**（`mode-solo.mp4` / `mode-online.mp4`），蓝牙对战按钮与「创建房间 / 搜索加入」
-  同排等宽，功能未实现前 `disabled` 置灰
-- 版本 **App 1.4.5 – 1.4.10**（versionCode 1400005 – 1400010）

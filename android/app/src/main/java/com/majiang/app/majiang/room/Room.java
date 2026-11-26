@@ -78,6 +78,13 @@ public class Room {
     /** 四家各自摇出的两颗骰子 */
     private final int[] diceA = new int[4];
     private final int[] diceB = new int[4];
+    /**
+     * 定庄那一步，哪几家已经把自己的骰子摇出去了。
+     * <p>
+     * 四家定庄是「各家摇各家的」：真人一人点一次，电脑开局就算摇过，
+     * 四个座位都摇完才播定庄结果、进开门。
+     */
+    private final boolean[] dealerRolled = new boolean[4];
     private final java.util.Random diceRandom = new java.util.Random();
     /** 上一局荒庄 → 本局荒庄翻倍 */
     private boolean huangZhuangPending;
@@ -590,6 +597,7 @@ public class Room {
             for (int i = 0; i < 4; i++) {
                 diceA[i] = diceRandom.nextInt(6) + 1;
                 diceB[i] = diceRandom.nextInt(6) + 1;
+                dealerRolled[i] = false;
             }
             int best = -1;
             for (int i = 0; i < 4; i++) {
@@ -628,6 +636,11 @@ public class Room {
             // 摇完之前谁也不许搬牌：不然骰子还开着，牌墙已经少了一截
             game.holdDeal();
             if (waitDealer) {
+                // 电脑的骰子不用等人点：开局就算摇过，真人各自点一次自己的
+                for (int i = 0; i < 4; i++) {
+                    dealerRolled[i] = !isHumanSeat(i);
+                }
+                lastEvent = "四家摇骰定庄，请各自投骰子";
                 scheduleAutoRoll(rollToken);
             } else if (diceDecide) {
                 // 纯电脑对局也得把定庄骰播完，播完再进开门
@@ -766,11 +779,23 @@ public class Room {
                     int stage = rollStage;
                     awaitRoll = false;
                     rollStage = 0;
+                    if (stage == 1) {
+                        // 定庄：没点的真人当作已经摇过，播完结果接着走开门
+                        for (int i = 0; i < 4; i++) {
+                            dealerRolled[i] = true;
+                        }
+                        rollStage = 2;
+                        rollToken++;
+                        lastEvent = "等不到人投骰，自动摇完定庄";
+                        scheduleStage(rollToken, DEALER_DICE_MS, t -> enterOpenDealerRoll(t, true));
+                        touch();
+                        return;
+                    }
                     lastEvent = "等不到人投骰，自动投骰开局";
                     if (game != null) {
                         game.revealOpenDice1();
                         game.revealOpenDice2();
-                        game.ackRollDice(stage == 1 ? 8000 : diceAnimMs());
+                        game.ackRollDice(diceAnimMs());
                     }
                     touch();
                 }
@@ -807,10 +832,33 @@ public class Room {
             return "这局该 " + (owner == null ? "庄家" : owner.getName()) + " 摇骰子";
         }
         if (rollStage == 1) {
-            // ① 定庄：先把四家骰子播出来，播完再请庄家摇开门第一把
+            // ① 定庄：四家各摇各的两颗，真人一人点一次；四家都摇完才播结果、进开门
+            int seat = player.getSeat();
+            if (seat < 0 || seat >= 4) {
+                return null;
+            }
+            if (dealerRolled[seat]) {
+                return "你已经摇过了，等其他人摇完就定庄";
+            }
+            dealerRolled[seat] = true;
+            lastEvent = player.getName() + " 摇出 " + diceTotal(seat) + " 点";
+            // 还有真人的骰子没摇：留着提示，等他自己点
+            boolean stillWaiting = false;
+            for (int i = 0; i < 4; i++) {
+                if (isHumanSeat(i) && !dealerRolled[i]) {
+                    stillWaiting = true;
+                    break;
+                }
+            }
+            // 每有人摇一次就重新计 9 秒：几个人轮流点，不会被第一个人的倒计时催走
+            rollToken++;
+            if (stillWaiting) {
+                scheduleAutoRoll(rollToken);
+                touch();
+                return null;
+            }
             awaitRoll = false;
             rollStage = 2;
-            rollToken++;
             lastEvent = "四家摇骰定庄";
             scheduleStage(rollToken, DEALER_DICE_MS, t -> enterOpenDealerRoll(t, true));
             touch();
@@ -1084,6 +1132,18 @@ public class Room {
     /** 每个座位摇出的骰子点数之和 */
     public int diceTotal(int seat) {
         return diceA[seat] + diceB[seat];
+    }
+
+    /**
+     * 定庄那一步，这个座位是否已经摇过自己的骰子。
+     * <p>
+     * 电脑座位开局就算摇过，真人要点一次；前端据此知道自己这轮还要不要显示「投骰子」。
+     *
+     * @param seat 座位号 0~3
+     * @return 已摇过返回 true
+     */
+    public boolean hasDealerRolled(int seat) {
+        return seat >= 0 && seat < 4 && dealerRolled[seat];
     }
 
     public synchronized String act(String token, Action action) {
