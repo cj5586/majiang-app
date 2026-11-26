@@ -144,6 +144,22 @@ public final class AiContext {
     }
 
     /**
+     * 当前累计分的排名，0 = 第一，3 = 最后。
+     * <p>
+     * 高级电脑据此调整攻守：领先稳守，落后激进。
+     */
+    public int rank() {
+        int my = me.getTotalScore();
+        int rank = 0;
+        for (GamePlayer p : game.getPlayers()) {
+            if (p.getSeat() != seat && p.getTotalScore() > my) {
+                rank++;
+            }
+        }
+        return rank;
+    }
+
+    /**
      * 早巡：牌墙还没进最后三分之一
      */
     public boolean early() {

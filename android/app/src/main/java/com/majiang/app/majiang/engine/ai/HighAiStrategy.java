@@ -9,7 +9,8 @@ package com.majiang.app.majiang.engine.ai;
  *   <li>三家一起读危险度，庄家的铳牌权重 ×2（点庄翻倍），可能听牌的那家再加重；</li>
  *   <li>提前拆掉「两头都堵死」的搭子——比如混牌是 7 万时，手里的 8 万 9 万只等这张
  *       没人会打的 7 万，宁可拆了打出去换活搭子；</li>
- *   <li>手牌还远时重防守，胡不了也不放炮；听牌后才把重心放回牌效。</li>
+ *   <li>手牌还远时重防守，胡不了也不放炮；听牌后才把重心放回牌效；</li>
+ *   <li>看累计分排名：领先时稳守、落后时更敢冲。</li>
  * </ul>
  * 高分路线同样有阈值：{@link AiHelper#planRoute} 过了止损巡目就回标准型。
  * 目标强度：让玩家明显掉分。
@@ -47,6 +48,12 @@ public final class HighAiStrategy extends MidAiStrategy {
         int before = c.shanten();
         // 手牌越远越怕放炮；已经听牌就以和牌为主
         int guard = before >= 2 ? 26 : 7;
+        // 分数局势：领先稳守（防守权重放大），落后更敢冲（权重收小）
+        if (c.rank() == 0) {
+            guard = guard * 4 / 3;
+        } else if (c.rank() == 3) {
+            guard = guard * 2 / 3;
+        }
         return aggressive ? guard / 2 : guard;
     }
 
@@ -58,7 +65,10 @@ public final class HighAiStrategy extends MidAiStrategy {
 
     @Override
     protected boolean isAggressive(AiContext c, int before) {
-        // 荒庄翻倍只在自己快听牌时才放手进攻
+        // 落后时手牌不远就主动抢分；领先时只靠荒庄翻倍才冒险
+        if (c.rank() >= 2 && before <= 2) {
+            return true;
+        }
         return c.settings != null && c.settings.isHuangZhuangDouble() && before <= 1;
     }
 

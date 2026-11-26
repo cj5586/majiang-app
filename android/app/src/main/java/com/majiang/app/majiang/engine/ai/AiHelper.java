@@ -142,7 +142,13 @@ public final class AiHelper {
         if (c.level <= AiContext.LEVEL_LOW || c.late() || std <= 0) {
             return standard;
         }
-        int giveUpTurn = c.level >= AiContext.LEVEL_HIGH ? 11 : 8;
+        // 高级会看分数局势：领先时早点收手做标准型，落后时多给高分路线几巡
+        int giveUpTurn;
+        if (c.level >= AiContext.LEVEL_HIGH) {
+            giveUpTurn = c.rank() == 0 ? 9 : (c.rank() >= 2 ? 13 : 11);
+        } else {
+            giveUpTurn = 8;
+        }
         if (c.turn() >= giveUpTurn) {
             return standard;
         }
@@ -405,6 +411,10 @@ public final class AiHelper {
             }
             if (o.getMelds().size() >= 2 || o.getDiscards().size() >= 8) {
                 weight = weight * 3 / 2;
+            }
+            // 已经扣听：明牌听口，威胁再翻一档
+            if (o.isTingLocked()) {
+                weight *= 2;
             }
             worst = Math.max(worst, d * weight);
         }
