@@ -794,8 +794,12 @@ body[data-theme="sea"] #home .home-bg {
 @supports not (width: clamp(1px, 2vw, 3px)) {
     .home-root { padding: 26px 24px 30px; }
     .home-title { font-size: 30px; }
+    /* 版本号位置：clamp 丢了就贴右边缘 */
+    .home-ver { right: 16px; }
 }
 @supports not (aspect-ratio: 1/1) {
     /* 首页 logo 头像正方形占位 */
     .avatar-circle { height: 100px; width: 100px; }
+    /* 首页背景光晕：aspect-ratio 丢了 height 塌成 0 → 恢复正方形 */
+    .home-main::before { height: 600px; }
 }

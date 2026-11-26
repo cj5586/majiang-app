@@ -772,4 +772,7 @@
     .reveal-row .rv-hand .tile .num,
     .reveal-row .rv-melds .tile .num { font-size: 11px; }
     .reveal-row .rv-flowers .tile .num { font-size: 10px; }
+    /* 胡牌 AI 大片的字幕和跳过按钮：max() 不认就丢定位值，会贴边/跑出屏幕 */
+    .win-fx-caption { bottom: 28px; }
+    .win-fx-skip { right: 20px; bottom: 20px; }
 }

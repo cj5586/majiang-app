@@ -1762,5 +1762,7 @@
 
 /* 老 WebView 兜底 */
 @supports not (aspect-ratio: 1/1) {
-    .avatar-crop { height: 200px; width: 200px; }
+    /* 头像裁剪舞台：aspect-ratio 丢了 height 塌成 0 → 恢复正方形高度 */
+    /* 注意：之前的选择器 .avatar-crop 写错了，实际类名是 .avatar-crop-stage */
+    .avatar-crop-stage { height: 280px; }
 }
