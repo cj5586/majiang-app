@@ -1,6 +1,11 @@
 package com.majiang.app;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothManager;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
@@ -56,6 +61,18 @@ public class MainActivity extends AppCompatActivity {
 
     private WebView webView;
     private LocalServer server;
+    /**
+     * 蓝牙权限请求码
+     */
+    private static final int REQ_BT_PERM = 2001;
+    /**
+     * 蓝牙房主桥（非空表示本机在开蓝牙房间）
+     */
+    private com.majiang.app.server.BtRelay btRelay;
+    /**
+     * 蓝牙加入者客户端（非空表示已连上房主）
+     */
+    private com.majiang.app.server.BtClient btClient;
     /** 返回键双击退出的标记 */
     private boolean exitConfirm;
     /** 上一次应用的页面缩放百分比，避免重复 setInitialScale 引起重排闪烁 */
@@ -326,6 +343,30 @@ public class MainActivity extends AppCompatActivity {
     /* 旧内核：不写升级教程，直接把用户带到应用市场                        */
     /* ------------------------------------------------------------------ */
 
+    /**
+     * Android 12+ 的蓝牙权限是运行时权限，第一次用蓝牙时要先问用户。
+     *
+     * @return 已经有权限返回 true；刚发起申请返回 false（前端提示用户授权后再点一次）
+     */
+    private boolean ensureBtPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            return true;
+        }
+        if (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED) {
+            return true;
+        }
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                requestPermissions(new String[]{
+                        Manifest.permission.BLUETOOTH_CONNECT,
+                        Manifest.permission.BLUETOOTH_SCAN
+                }, REQ_BT_PERM);
+            }
+        });
+        return false;
+    }
+
     /** 页面里那块提示上的按钮走这里；JS 回调在子线程，必须回主线程再启动 Activity */
     private class NativeBridge {
         private final com.google.gson.Gson gson = new com.google.gson.Gson();
@@ -441,6 +482,230 @@ public class MainActivity extends AppCompatActivity {
                 Log.e(TAG, "getDeviceToken 失败", t);
                 return "{\"deviceToken\":\"\"}";
             }
+        }
+
+        // === 蓝牙一对一联机 ===
+
+        /**
+         * 列出系统里已配对的蓝牙设备，给加入者挑一台连。
+         *
+         * @return {ok:true, devices:[{name,address}]}；没权限 / 蓝牙没开时带 needPermission / needEnable
+         */
+        @SuppressLint("MissingPermission")
+        @JavascriptInterface
+        public String btList() {
+            try {
+                if (!ensureBtPermission()) {
+                    return "{\"ok\":false,\"needPermission\":true,\"msg\":\"请允许蓝牙权限后重试\"}";
+                }
+                BluetoothManager bm = (BluetoothManager) getSystemService(Context.BLUETOOTH_SERVICE);
+                BluetoothAdapter ba = bm == null ? null : bm.getAdapter();
+                if (ba == null) {
+                    return "{\"ok\":false,\"msg\":\"这台手机没有蓝牙\"}";
+                }
+                if (!ba.isEnabled()) {
+                    return "{\"ok\":false,\"needEnable\":true,\"msg\":\"请先打开蓝牙\"}";
+                }
+                java.util.List<java.util.Map<String, Object>> list = new java.util.ArrayList<>();
+                for (BluetoothDevice d : ba.getBondedDevices()) {
+                    java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+                    m.put("name", d.getName() == null ? "未知设备" : d.getName());
+                    m.put("address", d.getAddress());
+                    list.add(m);
+                }
+                java.util.Map<String, Object> resp = new java.util.LinkedHashMap<>();
+                resp.put("ok", true);
+                resp.put("devices", list);
+                return gson.toJson(resp);
+            } catch (Throwable t) {
+                Log.e(TAG, "btList 异常", t);
+                return "{\"ok\":false,\"msg\":\"读取蓝牙列表失败\"}";
+            }
+        }
+
+        /**
+         * 房主调用：在当前房间上开蓝牙服务，等朋友连过来。
+         *
+         * @param roomId 刚创建的房间号；加入者连上后会自动拿到它
+         */
+        @JavascriptInterface
+        public String btHostStart(String roomId) {
+            try {
+                if (!ensureBtPermission()) {
+                    return "{\"ok\":false,\"needPermission\":true,\"msg\":\"请允许蓝牙权限后重试\"}";
+                }
+                if (server == null) {
+                    return "{\"ok\":false,\"msg\":\"本地服务未启动\"}";
+                }
+                if (btRelay == null) {
+                    btRelay = new com.majiang.app.server.BtRelay(getApplicationContext(),
+                            server.gameService(), server.apiRouter());
+                }
+                btRelay.setHostRoomId(roomId == null ? "" : roomId);
+                boolean ok = btRelay.start();
+                server.setBtRelay(btRelay);
+                Log.i(TAG, "btHostStart room=" + roomId + " ok=" + ok);
+                return ok ? "{\"ok\":true}" : "{\"ok\":false,\"msg\":\"蓝牙启动失败，请确认蓝牙已打开\"}";
+            } catch (Throwable t) {
+                Log.e(TAG, "btHostStart 异常", t);
+                return "{\"ok\":false,\"msg\":\"蓝牙启动异常：" + t.getClass().getSimpleName() + "\"}";
+            }
+        }
+
+        /**
+         * 房主：关掉蓝牙服务
+         */
+        @JavascriptInterface
+        public String btHostStop() {
+            try {
+                if (btRelay != null) {
+                    btRelay.stop();
+                    btRelay = null;
+                }
+                if (server != null) {
+                    server.setBtRelay(null);
+                }
+                return "{\"ok\":true}";
+            } catch (Throwable t) {
+                return "{\"ok\":false,\"msg\":\"关闭蓝牙失败\"}";
+            }
+        }
+
+        /**
+         * 加入者：连房主的蓝牙。
+         *
+         * <p>必须在后台线程调用（JS 桥本来就是后台线程）：RFCOMM 建链要几百毫秒到几秒，
+         * 放到主线程会卡界面。
+         *
+         * @param address 房主蓝牙 MAC
+         */
+        @SuppressLint("MissingPermission")
+        @JavascriptInterface
+        public String btConnect(String address) {
+            try {
+                if (!ensureBtPermission()) {
+                    return "{\"ok\":false,\"needPermission\":true,\"msg\":\"请允许蓝牙权限后重试\"}";
+                }
+                if (server == null) {
+                    return "{\"ok\":false,\"msg\":\"本地服务未启动\"}";
+                }
+                BluetoothManager bm = (BluetoothManager) getSystemService(Context.BLUETOOTH_SERVICE);
+                BluetoothAdapter ba = bm == null ? null : bm.getAdapter();
+                if (ba == null) {
+                    return "{\"ok\":false,\"msg\":\"这台手机没有蓝牙\"}";
+                }
+                if (!ba.isEnabled()) {
+                    return "{\"ok\":false,\"needEnable\":true,\"msg\":\"请先打开蓝牙\"}";
+                }
+                if (btClient != null) {
+                    btClient.close();
+                    btClient = null;
+                }
+                final com.majiang.app.server.BtClient client =
+                        new com.majiang.app.server.BtClient(new com.majiang.app.server.BtClient.Listener() {
+                            @Override
+                            public void onBroadcast(final String json) {
+                                runOnUiThread(new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        if (webView != null) {
+                                            webView.evaluateJavascript(
+                                                    "window.__btEvent && window.__btEvent(" + gson.toJson(json) + ")", null);
+                                        }
+                                    }
+                                });
+                            }
+
+                            @Override
+                            public void onDisconnect(final String reason) {
+                                runOnUiThread(new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        if (webView != null) {
+                                            webView.evaluateJavascript(
+                                                    "window.__btDisconnected && window.__btDisconnected("
+                                                            + gson.toJson(reason) + ")", null);
+                                        }
+                                    }
+                                });
+                            }
+                        });
+                BluetoothDevice dev = ba.getRemoteDevice(address);
+                boolean ok = client.connect(getApplicationContext(), dev);
+                if (ok) {
+                    btClient = client;
+                    server.setBtClient(client);
+                    Log.i(TAG, "btConnect 成功: " + address);
+                    return "{\"ok\":true}";
+                }
+                Log.w(TAG, "btConnect 失败: " + address);
+                return "{\"ok\":false,\"msg\":\"连不上对方，请确认两台手机已配对、房主已点「蓝牙开房」\"}";
+            } catch (Throwable t) {
+                Log.e(TAG, "btConnect 异常", t);
+                return "{\"ok\":false,\"msg\":\"蓝牙连接异常\"}";
+            }
+        }
+
+        /**
+         * 加入者：问房主当前开的是哪个房间
+         */
+        @JavascriptInterface
+        public String btInfo() {
+            try {
+                if (btClient == null || !btClient.isConnected()) {
+                    return "{\"ok\":false,\"msg\":\"还没有连上房主\"}";
+                }
+                String info = btClient.info();
+                return "{\"ok\":true,\"info\":" + info + "}";
+            } catch (Throwable t) {
+                Log.w(TAG, "btInfo 失败: " + t.getMessage());
+                return "{\"ok\":false,\"msg\":\"读取房间信息失败\"}";
+            }
+        }
+
+        /**
+         * 加入者：告诉房主「我坐哪个房间哪个座位」，断开时房主才能把座位标记掉线
+         */
+        @JavascriptInterface
+        public String btBind(String roomId, String token) {
+            try {
+                if (btClient == null || !btClient.isConnected()) {
+                    return "{\"ok\":false,\"msg\":\"还没有连上房主\"}";
+                }
+                boolean ok = btClient.bind(roomId, token);
+                return ok ? "{\"ok\":true}" : "{\"ok\":false,\"msg\":\"绑定座位失败\"}";
+            } catch (Throwable t) {
+                return "{\"ok\":false,\"msg\":\"绑定座位失败\"}";
+            }
+        }
+
+        /**
+         * 加入者：断开房主
+         */
+        @JavascriptInterface
+        public String btDisconnect() {
+            try {
+                if (btClient != null) {
+                    btClient.close();
+                    btClient = null;
+                }
+                if (server != null) {
+                    server.setBtClient(null);
+                }
+                return "{\"ok\":true}";
+            } catch (Throwable t) {
+                return "{\"ok\":false,\"msg\":\"断开失败\"}";
+            }
+        }
+
+        /**
+         * 退出房间时统一收尾：房主关服务、加入者断连接
+         */
+        @JavascriptInterface
+        public String btStopAll() {
+            btHostStop();
+            btDisconnect();
+            return "{\"ok\":true}";
         }
     }
 

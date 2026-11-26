@@ -78,6 +78,14 @@ function bindHome() {
         });
     }
 
+    // 蓝牙一对一：不用 WiFi，两台手机配对后直接连
+    var btBtn = $('btnBtBattle');
+    if (btBtn) {
+        btBtn.addEventListener('click', function () {
+            openBtPanel();
+        });
+    }
+
     // 直连房主：模拟器 / 跨网段时 UDP 广播过不去，直接按 IP:端口 加入
     async function joinByAddress(addr) {
         addr = String(addr).replace(/^https?:\/\//, '').replace(/\/+$/, '');

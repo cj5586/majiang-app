@@ -83,10 +83,22 @@ var VIEW_HOME = `
                 <span class="mode-title">快快，就等你了</span>
                 <span class="mode-desc">和好友同桌，房间号一键开局</span>
                 <div class="mode-online-btns">
-                    <button class="btn gold mode-btn" id="btnLanHost" type="button">创建房间</button>
-                    <button class="btn gold mode-btn" id="btnLanJoin" type="button">搜索加入</button>
-                    <button class="btn mode-btn" id="btnBtBattle" type="button"
-                            disabled title="蓝牙对战即将开放">蓝牙对战</button>
+                    <button class="btn gold mode-btn" id="btnLanHost" type="button">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path fill="currentColor" d="M12 3 2 10.2h2.6V21h5.1v-6.2h4.6V21h5.1V10.2H22L12 3z"/>
+                        </svg>创建房间
+                    </button>
+                    <button class="btn gold mode-btn" id="btnLanJoin" type="button">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path fill="currentColor" d="M10.5 3a7.5 7.5 0 1 0 4.6 13.4l4.2 4.2 1.5-1.5-4.2-4.2A7.5 7.5 0 0 0 10.5 3zm0 2a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11z"/>
+                        </svg>搜索加入
+                    </button>
+                    <button class="btn gold mode-btn" id="btnBtBattle" type="button"
+                            title="蓝牙一对一（无需 WiFi）">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path fill="currentColor" d="M10 2h1l5.7 5.7-4.3 4.3 4.3 4.3L11 22h-1v-7.6l-4.6 4.6L4 17.6 9.6 12 4 6.4l1.4-1.4L10 9.6V2zm2 3.8v3.8l1.9-1.9L12 5.8zm1.9 10.5L12 18.2v-3.8l1.9 1.9z"/>
+                        </svg>蓝牙对战
+                    </button>
                 </div>
             </div>
         </div>

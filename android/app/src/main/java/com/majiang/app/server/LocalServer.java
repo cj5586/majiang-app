@@ -8,6 +8,8 @@ import com.google.gson.Gson;
 import com.majiang.app.majiang.engine.GamePlayer;
 import com.majiang.app.majiang.room.Room;
 
+import org.json.JSONObject;
+
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -52,9 +54,22 @@ public class LocalServer extends NanoHTTPD {
 
     private final Context context;
     private final ApiRouter router;
+    /**
+     * 房主侧：蓝牙 / 局域网共用的对局服务，BtRelay 也要拿到它
+     */
+    private final GameService gameService;
     private final int port;
     /** LAN 模式下监听 0.0.0.0 而不是 127.0.0.1 */
     private volatile boolean lanBind;
+
+    /**
+     * 房主侧蓝牙桥（非空表示蓝牙房间已开）
+     */
+    private volatile BtRelay btRelay;
+    /**
+     * 加入者侧蓝牙客户端（非空表示本机请求要经蓝牙转发给房主）
+     */
+    private volatile BtClient btClient;
 
     /** LAN 模式下的 WebSocket 服务器（延迟初始化） */
     private WsServer wsServer;
@@ -74,9 +89,38 @@ public class LocalServer extends NanoHTTPD {
     public LocalServer(Context context, GameService gameService, int port) {
         super("127.0.0.1", port);
         this.context = context.getApplicationContext();
+        this.gameService = gameService;
         this.router = new ApiRouter(this.context, gameService);
         this.port = port;
         this.lanBind = false;
+    }
+
+    /**
+     * 房主侧的对局服务（蓝牙桥接需要）
+     */
+    public GameService gameService() {
+        return gameService;
+    }
+
+    /**
+     * 房主侧的路由（蓝牙桥接直接调用，不经过 HTTP）
+     */
+    public ApiRouter apiRouter() {
+        return router;
+    }
+
+    /**
+     * 房主：挂上蓝牙桥；传 null 表示关掉
+     */
+    public void setBtRelay(BtRelay relay) {
+        this.btRelay = relay;
+    }
+
+    /**
+     * 加入者：挂上蓝牙客户端，之后 /api/* 都经蓝牙转发给房主
+     */
+    public void setBtClient(BtClient client) {
+        this.btClient = client;
     }
 
     /** 实际监听地址，页面加载和同源判断都用它 */
@@ -435,6 +479,29 @@ public class LocalServer extends NanoHTTPD {
             body = readRequestBody(session);
         }
 
+        // 蓝牙加入者模式：除了本机身份/档案这类接口，其余全部经蓝牙转给房主。
+        // 前端仍然 fetch 127.0.0.1，一行代码都不用改，看起来就像在打本机服务。
+        BtClient bt = btClient;
+        if (bt != null && !uri.startsWith("/api/local/")) {
+            try {
+                JSONObject query = new JSONObject();
+                for (Map.Entry<String, java.util.List<String>> e : session.getParameters().entrySet()) {
+                    java.util.List<String> vals = e.getValue();
+                    query.put(e.getKey(), vals == null || vals.isEmpty() ? "" : vals.get(0));
+                }
+                String respBody = bt.btHttp(session.getMethod().name(), uri, query, body);
+                byte[] respBytes = respBody.getBytes(StandardCharsets.UTF_8);
+                return newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8",
+                        new ByteArrayInputStream(respBytes), respBytes.length);
+            } catch (Exception e) {
+                Log.w(TAG, "蓝牙转发失败: " + uri, e);
+                String err = "{\"success\":false,\"message\":\"蓝牙连接已断开，请重新连接房主\"}";
+                byte[] errBytes = err.getBytes(StandardCharsets.UTF_8);
+                return newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8",
+                        new ByteArrayInputStream(errBytes), errBytes.length);
+            }
+        }
+
         ApiRouter.Result result = router.handle(
                 session.getMethod().name(), uri, session.getParameters(), body);
 
@@ -444,6 +511,11 @@ public class LocalServer extends NanoHTTPD {
             final String stateBody = result.body;
             // 广播在单独线程，别阻塞 HTTP 响应
             new Thread(() -> broadcastRoomState(roomId, stateBody), "lan-broadcast").start();
+        }
+        // 蓝牙房间也一样：房主的写操作立刻推给蓝牙加入者，不必干等下一次轮询
+        BtRelay relay = btRelay;
+        if (relay != null && result.broadcastRoomId != null) {
+            relay.broadcastState(result.broadcastRoomId);
         }
 
         // 显式按 UTF-8 输出字节：不让 NanoHTTPD 从 Content-Type 反推字符集，

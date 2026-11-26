@@ -118,6 +118,14 @@ function leaveToHome(notice) {
     stopPolling();
     S.pollBusy = false;
     forgetSeat();
+    // 蓝牙房间不管哪种角色，离开都收尾：房主关服务，加入者断连接
+    try {
+        if (window.MajiangNative && window.MajiangNative.btStopAll) {
+            window.MajiangNative.btStopAll();
+        }
+    } catch (e) {
+        // 浏览器里没有原生桥，忽略
+    }
     var token = S.token;
     var roomId = S.roomId;
     S.token = null;

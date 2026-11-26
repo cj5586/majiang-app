@@ -1,8 +1,6 @@
 package com.majiang.app.server;
 
-import android.annotation.SuppressLint;
 import android.bluetooth.BluetoothAdapter;
-import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
 import android.bluetooth.BluetoothServerSocket;
 import android.bluetooth.BluetoothSocket;
@@ -21,7 +19,6 @@ import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArraySet;
 
 /**
@@ -49,6 +46,14 @@ public class BtRelay {
     public static final byte T_WS_EVENT    = 0x11;
     public static final byte T_PING        = 0x20;
     public static final byte T_PONG        = 0x21;
+    /**
+     * 加入者问「房主现在开的哪个房间」
+     */
+    public static final byte T_BT_INFO = 0x30;
+    /**
+     * 房主回房间信息 {roomId, name, players}
+     */
+    public static final byte T_BT_INFO_RESP = 0x31;
 
     private final Context ctx;
     private final GameService gameService;
@@ -58,9 +63,25 @@ public class BtRelay {
     private final Set<Session> sessions = new CopyOnWriteArraySet<>();
     /** 房主自己的 GameService 实例（用来 markDisconnected / broadcast 事件） */
     private WsServer wsServerRef; // 可选，桥接用
+    /**
+     * 房主当前开放的房间号：加入者连上后靠它知道要进哪个房间
+     */
+    private volatile String hostRoomId = "";
 
     public BtRelay(Context ctx, GameService gs, ApiRouter r) {
-        this.ctx = ctx; this.gameService = gs; this.router = r;
+        this.ctx = ctx; this.gameService = gs;
+        this.router = r;
+    }
+
+    public String getHostRoomId() {
+        return hostRoomId;
+    }
+
+    /**
+     * 房主创建房间后调用：把房间号告诉桥接层，加入者一问就知道
+     */
+    public void setHostRoomId(String roomId) {
+        this.hostRoomId = roomId == null ? "" : roomId;
     }
 
     public synchronized boolean start() {
@@ -120,6 +141,20 @@ public class BtRelay {
         } catch (Throwable t) { Log.e(TAG, "acceptLoop 崩溃", t); }
     }
 
+    public Set<Session> sessions() {
+        return sessions;
+    }
+
+    public void broadcastState(String roomId) {
+        // 广播 stateChanged
+        try {
+            JSONObject evt = new JSONObject();
+            evt.put("type", "stateChanged");
+            evt.put("roomId", roomId);
+            broadcast(evt.toString());
+        } catch (Exception ignored) {}
+    }
+
     /** 单个客户端连接会话 */
     public class Session {
         public final String id;
@@ -142,6 +177,10 @@ public class BtRelay {
                 Log.w(TAG, "session " + id + " 崩溃: " + t.getMessage());
             } finally {
                 alive = false;
+                // 蓝牙一断就把这个座位标记掉线：和 WebSocket 掉线走同一条路，超时后 AI 接管
+                if (roomId != null && !roomId.isEmpty() && token != null && !token.isEmpty()) {
+                    handleDisconnect(roomId, token);
+                }
                 close();
                 sessions.remove(this);
             }
@@ -175,7 +214,26 @@ public class BtRelay {
                         } catch (Exception ignored) {}
                         break;
                     }
-                    case T_PING: { sendRaw(encode(T_PONG, pl)); break; }
+                    case T_PING: {
+                        sendRaw(encode(T_PONG, pl));
+                        break;
+                    }
+                    case T_BT_INFO: {
+                        // 加入者连上后问「我要进哪个房间」：回房间号和名称，不用手工输房号
+                        JSONObject info = new JSONObject();
+                        info.put("roomId", hostRoomId);
+                        try {
+                            com.majiang.app.majiang.room.Room room = gameService.find(hostRoomId);
+                            if (room != null) {
+                                info.put("name", room.getName());
+                                info.put("players", room.playerCount());
+                                info.put("status", room.getStatus().name());
+                            }
+                        } catch (Exception ignored) {
+                        }
+                        sendRaw(encode(T_BT_INFO_RESP, info.toString().getBytes(StandardCharsets.UTF_8)));
+                        break;
+                    }
                     default: break;
                 }
             } catch (JSONException e) {
@@ -192,18 +250,6 @@ public class BtRelay {
         }
 
         void close() { closeQuietly(socket); }
-    }
-
-    public Set<Session> sessions() { return sessions; }
-
-    private void broadcastState(String roomId) {
-        // 广播 stateChanged
-        try {
-            JSONObject evt = new JSONObject();
-            evt.put("type", "stateChanged");
-            evt.put("roomId", roomId);
-            broadcast(evt.toString());
-        } catch (Exception ignored) {}
     }
 
     /** 加入者掉线：房主在蓝牙断开时调用 */

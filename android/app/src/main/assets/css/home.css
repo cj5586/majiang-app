@@ -275,6 +275,19 @@ body[data-theme="sea"] #home .home-bg {
     padding-right: 4px;
     font-size: 12.5px;
     white-space: nowrap;
+    /* 图标 + 文字一行居中；不用 flex gap，老内核不支持 */
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* 按钮里的小图标：和文字同色，靠右留 3px 间距 */
+.mode-online-btns .mode-btn svg {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    margin-right: 3px;
+    opacity: .92;
 }
 
 /* 用相邻兄弟 margin 代替 gap：flex 的 gap 在 Chrome 84 以下不生效，
@@ -283,14 +296,10 @@ body[data-theme="sea"] #home .home-bg {
     margin-left: 8px;
 }
 
-/* 蓝牙对战：和另外两个按钮同高同宽、同一行；功能未上线，用虚线描边表示不可点 */
+/* 蓝牙对战：和另外两个按钮同高同宽、同一行、同样配色 */
 .mode-online-btns .mode-btn#btnBtBattle {
     opacity: 1;
-    cursor: not-allowed;
     filter: none;
-    background: rgba(8, 22, 18, .55);
-    border: 1px dashed rgba(255, 255, 255, .45);
-    color: rgba(255, 255, 255, .72);
 }
 
 /* 手动连接入口已并入「搜索加入」的兜底，不再单独占位置 */
