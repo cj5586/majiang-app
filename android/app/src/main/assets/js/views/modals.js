@@ -87,6 +87,13 @@ var VIEW_MODALS = `
                     <label class="pill-switch"><input type="checkbox" id="setHun" checked/><i></i><span>启用混牌</span></label>
                     <label class="pill-switch"><input type="checkbox" id="setChi" checked/><i></i><span>允许吃牌</span></label>
                 </div>
+                <p class="hint">
+                    「只允许自摸」勾选后，放炮胡和抢杠胡会一并禁用 — 没人能点炮胡你，你也不能抢别人补杠的胡。<br/>
+                    「平度 8 张」指听牌时手头剩余牌不能少于 8 张，防止有人刚打两张就扣听不放炮。<br/>
+                    「允许扣听」就是听牌后可以继续选打哪张（青岛麻将特色），关掉的话听牌即立直、自动胡。<br/>
+                    「荒庄后胡牌翻倍」：这一局打到流局没结束，下一个胡牌的人分数 ×2，荒庄次数越多倍率越高。<br/>
+                    「启用混牌」关闭后，红中 / 发财 / 白板 就是普通字牌，不能当任何牌的万能替补。
+                </p>
             </section>
 
             <section class="set-group">

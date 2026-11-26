@@ -48,6 +48,13 @@ var LanWs = (function () {
     var MAX_SHORT_FAILURES = 5;
 
     /**
+     * 房主推过来的完整 Room+Game 最新快照。房主被杀 / App 闪退时，
+     * 新 ownerToken 对应的加入者用这份快照接盘。内存一份 + localStorage 备份。
+     */
+    var snapshotCache = null;
+    var SNAPSHOT_LS_PREFIX = 'lan_ws_snapshot_';
+
+    /**
      * 连上房主 WebSocket。
      * @param url 完整 WS URL，例如 ws://192.168.0.55:8890
      * @param cb  收到事件时的回调，可选
@@ -138,9 +145,12 @@ var LanWs = (function () {
                     shouldReconnect = false;
                     stopKeepAlive();
                     console.warn('[LanWs] 连接持续抖动，停止 WS，改用状态轮询');
-                    return;
                 }
                 scheduleReconnect();
+
+                // 延迟 8 秒：WS 重连 + HTTP state 轮询，如果都还是拿不到 → 房主真死了
+                // 等 8 秒是因为 WS 重连有指数退避（最快 1s 最慢 30s），HTTP 轮询每秒一次
+                setTimeout(checkHostDeadAndTakeover, 8000);
             };
             ws.onerror = function (e) {
                 console.warn('[LanWs] 错误:', e);
@@ -174,18 +184,22 @@ var LanWs = (function () {
 
     /**
      * 处理房主推过来的事件。
-     * 目前只接收 {type:'room-state', roomId, data} — 房主把完整房间状态广播过来，
-     * 客户端收到后：1) 如果当前正在玩的就是这个房间，立即 fetch /api/rooms/{id}/state
-     * 补最新状态（引擎可能有中间状态）；2) 简单点也可以直接用广播过来的 state 更新 UI。
+     * 目前接收 {type:'room-state', roomId, data} 和 {type:'room-snapshot', roomId, data}
      */
     function handleEvent(data) {
         if (!data || !data.type) return;
         if (onEventCallback) {
             try { onEventCallback(data); } catch (e) { console.warn('[LanWs] callback error:', e); }
         }
-        // 默认行为：收到 room-state 就触发一次刷新
         if (data.type === 'room-state' && typeof refreshIfCurrentRoom === 'function') {
             refreshIfCurrentRoom(data.roomId);
+        }
+        if (data.type === 'room-snapshot') {
+            snapshotCache = data.data;
+            // 存 localStorage 备份（App 被杀后恢复）
+            try {
+                localStorage.setItem(SNAPSHOT_LS_PREFIX + (data.roomId || ''), JSON.stringify(data.data));
+            } catch (e) { /* localStorage 满了就算了 */ }
         }
     }
 
@@ -211,11 +225,99 @@ var LanWs = (function () {
     /** 当前是否连着 */
     function isOpen() { return ws && ws.readyState === WebSocket.OPEN; }
 
+    /**
+     * WS 断开后 8 秒调用：检查房主是不是真死了。
+     * 如果是 + 我是新 owner → 启动本地房主模式接盘。
+     *
+     * @param {boolean=} skipStateCheck 跳过 HTTP state 拉取（主动退出房间时调用，直接判断）
+     */
+    async function checkHostDeadAndTakeover(skipStateCheck) {
+        // 1) 先看看 WS 有没有在 8 秒内自己重连上
+        if (isOpen()) {
+            console.log('[LanWs] 8 秒内重连成功，房主没死');
+            return;
+        }
+        // 2) 拉一次 state（房主还活着的话 HTTP 应该能通）
+        if (!skipStateCheck && bindRoomId) {
+            var httpAlive = false;
+            try {
+                var r = await fetch('/api/rooms/' + bindRoomId + '/state?token=' + (bindToken || ''));
+                if (r.ok) httpAlive = true;
+            } catch (e) { /* fetch 失败说明连不上 */ }
+            if (httpAlive) {
+                console.log('[LanWs] HTTP state 能拉到，房主没死，不用接盘');
+                return;
+            }
+        }
+        // 3) 恢复 snapshot — 内存里没有就从 localStorage 拿备份
+        var snap = snapshotCache;
+        if (!snap && bindRoomId) {
+            try {
+                var raw = localStorage.getItem(SNAPSHOT_LS_PREFIX + bindRoomId);
+                if (raw) snap = JSON.parse(raw);
+            } catch (e) {}
+        }
+        if (!snap || !snap.gameActive) {
+            console.log('[LanWs] 没有有效 snapshot，放弃接盘');
+            return;
+        }
+        // 4) 我是不是新的 owner？
+        var myToken = bindToken || (typeof S !== 'undefined' && S.token) || null;
+        if (!myToken || snap.ownerToken !== myToken) {
+            console.log('[LanWs] 我不是新 owner（我=' + myToken + ', owner=' + snap.ownerToken + '），不接盘');
+            return;
+        }
+        // 5) 调 Java 层 becomeOwner — 让 LocalServer 停止转发、加载 snapshot、对外提供本地游戏
+        console.warn('[LanWs] 房主已死，我是新 owner，启动本地房主模式接盘 room=' + bindRoomId);
+        try {
+            var resp = await fetch('/api/local/becomeOwner', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    roomId: bindRoomId,
+                    token: myToken,
+                    snapshot: snap
+                })
+            });
+            var result = await resp.json();
+            if (result && result.ok) {
+                // 断开 WS，因为现在我是房主了，不再需要加入者 WS
+                disconnect();
+                if (typeof toast === 'function') toast('房主已离线，已自动接管牌局', false);
+                // 刷新前端状态 — 现在我是房主，页面应该能正常操作了
+                if (typeof refreshIfCurrentRoom === 'function') {
+                    refreshIfCurrentRoom(bindRoomId);
+                }
+            } else {
+                console.warn('[LanWs] becomeOwner 返回失败:', result);
+            }
+        } catch (e) {
+            console.warn('[LanWs] becomeOwner 调用异常:', e);
+        }
+    }
+
+    /** 主动退出房间时清 snapshot（防止下次进来误接盘） */
+    function clearSnapshot() {
+        snapshotCache = null;
+        if (bindRoomId) {
+            try { localStorage.removeItem(SNAPSHOT_LS_PREFIX + bindRoomId); } catch (e) {}
+        }
+    }
+
     return {
         connect: connect,
         bind: bind,
         disconnect: disconnect,
         isOpen: isOpen,
+        getSnapshot: function () { return snapshotCache; },
+        restoreSnapshot: function () {
+            if (!bindRoomId) return null;
+            try {
+                var raw = localStorage.getItem(SNAPSHOT_LS_PREFIX + bindRoomId);
+                return raw ? JSON.parse(raw) : null;
+            } catch (e) { return null; }
+        },
+        clearSnapshot: clearSnapshot,
         set onEvent(cb) { onEventCallback = cb; }
     };
 })();

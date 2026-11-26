@@ -1,7 +1,6 @@
 package com.majiang.app.majiang.engine;
 
 import com.majiang.app.majiang.entity.MeldType;
-
 import com.majiang.app.majiang.rule.GameSettings;
 import com.majiang.app.majiang.rule.HandAnalyzer;
 import com.majiang.app.majiang.rule.HandShape;
@@ -11,7 +10,6 @@ import com.majiang.app.majiang.rule.TileItem;
 import com.majiang.app.majiang.rule.Wall;
 import com.majiang.app.majiang.rule.WinContext;
 import com.majiang.app.majiang.rule.WinInfo;
-import lombok.Getter;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -22,6 +20,9 @@ import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.ScheduledExecutorService;
 
+import lombok.Getter;
+import lombok.Setter;
+
 /**
  * 一局麻将（青岛麻将）的完整规则与流程。
  * <p>
@@ -30,6 +31,7 @@ import java.util.concurrent.ScheduledExecutorService;
  * @author PC
  */
 @Getter
+@Setter
 public class Game {
 
     public enum Phase {
@@ -168,9 +170,9 @@ public class Game {
     boolean anyDiscard;
 
     /** 结算后亮牌用的手牌快照（座位 → 手牌，接炮胡的那张也算进去） */
-    final Map<Integer, List<TileItem>> revealHands = new LinkedHashMap<>();
+    public final Map<Integer, List<TileItem>> revealHands = new LinkedHashMap<>();
     /** 本局各家胡牌时的那张牌（接炮的那张不在手里，亮牌时要补上） */
-    final Map<Integer, TileItem> winTiles = new LinkedHashMap<>();
+    public final Map<Integer, TileItem> winTiles = new LinkedHashMap<>();
 
     final List<String> logs = new ArrayList<>();
     int turnToken;

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 
 /**
  * 牌墙：138 张（万条筒各 36 + 风牌 16 + 箭牌 12 + 花牌 2）。
@@ -266,6 +267,55 @@ public class Wall {
 
     public int getDiceB() {
         return diceB;
+    }
+
+    /**
+     * 完整牌墙（138 张原始列表）— 供 RoomSnapshot 用
+     */
+    public List<TileItem> getTiles() {
+        return tiles;
+    }
+
+    /**
+     * 当前摸牌头指针 — 供 RoomSnapshot 用
+     */
+    public int getIndex() {
+        return index;
+    }
+
+    /**
+     * 已占用位置集合 — 供 RoomSnapshot 用
+     */
+    public Set<Integer> getTakenPos() {
+        return takenPos;
+    }
+
+    /**
+     * 翻开的查混牌位置 — 供 RoomSnapshot 用
+     */
+    public int getFlippedPos() {
+        return flippedPos;
+    }
+
+    /**
+     * 从快照恢复完整牌墙状态 — 供房主被杀后新房主接盘用。
+     * <p>直接把传入的快照字段逐格塞进来，构造函数/洗牌/开门的逻辑全部跳过，
+     * 因为快照里这些早就做完了。
+     */
+    public void restoreFrom(com.majiang.app.majiang.room.RoomSnapshot.WallSnap snap) {
+        tiles.clear();
+        tiles.addAll(snap.tiles);
+        index = snap.index;
+        frontTaken = snap.frontTaken;
+        tailTaken = snap.tailTaken;
+        takenPos.clear();
+        takenPos.addAll(snap.takenPos);
+        holeStacks.clear();
+        holeStacks.addAll(snap.holeStacks);
+        flippedPos = snap.flippedPos;
+        flippedSlot = snap.flippedSlot;
+        diceA = snap.diceA;
+        diceB = snap.diceB;
     }
 
     /** 由翻开的牌决定混牌：「下一张」为混 */

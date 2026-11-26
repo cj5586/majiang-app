@@ -376,9 +376,104 @@ public class LocalServer extends NanoHTTPD {
             evt.put("roomId", roomId);
             evt.put("data", gson.fromJson(stateJson, Object.class));
             wsServer.broadcast(gson.toJson(evt));
+
+            // 额外推完整 Room+Game 快照 — 加入者端存起来，房主被杀后接盘用
+            try {
+                com.majiang.app.majiang.room.Room room = router.gameService().find(roomId);
+                if (room != null && room.getGame() != null) {
+                    com.majiang.app.majiang.room.RoomSnapshot snap
+                            = com.majiang.app.majiang.room.RoomSnapshot.capture(room);
+                    Map<String, Object> snapEvt = new LinkedHashMap<>();
+                    snapEvt.put("type", "room-snapshot");
+                    snapEvt.put("roomId", roomId);
+                    snapEvt.put("data", snap);
+                    wsServer.broadcast(gson.toJson(snapEvt));
+                }
+            } catch (Exception ex) {
+                Log.w(TAG, "广播房间快照失败", ex);
+            }
         } catch (Exception e) {
             Log.w(TAG, "广播房间状态失败", e);
         }
+    }
+
+    /* ================================================================== */
+    /* 房主被杀后新 ownerToken 加入者接盘 — /api/local/becomeOwner          */
+    /* ================================================================== */
+
+    /**
+     * 房主被杀 / App 闪退后，新 ownerToken 对应的加入者自动调这个接口。
+     * 把 JS 端缓存的 RoomSnapshot JSON 反序列化成活的 Room+Game，
+     * 塞给 GameService，然后启动自己的 WS+UDP 当新房主。
+     */
+    private Response handleBecomeOwner(String body) {
+        final String TAG = "LocalServer.becomeOwner";
+        Log.i(TAG, "收到接盘请求");
+        try {
+            JSONObject req = new JSONObject(body == null ? "{}" : body);
+            String roomId = req.optString("roomId");
+            String token = req.optString("token");
+            JSONObject snapObj = req.optJSONObject("snapshot");
+            if (snapObj == null || roomId.isEmpty() || token.isEmpty()) {
+                return jsonError("参数不完整");
+            }
+
+            // 1) 反序列化 RoomSnapshot
+            com.majiang.app.majiang.room.RoomSnapshot snap = gson.fromJson(
+                    snapObj.toString(), com.majiang.app.majiang.room.RoomSnapshot.class);
+            if (snap == null || !snap.gameActive || snap.wall == null) {
+                return jsonError("快照无效或房间已结束");
+            }
+            // 安全校验：snapshot 的 ownerToken 必须是调用人的 token
+            if (!token.equals(snap.ownerToken)) {
+                return jsonError("你不是新的房主（token 不匹配）");
+            }
+
+            // 2) 造 Room + Game
+            java.util.concurrent.ScheduledExecutorService sched = router.gameService().scheduler();
+            com.majiang.app.majiang.room.Room room = snap.restore(sched, 2000L);
+
+            // 3) 先停蓝牙（如果之前在蓝牙加入者模式）
+            try {
+                if (btRelay != null) {
+                    btRelay.stop();
+                    btRelay = null;
+                }
+                if (btClient != null) {
+                    btClient.close();
+                    btClient = null;
+                }
+            } catch (Exception ex) {
+                Log.w(TAG, "停蓝牙异常", ex);
+            }
+
+            // 4) 把恢复的 Room 塞进 GameService（替换掉原来可能不存在的空房）
+            router.gameService().rooms().put(room.getId(), room);
+            Log.i(TAG, "恢复房间成功 roomId=" + room.getId() + " gamePhase=" + room.getGame().getPhase());
+
+            // 5) 启动 LAN bind — 自己当房主起 WS + UDP（HTTP 原来就有，不用停）
+            //    startLan 内部会检查半启动状态、反射切 0.0.0.0 host、起 WS+UDP
+            startLan(room.getId());
+            Log.i(TAG, "已切换为房主模式 roomId=" + room.getId());
+
+            return jsonOk();
+        } catch (Exception e) {
+            Log.e(TAG, "becomeOwner 异常", e);
+            return jsonError("接盘失败：" + e.getMessage());
+        }
+    }
+
+    private Response jsonOk() {
+        byte[] body = "{\"ok\":true}".getBytes(StandardCharsets.UTF_8);
+        return newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8",
+                new ByteArrayInputStream(body), body.length);
+    }
+
+    private Response jsonError(String msg) {
+        byte[] body = ("{\"ok\":false,\"message\":" + JSONObject.quote(msg) + "}")
+                .getBytes(StandardCharsets.UTF_8);
+        return newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8",
+                new ByteArrayInputStream(body), body.length);
     }
 
     /* ================================================================== */
@@ -477,6 +572,12 @@ public class LocalServer extends NanoHTTPD {
         String body = null;
         if (session.getMethod() == Method.POST) {
             body = readRequestBody(session);
+        }
+
+        // === becomeOwner：房主被杀后，新 ownerToken 对应的加入者接盘 ===
+        // 必须在蓝牙转发判断之前拦截，因为 becomeOwner 是本地操作，不能转给房主
+        if ("/api/local/becomeOwner".equals(uri) && session.getMethod() == Method.POST) {
+            return handleBecomeOwner(body);
         }
 
         // 蓝牙加入者模式：除了本机身份/档案这类接口，其余全部经蓝牙转给房主。
