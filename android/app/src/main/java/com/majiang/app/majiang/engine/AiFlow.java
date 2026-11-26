@@ -42,7 +42,7 @@ class AiFlow {
         g.deadline = System.currentTimeMillis() + g.actionTimeoutSeconds * 1000L;
         try {
             g.scheduler.schedule(() -> {
-                synchronized (g) {
+                synchronized (g.lock) {
                     onTimeout(token);
                 }
             }, g.actionTimeoutSeconds, TimeUnit.SECONDS);
@@ -136,7 +136,7 @@ class AiFlow {
             final int seat = s;
             final int token = g.turnToken;
             g.scheduler.schedule(() -> {
-                synchronized (g) {
+                synchronized (g.lock) {
                     runAi(seat, token);
                 }
             }, delay, TimeUnit.MILLISECONDS);

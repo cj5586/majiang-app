@@ -1,9 +1,7 @@
 package com.majiang.app.majiang.engine;
 
-import com.majiang.app.majiang.entity.MeldType;
-
 import com.majiang.app.majiang.engine.Game.Phase;
-import com.majiang.app.majiang.rule.Meld;
+import com.majiang.app.majiang.entity.MeldType;
 import com.majiang.app.majiang.rule.NiuRules;
 import com.majiang.app.majiang.rule.Tile;
 import com.majiang.app.majiang.rule.TileItem;
@@ -104,9 +102,9 @@ class TurnFlow {
         final int token = g.turnToken;
         final long gap = g.players.get(seat).isAi() ? Game.DRAW_PAUSE_MS : Game.TING_DISCARD_GAP_MS;
         Runnable task = () -> {
-            synchronized (g) {
+            synchronized (g.lock) {
                 if (g.turnToken != token || g.phase != Phase.TURN || g.currentSeat != seat
-                        || g.players.get(seat).getHand().indexOf(tile) < 0) {
+                        || !g.players.get(seat).getHand().contains(tile)) {
                     return;
                 }
                 g.turnFlow.doDiscard(seat, tile, true);

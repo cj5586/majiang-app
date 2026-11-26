@@ -182,24 +182,16 @@ public class Game {
     /** 是否为开局第一巡（用于天胡判定） */
     boolean firstTurnOfGame;
 
-    Pending pending;
+    /**
+     * 与 Room 共用的锁对象：所有写 Game 状态的入口都必须 synchronized(lock)
+     */
+    public final Object lock;
     GameResult result;
     boolean huangZhuangDoubleActive;
-
-    /** 等待中的响应窗口 */
-    static class Pending {
-        int discardSeat;
-        TileItem tile;
-        Map<Integer, Set<Action.Type>> options = new LinkedHashMap<>();
-        Map<Integer, Action.Type> responses = new LinkedHashMap<>();
-        Map<Integer, Integer> chiChoices = new LinkedHashMap<>();
-        boolean qiangGang;
-        int gangSeat = -1;
-        int code;
-    }
+    public Pending pending;
 
     public Game(GameSettings settings, List<GamePlayer> playerList, Random random,
-                ScheduledExecutorService scheduler, long aiDelayMs) {
+                ScheduledExecutorService scheduler, long aiDelayMs, Object sharedLock) {
         this.settings = settings;
         this.players.addAll(playerList);
         this.random = random == null ? new Random() : random;
@@ -207,6 +199,70 @@ public class Game {
         this.aiDelayMs = aiDelayMs;
         this.actionTimeoutSeconds = Math.max(1, settings.getTurnSeconds());
         this.deadline = 0;
+        // O2: 与 Room 共用一把锁 — Room 的 HTTP 请求入口用 synchronized(Room.this)，
+        // Game 的 scheduler 回调（AI 决策、超时自动过、发牌节奏）用 synchronized(lock)，
+        // 两边必须互斥，否则 HTTP 请求和后台线程可能同时改 Game 状态
+        this.lock = sharedLock == null ? this : sharedLock;
+    }
+
+    /**
+     * 庄家摇两颗骰子定混：点数之和就是从牌尾往回数的叠数，翻出那张牌决定混牌。
+     * 每局都重新摇，翻牌位置每局都不一样。
+     */
+    void doRollHun(int seat) {
+        int rerolls = 0;
+        int stacks = 0;
+        int back = 0;
+        hunIndicator = null;
+        // 翻到花牌不能定混：把翻开的牌放回牌墙重摇，一直摇到翻开的不是花牌为止
+        // （整副牌只有春夏两张花牌，翻不出别的结果）
+        // 加安全上限 MAX_REROLLS，避免极端情况无限循环卡死摸牌流程
+        final int MAX_REROLLS = 500;
+        int totalRolls = 0;
+        while (totalRolls++ < MAX_REROLLS) {
+            hunDiceA = random.nextInt(6) + 1;
+            hunDiceB = random.nextInt(6) + 1;
+            stacks = hunDiceA + hunDiceB;
+            int liveStacks = Math.max(1, (wall.remaining() + 1) / 2);
+            // 点数不能超过牌墙里还剩的叠数（牌墙摸得差不多时才可能撞上）
+            back = Math.max(1, Math.min(stacks, liveStacks));
+            TileItem flipped = wall.flipFromTail(back);
+            if (flipped == null) {
+                break;
+            }
+            if (!Wall.canBeHunIndicator(flipped.getCode())) {
+                wall.undoFlip();
+                rerolls++;
+                log("摇出 " + hunDiceA + " + " + hunDiceB + " = " + stacks + "，翻开「" + flipped.name()
+                        + "」是花牌，不能拿来定混，重摇");
+                continue;
+            }
+            hunIndicator = flipped;
+            break;
+        }
+        hunRerolls = rerolls;
+        hunCode = hunIndicator == null ? -1 : Wall.hunOf(hunIndicator.getCode());
+        settings.setHunCode(hunCode);
+        // 墩位由牌墙自己算：翻开的牌留在墙上，按「摸牌顺序」数它在第几叠，前端据此摆牌
+        hunSlot = hunIndicator == null ? -1 : wall.getFlippedSlot();
+        log("庄家 " + players.get(seat).getName() + " 摇骰定混：" + hunDiceA + " + " + hunDiceB + " = " + stacks
+                + "，从牌尾往回数第 " + back + " 叠，翻开「"
+                + (hunIndicator == null ? "无" : hunIndicator.name()) + "」，混牌为「"
+                + (hunCode < 0 ? "无" : Tile.name(hunCode)) + "」"
+                + (rerolls > 0 ? "（花牌不作数，重摇了 " + rerolls + " 次）" : ""));
+        // 混牌定下来之后先看一遍：抓牌时就攥着四张混的人，当场胡牌收局
+        for (GamePlayer pl : players) {
+            if (settleFourHun(pl.getSeat())) {
+                return;
+            }
+        }
+        phase = Phase.TURN;
+        pending = null;
+        // 前端还要播「转骰子 → 亮出点数 → 翻混牌」这段过场（转约 1.2 秒、亮了再停 1.6 秒），
+        // 电脑等它播完再动手，不然骰子还在转，四风已经扭出门前了
+        aiDelayBoostMs = HUN_ANIM_MS;
+        // 庄家起手已经是 14 张，摇完混直接开牌，不再摸牌
+        enterDealerTurn();
     }
 
     /* ------------------------------------------------------------------ */
@@ -360,60 +416,17 @@ public class Game {
     }
 
     /**
-     * 庄家摇两颗骰子定混：点数之和就是从牌尾往回数的叠数，翻出那张牌决定混牌。
-     * 每局都重新摇，翻牌位置每局都不一样。
+     * 等待中的响应窗口 — public 便于 RoomSnapshot 跨包 restore
      */
-    void doRollHun(int seat) {
-        int rerolls = 0;
-        int stacks = 0;
-        int back = 0;
-        hunIndicator = null;
-        // 翻到花牌不能定混：把翻开的牌放回牌墙重摇，一直摇到翻开的不是花牌为止
-        // （整副牌只有春夏两张花牌，翻不出别的结果）
-        while (true) {
-            hunDiceA = random.nextInt(6) + 1;
-            hunDiceB = random.nextInt(6) + 1;
-            stacks = hunDiceA + hunDiceB;
-            int liveStacks = Math.max(1, (wall.remaining() + 1) / 2);
-            // 点数不能超过牌墙里还剩的叠数（牌墙摸得差不多时才可能撞上）
-            back = Math.max(1, Math.min(stacks, liveStacks));
-            TileItem flipped = wall.flipFromTail(back);
-            if (flipped == null) {
-                break;
-            }
-            if (!Wall.canBeHunIndicator(flipped.getCode())) {
-                wall.undoFlip();
-                rerolls++;
-                log("摇出 " + hunDiceA + " + " + hunDiceB + " = " + stacks + "，翻开「" + flipped.name()
-                        + "」是花牌，不能拿来定混，重摇");
-                continue;
-            }
-            hunIndicator = flipped;
-            break;
-        }
-        hunRerolls = rerolls;
-        hunCode = hunIndicator == null ? -1 : Wall.hunOf(hunIndicator.getCode());
-        settings.setHunCode(hunCode);
-        // 墩位由牌墙自己算：翻开的牌留在墙上，按「摸牌顺序」数它在第几叠，前端据此摆牌
-        hunSlot = hunIndicator == null ? -1 : wall.getFlippedSlot();
-        log("庄家 " + players.get(seat).getName() + " 摇骰定混：" + hunDiceA + " + " + hunDiceB + " = " + stacks
-                + "，从牌尾往回数第 " + back + " 叠，翻开「"
-                + (hunIndicator == null ? "无" : hunIndicator.name()) + "」，混牌为「"
-                + (hunCode < 0 ? "无" : Tile.name(hunCode)) + "」"
-                + (rerolls > 0 ? "（花牌不作数，重摇了 " + rerolls + " 次）" : ""));
-        // 混牌定下来之后先看一遍：抓牌时就攥着四张混的人，当场胡牌收局
-        for (GamePlayer pl : players) {
-            if (settleFourHun(pl.getSeat())) {
-                return;
-            }
-        }
-        phase = Phase.TURN;
-        pending = null;
-        // 前端还要播「转骰子 → 亮出点数 → 翻混牌」这段过场（转约 1.2 秒、亮了再停 1.6 秒），
-        // 电脑等它播完再动手，不然骰子还在转，四风已经扭出门前了
-        aiDelayBoostMs = HUN_ANIM_MS;
-        // 庄家起手已经是 14 张，摇完混直接开牌，不再摸牌
-        enterDealerTurn();
+    public static class Pending {
+        public int discardSeat;
+        public TileItem tile;
+        public Map<Integer, Set<Action.Type>> options = new LinkedHashMap<>();
+        public Map<Integer, Action.Type> responses = new LinkedHashMap<>();
+        public Map<Integer, Integer> chiChoices = new LinkedHashMap<>();
+        public boolean qiangGang;
+        public int gangSeat = -1;
+        public int code;
     }
 
 

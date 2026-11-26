@@ -25,6 +25,7 @@ import android.webkit.ConsoleMessage;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -335,6 +336,26 @@ public class MainActivity extends AppCompatActivity {
             public void onPageFinished(WebView view, String url) {
                 Log.i(TAG, "页面加载完成: " + url);
                 hideSplash();
+            }
+
+            /**
+             * 资源加载失败兜底：某些低版本 WebView 加载 assets 时会悄悄 404，
+             * 加上这个能在 logcat 里看到是哪个资源炸了，方便排查白屏
+             */
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request,
+                                        WebResourceError error) {
+                super.onReceivedError(view, request, error);
+                if (request != null && request.isForMainFrame()) {
+                    Log.e(TAG, "主框架加载失败: " + request.getUrl()
+                            + " err=" + (error == null ? "?" : error.getErrorCode())
+                            + " msg=" + (error == null ? "" : error.getDescription()));
+                } else if (error != null && error.getErrorCode() < 0) {
+                    // 资源级错误（网络中断、DNS 失败等），打个警告方便定位
+                    Log.w(TAG, "资源加载失败: "
+                            + (request == null ? "?" : request.getUrl())
+                            + " err=" + error.getErrorCode());
+                }
             }
         });
     }

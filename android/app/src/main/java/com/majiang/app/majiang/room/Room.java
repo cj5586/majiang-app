@@ -611,7 +611,7 @@ public class Room {
         }
         dealerDiceA = diceA[dealerSeat];
         dealerDiceB = diceB[dealerSeat];
-        game = new Game(settings, list, new java.util.Random(), scheduler, aiDelayMs);
+        game = new Game(settings, list, new java.util.Random(), scheduler, aiDelayMs, this);
         status = Status.PLAYING;
         lastEvent = handName() + " 开始（" + (tableNo > 1 ? "第 " + tableNo + " 桌 · " : "")
                 + roundWind() + "风圈）";

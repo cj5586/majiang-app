@@ -1,8 +1,7 @@
 package com.majiang.app.majiang.engine;
 
-import com.majiang.app.majiang.rule.TileItem;
 import com.majiang.app.majiang.engine.Game.Phase;
-import com.majiang.app.majiang.rule.Wall;
+import com.majiang.app.majiang.rule.TileItem;
 
 import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
@@ -205,7 +204,7 @@ class DealFlow {
         final int token = g.turnToken;
         try {
             g.scheduler.schedule(() -> {
-                synchronized (g) {
+                synchronized (g.lock) {
                     dealNext(token);
                 }
             }, Math.max(1, delay), TimeUnit.MILLISECONDS);
