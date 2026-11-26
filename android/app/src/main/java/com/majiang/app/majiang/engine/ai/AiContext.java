@@ -1,0 +1,159 @@
+package com.majiang.app.majiang.engine.ai;
+
+import com.majiang.app.majiang.engine.Action;
+import com.majiang.app.majiang.engine.Game;
+import com.majiang.app.majiang.engine.GamePlayer;
+import com.majiang.app.majiang.rule.GameSettings;
+
+import java.util.Set;
+
+/**
+ * 电脑做一次决策时用到的只读上下文。
+ * <p>
+ * 以前 {@code Ai} 里每个方法都要重新摸一遍手牌、混牌、牌墙剩余、庄家座位，
+ * 参数一长串，读代码得来回翻。这里统一在开头算一次，策略类只读字段。
+ *
+ * @author PC
+ */
+public final class AiContext {
+
+    /**
+     * 难度：低级
+     */
+    public static final int LEVEL_LOW = 0;
+    /**
+     * 难度：中级
+     */
+    public static final int LEVEL_MID = 1;
+    /**
+     * 难度：高级
+     */
+    public static final int LEVEL_HIGH = 2;
+
+    /**
+     * 一副牌墙的总张数（136 普通牌 + 春夏两张花）
+     */
+    private static final int WALL_TILES = 138;
+
+    public final Game game;
+    public final GamePlayer me;
+    public final Set<Action.Type> opts;
+    public final GameSettings settings;
+
+    /**
+     * 难度：{@link #LEVEL_LOW} / {@link #LEVEL_MID} / {@link #LEVEL_HIGH}
+     */
+    public final int level;
+    public final int seat;
+    public final int dealerSeat;
+
+    /**
+     * 手牌计数：含混牌（混牌按牌面记在 hunCode 上），不含花牌
+     */
+    public final int[] counts;
+    /**
+     * 手牌计数：不含混牌、不含花牌。算向听、进张、牌型都用这个 + {@link #hun}
+     */
+    public final int[] realCounts;
+
+    public final int meldCount;
+    /**
+     * 混牌张数
+     */
+    public final int hun;
+    /**
+     * 本局混牌编码，没启用混牌时为 -1
+     */
+    public final int hunCode;
+    /**
+     * 手里还没扭出去的花牌张数
+     */
+    public final int flowers;
+    /**
+     * 牌墙剩余张数
+     */
+    public final int wallLeft;
+    /**
+     * 四家已经打出的牌合计，用来估算巡目
+     */
+    public final int discardCount;
+
+    private AiContext(Game game, int seat, Set<Action.Type> opts) {
+        this.game = game;
+        this.me = game.playerOf(seat);
+        this.opts = opts;
+        this.settings = game.getSettings();
+        this.level = levelOf(settings);
+        this.seat = seat;
+        this.dealerSeat = game.getDealerSeat();
+        this.hunCode = settings != null && settings.isHunEnabled() ? game.getHunCode() : -1;
+        this.counts = me.counts();
+        this.realCounts = me.counts(hunCode);
+        this.meldCount = me.getMelds().size();
+        this.hun = hunCode >= 0 ? me.hunCount(hunCode) : 0;
+        this.flowers = me.getFlowers().size();
+        this.wallLeft = game.getWall() == null ? 0 : game.getWall().remaining();
+        int n = 0;
+        for (GamePlayer p : game.getPlayers()) {
+            n += p.getDiscards().size();
+        }
+        this.discardCount = n;
+    }
+
+    public static AiContext of(Game game, int seat, Set<Action.Type> opts) {
+        return new AiContext(game, seat, opts);
+    }
+
+    private static int levelOf(GameSettings settings) {
+        String value = settings == null ? null : settings.getAiLevel();
+        if ("low".equalsIgnoreCase(value)) {
+            return LEVEL_LOW;
+        }
+        if ("high".equalsIgnoreCase(value)) {
+            return LEVEL_HIGH;
+        }
+        return LEVEL_MID;
+    }
+
+    /**
+     * 自己是不是庄家（庄家翻倍：杠 / 花 / 胡的进出都 ×2）
+     */
+    public boolean isDealer() {
+        return seat == dealerSeat;
+    }
+
+    /**
+     * 下家座位（出牌时最该防的那一家）
+     */
+    public int nextSeat() {
+        return (seat + 1) % 4;
+    }
+
+    /**
+     * 手牌标准型 + 七对里较好的向听数
+     */
+    public int shanten() {
+        return AiHelper.shanten(realCounts, meldCount, hun);
+    }
+
+    /**
+     * 已经打了大约几巡（四家弃牌数 ÷ 4）
+     */
+    public int turn() {
+        return discardCount / 4;
+    }
+
+    /**
+     * 早巡：牌墙还没进最后三分之一
+     */
+    public boolean early() {
+        return wallLeft * 3 >= WALL_TILES;
+    }
+
+    /**
+     * 晚巡：牌墙不足三分之一，该止损 / 单扭花就别再等了
+     */
+    public boolean late() {
+        return !early();
+    }
+}
