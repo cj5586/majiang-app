@@ -46,7 +46,7 @@ public final class HandAnalyzer {
         // 四混满贯：手里攥着四张混牌当场胡，不按牌型拆、不看平度8、也不管花牌扭没扭
         if (hun >= FOUR_HUN) {
             Candidate cand = new Candidate();
-            cand.types.add("四混满贯");
+            cand.types.add("四混满贯(20)");
             cand.points += 20;
             cand.structural = true;
             return finish(cand, ctx);
@@ -74,7 +74,7 @@ public final class HandAnalyzer {
         // 手把一：4 副露，手里就剩两张混牌——两张混作将，直接能胡（混将 +5）
         if (meldCount == 4 && ctx.getFlowerCount() == 0 && normalCount == 2 && hun == 2) {
             Candidate cand = new Candidate();
-            cand.types.add("混将");
+            cand.types.add("混将(5)");
             cand.points += 5;
             cand.structural = true;
             return finish(cand, ctx);
@@ -161,15 +161,15 @@ public final class HandAnalyzer {
             cand.sevenPairs = true;
             cand.luxurySeven = luxurySeven;
             cand.superLuxurySeven = superLuxurySeven;
-            cand.types.add("七对");
+            cand.types.add("七对(5)");
             cand.points += 5;
             cand.structural = true;
             if (luxurySeven) {
-                cand.types.add("豪华七对");
+                cand.types.add("豪华七对(10)");
                 cand.points += 10;
             }
             if (superLuxurySeven) {
-                cand.types.add("超级豪华七对");
+                cand.types.add("超级豪华七对(15)");
                 cand.points += 15;
             }
             addSuitType(cand, pureSuit, mixedSuit, honorOnly);
@@ -177,14 +177,14 @@ public final class HandAnalyzer {
         }
         if (thirteenOrphans) {
             Candidate cand = new Candidate();
-            cand.types.add("十三幺");
+            cand.types.add("十三幺(10)");
             cand.points += 10;
             cand.structural = true;
             best = better(best, cand);
         }
         if (thirteenUnrelated) {
             Candidate cand = new Candidate();
-            cand.types.add("十三不靠");
+            cand.types.add("十三不靠(20)");
             cand.points += 20;
             cand.structural = true;
             best = better(best, cand);
@@ -384,7 +384,7 @@ public final class HandAnalyzer {
         // 混将：**必须两张都是混牌**当将（pairCode==PAIR_WILD）。
         // 一张混配一张普通牌做将不算混将——那种就是普通 258 将，不该额外加分。
         if (pairCode == PAIR_WILD && !flowerPair) {
-            cand.types.add("混将");
+            cand.types.add("混将(5)");
             cand.points += 5;
             cand.structural = true;
         }
@@ -397,7 +397,7 @@ public final class HandAnalyzer {
             }
         }
         for (int i = 0; i < hunFu; i++) {
-            cand.types.add("混符");
+            cand.types.add("混符(10)");
             cand.points += 10;
             cand.structural = true;
         }
@@ -410,14 +410,14 @@ public final class HandAnalyzer {
             }
         }
         if (allTriplets) {
-            cand.types.add("对对胡");
+            cand.types.add("对对胡(5)");
             cand.points += 5;
             cand.structural = true;
         }
 
         // 幺九对倒：全部由 1、9、字牌的刻子组成（将牌也得是幺九字牌）
         if (allTriplets && allTerminalHonor(allSets, pairCode, flowerPair)) {
-            cand.types.add("幺九对倒");
+            cand.types.add("幺九对倒(10)");
             cand.points += 10;
             cand.structural = true;
         }
@@ -437,13 +437,13 @@ public final class HandAnalyzer {
         // 面子最多 4 副，暗刻数封顶 4；分数照旧叠加：4 副 = 三暗刻 + 四暗刻 两笔都算
         anKe = Math.min(4, anKe);
         if (anKe >= 4) {
-            cand.types.add("三暗刻");
+            cand.types.add("三暗刻(5)");
             cand.points += 5;
-            cand.types.add("四暗刻");
+            cand.types.add("四暗刻(10)");
             cand.points += 10;
             cand.structural = true;
         } else if (anKe == 3) {
-            cand.types.add("三暗刻");
+            cand.types.add("三暗刻(5)");
             cand.points += 5;
             cand.structural = true;
         }
@@ -464,20 +464,20 @@ public final class HandAnalyzer {
         boolean dragonPair = (pairCode >= 31 && pairCode <= 33) || pairCode == PAIR_WILD;
         boolean windPair = (pairCode >= 27 && pairCode <= 30) || pairCode == PAIR_WILD;
         if (dragon >= 3) {
-            cand.types.add("大三元");
+            cand.types.add("大三元(20)");
             cand.points += 20;
             cand.structural = true;
         } else if (dragon == 2 && dragonPair) {
-            cand.types.add("小三元");
+            cand.types.add("小三元(10)");
             cand.points += 10;
             cand.structural = true;
         }
         if (wind >= 4) {
-            cand.types.add("大四喜");
+            cand.types.add("大四喜(20)");
             cand.points += 20;
             cand.structural = true;
         } else if (wind == 3 && windPair) {
-            cand.types.add("小四喜");
+            cand.types.add("小四喜(10)");
             cand.points += 10;
             cand.structural = true;
         }
@@ -512,11 +512,11 @@ public final class HandAnalyzer {
             }
         }
         if (qingLong) {
-            cand.types.add("青龙");
+            cand.types.add("青龙(10)");
             cand.points += 10;
             cand.structural = true;
         } else if (hunLong) {
-            cand.types.add("混龙");
+            cand.types.add("混龙(5)");
             cand.points += 5;
             cand.structural = true;
         }
@@ -543,11 +543,11 @@ public final class HandAnalyzer {
             }
         }
         if (qingFeng) {
-            cand.types.add("清凤");
+            cand.types.add("清凤(10)");
             cand.points += 10;
             cand.structural = true;
         } else if (hunFeng) {
-            cand.types.add("混凤");
+            cand.types.add("混凤(5)");
             cand.points += 5;
             cand.structural = true;
         }
@@ -611,15 +611,15 @@ public final class HandAnalyzer {
      */
     private static void addSuitType(Candidate cand, boolean pureSuit, boolean mixedSuit, boolean honorOnly) {
         if (honorOnly) {
-            cand.types.add("字一色");
+            cand.types.add("字一色(10)");
             cand.points += 10;
             cand.structural = true;
         } else if (pureSuit) {
-            cand.types.add("清一色");
+            cand.types.add("清一色(10)");
             cand.points += 10;
             cand.structural = true;
         } else if (mixedSuit) {
-            cand.types.add("混一色");
+            cand.types.add("混一色(5)");
             cand.points += 5;
             cand.structural = true;
         }
@@ -628,12 +628,12 @@ public final class HandAnalyzer {
     /** 天胡 / 地胡：与牌型无关的胡法，任何牌型都能叠加 */
     private static void addGlobalTypes(Candidate cand, WinContext ctx) {
         if (ctx.isTianHu()) {
-            cand.types.add("天胡");
+            cand.types.add("天胡(20)");
             cand.points += 20;
             cand.structural = true;
         }
         if (ctx.isDiHu()) {
-            cand.types.add("地胡");
+            cand.types.add("地胡(10)");
             cand.points += 10;
             cand.structural = true;
         }
@@ -642,19 +642,19 @@ public final class HandAnalyzer {
     /** 手把一 / 杠上开花 / 海底捞 / 抢杠胡：各加 5 分（不再翻倍） */
     private static void addBonuses(Candidate cand, WinContext ctx) {
         if (ctx.isShouBaYi()) {
-            cand.types.add("手把一");
+            cand.types.add("手把一(5)");
             cand.points += 5;
         }
         if (ctx.isGangShangHua()) {
-            cand.types.add("杠上开花");
+            cand.types.add("杠上开花(5)");
             cand.points += 5;
         }
         if (ctx.isHaiDiLao()) {
-            cand.types.add("海底捞");
+            cand.types.add("海底捞(5)");
             cand.points += 5;
         }
         if (ctx.isQiangGangHu()) {
-            cand.types.add("抢杠胡");
+            cand.types.add("抢杠胡(5)");
             cand.points += 5;
         }
     }
