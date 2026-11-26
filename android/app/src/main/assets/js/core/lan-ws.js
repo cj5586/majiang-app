@@ -34,6 +34,9 @@ var LanWs = (function () {
     var onEventCallback = null;
     /** 保活定时器：模拟器之间的 NAT / 端口转发会静默回收空闲长连接，必须定期发小包 */
     var pingTimer = null;
+    /** 房主存活检测定时器：WS 断开 8 秒后检查房主是否真死、是否需要接盘。
+     *  disconnect 主动退出时必须 clearTimeout，不然离开房间 8 秒后还会误触发接盘逻辑 */
+    var takeoverTimer = null;
     /** 最近一次收到房主任何消息的时间（看门狗用） */
     var lastRecvAt = 0;
     /** 保活间隔：15s。小于 emulator NAT 的 ~25s 空闲回收时间 */
@@ -150,7 +153,9 @@ var LanWs = (function () {
 
                 // 延迟 8 秒：WS 重连 + HTTP state 轮询，如果都还是拿不到 → 房主真死了
                 // 等 8 秒是因为 WS 重连有指数退避（最快 1s 最慢 30s），HTTP 轮询每秒一次
-                setTimeout(checkHostDeadAndTakeover, 8000);
+                // timer id 必须存下来，disconnect 主动退出时要 clearTimeout 免得误触发
+                if (takeoverTimer) clearTimeout(takeoverTimer);
+                takeoverTimer = setTimeout(checkHostDeadAndTakeover, 8000);
             };
             ws.onerror = function (e) {
                 console.warn('[LanWs] 错误:', e);
@@ -219,6 +224,9 @@ var LanWs = (function () {
         shouldReconnect = false;
         stopKeepAlive();
         if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+        // 关键：主动退出房间必须清掉 8 秒接盘定时器，
+        // 不然玩家点"返回首页"后过 8 秒还会偷偷发 becomeOwner 请求
+        if (takeoverTimer) { clearTimeout(takeoverTimer); takeoverTimer = null; }
         if (ws) { try { ws.close(); } catch (e) {} ws = null; }
     }
 

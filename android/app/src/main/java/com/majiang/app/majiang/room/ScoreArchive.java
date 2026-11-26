@@ -164,23 +164,35 @@ public class ScoreArchive {
         }
     }
 
-    /** 写存档：整份覆盖写；内容没变就直接跳过，touch 频繁调用也不会一直磨磁盘 */
+    /**
+     * 写存档：先写 .tmp，再 rename 覆盖 — rename 原子，不会中途断电搞出空账本
+     */
     private void flush() {
         String text = gson.toJson(scores);
         if (text.equals(lastSaved)) {
             return;
         }
+        File tmp = new File(file.getParentFile(), file.getName() + ".tmp");
         FileOutputStream out = null;
         try {
-            out = new FileOutputStream(file);
+            out = new FileOutputStream(tmp);
             Writer writer = new OutputStreamWriter(out, StandardCharsets.UTF_8);
             writer.write(text);
             writer.flush();
-            lastSaved = text;
+            close(out);
+            out = null;
+            // rename 原子替换：整份 JSON 要么完整要么不存在，不会出现半截
+            if (tmp.renameTo(file)) {
+                lastSaved = text;
+            } else {
+                Log.w(TAG, "积分存档 rename 失败，目标文件被占用？");
+            }
         } catch (Exception e) {
             Log.w(TAG, "积分存档写入失败", e);
         } finally {
             close(out);
+            // 清理残留 tmp（正常 rename 后 tmp 应该已经不存在）
+            tmp.delete();
         }
     }
 

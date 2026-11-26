@@ -83,6 +83,11 @@ public class LocalServer extends NanoHTTPD {
      * LAN 模式下的在场巡检：超过 30s 没有 HTTP 轮询才算掉线
      */
     private ScheduledExecutorService presenceSweeper;
+    /**
+     * LAN 广播线程池：每笔写操作（出牌/碰杠胡等）都要给加入者推房间状态，
+     * 用固定 4 线程池比每次 new Thread 稳得多
+     */
+    private java.util.concurrent.ExecutorService broadcastPool;
     /** Gson，用于 LAN 广播事件序列化 */
     private final Gson gson = new Gson();
 
@@ -256,6 +261,13 @@ public class LocalServer extends NanoHTTPD {
 
     private synchronized void startPresenceSweeper() {
         stopPresenceSweeper();
+        // 广播线程池：每次 startLan 都重建，避免 stopLan 后残留任务
+        stopBroadcastPool();
+        broadcastPool = Executors.newFixedThreadPool(4, r -> {
+            Thread t = new Thread(r, "lan-broadcast");
+            t.setDaemon(true);
+            return t;
+        });
         presenceSweeper = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, "lan-presence");
             t.setDaemon(true);
@@ -268,6 +280,13 @@ public class LocalServer extends NanoHTTPD {
         if (presenceSweeper != null) {
             presenceSweeper.shutdownNow();
             presenceSweeper = null;
+        }
+    }
+
+    private synchronized void stopBroadcastPool() {
+        if (broadcastPool != null) {
+            broadcastPool.shutdownNow();
+            broadcastPool = null;
         }
     }
 
@@ -610,8 +629,11 @@ public class LocalServer extends NanoHTTPD {
         if (lanBind && result.broadcastRoomId != null && wsServer != null) {
             final String roomId = result.broadcastRoomId;
             final String stateBody = result.body;
-            // 广播在单独线程，别阻塞 HTTP 响应
-            new Thread(() -> broadcastRoomState(roomId, stateBody), "lan-broadcast").start();
+            // 线程池执行广播，避免每次写操作都 new Thread 造成线程数飙升
+            java.util.concurrent.ExecutorService pool = broadcastPool;
+            if (pool != null && !pool.isShutdown()) {
+                pool.submit(() -> broadcastRoomState(roomId, stateBody));
+            }
         }
         // 蓝牙房间也一样：房主的写操作立刻推给蓝牙加入者，不必干等下一次轮询
         BtRelay relay = btRelay;
