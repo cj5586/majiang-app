@@ -104,15 +104,8 @@ public final class HandShape {
 
     /** shanten = 8 - 2*melds - taatsu - pair，-1 表示已胡牌 */
     public static int shanten(int[] counts, int meldCount, int hun) {
+        int std = standardShanten(counts, meldCount, hun);
         int[] c = counts.clone();
-        int[] best = {Integer.MIN_VALUE};
-        dfs(c, 0, meldCount, 0, 0, best);
-        int value = best[0];
-        int std = 8 - value;
-        // 混牌近似：每张混牌大约降低 1 向听
-        if (hun > 0) {
-            std = Math.max(-1, std - hun);
-        }
         // 七对
         int pairs = 0;
         for (int i = 0; i < Tile.KIND_COUNT; i++) {
@@ -121,6 +114,30 @@ public final class HandShape {
         int seven = 6 - Math.min(7, pairs + hun);
         int result = Math.min(std, seven);
         return Math.max(-1, result);
+    }
+
+    /**
+     * 只算标准型（4 面子 + 1 将）的向听数。
+     * <p>
+     * 七对 / 十三幺 / 十三不靠这些特殊牌型的向听由调用方另外算——
+     * 电脑要并行比较几条路线，必须能把「标准型」单独拎出来，否则
+     * {@link #shanten} 里七对已经取了最小值，路线就没法比了。
+     *
+     * @param counts    每种牌的张数（不含混牌）
+     * @param meldCount 副露组数
+     * @param hun       混牌张数（万能牌，每张近似降 1 向听）
+     * @return 向听数，-1 表示已胡牌
+     */
+    public static int standardShanten(int[] counts, int meldCount, int hun) {
+        int[] c = counts.clone();
+        int[] best = {Integer.MIN_VALUE};
+        dfs(c, 0, meldCount, 0, 0, best);
+        int std = 8 - best[0];
+        // 混牌近似：每张混牌大约降低 1 向听
+        if (hun > 0) {
+            std = Math.max(-1, std - hun);
+        }
+        return std;
     }
 
     private static void dfs(int[] c, int start, int melds, int taatsu, int pair, int[] best) {
@@ -261,9 +278,7 @@ public final class HandShape {
             singles -= use;
             hunLeft -= use;
             pairs += hunLeft / 2;
-            if (pairs >= 7 && singles == 0 && hunLeft % 2 == 0) {
-                return true;
-            }
+            return pairs >= 7 && singles == 0 && hunLeft % 2 == 0;
         }
         return false;
     }
