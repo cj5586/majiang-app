@@ -1,6 +1,6 @@
-/* ÇàµºÂé½« ¡¤ Ò¡÷»£º¶¨×¯¡¢·­»ì */
+/* é’å²›éº»å°† Â· æ‘‡éª°ï¼šå®šåº„ã€ç¿»æ·· */
 
-/* ------------------------------ Ò¡÷» ------------------------------ */
+/* ------------------------------ æ‘‡éª° ------------------------------ */
 
 .dice-layer {
     position: fixed;
@@ -11,7 +11,7 @@
     justify-content: center;
     padding: 18px;
     background: rgba(2, 10, 8, .85);
-    /* Android WebView ÉÏ backdrop-filter Ä£ºı»á¿¨£¬ÓÃ¸ü²»Í¸Ã÷µÄ´¿É«ÕÚÕÖ´úÌæ */
+    /* Android WebView ä¸Š backdrop-filter æ¨¡ç³Šä¼šå¡ï¼Œç”¨æ›´ä¸é€æ˜çš„çº¯è‰²é®ç½©ä»£æ›¿ */
 }
 
 .dice-card {
@@ -20,7 +20,7 @@
     border-radius: 22px;
     padding: 24px;
     text-align: center;
-    /* ¶¨×¯¡¢·­»ì¡¢¿ªÃÅ¶¼ÓÃÕâÕÅÔ²½ÇÃæ°å£ºµ×Í¼ÆÌÔÚÃæ°åÀï£¬ÕÕÆ¬ÒşÔ¼Í¸³öÀ´ */
+    /* å®šåº„ã€ç¿»æ··ã€å¼€é—¨éƒ½ç”¨è¿™å¼ åœ†è§’é¢æ¿ï¼šåº•å›¾é“ºåœ¨é¢æ¿é‡Œï¼Œç…§ç‰‡éšçº¦é€å‡ºæ¥ */
     background:
         linear-gradient(178deg, rgba(21, 46, 37, .88), rgba(8, 21, 17, .94)),
         url('../images/dice-bg.jpg') center / cover no-repeat;
@@ -52,7 +52,7 @@
     justify-content: center;
 }
 
-/* ËÄ¼ÒÒÀ´ÎÒ¡÷» */
+/* å››å®¶ä¾æ¬¡æ‘‡éª° */
 .dice-rows {
     display: flex;
     flex-direction: column;
@@ -122,7 +122,7 @@
 }
 
 .dice-row.win .dice-who::after {
-    content: "×¯";
+    content: "åº„";
     margin-left: 8px;
     padding: 1px 6px;
     border-radius: 6px;
@@ -155,28 +155,18 @@
 
 .die.rolling {
     animation: dieRoll .42s linear infinite;
+    /* Chrome 76 éœ€è¦æ˜¾å¼æç¤ºç”¨ GPU åˆæˆå±‚ï¼Œå¦åˆ™ transform åŠ¨ç”»æ¯å¸§éƒ½ paint */
+    will-change: transform;
 }
 
 @keyframes dieRoll {
-    0% {
-        transform: rotate(0) translateY(0);
-    }
-
-    25% {
-        transform: rotate(-12deg) translateY(-8px);
-    }
-
-    50% {
-        transform: rotate(8deg) translateY(0);
-    }
-
-    75% {
-        transform: rotate(-6deg) translateY(-4px);
-    }
-
-    100% {
-        transform: rotate(0) translateY(0);
-    }
+    /* åªç”¨ rotate â€”â€” rotate åªè§¦å‘ composite ä¸è§¦å‘ paint
+       translateZ(0) å¼ºåˆ¶æå‡ GPU åˆæˆå±‚ï¼ˆè€å†…æ ¸å…¼å®¹ï¼‰ */
+    0%   { transform: rotate(0deg)    translateZ(0); }
+    25%  { transform: rotate(-15deg)   translateZ(0); }
+    50%  { transform: rotate(10deg)    translateZ(0); }
+    75%  { transform: rotate(-8deg)    translateZ(0); }
+    100% { transform: rotate(0deg)    translateZ(0); }
 }
 
 .dice-note {
@@ -186,7 +176,7 @@
     line-height: 1.9;
 }
 
-/* Ò¡÷»¿ªÃÅµÄË³¿ÚÁï£ºÀÏ¿Ú¾÷Ò»¾ä£¬ÅäÒ»¾ä°×»°½âÊÍ£¬×¥ÅÆÇ°ÄîÍê */
+/* æ‘‡éª°å¼€é—¨çš„é¡ºå£æºœï¼šè€å£è¯€ä¸€å¥ï¼Œé…ä¸€å¥ç™½è¯è§£é‡Šï¼ŒæŠ“ç‰Œå‰å¿µå®Œ */
 .dice-rhyme {
     margin-top: 12px;
     padding: 10px 14px;
@@ -247,8 +237,8 @@
     margin-top: 12px;
 }
 
-/* ------------------------------ ÷»×Ó GIF ------------------------------ */
-/* 1~6 µã¸÷Ò»¶Î GIF£ºÁ½¿Å÷»×Ó°´Ëæ»úÊı²¢ÅÅ²¥£¬²¥ÍêÇĞ»Ø¾²Ì¬÷»Ãæ */
+/* ------------------------------ éª°å­ GIF ------------------------------ */
+/* 1~6 ç‚¹å„ä¸€æ®µ GIFï¼šä¸¤é¢—éª°å­æŒ‰éšæœºæ•°å¹¶æ’æ’­ï¼Œæ’­å®Œåˆ‡å›é™æ€éª°é¢ */
 .dice-fx-img {
     display: block;
     width: 62px;
@@ -259,7 +249,7 @@
     box-shadow: 0 10px 22px rgba(0, 0, 0, .45), 0 0 0 1px rgba(203, 191, 160, .55);
 }
 
-/* ¶¨×¯ / ¿ªÃÅ ĞĞÀïµÄĞ¡÷»×Ó */
+/* å®šåº„ / å¼€é—¨ è¡Œé‡Œçš„å°éª°å­ */
 .dice-row .dice-fx-img {
     width: 34px;
     height: 34px;
@@ -269,6 +259,6 @@
 
 
 
-/* Chrome < 84 ä¸è®¤ flex gapï¼Œç”¨ margin ä»£æ›¿ */
+/* Chrome < 84 æ¶“å¶ˆî…» flex gapé”›å²€æ•¤ margin æµ ï½†æµ› */
 @supports not (gap: 1px) {
 }

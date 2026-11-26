@@ -278,6 +278,12 @@ public class MainActivity extends AppCompatActivity {
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         // minSdk 26，不用再判版本
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+
+        // ---- 渲染性能（老内核如 A35 Chrome 76 需要显式提示） ----
+        // 提升渲染优先级：WebView 在主线程上渲染动画时能抢更多 CPU
+        s.setRenderPriority(WebSettings.RenderPriority.HIGH);
+        // 平滑过渡：CSS transition/animation 在老内核上走更优的合成路径
+        s.setEnableSmoothTransition(true);
         applyPageScale(webView);
         // 内核太旧时页面只剩一块说明 + 一个按钮，按钮通过这个桥把应用市场直接叫起来
         webView.addJavascriptInterface(nativeBridge = new NativeBridge(), "MajiangNative");

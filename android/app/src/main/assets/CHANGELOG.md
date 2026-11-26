@@ -1,6 +1,15 @@
 # 变更日志
 
-## 2026-11-26 · CSS 兼容 Android 10 · 蓝牙补播完善 v1.4.25a
+## 2026-11-26 · 老内核动画流畅度提升 · v1.4.25a
+
+### 🟡 老内核动画流畅度（OPPO A35 Chrome 76）
+
+- **骰子动画卡顿**：原来 `@keyframes dieRoll` 同时做 `rotate()` + `translateY()`，`translateY`
+  每帧触发 paint，Chrome 76 合成层优化差 → 改成 **只保留 rotate**（只触发 composite）
+  + 每步加 `translateZ(0)` 强制提升 GPU 合成层 + `.die.rolling` 加 `will-change: transform`
+    让浏览器提前分配合成层。
+- **WebSettings 渲染优先级**：加 `setRenderPriority(HIGH)` + `setEnableSmoothTransition(true)`，
+  老内核上 WebView 渲染动画时能抢更多主线程 CPU 时间。
 
 ### 🔴 Android 10 兼容性（OPPO A35 PEFM00）
 
