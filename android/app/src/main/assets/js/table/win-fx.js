@@ -269,11 +269,6 @@ function startWinFxVideo(src) {
         return;
     }
     var gen = ++winFxState.gen;
-    // 明确关掉原生控件：个别 ROM 会自己盖一层播放条，结算视频只要画面
-    video.controls = false;
-    video.removeAttribute('controls');
-    video.setAttribute('playsinline', '');
-    video.setAttribute('webkit-playsinline', '');
     // 首帧真正开始渲染才把视频露出来，避免闪内核默认的播放图标
     video.classList.remove('playing');
     video.onplaying = function () {
