@@ -297,6 +297,10 @@ public class ApiRouter {
         if (p.length == 4 && "join".equals(p[3])) {
             return joinRoom(body);
         }
+        // 兜底：有人把 roomId 也塞进路径了（/api/rooms/{id}/join），照样能进
+        if (p.length == 5 && "join".equals(p[4])) {
+            return joinRoom(body);
+        }
 
         if (p.length < 4) {
             return json(fail("接口不存在"));

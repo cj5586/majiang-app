@@ -1,5 +1,7 @@
 package com.majiang.app.majiang.room;
 
+import android.util.Log;
+
 import com.majiang.app.majiang.engine.Game;
 import com.majiang.app.majiang.engine.GamePlayer;
 import com.majiang.app.majiang.engine.GameResult;
@@ -32,6 +34,7 @@ import java.util.concurrent.ScheduledExecutorService;
  * @author PC
  */
 public final class RoomSnapshot {
+    private static final String TAG = "RoomSnapshot";
 
     // === Room 顶层字段 ===
     public String id;
@@ -392,6 +395,17 @@ public final class RoomSnapshot {
             np.gangSeat = pending.gangSeat;
             np.code = pending.code;
             g.pending = np;
+        }
+
+        // 安全网：历史快照可能留下 phase=FINISHED 但 result=null 的半成品
+        // （老版 SettleFlow.finish 里 phase 先设 FINISHED，result 最后才设，
+        //  中间 30 行代码窗口房主被杀 → 加入者 restore 后卡死在"本局结束"）
+        // 这种情况把 phase 回退到 RESPONSE，让加入者能继续正常交互。
+        if (g.getPhase() == com.majiang.app.majiang.engine.Game.Phase.FINISHED
+                && g.getResult() == null) {
+            Log.w(TAG, "restore 发现 phase=FINISHED 但 result=null（历史脏快照），"
+                    + "回退到 RESPONSE 避免卡死");
+            g.setPhase(com.majiang.app.majiang.engine.Game.Phase.RESPONSE);
         }
 
         room.setGame(g);

@@ -114,7 +114,7 @@ async function btHostFlow() {
     }
 }
 
-/** 加入者：先列出已配对设备，选一台再连 */
+/** 加入者：已配对只有一台 → 自动连；多台才让用户选 */
 function btJoinFlow() {
     var bridge = window.MajiangNative;
     var list;
@@ -132,13 +132,21 @@ function btJoinFlow() {
         return;
     }
     var devices = list.devices || [];
-    var box = $('btDevices');
     if (!devices.length) {
-        box.innerHTML = '<p class="bt-empty">系统里还没有配对的手机。请先到 设置 → 蓝牙 配对房主的手机，再回来连接。</p>';
-        show(box);
+        hide($('btDevices'));
+        $('btHint').textContent = '系统里还没有配对的手机。请先到 设置 → 蓝牙 配对房主的手机，再回来连接。';
         return;
     }
-    var html = '<p class="bt-device-tip">选择房主的手机：</p>';
+    // 只有一台已配对设备 —— 直接连，不用让用户点
+    if (devices.length === 1) {
+        hide($('btDevices'));
+        $('btHint').textContent = '已配对只有一台，自动连接 ' + (devices[0].name || '设备') + '...';
+        btConnectAndJoin(devices[0].address, devices[0].name);
+        return;
+    }
+    // 多台已配对 —— 让用户选
+    var box = $('btDevices');
+    var html = '<p class="bt-device-tip">选择房主的手机（共 ' + devices.length + ' 台已配对）：</p>';
     for (var i = 0; i < devices.length; i++) {
         html += '<button class="bt-device" type="button" data-addr="' + escapeHtml(devices[i].address) + '">'
             + '<b>' + escapeHtml(devices[i].name || '未知设备') + '</b>'
@@ -153,7 +161,7 @@ function btJoinFlow() {
             btConnectAndJoin(this.getAttribute('data-addr'), this.querySelector('b').textContent);
         });
     }
-    $('btHint').textContent = '已配对的手机里选房主。连不上就确认房主已经点了「我当房主」。';
+    $('btHint').textContent = '已配对多台，选一台房主的手机。连不上就确认房主已经点了「我当房主」。';
 }
 
 /** 加入者：连上指定蓝牙设备，问出房间号后加入 */
@@ -186,7 +194,7 @@ async function btConnectAndJoin(address, name) {
         saveProfile();
         // 所有 /api/* 由本机 LocalServer 经蓝牙转发给房主
         apiBase = '';
-        var joinData = await api('/api/rooms/' + roomId + '/join', {
+        var joinData = await api('/api/rooms/join', {
             body: {roomId: roomId, playerName: myName, deviceToken: myDeviceToken()}
         });
         closeBtPanel();

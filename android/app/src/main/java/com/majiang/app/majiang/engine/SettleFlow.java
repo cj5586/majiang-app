@@ -212,7 +212,11 @@ class SettleFlow {
     }
 
     void finish(GameResult res) {
-        g.phase = Phase.FINISHED;
+        // 注意：phase=FINISHED 必须放在 result 赋值之后，不能反过来！
+        // 否则中间 30 行代码（亮牌、调分、计 bankrupt）是一个窗口，
+        // 房主如果在这中间被杀，加入者 restore 后会看到 phase=FINISHED 但 result=null，
+        // 前端 renderResult 的 gate 命中 → 结算页 hide → 玩家卡死在"本局结束"。
+        // 先清 pending 和 deadline（不管有没有 result 都应该清），但 phase 留到最后。
         g.pending = null;
         g.deadline = 0;
         g.turnToken++;
@@ -243,7 +247,9 @@ class SettleFlow {
                 res.getBankruptSeats().add(p.getSeat());
             }
         }
+        // 先 setResult，再 setPhase — 原子一致，snapshot 抓不到半成品
         g.result = res;
+        g.phase = Phase.FINISHED;
     }
 
     /**
