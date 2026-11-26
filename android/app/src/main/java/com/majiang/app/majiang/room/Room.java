@@ -372,23 +372,6 @@ public class Room {
         }
     }
 
-    public synchronized boolean markDisconnected(String token) {
-        if (token == null || singlePlayer) return false;
-        for (GamePlayer p : seats) {
-            if (p != null && !p.isAi() && token.equals(p.getToken())) {
-                if (p.isDisconnected()) return false;
-                p.setDisconnected(true);
-                p.setOfflineSince(System.currentTimeMillis());
-                lastEvent = p.getName() + " 掉线，等待重连…";
-                if (token.equals(ownerToken)) transferOwner();
-                scheduleDisconnectAi(token);
-                touch();
-                return true;
-            }
-        }
-        return false;
-    }
-
     public synchronized boolean markReconnected(String token) {
         if (token == null) return false;
         for (GamePlayer p : seats) {
