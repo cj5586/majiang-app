@@ -1,4 +1,4 @@
-/* 青岛麻将 · 麻将牌：牌面、选中抬起、飞牌 */
+﻿/* 青岛麻将 · 麻将牌：牌面、选中抬起、飞牌 */
 
 /* ------------------------------ 麻将牌 ------------------------------ */
 
@@ -33,7 +33,7 @@
 
 .tile .face {
     position: absolute;
-    inset: 0;
+    top:0;right:0;bottom:0;left:0;
     width: 100%;
     height: 100%;
     display: block;
@@ -101,7 +101,7 @@
 .tile.face-down::after {
     content: '';
     position: absolute;
-    inset: 2px;
+    top:2px;right:2px;bottom:2px;left:2px;
     border-radius: calc(var(--w) * .1);
     background-image: var(--back-art, none);
     background-size: var(--back-art-size, auto);
@@ -145,7 +145,7 @@
     position: absolute;
     top: 1px;
     left: 50%;
-    /* .tile::before 用 inset:0 画花纹层，这里必须把 right/bottom 收回，
+    /* .tile::before 用 top:0;right:0;bottom:0;left:0;画花纹层，这里必须把 right/bottom 收回，
        否则「摸」标会被撑成一条盖住整张牌面的金色竖带 */
     right: auto;
     bottom: auto;
@@ -198,7 +198,7 @@
 .tile::before {
     content: '';
     position: absolute;
-    inset: 0;
+    top:0;right:0;bottom:0;left:0;
     z-index: -1;
     border-radius: inherit;
     background-image: var(--face-art, none);

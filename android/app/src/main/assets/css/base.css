@@ -1,7 +1,7 @@
-/* 青岛麻将 · 基础层：主题变量、reset、通用按钮与提示 */
+/* 青岛麻将 · 基础层：主题变量、reset、通用按钮与提�?*/
 
 /* =====================================================================
-   青岛麻将 · 样式表
+   青岛麻将 · 样式�?
    ===================================================================== */
 
 * {
@@ -10,7 +10,7 @@
     padding: 0;
 }
 
-/* 全站不显示滚动条：内容仍可滑动，但不出现那条灰色的条子。
+/* 全站不显示滚动条：内容仍可滑动，但不出现那条灰色的条子�?
    长文档（规则、日志）靠手指拖，短容器本来就滚不动 */
 * {
     scrollbar-width: none;
@@ -42,9 +42,9 @@ body {
 }
 
 /* =====================================================================
-   主题配色：只管「页面底色 + 金属色 + 文字调子」这一层。
-   牌桌台面见 skins.css 的 data-desk，牌面花纹见 data-face，三者互不干扰。
-   共 10 套，值统一走 CSS 变量，界面别处不要再写死颜色。
+   主题配色：只管「页面底�?+ 金属�?+ 文字调子」这一层�?
+   牌桌台面�?skins.css �?data-desk，牌面花纹见 data-face，三者互不干扰�?
+   �?10 套，值统一�?CSS 变量，界面别处不要再写死颜色�?
    ===================================================================== */
 
 /* 01 栈桥夜色：海蓝底 + 栈桥插画 */
@@ -58,7 +58,7 @@ body[data-theme="felt"] {
     radial-gradient(circle at 50% 40%, #147052, #0a3a26 62%, #051d14 100%);
 }
 
-/* 03 墨玉暗纹：深蓝夜色 */
+/* 03 墨玉暗纹：深蓝夜�?*/
 body[data-theme="night"] {
     --text: #e8eefc;
     --text-dim: #9fb0d0;
@@ -79,7 +79,7 @@ body[data-theme="jade"] {
     radial-gradient(circle at 50% 46%, #1b5f5b 0%, #0c2e30 62%, #061a1c 100%);
 }
 
-/* 05 紫檀鎏金：紫黑底 + 暖金，夜里最沉的一档 */
+/* 05 紫檀鎏金：紫黑底 + 暖金，夜里最沉的一�?*/
 body[data-theme="plum"] {
     --text: #f1e9f7;
     --text-dim: #b3a2c4;
@@ -89,7 +89,7 @@ body[data-theme="plum"] {
     radial-gradient(140% 120% at 20% 100%, #46203f 0%, #1c0f22 60%, #0b0710 100%);
 }
 
-/* 06 朱漆海棠：大漆红，喜庆 */
+/* 06 朱漆海棠：大漆红，喜�?*/
 body[data-theme="lacquer"] {
     --text: #fdeee8;
     --text-dim: #cfa79c;
@@ -99,7 +99,7 @@ body[data-theme="lacquer"] {
     linear-gradient(160deg, #5c1d18 0%, #2a0d0c 68%, #140605 100%);
 }
 
-/* 07 水墨烟青：黑白灰，棋牌室里最不抢眼的一套 */
+/* 07 水墨烟青：黑白灰，棋牌室里最不抢眼的一�?*/
 body[data-theme="ink"] {
     --text: #eef1f3;
     --text-dim: #a8b0b6;
@@ -109,7 +109,7 @@ body[data-theme="ink"] {
     radial-gradient(circle at 50% 45%, #2c3238 0%, #14181c 62%, #0a0c0e 100%);
 }
 
-/* 08 胡桃暖棕：木屋暖光 */
+/* 08 胡桃暖棕：木屋暖�?*/
 body[data-theme="sand"] {
     --text: #fdf3e4;
     --text-dim: #cbb59a;
@@ -139,12 +139,12 @@ body[data-theme="amber"] {
     linear-gradient(160deg, #4a2f10 0%, #2a1908 66%, #120a03 100%);
 }
 
-/* 11 栈桥实拍：图片套系。
+/* 11 栈桥实拍：图片套系�?
  *
- * <p>跟上面十套的区别只在于底子换成了真图：images/skins/stack-bg.jpg。
+ * <p>跟上面十套的区别只在于底子换成了真图：images/skins/stack-bg.jpg�?
  * 图没放进目录也不会白屏——background 是多层的，图加载失败就自动落到第二层的渐变，
- * 跟上面那些纯色主题长得一样，所以缺图只算「不好看」，不算坏。
- * 这套会联带着换桌面和牌面（见 settings.js 的 SKIN_BUNDLES）。 */
+ * 跟上面那些纯色主题长得一样，所以缺图只算「不好看」，不算坏�?
+ * 这套会联带着换桌面和牌面（见 settings.js �?SKIN_BUNDLES）�?*/
 body[data-theme="stack"] {
     --text: #fdf3e2;
     --text-dim: #d9c8a8;
@@ -348,7 +348,7 @@ select option {
     vertical-align: middle;
 }
 
-/* 免费版（小程序 web-view 带 ?free=1）：不留任何充值、借分、广告入口 */
+/* 免费版（小程�?web-view �??free=1）：不留任何充值、借分、广告入�?*/
 body.free .wallet-entry,
 body.free .loan-row,
 body.free #btnLoan {
@@ -356,9 +356,9 @@ body.free #btnLoan {
 }
 
 /* =====================================================================
-   切屏转场：首页 / 等待页 / 牌桌来回切换时淡入并轻轻上浮
-   nav.js 只在真的换屏时挂 .screen-enter，420ms 后摘掉；
-   transform 只存在于动画期间，不影响牌桌手牌尺寸的测量。
+   切屏转场：首�?/ 等待�?/ 牌桌来回切换时淡入并轻轻上浮
+   nav.js 只在真的换屏时挂 .screen-enter�?20ms 后摘掉；
+   transform 只存在于动画期间，不影响牌桌手牌尺寸的测量�?
    ===================================================================== */
 #home.screen-enter,
 #lobby.screen-enter,
@@ -385,3 +385,8 @@ body.free #btnLoan {
     }
 }
 
+
+
+/* Chrome < 84 不认 flex gap，用 margin 代替 */
+@supports not (gap: 1px) {
+}

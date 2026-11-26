@@ -9,7 +9,7 @@
 }
 
 /* 等待房间的底图铺在中间这块圆角面板上（不是整屏）：包间照片隐约透出来，
-   房号、座位卡、按钮照样清楚 */
+   房号、座位卡、按钮照样清�?*/
 #lobby > .card {
     background:
         linear-gradient(180deg, rgba(6, 18, 14, .74), rgba(4, 12, 10, .88)),
@@ -45,8 +45,8 @@
     margin-top: 18px;
 }
 
-/* 分数见底时挡在开局前面：只剩一个「看广告借 N 分」的按钮。
-   进房时广告已经自动拉起来了，这里留着给关掉广告的玩家再点一次 */
+/* 分数见底时挡在开局前面：只剩一个「看广告�?N 分」的按钮�?
+   进房时广告已经自动拉起来了，这里留着给关掉广告的玩家再点一�?*/
 .loan-row {
     display: flex;
     align-items: center;
@@ -111,7 +111,7 @@
     color: #7fd0a8;
 }
 
-/* 房主踢人按钮：小一号的 danger，贴在座位卡片右侧 */
+/* 房主踢人按钮：小一号的 danger，贴在座位卡片右�?*/
 .seat .kick-btn {
     padding: 2px 8px;
     font-size: 11px;
@@ -129,7 +129,7 @@
     transform: scale(0.96);
 }
 
-/* 可以点「准备」时给个金色呼吸光环：点过或分数见底自动停（screens/lobby.js） */
+/* 可以点「准备」时给个金色呼吸光环：点过或分数见底自动停（screens/lobby.js�?*/
 #btnReady.pulse {
     animation: ready-pulse 1.8s ease-in-out infinite;
 }
@@ -166,3 +166,8 @@
 }
 
 
+
+
+/* Chrome < 84 不认 flex gap，用 margin 代替 */
+@supports not (gap: 1px) {
+}

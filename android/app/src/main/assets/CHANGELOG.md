@@ -1,5 +1,75 @@
 # 变更日志
 
+## 2026-11-26 · CSS 兼容 Android 10 · 蓝牙补播完善 v1.4.25a
+
+### 🔴 Android 10 兼容性（OPPO A35 PEFM00）
+
+- **所有弹窗/骰子/视频层全失效**：CSS 里用了 17 处 `inset: 0`（Chrome 87 才支持，Android 10 自带
+  WebView 是 Chrome 76-83），
+  导致 dice-layer、modal、结算弹窗、首页背景、牌面朝里等所有元素定位全部失效。
+  全部改成 `top:0;right:0;bottom:0;left:0;` 兼容写法。涉及 7 个 CSS
+  文件（dice/home/modal/panels/table/tile/wall）。
+
+### ✅ 延续 v1.4.25 的修复（见下方完整条目）
+
+## 2026-11-26 · 蓝牙联机完善 + 稳定性加固 + 番分明细 v1.4.25
+
+### 🔴 Bug 修复
+
+- **蓝牙加入者「找不到接口」**：bt.js 调 `/api/rooms/{roomId}/join` 但 ApiRouter 只匹配
+  `/api/rooms/join`（4 段路径），
+  蓝牙场景走 5 段路径直接落「接口不存在」。前端改回 4 段，后端兜底 5 段路径也能匹配上。
+- **加入者看不到骰子动画**：蓝牙加入者晚到房间时 phase 已经过了 ROLL_DEALER/DEALING，
+  `syncDice()` 先处理 awaitRoll/ROLL_HUN 的按钮提示直接 return， **跳过了 dealerDice/dealDice
+  的补播逻辑**。
+  现在补播优先——只要后端 state 里骰子信息还在且没播过，就补播一遍动画。
+- **房主被杀后加入者卡死「本局结束」**：`SettleFlow.finish()` 里 phase 先设 FINISHED、result 最后才设，
+  中间 30 行代码（亮牌/调分/计 bankrupt）是个窗口。房主在这窗口被杀 → snapshot 抓到 phase=FINISHED +
+  result=null
+  → 前端 renderResult gate 命中 → 结算页 hide → 卡死。 **两层修复**：① phase 和 result 赋值换顺序（先
+  result 再 phase）；
+  ② RoomSnapshot.restore 加安全网——发现 phase=FINISHED 但 result=null 就自动回退到 RESPONSE 阶段。
+- **蓝牙断开后 AI 接手等 60 秒**：原来 LAN 超时巡检和蓝牙断开都走 `markDisconnected(token)` → 60 秒后
+  AI 接手。
+  蓝牙断开是明确信号（不是超时），加 `markDisconnected(token, immediate)` 重载，蓝牙传 `true` → 5 秒 AI
+  接手。
+- **蓝牙杀进程回来没自动重连**：`__btDisconnected` 原来只 toast 一下。现在 localStorage 存
+  `__bt_session`，
+  断开后 2 秒自动重连（最多 3 次），App 重启时 main.js 调 `btAutoRestore()` 自动恢复进房间。
+- **8s 接盘定时器不可取消**：退出房间后 `takeoverTimer` 还会触发 → 别人的 App 被偷偷设成房主。
+  加 `clearTimeout` 处理。
+
+### 🟡 性能优化
+
+- **HTTP ↔ scheduler 竞态**：Room 用 `synchronized(Room.this)`，Game scheduler 用 `synchronized(g)` ——
+  两把独立的锁，
+  两个请求同时到达可能改坏 Game 状态。Game 构造加 sharedLock = Room.this，两边共用一把锁，写操作严格串行。
+- **广播线程池**：每笔写操作（出牌/碰/杠/胡）都 `new Thread().start()`，打一局上百个短命线程。
+  改成 `fixedThreadPool(4)` + daemon 线程，startLan/shutdownLan 自动管理。
+- **ScoreArchive 原子写**：原来直接 `FileOutputStream.write()`，中途断电半截 JSON 丢账本。
+  改成先写 `.tmp` 再 `renameTo()` 覆盖，rename 在 Android 上是原子的。
+- **doRollHun 安全上限**：翻花牌重摇 while (true) 加 MAX_REROLLS=500 防止极端情况卡死摸牌流程。
+
+### 🟢 用户体验
+
+- **按钮矩形 outline 框**：`.btn` 没关 focus outline，Android WebView 点击后保留 :focus → 矩形实线。
+  加 `outline: none !important` + `-webkit-tap-highlight-color: transparent`。
+- **蓝牙自动连接**：已配对只有一台设备 → 跳过列表直接连；多台才让用户选。
+- **默认名字加设备后缀**：两台手机默认都叫「玩家」容易混，现在如果用户没改名字自动加设备名首字（玩家A/玩家B）。
+- **番分明细**：`HandAnalyzer` 所有番型输出改成「番型名 (分数)」格式（十三幺 (10)、四暗刻 (10)、海底捞
+  (5)），
+  结算页 summary 一行里用户能看到每个番型各加了多少分。
+
+### 技术债务清理
+
+- WebResourceError 兜底日志：某些机型资源加载失败 WebView 吞掉错误，加日志方便定位白屏。
+- RoomSnapshot 补完整 capture/restore：Pending 字段（RESPONSE 阶段谁出牌、等谁响应）跨包改成 public +
+  序列化。
+- handleBack/onPause/onResume 对齐前端 app-back.js：Java 层不再内联 JS，统一走
+  `evaluateJavascript("window.appBack()")`。
+
+- 版本 **App 1.4.25**（versionCode 1400025，versionName "1.4.25"）
+
 ## 2026-11-26 · 房主被杀后自动接牌局 v1.4.24
 
 - **联机断线不丢牌**：房主 App 闪退 / 被杀 / 没电时，加入者的 WebSocket 会在 8 秒内自动检测出「房主真死了」。
