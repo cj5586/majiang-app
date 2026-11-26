@@ -5,7 +5,8 @@
 .modal {
     position: fixed;
     inset: 0;
-    z-index: 90;
+    /* 抬到所有页面层之上：首页/牌桌内部有 0~3、面板到 130 的 z-index */
+    z-index: 900;
     display: flex;
     align-items: center;
     justify-content: center;

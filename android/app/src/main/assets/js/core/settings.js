@@ -410,6 +410,26 @@ function resetSkins() {
     applySkin('face', SKINS.face.fallback);
 }
 
+/**
+ * 打开设置面板。
+ *
+ * 单独抽出来是为了给「点击没反应」兜底：main.js 里还有一份 document 级委托监听，
+ * 万一某个机型上 initSettings 提前抛错导致直接绑定没挂上，点设置依然能打开。
+ */
+function openSettingsPanel() {
+    var modal = $('settingsModal');
+    if (!modal || !modal.classList.contains('hidden')) {
+        return;
+    }
+    show(modal);
+    // 上次看的是哪组，这次还停在哪组
+    switchSettingsTab(settingsTab);
+    // 朗读音色是系统给的，可能开机后才陆续到齐：每次开面板照当前列表重填一遍
+    if (typeof syncSoundControls === 'function') {
+        syncSoundControls();
+    }
+}
+
 function initSettings() {
     fillForm(loadSettings());
     // 启动这一遍只认本机存的那份，不回写服务端：否则本机刚清过缓存时，
@@ -418,15 +438,9 @@ function initSettings() {
     applySkin('desk', readStore(DESK_KEY) || SKINS.desk.fallback, false);
     applySkin('face', readStore(FACE_KEY) || SKINS.face.fallback, false);
 
-    $('btnOpenSettings').addEventListener('click', function () {
-        show($('settingsModal'));
-        // 上次看的是哪组，这次还停在哪组
-        switchSettingsTab(settingsTab);
-        // 朗读音色是系统给的，可能开机后才陆续到齐：每次开面板照当前列表重填一遍
-        if (typeof syncSoundControls === 'function') {
-            syncSoundControls();
-        }
-    });
+    $('btnOpenSettings').addEventListener('click', openSettingsPanel);
+    // 标记：直接绑定已成功，main.js 的委托兜底就不用再插手
+    window.__settingsBound = true;
     $('btnCloseSettingsMask').addEventListener('click', function () {
         hide($('settingsModal'));
     });

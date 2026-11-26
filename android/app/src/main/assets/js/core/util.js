@@ -36,9 +36,28 @@ function $(id) {
 }
 
 function show(el) {
-    if (el) {
-        el.classList.remove('hidden');
+    if (!el) {
+        return;
     }
+    var isModal = el.classList.contains('modal');
+    if (isModal) {
+        // 旧 WebView 上 DOM 顺序靠后的元素才会画在最上面，只靠 z-index 在部分国产 ROM 上会失效
+        if (el.parentNode === document.body) {
+            document.body.appendChild(el);
+        }
+        // 再兜一层内联样式：某些系统 WebView 对 CSS 的 inset / z-index 组合有渲染 bug，
+        // 内联写死四个方向 + 最高层级 + display，保证弹窗一定铺满并压在最上面
+        el.style.position = 'fixed';
+        el.style.top = '0';
+        el.style.right = '0';
+        el.style.bottom = '0';
+        el.style.left = '0';
+        el.style.zIndex = '2147483647';
+        el.style.display = 'flex';
+    }
+    el.classList.remove('hidden');
+    // 强制一次重排，避免个别机型首帧不重绘
+    void el.offsetWidth;
 }
 
 function hide(el) {

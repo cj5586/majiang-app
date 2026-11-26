@@ -1,5 +1,25 @@
 # 变更日志
 
+## 2026-11-26 · 兼容性加固（无需特定机型复现）v1.4.14
+
+- **「设置」点了没反应**：三重兜底 —— ① `init()` 每步 `safeInit` 容错，某个模块在个别 ROM 抛错不再连带后续绑定；②
+  弹窗打开时内联写死 `position:fixed` 四边 + 最高 z-index + `display:flex`；③ 保留 document
+  级委托点击兜底，直接绑定失败也能打开
+- **首页 mp4 不播放**：`<video>` 改用 `<source>` 节点并在 `readyState=0` 时主动 `load()`；新增 12
+  秒看门狗（每 400ms 检查 `paused/ended` 自动续播），`touchstart` / `click` / 回到前台各补播一次
+- **三按钮行距**：用相邻兄弟 `margin-left` 替代 flex `gap`，兼容 Chrome 84 以下内核
+- 版本 **App 1.4.14**（versionCode 1400014，versionName "1.4.14"）
+
+## 2026-11-26 · 国产 ROM 兼容修复 v1.4.13
+
+- **设置弹窗点了没反应**：弹窗改用 DOM 末尾插入（`beforeend`），打开时把弹窗挪到 `body` 最后并强制重排；
+  `.modal` 层级 90 → 900。旧 WebView（ColorOS 等）上弹窗排在首页之前会被整块盖住，表现为点了设置没反应、切屏后才冒出来
+- **首页 mp4 图标不播放**：新增 `bootModeVideos()`，显式 `muted + loop + play()`，并在 `loadeddata` /
+  `canplay` / 被暂停 / 切回前台 / 首次触摸时各补播一次，兜住国产 ROM 的自动播放限制
+- **首页联机三按钮占不满**：卡片内容区是 `align-items:center`，操作行被收成内容宽；改为
+  `width:100% + align-self:stretch`，三个按钮 `flex:1 1 0` 平分整行，蓝牙按钮补浅底保持同款形状
+- 版本 **App 1.4.13**（versionCode 1400013，versionName "1.4.13"）
+
 ## 2026-11-25 · 手动连接（模拟器联机）v1.4.12
 
 - **新增「手动连接房主」入口**：首页联机卡下方小字链接，输入 `IP:端口` 直连房主，绕过 UDP 自动发现。两个

@@ -239,27 +239,39 @@ body[data-theme="sea"] #home .home-bg {
     padding-bottom: 13px;
 }
 
-/* 联机卡两个按钮一行 */
+/* 联机卡三个按钮一行，平分整张卡片宽度 */
 .mode-online-btns {
     display: flex;
-    gap: 8px;
+    /* 卡片内容区是 align-items:center，不显式撑满的话这行会被收成内容宽 */
+    width: 100%;
+    align-self: stretch;
 }
 
 .mode-online-btns .mode-btn {
-    flex: 1;
+    flex: 1 1 0;
     min-width: 0;
     width: auto;
-    padding-left: 6px;
-    padding-right: 6px;
-    font-size: 13px;
+    margin-top: 0;
+    padding-left: 4px;
+    padding-right: 4px;
+    font-size: 12.5px;
     white-space: nowrap;
 }
 
-/* 蓝牙对战：和另外两个按钮同高同宽、同一行；功能未上线，整颗置灰不可点 */
+/* 用相邻兄弟 margin 代替 gap：flex 的 gap 在 Chrome 84 以下不生效，
+   老机器上会出现三颗按钮贴在一起 */
+.mode-online-btns .mode-btn + .mode-btn {
+    margin-left: 8px;
+}
+
+/* 蓝牙对战：和另外两个按钮同高同宽、同一行；功能未上线，用虚线描边表示不可点 */
 .mode-online-btns .mode-btn#btnBtBattle {
-    opacity: .5;
+    opacity: 1;
     cursor: not-allowed;
-    filter: grayscale(1);
+    filter: none;
+    background: rgba(8, 22, 18, .55);
+    border: 1px dashed rgba(255, 255, 255, .45);
+    color: rgba(255, 255, 255, .72);
 }
 
 /* 手动连接入口已并入「搜索加入」的兜底，不再单独占位置 */

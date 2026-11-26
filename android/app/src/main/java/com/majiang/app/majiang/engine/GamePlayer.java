@@ -33,7 +33,7 @@ public class GamePlayer {
      * 联机掉线判定以它为准：WS 长连接在模拟器互连时会被中间层静默掐断，
      * 只要客户端还在轮询就不能算掉线。
      */
-    private final long lastSeen = System.currentTimeMillis();
+    private long lastSeen = System.currentTimeMillis();
 
     /** 手牌（普通牌，含混牌；花牌单独存放） */
     private final List<TileItem> hand = new ArrayList<>();
@@ -53,7 +53,7 @@ public class GamePlayer {
     /** 是否已经摸过牌（地胡判定） */
     private boolean drawnOnce;
     /** 是否还没有打出过牌（地胡判定） */
-    private final boolean firstDraw = true;
+    private boolean firstDraw = true;
 
     /** 本局得分 */
     private int score;

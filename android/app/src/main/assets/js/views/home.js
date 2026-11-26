@@ -54,9 +54,12 @@ var VIEW_HOME = `
         <div class="mode-cards">
             <div class="mode-card active mode-solo" id="modeSingle" role="button" tabindex="0">
                 <span class="mode-art art-single" aria-hidden="true">
-                    <!-- 单机：循环播放的动图图标（mp4，静音自动循环） -->
-                    <video class="mode-gif" src="images/mode-solo.mp4"
-                           autoplay loop muted playsinline webkit-playsinline disablepictureinpicture></video>
+                    <!-- 单机：循环播放的动图图标（mp4，静音自动循环）。
+                         用 <source> 而不是 src 属性，部分老 WebView 只认 source 节点 -->
+                    <video class="mode-gif" autoplay loop muted playsinline webkit-playsinline
+                           preload="auto" disablepictureinpicture>
+                        <source src="images/mode-solo.mp4" type="video/mp4">
+                    </video>
                 </span>
                 <span class="mode-title">来来，三缺一了</span>
                 <span class="mode-desc">与三位电脑同桌，随时开局，无需等人</span>
@@ -66,8 +69,10 @@ var VIEW_HOME = `
             <div class="mode-card mode-online" id="modeOnline">
                 <span class="mode-art art-online" aria-hidden="true">
                     <!-- 联机：循环播放的动图图标（mp4，静音自动循环） -->
-                    <video class="mode-gif" src="images/mode-online.mp4"
-                           autoplay loop muted playsinline webkit-playsinline disablepictureinpicture></video>
+                    <video class="mode-gif" autoplay loop muted playsinline webkit-playsinline
+                           preload="auto" disablepictureinpicture>
+                        <source src="images/mode-online.mp4" type="video/mp4">
+                    </video>
                 </span>
                 <span class="mode-title">快快，就等你了</span>
                 <span class="mode-desc">和好友同桌，房间号一键开局</span>
