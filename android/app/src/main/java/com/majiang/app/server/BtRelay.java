@@ -257,7 +257,8 @@ public class BtRelay {
         try {
             com.majiang.app.majiang.room.Room room = gameService.find(roomId);
             if (room != null) {
-                room.markDisconnected(token);
+                // 蓝牙断开是明确信号，不是超时巡检 → AI 5 秒接手，别让另一个人干等
+                room.markDisconnected(token, true);
                 // 如果是房主 → 推房主变动
                 try {
                     JSONObject evt = new JSONObject();

@@ -44,6 +44,12 @@ function init() {    // 内核太老的机器停在说明页，别再往破版�
     safeInit('showScreen', function () { showScreen('home'); });
     safeInit('bootModeVideos', bootModeVideos);
     safeInit('bindClickFallback', bindClickFallback);
+    // 如果上次是蓝牙加入者，杀进程后重启自动恢复
+    safeInit('btAutoRestore', function () {
+        if (typeof window.btAutoRestore === 'function') {
+            try { window.btAutoRestore(); } catch (e) {}
+        }
+    });
     // 空格 / 回车：直接打出选中的那张（默认就是刚摸上来的那张，废牌不用再点）
     window.addEventListener('keydown', function (e) {
         if (e.key !== ' ' && e.key !== 'Enter') {

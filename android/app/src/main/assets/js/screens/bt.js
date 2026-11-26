@@ -189,7 +189,12 @@ async function btConnectAndJoin(address, name) {
         if (!roomId) {
             throw new Error('房主还没创建蓝牙房间，请让房主先点「我当房主」');
         }
-        var myName = ($('inputName').value || '').trim().slice(0, 5) || '玩家';
+        // 默认名字加设备后缀，保证两台手机默认名不一样（"玩家A"/"玩家B"）
+        var rawName = ($('inputName').value || '').trim().slice(0, 5);
+        if (!rawName || rawName === '玩家') {
+            rawName = '玩家' + (name ? name.charAt(0) : '');
+        }
+        var myName = rawName;
         $('inputName').value = myName;
         saveProfile();
         // 所有 /api/* 由本机 LocalServer 经蓝牙转发给房主
@@ -197,6 +202,12 @@ async function btConnectAndJoin(address, name) {
         var joinData = await api('/api/rooms/join', {
             body: {roomId: roomId, playerName: myName, deviceToken: myDeviceToken()}
         });
+        // 保存蓝牙会话 → 杀进程/切后台后回来自动重连
+        try {
+            localStorage.setItem('__bt_session', JSON.stringify({
+                address: address, roomId: roomId, token: joinData.token, name: myName
+            }));
+        } catch (e) {}
         closeBtPanel();
         enterRoom(roomId, joinData.token);
         // 绑定座位：房主那边才知道这个蓝牙连接对应哪一家，断开后能把座位标记掉线
@@ -227,19 +238,92 @@ async function btConnectAndJoin(address, name) {
 window.__btEvent = function (json) {
     try {
         var evt = JSON.parse(json);
-        if (evt && evt.roomId && typeof refreshIfCurrentRoom === 'function') {
+        if (!evt) return;
+        // room-state → 触发 HTTP 轮询刷新
+        if (evt.type === 'room-state' && typeof refreshIfCurrentRoom === 'function') {
             refreshIfCurrentRoom(evt.roomId);
+            return;
+        }
+        // room-snapshot → 存 localStorage（房主被杀后加入者接盘用）
+        if (evt.type === 'room-snapshot' && evt.data) {
+            try {
+                localStorage.setItem(
+                    '__bt_snap_' + (evt.roomId || ''),
+                    JSON.stringify(evt.data)
+                );
+            } catch (e) { /* 满了就算了 */ }
+            return;
         }
     } catch (e) {
         // 忽略
     }
 };
 
-/** 蓝牙意外断开 */
+/** 蓝牙意外断开：自动重连（最多 3 次） */
+var btReconnectCount = 0;
+var btReconnectTimer = 0;
+
 window.__btDisconnected = function (reason) {
     if (!S.roomId) {
+        toast(reason || '蓝牙连接已断开', true);
         return;
     }
-    toast(reason || '蓝牙连接已断开', true);
-    $('lobbyMsg') && ($('lobbyMsg').textContent = reason || '蓝牙连接已断开');
+    toast(reason || '蓝牙连接已断开，正在重连...', false);
+    // 清掉当前房间状态 → 重连成功后 enterRoom 会重新拉
+    S.roomId = null;
+    S.token = null;
+    // 重连（最多 3 次，间隔 2 秒）
+    btReconnectCount = 0;
+    btTryReconnect();
+};
+
+function btTryReconnect() {
+    if (btReconnectCount >= 3) {
+        toast('蓝牙重连失败，请回到首页重新连接', true);
+        localStorage.removeItem('__bt_session');
+        hideRoom();
+        return;
+    }
+    btReconnectCount++;
+    btReconnectTimer = setTimeout(function () {
+        try {
+            var bridge = window.MajiangNative;
+            var saved = localStorage.getItem('__bt_session');
+            if (!saved) { btTryReconnect(); return; }
+            var sess = JSON.parse(saved);
+            var res = JSON.parse(bridge.btConnect(sess.address) || '{}');
+            if (!res.ok) { btTryReconnect(); return; }
+            // 重连成功 → 重新 enterRoom（token 可能还有效）
+            S.roomId = sess.roomId;
+            S.token = sess.token;
+            apiBase = '';
+            toast('蓝牙已重连', false);
+            enterRoom(sess.roomId, sess.token);
+            btReconnectCount = 0;
+        } catch (e) {
+            btTryReconnect();
+        }
+    }, 2000);
+}
+
+/** 首页加载时：如果上次蓝牙会话还在 → 自动恢复 */
+window.btAutoRestore = function () {
+    try {
+        var saved = localStorage.getItem('__bt_session');
+        if (!saved) return false;
+        var sess = JSON.parse(saved);
+        if (!sess.address || !sess.roomId) return false;
+        var bridge = window.MajiangNative;
+        if (!bridge || !bridge.btConnect) return false;
+        var res = JSON.parse(bridge.btConnect(sess.address) || '{}');
+        if (!res.ok) return false;
+        S.roomId = sess.roomId;
+        S.token = sess.token;
+        apiBase = '';
+        enterRoom(sess.roomId, sess.token);
+        toast('已自动恢复蓝牙连接', false);
+        return true;
+    } catch (e) {
+        return false;
+    }
 };

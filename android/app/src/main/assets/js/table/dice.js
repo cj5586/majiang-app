@@ -602,19 +602,10 @@ function rollDiceNow() {
 }
 
 function syncDice(view) {
-    if (view.awaitRoll) { showRollPrompt(view); return; }
-    if (rollPromptShown) { rollPromptShown = false; hide($('btnRollDice')); }
-    if (view.phase === 'ROLL_HUN') {
-        if (view.currentSeat === view.mySeat) { showHunRollPrompt(view); }
-        else if (hunRollPromptShown) { hunRollPromptShown = false; hide($('btnRollDice')); }
-        return;
-    }
-    if (hunRollPromptShown) { hunRollPromptShown = false; hide($('btnRollDice')); }
-    if (diceBusy) {
-        if (!diceBusyAt || Date.now() - diceBusyAt < 15000) return;
-        diceBusy = false; diceBusyAt = 0; hideDice();
-    }
+    // --- 补播优先：蓝牙加入者晚到 / 房主被杀后接盘，phase 可能已经过了骰子阶段，
+    //     但后端 state 里骰子信息还在 → 补播一遍动画，让加入者也看到完整开场 ---
     var key = handKeyOf(view);
+
     if (view.diceDecide && dealerDiceShown !== key) {
         dealerDiceShown = key; diceBusy = true; diceBusyAt = Date.now();
         playDealerDiceOverlay(view); return;
@@ -626,8 +617,23 @@ function syncDice(view) {
     }
     if (view.hunEnabled && view.hunCode >= 0 && hunDiceShown !== key) {
         hunDiceShown = key; diceBusy = true; diceBusyAt = Date.now();
-        playHunDiceOverlay(view);
+        playHunDiceOverlay(view); return;
     }
+
+    // --- 补播都播完了（或不需要补播），再处理当前阶段的按钮提示 ---
+    if (diceBusy) {
+        if (!diceBusyAt || Date.now() - diceBusyAt < 15000) return;
+        diceBusy = false; diceBusyAt = 0; hideDice();
+    }
+
+    if (view.awaitRoll) { showRollPrompt(view); return; }
+    if (rollPromptShown) { rollPromptShown = false; hide($('btnRollDice')); }
+    if (view.phase === 'ROLL_HUN') {
+        if (view.currentSeat === view.mySeat) { showHunRollPrompt(view); }
+        else if (hunRollPromptShown) { hunRollPromptShown = false; hide($('btnRollDice')); }
+        return;
+    }
+    if (hunRollPromptShown) { hunRollPromptShown = false; hide($('btnRollDice')); }
     if (!diceBusy && view.phase !== 'DEAL' && view.phase !== 'ROLL_HUN'
         && !$('diceLayer').classList.contains('hidden')) {
         hideDice();

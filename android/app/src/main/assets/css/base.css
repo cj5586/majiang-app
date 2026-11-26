@@ -177,6 +177,17 @@ body[data-theme="stack"] {
     transition: transform .08s ease, filter .16s, box-shadow .16s;
     letter-spacing: .5px;
     white-space: nowrap;
+    outline: none !important;
+    -webkit-tap-highlight-color: transparent;
+    box-shadow: none;
+}
+
+.btn:focus,
+.btn:focus-visible,
+.btn:active,
+.btn:hover {
+    outline: none !important;
+    box-shadow: none;
 }
 
 .btn:hover {

@@ -404,9 +404,43 @@ public class Room {
     }
 
     public static final long DISCONNECT_AI_DELAY_MS = 60_000L;
+    /**
+     * 蓝牙断开是明确信号（不是超时巡检），AI 接手快得多
+     */
+    public static final long BT_DISCONNECT_AI_DELAY_MS = 5_000L;
     private int disconnectToken;
 
-    private void scheduleDisconnectAi(final String token) {
+    /**
+     * LAN 模式超时巡检断开：等 60 秒才转 AI（期间可能重连）
+     */
+    public synchronized boolean markDisconnected(String token) {
+        return markDisconnected(token, false);
+    }
+
+    /**
+     * 标记玩家掉线
+     *
+     * @param token     玩家令牌
+     * @param immediate 是否立即转 AI（蓝牙断开是明确信号，用 true；LAN 超时巡检用 false）
+     */
+    public synchronized boolean markDisconnected(String token, boolean immediate) {
+        if (token == null || singlePlayer) return false;
+        for (GamePlayer p : seats) {
+            if (p != null && !p.isAi() && token.equals(p.getToken())) {
+                if (p.isDisconnected()) return false;
+                p.setDisconnected(true);
+                p.setOfflineSince(System.currentTimeMillis());
+                lastEvent = p.getName() + " 掉线，等待重连…";
+                if (token.equals(ownerToken)) transferOwner();
+                scheduleDisconnectAi(token, immediate ? BT_DISCONNECT_AI_DELAY_MS : DISCONNECT_AI_DELAY_MS);
+                touch();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void scheduleDisconnectAi(final String token, long delayMs) {
         if (scheduler == null) return;
         final int myToken = ++disconnectToken;
         scheduler.schedule(() -> {
@@ -416,7 +450,7 @@ public class Room {
                 if (p == null || !p.isDisconnected()) return;
                 quitByToken(token, false);
             }
-        }, DISCONNECT_AI_DELAY_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
+        }, delayMs, java.util.concurrent.TimeUnit.MILLISECONDS);
     }
 
     /** 房间里还有没有真人（没有就整间收掉，别留电脑空转） */
