@@ -760,7 +760,16 @@
 }
 
 /* ------------------------- 老 WebView 兜底 ------------------------- */
+/* OPPO A35 Chrome 76：不认 clamp() 也不认 max() */
 @supports not (width: clamp(1px, 2vw, 3px)) {
-    .settle-tile { --w: 32px; }
-    .settle-tile.small { --w: 28px; }
+    /* 必须用跟上面一模一样的具体选择器，优先级才压得住 */
+    .reveal-row .rv-hand .tile { --w: 30px; }
+    .reveal-row .rv-melds .tile { --w: 27px; }
+    .reveal-row .rv-flowers .tile { --w: 25px; }
+}
+@supports not (font-size: max(1px, 2px)) {
+    /* max() 从 Chrome 79 才支持 */
+    .reveal-row .rv-hand .tile .num,
+    .reveal-row .rv-melds .tile .num { font-size: 11px; }
+    .reveal-row .rv-flowers .tile .num { font-size: 10px; }
 }

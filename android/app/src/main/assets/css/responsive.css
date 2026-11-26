@@ -602,9 +602,20 @@
 }
 
 /* 老 WebView 兜底 */
+/* responsive.css 在所有 CSS 最后加载，这里的声明会覆盖前面所有文件里的 clamp 声明。
+   选择器必须跟 responsive.css 自己 media query 里用的一模一样，优先级才压得住 */
 @supports not (width: clamp(1px, 2vw, 3px)) {
-    /* 手牌 clamp fallback 由 tile.css 已覆盖 */
+    .reveal-row .rv-hand .tile { --w: 30px; }
+    .reveal-row .rv-melds .tile { --w: 27px; }
+    .reveal-row .rv-flowers .tile { --w: 25px; }
 }
 @supports not (aspect-ratio: 1/1) {
     .side-avatar { height: 50px; width: 35px; }
+    /* responsive.css media query 里写了 height: auto + aspect-ratio: 1/1.42，
+       Chrome 88 以下不认 aspect-ratio 时 height 会塌成 0。恢复 tile.css 的 calc 公式 */
+    .reveal-row .rv-hand .tile,
+    .reveal-row .rv-melds .tile,
+    .reveal-row .rv-flowers .tile {
+        height: calc(var(--w) * 1.42);
+    }
 }
