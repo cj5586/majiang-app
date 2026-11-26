@@ -48,8 +48,12 @@
 
 .dice-pair {
     display: flex;
-    gap: 18px;
     justify-content: center;
+}
+
+/* 老内核不认 flex gap，用 margin 保持两颗骰子的间距，免得叠在一起 */
+.dice-pair > * + * {
+    margin-left: 18px;
 }
 
 /* 四家依次摇骰 */
@@ -83,7 +87,10 @@
 
 .dice-row .dice-pair-mini {
     display: flex;
-    gap: 7px;
+}
+
+.dice-row .dice-pair-mini > * + * {
+    margin-left: 7px;
 }
 
 .dice-row .dice-pair-mini .die {
@@ -260,5 +267,18 @@
 
 
 /* Chrome < 84 涓嶈 flex gap锛岀敤 margin 浠ｆ浛 */
-@supports not (gap: 1px) {
+/* 部分 ROM 会在 <video> 上盖原生播放按钮，把骰子动画整个挡住；统一隐藏原生控件 */
+.dice-fx-img::-webkit-media-controls,
+.dice-fx-img::-webkit-media-controls-enclosure,
+.dice-fx-img::-webkit-media-controls-panel,
+.dice-fx-img::-webkit-media-controls-play-button,
+.dice-fx-img::-webkit-media-controls-start-playback-button,
+.dice-fx-img::-webkit-media-controls-overlay-play-button,
+.dice-fx-img::-internal-media-controls-overlay-play-button {
+    display: none !important;
+    -webkit-appearance: none !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+    width: 0 !important;
+    height: 0 !important;
 }

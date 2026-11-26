@@ -102,12 +102,15 @@ function playActVideo(kind, action, tile, who, onFail) {
 
         // 赋 src + load：显式比 HTML 属性更可靠
         video.src = src;
-        video.load();
+        // 不再手动 load()：src 赋值就会加载，load() 紧跟 pause() 在老内核上会把流掐断
 
-        // 加 HTML 属性兜底
+        // 加 HTML 属性兜底（有些 ROM 只认 HTML 属性，不认 JS property）
         video.setAttribute('muted', '');
         video.setAttribute('playsinline', '');
         video.setAttribute('webkit-playsinline', '');
+        // 明确不要原生控件：ColorOS 之类的 ROM 会自己盖一层播放条/播放按钮
+        video.controls = false;
+        video.removeAttribute('controls');
 
         // playing 事件 = 真在播，给它加 .playing class 让 CSS 亮起来
         video.addEventListener('playing', function () {
@@ -136,7 +139,10 @@ function playActVideo(kind, action, tile, who, onFail) {
             var maxAttempts = 5;
             try {
                 video.muted = true;
-                try { video.pause(); } catch (e) {}
+                // 首次直接 play；只有恢复播放/重试时才 pause→play，别把刚发起的加载掐断
+                if (attempt > 0 || !video.paused) {
+                    try { video.pause(); } catch (e) {}
+                }
                 var p = video.play();
                 if (p && p.catch) {
                     p.catch(function () {
@@ -163,12 +169,12 @@ function playActVideo(kind, action, tile, who, onFail) {
         // 立即尝试第一次
         tryPlayAct(0);
 
-        // 1500ms 后收掉（视频约 1.5 秒一轮）
+        // 2000ms 后收掉（视频约 1.5 秒一轮；老机型解码启动慢，多留一点时间）
         actVideoTimer = setTimeout(function () {
             if (gen === actVideoGen) {
                 removeActVideo();
             }
-        }, 1500);
+        }, 2000);
     } else {
         // 找不到 video 元素直接降级
         onFail();

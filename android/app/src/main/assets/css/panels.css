@@ -449,6 +449,8 @@
 }
 
 .win-fx-video {
+    /* Chrome 76 不认 min()：先给百分比兜底 */
+    width: 92%;
     width: min(92%, 780px);
     max-height: 84%;
     object-fit: contain;

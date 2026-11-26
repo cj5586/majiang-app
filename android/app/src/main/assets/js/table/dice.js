@@ -51,7 +51,7 @@ function hideDice() {
 
 var DICE_FX_SRC = '/fx/dice/dice-';
 var DICE_STOP_SRC = '/fx/dice/';
-var DICE_FX_MS = 1000;
+var DICE_FX_MS = 1400;
 var diceFxGen = 0;
 var diceFxVideos = [];
 
@@ -113,6 +113,9 @@ function playDiceFx(pair, a, b, done) {
             video.setAttribute('muted', '');
             video.setAttribute('playsinline', '');
             video.setAttribute('webkit-playsinline', '');
+            // 不要原生控件：部分 ROM 会在骰子视频上盖播放按钮
+            video.controls = false;
+            video.removeAttribute('controls');
             video.preload = 'auto';
             // 关键：不要设 visibility:hidden 或 opacity:0 — Chrome 76 会对隐藏的
             // video 做性能优化跳过解码，loadeddata 永远不触发
@@ -143,9 +146,8 @@ function playDiceFx(pair, a, b, done) {
                 mark();
             }
 
-            // 核心：赋 src + load + pause→play + retry
+            // 赋 src 就会自动加载，别再手动 load()（老内核上会和随后的 pause/play 打架）
             video.src = DICE_FX_SRC + values[idx] + '.mp4';
-            video.load();
 
             // 事件链：playing 是最可靠的"真在播"证据
             video.addEventListener('loadeddata', function () {
@@ -185,8 +187,10 @@ function tryPlayDice(video, attempt) {
     try {
         video.muted = true;
         video.loop = true;
-        // 关键：pause() → play() 激活播放管线
-        try { video.pause(); } catch (e) {}
+        // 首次直接 play；重试/恢复时才 pause→play，避免老内核把加载中的流掐断
+        if (attempt > 0 || !video.paused) {
+            try { video.pause(); } catch (e) {}
+        }
         var p = video.play();
         if (p && p.catch) {
             p.catch(function () {

@@ -136,15 +136,14 @@ function bootModeVideos() {
                 v.webkitPlaysInline = true;
             }
 
-            // 还没开始拉流就先 load 一次
-            if (v.readyState === 0 && !v.__loaded) {
-                v.__loaded = true;
-                v.load();
-            }
+            // 赋 src 本身就会开始加载，这里不再手动 load()：
+            // Chrome 76 上 load() 紧跟 pause() 会把刚发起的请求掐断，play() 永远 pending
 
-            // 关键：Chrome 76 / ColorOS 需要先 pause() 再 play() 才能激活播放管线
-            // 直接调 play() 返回的 Promise 可能永远不 resolve 也不 reject
-            try { v.pause(); } catch (e) {}
+            // 关键：已播过、被系统静默暂停的才需要 pause→play 重启播放管线；
+            // 首次播放不要 pause，否则老内核会把正在加载的流直接停掉
+            if (!v.paused) {
+                try { v.pause(); } catch (e) {}
+            }
 
             var p = v.play();
             if (p && typeof p.catch === 'function') {

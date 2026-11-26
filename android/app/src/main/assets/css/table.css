@@ -1129,6 +1129,8 @@
     left: 50%;
     top: 50%;
     z-index: 91;
+    /* Chrome 76 不认 min()，先给固定宽度兜底，新内核再用 min() 自适应 */
+    width: 300px;
     width: min(40vw, 300px);
     transform: translate(-50%, -50%);
     display: flex;
@@ -1145,10 +1147,35 @@
     aspect-ratio: 16 / 9;
     object-fit: contain;
     background: transparent;
-    opacity: 0;
-    filter: drop-shadow(0 0 26px rgba(255, 205, 120, .32));
-    -webkit-mask: radial-gradient(closest-side, #000 82%, rgba(0, 0, 0, .9) 92%, transparent 100%);
-    mask: radial-gradient(closest-side, #000 82%, rgba(0, 0, 0, .9) 92%, transparent 100%);
+    /* 一开始就显示：Chrome 76 对 opacity:0 的 video 会跳过解码，永远等不到 playing */
+    opacity: 1;
+}
+
+/* 光晕和边缘羽化只在支持 aspect-ratio 的新内核上开：
+   老内核给 <video> 加 -webkit-mask/filter 会走不了硬件合成，画面直接黑掉 */
+@supports (aspect-ratio: 16 / 9) {
+    .act-video-mp4 {
+        filter: drop-shadow(0 0 26px rgba(255, 205, 120, .32));
+        -webkit-mask: radial-gradient(closest-side, #000 82%, rgba(0, 0, 0, .9) 92%, transparent 100%);
+        mask: radial-gradient(closest-side, #000 82%, rgba(0, 0, 0, .9) 92%, transparent 100%);
+    }
+}
+
+/* 部分 ROM 会在 <video> 上盖一层原生「开始播放」按钮，把画面整个挡住；
+   动作视频和首页小视频一样，把原生控件全部隐藏 */
+.act-video-mp4::-webkit-media-controls,
+.act-video-mp4::-webkit-media-controls-enclosure,
+.act-video-mp4::-webkit-media-controls-panel,
+.act-video-mp4::-webkit-media-controls-play-button,
+.act-video-mp4::-webkit-media-controls-start-playback-button,
+.act-video-mp4::-webkit-media-controls-overlay-play-button,
+.act-video-mp4::-internal-media-controls-overlay-play-button {
+    display: none !important;
+    -webkit-appearance: none !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+    width: 0 !important;
+    height: 0 !important;
 }
 
 .act-video-mp4.playing {

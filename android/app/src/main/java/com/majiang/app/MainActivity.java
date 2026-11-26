@@ -35,16 +35,16 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.majiang.app.server.GameService;
+import com.majiang.app.server.LocalServer;
+
+import java.io.IOException;
+
 import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
-
-import com.majiang.app.server.GameService;
-import com.majiang.app.server.LocalServer;
-
-import java.io.IOException;
 
 /**
  * 唯一的 Activity：全屏承载 WebView。
@@ -278,6 +278,12 @@ public class MainActivity extends AppCompatActivity {
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         // minSdk 26，不用再判版本
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        // 关掉系统/ROM 的「强制深色」：ColorOS 等会把 WebView 里的浅色块整体反色，
+        // 设置面板里的皮肤缩略图（象牙、竹青这类浅色渐变）会被压成一片黑，只剩下面文字。
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            s.setForceDark(WebSettings.FORCE_DARK_OFF);
+            webView.setForceDarkAllowed(false);
+        }
 
         // ---- 渲染性能（老内核如 A35 Chrome 76 需要显式提示） ----
         // 提升渲染优先级：WebView 在主线程上渲染动画时能抢更多 CPU

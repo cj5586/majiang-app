@@ -294,12 +294,16 @@
     }
 
     #settingsModal .set-tabs {
-        gap: 5px;
         padding: 6px 16px 0;
     }
 
+    /* 竖排 tab 靠 margin 拉开（flex gap 在老内核里无效），顺手加大点击高度 */
+    #settingsModal .set-tab + .set-tab {
+        margin-top: 8px;
+    }
+
     #settingsModal .set-tab {
-        padding: 3px 9px;
+        padding: 6px 9px;
         font-size: 11.5px;
     }
 

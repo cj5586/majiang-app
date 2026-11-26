@@ -232,7 +232,14 @@ body[data-theme="sea"] #home .home-bg {
        底下静态麻将牌自动露出来。原生播放按钮靠下面的 -webkit-media-controls 隐藏 */
     opacity: 1;
     pointer-events: none;
-    filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .45));
+}
+
+/* 阴影只在新内核上开：老内核（Chrome 76）给 <video> 加 filter 会掉硬件合成层，
+   整段视频直接不显示，首页就只剩下面的静态牌 */
+@supports (aspect-ratio: 1 / 1) {
+    .mode-art .mode-gif {
+        filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .45));
+    }
 }
 
 .mode-art.is-playing .mode-gif {
@@ -427,6 +434,7 @@ body[data-theme="sea"] #home .home-bg {
 #home .mode-gif::-webkit-media-controls-play-button,
 #home .mode-gif::-webkit-media-controls-start-playback-button,
 #home .mode-gif::-webkit-media-controls-overlay-play-button,
+#home .mode-gif::-internal-media-controls-overlay-play-button,
 #home .mode-gif::-webkit-media-controls-volume-slider {
     display: none !important;
     -webkit-appearance: none !important;

@@ -120,10 +120,14 @@
     display: flex;
     flex-direction: column;
     flex-wrap: nowrap;
-    gap: 6px;
     padding: 7px 8px 14px 14px;
     border-right: 1px solid rgba(255, 255, 255, .08);
     overflow-y: auto;
+}
+
+/* 老内核（A35 的 Chrome 76）不认识 flex gap，用 margin 撑开，否则 tab 全贴在一起点错 */
+.set-tab + .set-tab {
+    margin-top: 6px;
 }
 
 .set-tab {
