@@ -49,10 +49,12 @@ public final class HighAiStrategy extends MidAiStrategy {
         // 手牌越远越怕放炮；已经听牌就以和牌为主
         int guard = before >= 2 ? 26 : 7;
         // 分数局势：领先稳守（防守权重放大），落后更敢冲（权重收小）
-        if (c.rank() == 0) {
-            guard = guard * 4 / 3;
-        } else if (c.rank() == 3) {
-            guard = guard * 2 / 3;
+        if (c.hasScoreSpread()) {
+            if (c.rank() == 0) {
+                guard = guard * 4 / 3;
+            } else if (c.rank() == 3) {
+                guard = guard * 2 / 3;
+            }
         }
         return aggressive ? guard / 2 : guard;
     }
@@ -66,7 +68,7 @@ public final class HighAiStrategy extends MidAiStrategy {
     @Override
     protected boolean isAggressive(AiContext c, int before) {
         // 落后时手牌不远就主动抢分；领先时只靠荒庄翻倍才冒险
-        if (c.rank() >= 2 && before <= 2) {
+        if (c.hasScoreSpread() && c.rank() >= 2 && before <= 2) {
             return true;
         }
         return c.settings != null && c.settings.isHuangZhuangDouble() && before <= 1;

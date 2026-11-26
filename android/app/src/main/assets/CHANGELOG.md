@@ -1,5 +1,13 @@
 # 变更日志
 
+## 2026-11-26 · 高级电脑接入分数局势与听牌威胁 v1.4.21
+
+- **分数局势**：高级电脑看四家累计分排名。领先时出牌更保守、高分路线更早止损；落后时防守权重收小、
+  高分路线多给几巡。四家分数没拉开（刚开局）时不启用，避免一上来就误判自己领先而龟缩。
+- **听牌威胁**：危险度计算里，已经扣听的对手按明牌听口再加一档权重；配合原有的庄家 ×2，
+  防点炮优先防庄家和已听牌的人。
+- 版本 **App 1.4.21**（versionCode 1400021，versionName "1.4.21"）
+
 ## 2026-11-26 · 电脑 AI 按难度拆分策略类 v1.4.20
 
 - **结构重构**：原来低 / 中 / 高三档逻辑全挤在 `Ai.java`，用 `if (lv == HIGH)` 分支，规则越加越难读。
@@ -51,17 +59,4 @@
   并列出还没摇的玩家昵称
 - 版本 **App 1.4.17**（versionCode 1400017，versionName "1.4.17"）
 
-## 2026-11-26 · 首页 mp4 图标彻底不再露播放按钮 v1.4.16
-
-- **根因修复：本地服务把 mp4 当成了 `application/octet-stream`**，而且是 200 + chunked、不回
-  `Content-Length`、不支持 `Range`。Android 播放器（WebView 里的 MediaPlayer / ExoPlayer）打开视频前会发
-  `Range: bytes=0-`，服务器不回 206 就认为该地址不可播放，页面上留下的正是那个"开始按钮"。
-  `LocalServer` 现在补上 `mp4/m4v/webm/ogv` 的 MIME，并按 assets 真实长度回 `Content-Length` +
-  `Accept-Ranges`，`Range` 请求回 `206 Partial Content` + `Content-Range`
-- **图标改成"静态底牌 + 成功才露视频"**：两张模式卡的 `.mode-art` 里先铺一张静态麻将牌；`<video>`
-  绝对定位盖在上面且 `opacity:0`。只有 `timeupdate` 证明 `currentTime` 真的在走，才给容器挂
-  `is-playing`
-  把视频显出来。被系统暂停立刻收起，4 秒还没出画面直接删掉 video 节点，只留静态牌
-- 无论哪种 ROM，都不可能出现"一个视频开始按钮一直放那"
-- 版本 **App 1.4.16**（versionCode 1400016，versionName "1.4.16"）
 

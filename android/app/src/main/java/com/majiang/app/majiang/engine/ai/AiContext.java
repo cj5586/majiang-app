@@ -160,6 +160,21 @@ public final class AiContext {
     }
 
     /**
+     * 分数有没有真的拉开：四家都 0 分（刚开局）时不算领先或落后。
+     * <p>
+     * 没拉开就按中性策略打，别让高级电脑一开局就以为自己是第一名开始龟缩。
+     */
+    public boolean hasScoreSpread() {
+        int min = Integer.MAX_VALUE;
+        int max = Integer.MIN_VALUE;
+        for (GamePlayer p : game.getPlayers()) {
+            min = Math.min(min, p.getTotalScore());
+            max = Math.max(max, p.getTotalScore());
+        }
+        return max - min >= 5;
+    }
+
+    /**
      * 早巡：牌墙还没进最后三分之一
      */
     public boolean early() {

@@ -144,8 +144,10 @@ public final class AiHelper {
         }
         // 高级会看分数局势：领先时早点收手做标准型，落后时多给高分路线几巡
         int giveUpTurn;
-        if (c.level >= AiContext.LEVEL_HIGH) {
+        if (c.level >= AiContext.LEVEL_HIGH && c.hasScoreSpread()) {
             giveUpTurn = c.rank() == 0 ? 9 : (c.rank() >= 2 ? 13 : 11);
+        } else if (c.level >= AiContext.LEVEL_HIGH) {
+            giveUpTurn = 11;
         } else {
             giveUpTurn = 8;
         }
