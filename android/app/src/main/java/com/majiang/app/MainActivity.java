@@ -863,25 +863,16 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
-        // 询问页面当前在哪一屏：在牌桌/等待页就退回首页，在首页才退出
+        // 统一交给前端 appBack() 判断：先关弹窗，再处理页面，最后才轮到退出 App
+        // appBack() 返回 'handled' 表示前端已处理（不用退出），'exit' 才走退出确认
         webView.evaluateJavascript(
-                "(function(){" +
-                        "  var g = document.getElementById('game');" +
-                        "  var l = document.getElementById('lobby');" +
-                        "  var inGame = !!(g && !g.classList.contains('hidden'));" +
-                        "  var inLobby = !!(l && !l.classList.contains('hidden'));" +
-                        "  if (inGame || inLobby) {" +
-                        "    if (typeof leaveToHome === 'function') { leaveToHome(''); }" +
-                        "    return 'back';" +
-                        "  }" +
-                        "  return 'exit';" +
-                        "})()",
+                "(window.appBack ? window.appBack() : 'exit')",
                 value -> {
-                    if (value != null && value.contains("back")) {
+                    if (value != null && value.contains("exit")) {
+                        confirmExit();
+                    } else {
                         exitConfirm = false;
-                        return;
                     }
-                    confirmExit();
                 });
     }
 
@@ -901,7 +892,9 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onPause() {
+        // 先通知前端进入后台：停轮询、停语音、BGM 暂停
         if (webView != null) {
+            webView.evaluateJavascript("window.appPause && appPause()", null);
             webView.onPause();
         }
         super.onPause();
@@ -912,6 +905,8 @@ public class MainActivity extends AppCompatActivity {
         super.onResume();
         if (webView != null) {
             webView.onResume();
+            // 回前台：恢复 BGM 并立刻刷一次房间状态（不等轮询）
+            webView.evaluateJavascript("window.appResume && appResume()", null);
             // 刚从应用市场更新完内核回来：版本变了就重载，省得用户自己退出重进
             String now = currentWebViewVersion();
             if (lastWebViewVersion != null && now != null && !now.equals(lastWebViewVersion)) {

@@ -1,9 +1,34 @@
 # 变更日志
 
-## 2026-11-26 · 规则提示、房主退出托管、牌局回放 v1.4.23
+## 2026-11-26 · 房主被杀后自动接牌局 v1.4.24
 
-- **规则设置补提示**：设置 → 规则 里，每个开关下方加灰色小字说明。最关键一条 — 「只允许自摸」旁边写明
-  "勾选后放炮胡和抢杠胡会一并禁用"，不再等开局后才发现为什么自己不能抢杠 / 点炮胡。
+- **联机断线不丢牌**：房主 App 闪退 / 被杀 / 没电时，加入者的 WebSocket 会在 8 秒内自动检测出「房主真死了」。
+  这时新的 `ownerToken`（由 Room 里自动推出来的下一个真人）对应的加入者，会用房主之前每一步动作后都在推的完整
+  Room+Game 快照
+  （含 4 家完整手牌、Wall 剩余 TileItem、混牌 slot、弃牌河、响应窗口状态），在自己手机上启动 LocalServer
+  当新房主，把刚才那局接着打完。
+- **RoomSnapshot POJO**：新建 `com.majiang.app.majiang.room.RoomSnapshot`，
+  `capture(Room)` 抓完整状态 → `restore(scheduler, aiDelayMs)` 反序列化造活 Room+Game。
+  所有字段都是 Gson 能直接序列化的纯数据，`TileItem.id` 完整保留，前端拿到 id 对得上。
+- **房主端额外广播**：`LocalServer.broadcastRoomState` 每次推 `room-state`（GameView，隐藏其他玩家手牌）后，
+  紧跟着推一份 `room-snapshot`（完整公开数据，只给在局加入者）。
+- **加入者端存快照**：前端 `lan-ws.js` 收到 `room-snapshot` 后存内存 + `localStorage` 备份（App
+  被杀也能恢复）；
+  `checkHostDeadAndTakeover` 在 WS onclose 8 秒后检测：WS 没重连 + HTTP state 拉不到 → 房主死了；
+  再比对自己是不是 snapshot 里的新 owner → 调 `/api/local/becomeOwner` 把快照传给 LocalServer。
+- **becomeOwner**：LocalServer 拦截 `/api/local/becomeOwner`，反序列化 → restore Room → 塞进
+  GameService → 停蓝牙 →
+  启动 LAN bind（WS+UDP）。`snapshot.ownerToken` 和调用人 token 必须一致，防止抢房。
+- Wall 新增 `getTiles/getIndex/getTakenPos/getFlippedPos/restoreFrom`；Game 加 `@Setter`（Lombok）给非
+  final 字段，
+  `revealHands/winTiles` 改 public 让 RoomSnapshot 能访问。
+- 版本 **App 1.4.24**（versionCode 1400024，versionName "1.4.24"）
+
+## 2026-11-26 · 规则设置补提示 v1.4.23
+
+- **规则设置区补灰色小字说明**：设置 → 规则 里，7 个开关下方加了一整段说明。
+  最关键一条 — 「只允许自摸」旁边写明「勾选后放炮胡和抢杠胡会一并禁用」，
+  其他规则（平度 8 张、允许扣听、荒庄翻倍、启用混牌）也各有一句大白话。
 - 版本 **App 1.4.23**（versionCode 1400023，versionName "1.4.23"）
 
 ## 2026-11-26 · 高级电脑补齐防守、特殊牌型与让牌 v1.4.22
@@ -31,8 +56,7 @@
 
 - **结构重构**：原来低 / 中 / 高三档逻辑全挤在 `Ai.java`，用 `if (lv == HIGH)` 分支，规则越加越难读。
   现在按策略模式拆成 `engine/ai` 包：`AiStrategy` 接口 + `BaseAiStrategy`（三档共用的扭花 / 扭牌 /
-  杠 /
-  扣听 / 出牌流程）+ `LowAiStrategy` / `MidAiStrategy` / `HighAiStrategy` 三档实现，`Ai` 只做门面。
+  杠 / 扣听 / 出牌流程）+ `LowAiStrategy` / `MidAiStrategy` / `HighAiStrategy` 三档实现，`Ai` 只做门面。
 - **花牌暗花**：中 / 高级早巡只有一张花时先留着等第二张凑暗花（每家 2 分），牌墙不足 1/3 才单扭止损。
 - **扭牌分档**：四风扭（补一张牌）门槛低；幺鸡东南 / 中发白（净减三张）必须让向听真的进步才扭。
 - **混牌参与扭牌**：中 / 高级最多用一张混牌顶位扭牌，不再整组拒绝；两张及以上混牌不拿去扭。
@@ -45,11 +69,4 @@
 - **低级**：随机失误池里加入「把混牌当普通牌打掉」（约 12%），并降低 258 / 平度 8 的规则权重，
   更容易出现听牌了却不符合胡牌条件的新手感。
 - 版本 **App 1.4.20**（versionCode 1400020，versionName "1.4.20"）
-
-## 2026-11-26 · 首页联机按钮加图标、蓝牙按钮放开 v1.4.19
-
-- 「创建房间 / 搜索加入 / 蓝牙对战」三个按钮统一金色样式（蓝牙不再置灰），并在文字前加 14px 小图标
-  （房子 / 放大镜 / 蓝牙），图标用 `currentColor` 跟随文字颜色
-- 三颗按钮改成 `inline-flex` 居中，图标与文字间距用 `margin-right` 而不是 flex `gap`，兼容老内核
-- 版本 **App 1.4.19**（versionCode 1400019，versionName "1.4.19"）
 
