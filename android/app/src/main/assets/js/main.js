@@ -2,7 +2,7 @@
 'use strict';
 
 /* 版本号：每改一次就往上加一格，首页右下角显示，装完机一眼认出是不是新包 */
-var APP_VERSION = '1.4.24';
+var APP_VERSION = '1.4.25b';
 
 /**
  * 初始化分步容错：某个模块在个别机型上抛错时，不能把后面的绑定一起带崩。
@@ -93,12 +93,21 @@ function init() {    // 内核太老的机器停在说明页，别再往破版�
 /**
  * 首页两张模式卡的 mp4 图标播不起来时的兜底。
  *
- * <p>部分国产 ROM（ColorOS / MIUI 等）的 WebView 会忽略 muted autoplay，
- * 或者在页面加载时就把 video 静音暂停，页面上留下一个原生播放按钮。
- * 所以这里反过来做：video 默认完全不显示（CSS 里 opacity:0），
- * 底下压着一张静态麻将牌；只有确认 currentTime 真的在走（timeupdate 回调）
- * 才挂 is-playing 把视频露出来。播不起来就删掉 video，静态牌一直留着，
- * 任何机型都不会出现"一个开始按钮一直摆在那"。
+ * <p>核心问题：Chrome 76 WebView + 部分国产 ROM（ColorOS / MIUI）的 WebView
+ * 会忽略 muted autoplay，或把 video 静音暂停，页面上留一个原生播放按钮。
+ *
+ * <p>策略：video 默认完全不显示（CSS opacity:0），底下压着静态麻将牌；
+ * 只有确认 currentTime 真在走（timeupdate 回调）才挂 is-playing 露出视频。
+ * 播不起来就删掉 video，静态牌一直留着，任何机型都不会出现原生播放按钮。
+ *
+ * <p>老内核（Chrome 76）额外加固：
+ * <ul>
+ *   <li>HTML loop 属性在部分内核上失效 → 手动监听 ended 调 currentTime=0 + play()</li>
+ *   <li>play() 被静默拒绝不抛错 → 多次 retry 带递增延迟（100/200/500/800ms）</li>
+ *   <li>有些内核需要 pause() → play() 才能重新激活 autoplay 管线</li>
+ *   <li>preload="auto" 被忽略 → 显式 load() 兜底</li>
+ *   <li>hideArt 从 4s 延长到 8s，老内核首帧解码慢</li>
+ * </ul>
  */
 function bootModeVideos() {
     var vids = document.querySelectorAll('#home video.mode-gif');
@@ -106,26 +115,51 @@ function bootModeVideos() {
         return;
     }
 
-    function tryPlay(v) {
+    /**
+     * 核心：让 video 真跑起来。Chrome 76 / ColorOS / MIUI 上 autoplay 经常被静默拒绝，
+     * 所以用 pause→play 重启播放管线 + 递增延迟多次 retry。
+     */
+    function tryPlay(v, attempt) {
         if (v.__frozen || !v.parentNode) {
             return;
         }
+        attempt = attempt || 0;
+        var maxAttempts = 8;
+
         try {
+            // 显式设属性：不依赖 HTML 标签，某些内核不认 HTML 属性只认 JS setter
             v.muted = true;
             v.loop = true;
-            // 还没开始拉流就先 load 一次，部分机型初次不会自动预加载
+            v.autoplay = true;
+            v.playsInline = true;
+            if (typeof v.webkitPlaysInline !== 'undefined') {
+                v.webkitPlaysInline = true;
+            }
+
+            // 还没开始拉流就先 load 一次
             if (v.readyState === 0 && !v.__loaded) {
                 v.__loaded = true;
                 v.load();
             }
+
+            // 关键：Chrome 76 / ColorOS 需要先 pause() 再 play() 才能激活播放管线
+            // 直接调 play() 返回的 Promise 可能永远不 resolve 也不 reject
+            try { v.pause(); } catch (e) {}
+
             var p = v.play();
             if (p && typeof p.catch === 'function') {
-                p.catch(function () { /* 自动播放被拦，等触摸/续播兜底 */ });
+                p.catch(function () {
+                    // 自动播放被拦：延迟后 retry，递增延迟给内核更多时间
+                    if (attempt < maxAttempts && !v.__frozen) {
+                        var delay = [100, 200, 500, 800, 1200, 1800, 2500, 3500][attempt];
+                        setTimeout(function () { tryPlay(v, attempt + 1); }, delay);
+                    }
+                });
             }
-        } catch (e) { /* 忽略 */ }
+        } catch (e) { /* 忽略，某些内核 pause()/play() 直接抛 */ }
     }
 
-    /** 确认画面真的在走才露出视频；时间没动、或根本解不出画面都不算 */
+    /** 确认画面真的在走才露出视频 */
     function markPlaying(v) {
         if (v.__frozen || !v.parentNode || v.paused || v.currentTime <= 0.15) {
             return;
@@ -154,20 +188,36 @@ function bootModeVideos() {
     }
 
     Array.prototype.forEach.call(vids, function (v) {
+        // HTML 属性补全（虽然 JS setter 也设了，但某些内核认 HTML 不认 JS）
         v.setAttribute('muted', '');
         v.setAttribute('playsinline', '');
         v.setAttribute('webkit-playsinline', '');
+        v.setAttribute('autoplay', '');
+        v.setAttribute('loop', '');
+
+        // Chrome 76 loop 属性可能失效 → 手动监听 ended
+        // 每次播放结束，立即从头开始，形成无缝循环
+        v.addEventListener('ended', function onEnded() {
+            if (v.__frozen || !v.parentNode) return;
+            try {
+                v.currentTime = 0;
+                v.play();
+            } catch (e) {}
+        });
+
+        // 事件链：任何能触发播放的时机都尝试 play()
         if (v.readyState >= 2) {
             tryPlay(v);
         }
+        v.addEventListener('loadstart', function () { tryPlay(v); });
         v.addEventListener('loadeddata', function () { tryPlay(v); });
+        v.addEventListener('loadedmetadata', function () { tryPlay(v); });
         v.addEventListener('canplay', function () { tryPlay(v); });
+        v.addEventListener('durationchange', function () { tryPlay(v); });
         v.addEventListener('error', function () { hideArt(v); });
         v.addEventListener('playing', function () { markPlaying(v); });
-        // timeupdate 只有画面在推进时才会来，是最可靠的"真的在播"证据
         v.addEventListener('timeupdate', function () { markPlaying(v); });
         v.addEventListener('pause', function () {
-            // 被系统暂停立刻收起视频，原生控件跟着一起消失，等续播成功再露
             if (v.parentNode) {
                 v.parentNode.classList.remove('is-playing');
             }
@@ -179,24 +229,24 @@ function bootModeVideos() {
         });
     });
 
+    // 用户手势兜底：某些内核必须用户触摸/点击才允许 autoplay
     document.addEventListener('touchstart', function once() {
         document.removeEventListener('touchstart', once);
-        Array.prototype.forEach.call(vids, tryPlay);
+        Array.prototype.forEach.call(vids, function (v) { tryPlay(v); });
     }, { passive: true });
 
-    // 有的机型（含部分桌面/模拟器）不发 touchstart，click 也补一次
     document.addEventListener('click', function onceClick() {
         document.removeEventListener('click', onceClick);
-        Array.prototype.forEach.call(vids, tryPlay);
+        Array.prototype.forEach.call(vids, function (v) { tryPlay(v); });
     }, true);
 
     document.addEventListener('visibilitychange', function () {
         if (!document.hidden) {
-            Array.prototype.forEach.call(vids, tryPlay);
+            Array.prototype.forEach.call(vids, function (v) { tryPlay(v); });
         }
     });
 
-    // 看门狗：前 12 秒每 400ms 兜一次，被系统静默暂停就立刻续播
+    // 看门狗：前 20 秒每 400ms 兜一次，被系统静默暂停就立刻续播
     var ticks = 0;
     var watchdog = setInterval(function () {
         ticks++;
@@ -213,19 +263,20 @@ function bootModeVideos() {
             }
             markPlaying(v);
         });
-        if (ticks >= 30) {
+        if (ticks >= 50) {  // 50 * 400ms = 20s
             clearInterval(watchdog);
         }
     }, 400);
 
-    // 4 秒还没出画面就彻底放弃视频，删掉节点，静态牌顶上
+    // 8 秒还没出画面就彻底放弃视频，删掉节点，静态牌顶上
+    // 老内核首帧解码慢，给足等待时间
     setTimeout(function () {
         Array.prototype.forEach.call(vids, function (v) {
             if (!v.__playing) {
                 hideArt(v);
             }
         });
-    }, 4000);
+    }, 8000);
 }
 
 /**

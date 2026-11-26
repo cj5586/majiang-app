@@ -227,7 +227,9 @@ body[data-theme="sea"] #home .home-bg {
     height: 44px;
     width: auto;
     object-fit: contain;
-    opacity: 0;
+    /* 不能完全设 0：Chrome 76 WebView 会对 opacity:0 的 video 做性能优化跳过解码，
+       导致永远触发不了 loadeddata / timeupdate 事件，视频永远播不起来 */
+    opacity: 0.01;
     pointer-events: none;
     filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .45));
     transition: opacity .25s ease;
