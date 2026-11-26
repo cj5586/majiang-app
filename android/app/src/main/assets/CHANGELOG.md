@@ -1,5 +1,21 @@
 # 变更日志
 
+## 2026-11-26 · 结算页牌面修复 · v1.4.25b
+
+### 🔴 Bug 修复
+
+- **结算页牌面变成两条白线**：CSS 加载顺序 `tile.css → ... → panels.css → ... → responsive.css`，
+  responsive.css 在所有 CSS 最后加载，其中 `@media (orientation:landscape) and (max-height:400px)`
+  的 media query 用了 `clamp()` 和 `aspect-ratio`（Chrome 79/88+ 才支持），覆盖了 panels.css 里的
+  fallback。
+  Chrome 76 不认 clamp → `width: var(--w)` 丢弃；不认 aspect-ratio + `height:auto` → height 塌成 0；
+  宽高全丢 → 只剩 border 边框 → 看起来像两条白线。 **修复**：在 responsive.css 末尾（整个 CSS 链最末端）补上
+  `@supports not` fallback：
+  `--w: 30px/27px/25px`（替代 clamp）+ `height: calc(var(--w) * 1.42)`（替代 aspect-ratio），
+  选择器必须跟 responsive.css 自己 media query 里的一模一样才压得住。
+
+---
+
 ## 2026-11-26 · 老内核动画流畅度提升 · v1.4.25a
 
 ### 🟡 老内核动画流畅度（OPPO A35 Chrome 76）
