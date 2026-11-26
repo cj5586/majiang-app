@@ -202,6 +202,9 @@ body[data-theme="sea"] #home .home-bg {
     display: flex;
     gap: 5px;
     align-items: center;
+    justify-content: center;
+    /* 视频绝对定位盖在静态底牌上，这里当锚点 */
+    position: relative;
     height: 44px;
     margin-bottom: 4px;
 }
@@ -212,14 +215,30 @@ body[data-theme="sea"] #home .home-bg {
     filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .45));
 }
 
-/* 动图图标：高度跟原来 svg 一致，mp4 自己会静音循环播 */
+/* 动图图标：高度跟原来 svg 一致，mp4 自己会静音循环播。
+   没真正出画面之前 opacity 是 0：部分国产 ROM 会把原生播放按钮画在 video 上，
+   元素透明时连那个按钮一起看不见；main.js 确认画面在走之后才挂 is-playing 露出来 */
 .mode-art .mode-gif {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    transform: translateX(-50%);
     display: block;
     height: 44px;
     width: auto;
-    max-width: 100%;
     object-fit: contain;
+    opacity: 0;
+    pointer-events: none;
     filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .45));
+    transition: opacity .25s ease;
+}
+
+.mode-art.is-playing .mode-gif {
+    opacity: 1;
+}
+
+.mode-art.is-playing .mode-tile {
+    opacity: 0;
 }
 
 /* 单机图标偏金，联机图标偏绿，一眼区分 */
@@ -387,6 +406,63 @@ body[data-theme="sea"] #home .home-bg {
     height: 48px;
     width: auto;
     margin-bottom: 4px;
+}
+
+/* 部分 ROM 的 WebView / 腾讯 X5 内核会给 <video> 塞一个原生播放按钮或控制条，
+   表现就是"一个开始按钮一直摆在那"。这里把原生控件全部隐藏，只留画面本身 */
+#home .mode-gif::-webkit-media-controls,
+#home .mode-gif::-webkit-media-controls-enclosure,
+#home .mode-gif::-webkit-media-controls-panel,
+#home .mode-gif::-webkit-media-controls-play-button,
+#home .mode-gif::-webkit-media-controls-start-playback-button,
+#home .mode-gif::-webkit-media-controls-overlay-play-button,
+#home .mode-gif::-webkit-media-controls-volume-slider {
+    display: none !important;
+    -webkit-appearance: none !important;
+    opacity: 0 !important;
+    width: 0 !important;
+    height: 0 !important;
+}
+
+/* 静态底牌：视频没出画面时显示它，彻底播不起来时也落在它上面，
+   比留一个卡住的原生播放按钮体面 */
+.mode-tile,
+.mode-gif-ph {
+    display: block;
+    width: 34px;
+    height: 44px;
+    border-radius: 6px;
+    background: linear-gradient(160deg, #fdf6e3, #e8d9b5);
+    box-shadow: inset 0 0 0 2px #c8a24a, 0 4px 8px rgba(0, 0, 0, .45);
+    position: relative;
+    transition: opacity .25s ease;
+}
+
+.mode-tile::before,
+.mode-tile::after,
+.mode-gif-ph::before,
+.mode-gif-ph::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    border-radius: 2px;
+    background: #1f7a45;
+    transform: translateX(-50%);
+}
+
+.mode-tile::before,
+.mode-gif-ph::before {
+    top: 9px;
+    width: 12px;
+    height: 4px;
+}
+
+.mode-tile::after,
+.mode-gif-ph::after {
+    top: 19px;
+    width: 12px;
+    height: 4px;
+    box-shadow: 0 10px 0 #c0392b;
 }
 
 .mode-mask b {

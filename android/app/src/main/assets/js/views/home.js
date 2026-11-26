@@ -54,9 +54,13 @@ var VIEW_HOME = `
         <div class="mode-cards">
             <div class="mode-card active mode-solo" id="modeSingle" role="button" tabindex="0">
                 <span class="mode-art art-single" aria-hidden="true">
+                    <!-- 底牌：视频没真正播起来时露出来的静态图标，任何机型都不会开天窗 -->
+                    <span class="mode-tile"></span>
                     <!-- 单机：循环播放的动图图标（mp4，静音自动循环）。
-                         用 <source> 而不是 src 属性，部分老 WebView 只认 source 节点 -->
+                         视频在有画面之前是隐藏的，避免国产 ROM 把原生播放按钮盖在上面；
+                         x5-* 是腾讯 X5 内核参数 -->
                     <video class="mode-gif" autoplay loop muted playsinline webkit-playsinline
+                           x5-playsinline x5-video-player-type="h5-page" x5-video-player-fullscreen="false"
                            preload="auto" disablepictureinpicture>
                         <source src="images/mode-solo.mp4" type="video/mp4">
                     </video>
@@ -68,8 +72,10 @@ var VIEW_HOME = `
 
             <div class="mode-card mode-online" id="modeOnline">
                 <span class="mode-art art-online" aria-hidden="true">
-                    <!-- 联机：循环播放的动图图标（mp4，静音自动循环） -->
+                    <!-- 底牌 + 循环播放的动图图标（mp4，静音自动循环） -->
+                    <span class="mode-tile"></span>
                     <video class="mode-gif" autoplay loop muted playsinline webkit-playsinline
+                           x5-playsinline x5-video-player-type="h5-page" x5-video-player-fullscreen="false"
                            preload="auto" disablepictureinpicture>
                         <source src="images/mode-online.mp4" type="video/mp4">
                     </video>

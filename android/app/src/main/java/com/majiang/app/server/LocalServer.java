@@ -1,6 +1,7 @@
 package com.majiang.app.server;
 
 import android.content.Context;
+import android.content.res.AssetFileDescriptor;
 import android.util.Log;
 
 import com.google.gson.Gson;
@@ -340,38 +341,55 @@ public class LocalServer extends NanoHTTPD {
     /* HTTP 路由                                                            */
     /* ================================================================== */
 
-    @Override
-    public Response serve(IHTTPSession session) {
-        String uri = session.getUri();
-        if (uri == null) {
-            uri = "/";
+    /**
+     * 解析 {@code Range: bytes=a-b} 请求头。
+     *
+     * @param header 原始请求头，可能为 null
+     * @param total  资源总长度，未知时传负数
+     * @return {起, 止}（含两端）；不需要分段或解析失败返回 null
+     */
+    private static long[] parseRange(String header, long total) {
+        if (header == null || total <= 0) {
+            return null;
         }
-
-        // CORS preflight —— LAN 模式下，加入者手机跨域请求时会先打 OPTIONS
-        if (Method.OPTIONS == session.getMethod()) {
-            Response r = newFixedLengthResponse(Response.Status.OK, "text/plain", "");
-            addCorsHeaders(r);
-            return r;
+        String h = header.trim().toLowerCase(Locale.ROOT);
+        if (!h.startsWith("bytes=")) {
+            return null;
         }
-
-        // 去掉可能的 query（NanoHTTPD 的 getUri() 一般不含 query，这里兜一层）
-        int q = uri.indexOf('?');
-        if (q >= 0) {
-            uri = uri.substring(0, q);
+        String spec = h.substring(6).trim();
+        int comma = spec.indexOf(',');
+        if (comma >= 0) {
+            // 多段请求只服务第一段，播放器实际也只用一段
+            spec = spec.substring(0, comma).trim();
         }
-
-        Response resp;
-        if (uri.startsWith("/api/")) {
-            resp = serveApi(session, uri);
-        } else if (uri.startsWith("/thumbs/")) {
-            resp = serveSkinThumb(uri.substring("/thumbs/".length()));
-        } else {
-            resp = serveStatic(uri);
+        int dash = spec.indexOf('-');
+        if (dash < 0) {
+            return null;
         }
-        if (lanBind) {
-            addCorsHeaders(resp);
+        try {
+            String from = spec.substring(0, dash).trim();
+            String to = spec.substring(dash + 1).trim();
+            long start;
+            long end;
+            if (from.isEmpty()) {
+                // bytes=-500：最后 500 字节
+                long suffix = Long.parseLong(to);
+                if (suffix <= 0) {
+                    return null;
+                }
+                start = Math.max(0, total - suffix);
+                end = total - 1;
+            } else {
+                start = Long.parseLong(from);
+                end = to.isEmpty() ? total - 1 : Math.min(Long.parseLong(to), total - 1);
+            }
+            if (start < 0 || start > end || start >= total) {
+                return null;
+            }
+            return new long[]{start, end};
+        } catch (NumberFormatException e) {
+            return null;
         }
-        return resp;
     }
 
     /** LAN 模式下给每个响应加跨域头，否则加入者手机 fetch 会被浏览器拦掉 */
@@ -486,47 +504,6 @@ public class LocalServer extends NanoHTTPD {
     /* 静态资源（来自 assets）                                              */
     /* ------------------------------------------------------------------ */
 
-    private Response serveStatic(String uri) {
-        String path = uri.startsWith("/") ? uri.substring(1) : uri;
-        if (path.isEmpty()) {
-            path = "index.html";
-        }
-
-        // 中文文件名（images/skins/宫廷麻将-bg.png）浏览器发过来是 %E5%AE%AB… 这种，
-        // assets 里存的是真中文，不解码就一律 404；没有 % 的路径原样不动，避免再多解一次
-        if (path.indexOf('%') >= 0) {
-            try {
-                path = URLDecoder.decode(path.replace("+", "%2B"), StandardCharsets.UTF_8.name());
-            } catch (Exception e) {
-                Log.w(TAG, "静态资源路径解码失败: " + path, e);
-            }
-        }
-
-        // 防目录穿越：解码之后再校验，%2e%2e / ..\ 这类编码变体也挡住
-        if (path.contains("..") || path.indexOf('\\') >= 0 || path.startsWith("/")) {
-            return NotFound();
-        }
-
-        try {
-            InputStream in = context.getAssets().open(path);
-            Response res = newChunkedResponse(Response.Status.OK, mimeOf(path), in);
-            // 本地资源，允许缓存但每次都校验，避免改了前端还要清缓存
-            res.addHeader("Cache-Control", "no-cache");
-            return res;
-        } catch (IOException e) {
-            Log.w(TAG, "资源不存在: " + path);
-            return NotFound();
-        }
-    }
-
-    private Response NotFound() {
-        Response res = newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain; charset=utf-8", "404 Not Found");
-        // 404 也要明确禁止缓存。之前缺这两张花牌切图时，WebView 把那条 404 记住了，
-        // 后来图补进包里，同一个 URL 还是先命中旧 404，牌面一直空着。
-        res.addHeader("Cache-Control", "no-store");
-        return res;
-    }
-
     /** MIME 类型：自己维护一份，避免不同 NanoHTTPD 版本表现不一致 */
     private static String mimeOf(String path) {
         String lower = path.toLowerCase(Locale.ROOT);
@@ -555,6 +532,14 @@ public class LocalServer extends NanoHTTPD {
                 return "image/webp";
             case "ico":
                 return "image/x-icon";
+            // 首页图标是 mp4：类型给错（octet-stream）部分内核会直接当未知文件、不播
+            case "mp4":
+            case "m4v":
+                return "video/mp4";
+            case "webm":
+                return "video/webm";
+            case "ogv":
+                return "video/ogg";
             case "ogg":
             case "oga":
                 return "audio/ogg";
@@ -574,6 +559,140 @@ public class LocalServer extends NanoHTTPD {
                 return "text/plain; charset=utf-8";
             default:
                 return "application/octet-stream";
+        }
+    }
+
+    @Override
+    public Response serve(IHTTPSession session) {
+        String uri = session.getUri();
+        if (uri == null) {
+            uri = "/";
+        }
+
+        // CORS preflight —— LAN 模式下，加入者手机跨域请求时会先打 OPTIONS
+        if (Method.OPTIONS == session.getMethod()) {
+            Response r = newFixedLengthResponse(Response.Status.OK, "text/plain", "");
+            addCorsHeaders(r);
+            return r;
+        }
+
+        // 去掉可能的 query（NanoHTTPD 的 getUri() 一般不含 query，这里兜一层）
+        int q = uri.indexOf('?');
+        if (q >= 0) {
+            uri = uri.substring(0, q);
+        }
+
+        Response resp;
+        if (uri.startsWith("/api/")) {
+            resp = serveApi(session, uri);
+        } else if (uri.startsWith("/thumbs/")) {
+            resp = serveSkinThumb(uri.substring("/thumbs/".length()));
+        } else {
+            resp = serveStatic(uri, session);
+        }
+        if (lanBind) {
+            addCorsHeaders(resp);
+        }
+        return resp;
+    }
+
+    private Response NotFound() {
+        Response res = newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain; charset=utf-8", "404 Not Found");
+        // 404 也要明确禁止缓存。之前缺这两张花牌切图时，WebView 把那条 404 记住了，
+        // 后来图补进包里，同一个 URL 还是先命中旧 404，牌面一直空着。
+        res.addHeader("Cache-Control", "no-store");
+        return res;
+    }
+
+    /**
+     * 静态资源响应（含 mp4 这类媒体）。
+     *
+     * <p>媒体不能只回 200 + chunked：Android 的播放器（WebView 里的 MediaPlayer / ExoPlayer）
+     * 打开 mp4 时通常先发一个 {@code Range: bytes=0-}，服务器不回 206 也不告诉它总长度，
+     * 它就认为这个地址不可拖动、直接放弃，页面上留下的就是一个原生播放按钮。
+     * 所以这里按 assets 里的真实长度回 Content-Length，并支持 Range 分段。
+     *
+     * @param uri     请求路径
+     * @param session 用来读 Range 请求头，可为 null（内部调用时）
+     */
+    private Response serveStatic(String uri, IHTTPSession session) {
+        String path = uri.startsWith("/") ? uri.substring(1) : uri;
+        if (path.isEmpty()) {
+            path = "index.html";
+        }
+
+        // 中文文件名（images/skins/宫廷麻将-bg.png）浏览器发过来是 %E5%AE%AB… 这种，
+        // assets 里存的是真中文，不解码就一律 404；没有 % 的路径原样不动，避免再多解一次
+        if (path.indexOf('%') >= 0) {
+            try {
+                path = URLDecoder.decode(path.replace("+", "%2B"), StandardCharsets.UTF_8.name());
+            } catch (Exception e) {
+                Log.w(TAG, "静态资源路径解码失败: " + path, e);
+            }
+        }
+
+        // 防目录穿越：解码之后再校验，%2e%2e / ..\ 这类编码变体也挡住
+        if (path.contains("..") || path.indexOf('\\') >= 0 || path.startsWith("/")) {
+            return NotFound();
+        }
+
+        // assets 里 mp4/png 这类是不压缩存储的，能拿到真实长度；拿不到（压缩条目）就退回流式响应
+        long total = -1;
+        try (AssetFileDescriptor afd = context.getAssets().openFd(path)) {
+            total = afd.getLength();
+        } catch (IOException e) {
+            // 压缩存储在 assets 里的条目没有 fd，属于正常情况，不是错误
+        }
+
+        InputStream in;
+        try {
+            in = context.getAssets().open(path);
+        } catch (IOException e) {
+            Log.w(TAG, "资源不存在: " + path);
+            return NotFound();
+        }
+
+        String mime = mimeOf(path);
+        String rangeHeader = session == null ? null : session.getHeaders().get("range");
+        long[] range = parseRange(rangeHeader, total);
+        try {
+            if (range != null) {
+                long start = range[0];
+                long end = range[1];
+                long remaining = start;
+                while (remaining > 0) {
+                    long skipped = in.skip(remaining);
+                    if (skipped <= 0) {
+                        break;
+                    }
+                    remaining -= skipped;
+                }
+                Response res = newFixedLengthResponse(Response.Status.PARTIAL_CONTENT, mime,
+                        in, end - start + 1);
+                res.addHeader("Accept-Ranges", "bytes");
+                res.addHeader("Content-Range", "bytes " + start + "-" + end + "/" + total);
+                res.addHeader("Cache-Control", "no-cache");
+                return res;
+            }
+            if (total >= 0) {
+                Response res = newFixedLengthResponse(Response.Status.OK, mime, in, total);
+                res.addHeader("Accept-Ranges", "bytes");
+                res.addHeader("Cache-Control", "no-cache");
+                return res;
+            }
+            // 兜底：长度未知时仍给流式响应，至少别 404
+            Response res = newChunkedResponse(Response.Status.OK, mime, in);
+            res.addHeader("Accept-Ranges", "bytes");
+            res.addHeader("Cache-Control", "no-cache");
+            return res;
+        } catch (Exception e) {
+            Log.w(TAG, "静态资源响应失败: " + path, e);
+            try {
+                in.close();
+            } catch (IOException ignored) {
+                // 忽略
+            }
+            return NotFound();
         }
     }
 }

@@ -2,7 +2,7 @@
 'use strict';
 
 /* 版本号：每改一次就往上加一格，首页右下角显示，装完机一眼认出是不是新包 */
-var APP_VERSION = '1.4.14';
+var APP_VERSION = '1.4.16';
 
 /**
  * 初始化分步容错：某个模块在个别机型上抛错时，不能把后面的绑定一起带崩。
@@ -87,13 +87,12 @@ function init() {    // 内核太老的机器停在说明页，别再往破版�
 /**
  * 首页两张模式卡的 mp4 图标播不起来时的兜底。
  *
- * 部分国产 ROM（ColorOS / MIUI 等）的 WebView 会忽略 muted autoplay，
- * 或者页面还在加载时就已经把 video 静音暂停了。这里：
- *   1. 显式 muted + loop + play()，把首个 Promise 拒绝吞掉；
- *   2. loadeddata / canplay 各补播一次；
- *   3. 被系统暂停后自动续播；
- *   4. 用户第一次触摸页面时统一再拉一次（最有效的一招）；
- *   5. 切回前台再补一次。
+ * <p>部分国产 ROM（ColorOS / MIUI 等）的 WebView 会忽略 muted autoplay，
+ * 或者在页面加载时就把 video 静音暂停，页面上留下一个原生播放按钮。
+ * 所以这里反过来做：video 默认完全不显示（CSS 里 opacity:0），
+ * 底下压着一张静态麻将牌；只有确认 currentTime 真的在走（timeupdate 回调）
+ * 才挂 is-playing 把视频露出来。播不起来就删掉 video，静态牌一直留着，
+ * 任何机型都不会出现"一个开始按钮一直摆在那"。
  */
 function bootModeVideos() {
     var vids = document.querySelectorAll('#home video.mode-gif');
@@ -102,6 +101,9 @@ function bootModeVideos() {
     }
 
     function tryPlay(v) {
+        if (v.__frozen || !v.parentNode) {
+            return;
+        }
         try {
             v.muted = true;
             v.loop = true;
@@ -117,6 +119,31 @@ function bootModeVideos() {
         } catch (e) { /* 忽略 */ }
     }
 
+    /** 确认画面真的在走才露出视频；时间没动就不算 */
+    function markPlaying(v) {
+        if (v.__frozen || !v.parentNode || v.paused || v.currentTime <= 0.15) {
+            return;
+        }
+        v.__playing = true;
+        v.parentNode.classList.add('is-playing');
+    }
+
+    /**
+     * 彻底播不起来：把 video 删掉，只留底下那张静态麻将牌。
+     * 删掉节点才能保证原生播放按钮不可能再冒出来。
+     */
+    function hideArt(v) {
+        if (!v || v.__frozen) {
+            return;
+        }
+        v.__frozen = true;
+        v.__playing = false;
+        if (v.parentNode) {
+            v.parentNode.classList.remove('is-playing');
+            v.parentNode.removeChild(v);
+        }
+    }
+
     Array.prototype.forEach.call(vids, function (v) {
         v.setAttribute('muted', '');
         v.setAttribute('playsinline', '');
@@ -126,7 +153,15 @@ function bootModeVideos() {
         }
         v.addEventListener('loadeddata', function () { tryPlay(v); });
         v.addEventListener('canplay', function () { tryPlay(v); });
+        v.addEventListener('error', function () { hideArt(v); });
+        v.addEventListener('playing', function () { markPlaying(v); });
+        // timeupdate 只有画面在推进时才会来，是最可靠的"真的在播"证据
+        v.addEventListener('timeupdate', function () { markPlaying(v); });
         v.addEventListener('pause', function () {
+            // 被系统暂停立刻收起视频，原生控件跟着一起消失，等续播成功再露
+            if (v.parentNode) {
+                v.parentNode.classList.remove('is-playing');
+            }
             setTimeout(function () {
                 if (!document.hidden) {
                     tryPlay(v);
@@ -157,14 +192,31 @@ function bootModeVideos() {
     var watchdog = setInterval(function () {
         ticks++;
         Array.prototype.forEach.call(vids, function (v) {
-            if (v.paused || v.ended) {
-                tryPlay(v);
+            if (!v.parentNode) {
+                return;
             }
+            if (v.paused || v.ended) {
+                if (v.parentNode) {
+                    v.parentNode.classList.remove('is-playing');
+                }
+                tryPlay(v);
+                return;
+            }
+            markPlaying(v);
         });
         if (ticks >= 30) {
             clearInterval(watchdog);
         }
     }, 400);
+
+    // 4 秒还没出画面就彻底放弃视频，删掉节点，静态牌顶上
+    setTimeout(function () {
+        Array.prototype.forEach.call(vids, function (v) {
+            if (!v.__playing) {
+                hideArt(v);
+            }
+        });
+    }, 4000);
 }
 
 /**
