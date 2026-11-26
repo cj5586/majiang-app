@@ -71,6 +71,11 @@ function clearActFx() {
 
 /**
  * 放吃/碰/杠/扭的动作视频：只放一轮（约 1.5 秒）就收；视频起不来就退回横幅，别让这一下没动静。
+ *
+ * Chrome 76 兼容：
+ * - play() 可能被静默拒绝（不抛错、Promise 永远 pending）→ pause→play 激活管线 + 递增延迟 retry
+ * - 用 playing 事件（比 loadeddata 更可靠）确认真的在播
+ * - 超时后如果还没 playing，降级到横幅
  */
 function playActVideo(kind, action, tile, who, onFail) {
     var src = ACT_VIDEO[kind];
@@ -83,7 +88,8 @@ function playActVideo(kind, action, tile, who, onFail) {
     var gen = actVideoGen;
     var wrap = document.createElement('div');
     wrap.className = 'act-video ' + kind;
-    wrap.innerHTML = '<video class="act-video-mp4" muted playsinline preload="auto" src="' + src + '"></video>'
+    // video 元素先不带 src，下面用 JS 赋值（比 HTML src 属性更可靠）
+    wrap.innerHTML = '<video class="act-video-mp4" muted playsinline webkit-playsinline preload="auto"></video>'
         + '<span class="act-video-cap">'
         + (who ? '<i class="act-who">' + escapeHtml(who) + '</i>' : '')
         + '<b>' + action + '</b>'
@@ -92,9 +98,27 @@ function playActVideo(kind, action, tile, who, onFail) {
     actVideoEl = wrap;
     var video = wrap.querySelector('video');
     if (video) {
-        // 首帧真正开始渲染才把视频露出来，避免闪一下内核默认的播放图标
-        video.addEventListener('loadeddata', function () {
+        var confirmedPlaying = false;
+
+        // 赋 src + load：显式比 HTML 属性更可靠
+        video.src = src;
+        video.load();
+
+        // 加 HTML 属性兜底
+        video.setAttribute('muted', '');
+        video.setAttribute('playsinline', '');
+        video.setAttribute('webkit-playsinline', '');
+
+        // playing 事件 = 真在播，给它加 .playing class 让 CSS 亮起来
+        video.addEventListener('playing', function () {
             if (gen === actVideoGen) {
+                confirmedPlaying = true;
+                video.classList.add('playing');
+            }
+        });
+        video.addEventListener('timeupdate', function () {
+            if (gen === actVideoGen && !confirmedPlaying && video.currentTime > 0.1) {
+                confirmedPlaying = true;
                 video.classList.add('playing');
             }
         });
@@ -104,22 +128,51 @@ function playActVideo(kind, action, tile, who, onFail) {
                 onFail();
             }
         });
-        var p = video.play();
-        if (p && p.catch) {
-            p.catch(function () {
-                // 自动播放被拦或解码不了：退回喊牌横幅，别一片空白
-                if (gen === actVideoGen) {
+
+        // pause→play + 递增延迟 retry
+        function tryPlayAct(attempt) {
+            if (gen !== actVideoGen || confirmedPlaying) return;
+            attempt = attempt || 0;
+            var maxAttempts = 5;
+            try {
+                video.muted = true;
+                try { video.pause(); } catch (e) {}
+                var p = video.play();
+                if (p && p.catch) {
+                    p.catch(function () {
+                        if (attempt < maxAttempts && gen === actVideoGen && !confirmedPlaying) {
+                            var delay = [100, 250, 500, 900, 1500][attempt];
+                            setTimeout(function () { tryPlayAct(attempt + 1); }, delay);
+                        } else if (!confirmedPlaying) {
+                            // retry 耗尽：降级到横幅
+                            if (gen === actVideoGen) {
+                                clearActFx();
+                                onFail();
+                            }
+                        }
+                    });
+                }
+            } catch (e) {
+                if (!confirmedPlaying && gen === actVideoGen) {
                     clearActFx();
                     onFail();
                 }
-            });
+            }
         }
+
+        // 立即尝试第一次
+        tryPlayAct(0);
+
+        // 1500ms 后收掉（视频约 1.5 秒一轮）
+        actVideoTimer = setTimeout(function () {
+            if (gen === actVideoGen) {
+                removeActVideo();
+            }
+        }, 1500);
+    } else {
+        // 找不到 video 元素直接降级
+        onFail();
     }
-    actVideoTimer = setTimeout(function () {
-        if (gen === actVideoGen) {
-            removeActVideo();
-        }
-    }, 1500);
 }
 
 /**

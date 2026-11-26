@@ -112,7 +112,14 @@ function playDiceFx(pair, a, b, done) {
             video.loop = true;
             video.setAttribute('muted', '');
             video.setAttribute('playsinline', '');
+            video.setAttribute('webkit-playsinline', '');
             video.preload = 'auto';
+            // 关键：不要设 visibility:hidden 或 opacity:0 — Chrome 76 会对隐藏的
+            // video 做性能优化跳过解码，loadeddata 永远不触发
+            // video 创建时就可见，播放失败时才降级到 img
+            video.style.display = 'block';
+            video.style.visibility = 'visible';
+
             var img = document.createElement('img');
             img.className = 'dice-fx-img';
             img.alt = '';
@@ -127,24 +134,69 @@ function playDiceFx(pair, a, b, done) {
             }
             function fallback() {
                 item.failed = true;
+                video.__diceDone = true;
+                try { video.pause(); } catch (e) {}
+                video.style.display = 'none';
                 img.src = DICE_STOP_SRC + values[idx] + '.png';
+                img.style.display = 'block';
+                img.style.visibility = 'visible';
                 mark();
             }
-            video.addEventListener('loadeddata', mark);
-            video.addEventListener('error', fallback);
-            video.style.visibility = 'hidden';
+
+            // 核心：赋 src + load + pause→play + retry
             video.src = DICE_FX_SRC + values[idx] + '.mp4';
+            video.load();
+
+            // 事件链：playing 是最可靠的"真在播"证据
+            video.addEventListener('loadeddata', function () {
+                tryPlayDice(video, 0);
+            });
+            video.addEventListener('canplay', function () {
+                tryPlayDice(video, 0);
+            });
+            video.addEventListener('playing', mark);
+            video.addEventListener('error', fallback);
+
             pair.appendChild(video);
             pair.appendChild(img);
             items.push(item);
             diceFxVideos.push(video);
-            var p = video.play();
-            if (p && p.catch) {
-                p.catch(function () { if (gen === diceFxGen) fallback(); });
-            }
+
+            // 立即尝试第一次 play
+            tryPlayDice(video, 0);
         })(k);
     }
+    // 兜底：如果播放一直没成功，2.5 秒后强制降级到 img
+    setTimeout(function () {
+        for (var i = 0; i < items.length; i++) {
+            if (gen === diceFxGen && !items[i].failed) {
+                fallback();
+            }
+        }
+    }, 2500);
     later(finish, DICE_FX_MS + 500);
+}
+
+/** 骰子 video 的 pause→play + 递增延迟 retry */
+function tryPlayDice(video, attempt) {
+    if (!video || video.__diceDone) return;
+    attempt = attempt || 0;
+    var maxAttempts = 6;
+    try {
+        video.muted = true;
+        video.loop = true;
+        // 关键：pause() → play() 激活播放管线
+        try { video.pause(); } catch (e) {}
+        var p = video.play();
+        if (p && p.catch) {
+            p.catch(function () {
+                if (attempt < maxAttempts && !video.__diceDone) {
+                    var delay = [100, 250, 500, 800, 1300, 2000][attempt];
+                    setTimeout(function () { tryPlayDice(video, attempt + 1); }, delay);
+                }
+            });
+        }
+    } catch (e) {}
 }
 
 function preloadDiceFx() {

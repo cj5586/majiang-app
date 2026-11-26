@@ -227,12 +227,12 @@ body[data-theme="sea"] #home .home-bg {
     height: 44px;
     width: auto;
     object-fit: contain;
-    /* 不能完全设 0：Chrome 76 WebView 会对 opacity:0 的 video 做性能优化跳过解码，
-       导致永远触发不了 loadeddata / timeupdate 事件，视频永远播不起来 */
-    opacity: 0.01;
+    /* 默认就让它显示：Chrome 76 会对 opacity:0 做性能优化跳过解码，
+       导致永远不触发 loadeddata/timeupdate。播不起来时 JS 会删掉 video，
+       底下静态麻将牌自动露出来。原生播放按钮靠下面的 -webkit-media-controls 隐藏 */
+    opacity: 1;
     pointer-events: none;
     filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .45));
-    transition: opacity .25s ease;
 }
 
 .mode-art.is-playing .mode-gif {

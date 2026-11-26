@@ -188,6 +188,15 @@ function bootModeVideos() {
     }
 
     Array.prototype.forEach.call(vids, function (v) {
+        // 根据父元素 class 判断源：mode-solo → images/mode-solo.mp4，mode-online → images/mode-online.mp4
+        var card = v.closest('.mode-card');
+        var src = card && card.classList.contains('mode-online')
+            ? 'images/mode-online.mp4' : 'images/mode-solo.mp4';
+
+        // 用 video.src 赋值（不是 <source> 标签），某些内核对 source 支持不好
+        v.src = src;
+        v.preload = 'auto';
+
         // HTML 属性补全（虽然 JS setter 也设了，但某些内核认 HTML 不认 JS）
         v.setAttribute('muted', '');
         v.setAttribute('playsinline', '');

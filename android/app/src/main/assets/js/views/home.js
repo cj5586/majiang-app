@@ -58,11 +58,12 @@ var VIEW_HOME = `
                     <span class="mode-tile"></span>
                     <!-- 单机：循环播放的动图图标（mp4，静音自动循环）。
                          视频在有画面之前是隐藏的，避免国产 ROM 把原生播放按钮盖在上面；
-                         x5-* 是腾讯 X5 内核参数 -->
+                         x5-* 是腾讯 X5 内核参数。
+                         src 不在 HTML 里写，由 bootModeVideos() 统一赋值 — 某些内核对
+                         <source> 标签支持不好，video.src = '...' 更可靠 -->
                     <video class="mode-gif" autoplay loop muted playsinline webkit-playsinline
                            x5-playsinline x5-video-player-type="h5-page" x5-video-player-fullscreen="false"
                            preload="auto" disablepictureinpicture>
-                        <source src="images/mode-solo.mp4" type="video/mp4">
                     </video>
                 </span>
                 <span class="mode-title">来来，三缺一了</span>
@@ -77,7 +78,6 @@ var VIEW_HOME = `
                     <video class="mode-gif" autoplay loop muted playsinline webkit-playsinline
                            x5-playsinline x5-video-player-type="h5-page" x5-video-player-fullscreen="false"
                            preload="auto" disablepictureinpicture>
-                        <source src="images/mode-online.mp4" type="video/mp4">
                     </video>
                 </span>
                 <span class="mode-title">快快，就等你了</span>
