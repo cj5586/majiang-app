@@ -197,6 +197,9 @@ function enterRoom(roomId, token) {
     if (typeof resetChat === 'function') {
         resetChat();
     }
+    if (typeof resetGameRenderCache === 'function') {
+        resetGameRenderCache();
+    }
     // 记住座位：刷新页面、断网重连都靠它回到原位
     rememberSeat(roomId, token);
     stopPolling();

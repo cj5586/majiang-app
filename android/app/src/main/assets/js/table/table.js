@@ -392,7 +392,45 @@ function renderTimer(view) {
     soundOnTimer(view, active, sec);
 }
 
+/* 上一帧牌局签名：牌局没动就不重画，见 renderGame 开头 */
+var lastRenderSig = '';
+
+/** 进新房间时清掉签名缓存，免得两桌状态恰好相同就不画 */
+function resetGameRenderCache() {
+    lastRenderSig = '';
+}
+
+/*
+ * 牌局签名：把整份 view 序列化，只剔掉纯倒计时字段。
+ * 序列化一份几 KB 的 JSON 在老机器上也就 1ms 量级，
+ * 而重拼整桌 HTML 字符串 + 逐块比对是几十毫秒，性价比很高。
+ */
+function renderSigOf(view) {
+    var copy = {};
+    for (var k in view) {
+        if (k === 'remainingSeconds' || k === 'rollWaitSeconds') {
+            continue;
+        }
+        copy[k] = view[k];
+    }
+    return JSON.stringify(copy);
+}
+
 function renderGame(view) {
+    // 轮询每 380ms 来一次，但绝大多数时候牌局根本没动过（等别人出牌、等响应）。
+    // 以前每一轮都把整桌的 HTML 重拼一遍再逐块比对，老机器上主线程被占满，
+    // 表现就是「一卡一卡的」。签名没变就只刷倒计时和骰子层，其它 DOM 一概不碰。
+    var sig = renderSigOf(view);
+    // 两个例外必须照常全量画：
+    // 1) 抓牌过场（dealCountUntil）里牌墙随时间变，签名不变也得画；
+    // 2) 结算阶段：烟花放完、胡牌大片播完都靠 renderResult 按时间推进。
+    var dealing = S.dealCountUntil && Date.now() < S.dealCountUntil + 300;
+    if (sig === lastRenderSig && !dealing && view.phase !== 'FINISHED') {
+        renderTimer(view);
+        syncDice(view);
+        return;
+    }
+    lastRenderSig = sig;
     var meSeat = view.mySeat;
     trackDraw(view);
     setText($('infoRoom'), view.roomId);
@@ -471,6 +509,9 @@ async function act(type, extra, retry) {
                 setTimeout(function () {
                     act(type, extra, n + 1);
                 }, n === 0 ? 180 : 450);
+            } else {
+                // 重试两次还挤不进去就别再静默丢掉，玩家得知道这一下没发出去
+                toast('上一手还没回来，请再点一次', true);
             }
             return;
         }

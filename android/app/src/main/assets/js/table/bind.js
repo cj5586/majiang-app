@@ -184,8 +184,17 @@ function tapTile(tile) {
     var canDiscard = !diceAnimating && view.phase === 'TURN' && view.currentSeat === view.mySeat
         && (view.options || []).indexOf('DISCARD') >= 0;
     if (!canDiscard) {
-        // 以前这里一声不响，玩家只看到「点牌没反应」，分不清是没轮到自己还是 App 卡了
-        toast(view.phase === 'TURN' ? '还没轮到你出牌' : '现在还不能出牌', true);
+        // 被拦下时立刻补拉一次状态：老机器上轮询偶尔断档，界面停在上一轮就会误报「没轮到你」，
+        // 补拉之后若确实轮到自己，再点一下就能出
+        if (typeof pollOnce === 'function') {
+            pollOnce();
+        }
+        // 把拦截原因一起亮出来，方便定位到底是轮次、阶段、选项还是动画锁
+        var why = diceAnimating ? '骰子动画未结束'
+            : view.phase !== 'TURN' ? '阶段=' + (view.phase || '无')
+            : view.currentSeat !== view.mySeat ? '当前=' + view.currentSeat + ' 我=' + view.mySeat
+            : '服务端没给出牌选项';
+        toast((view.phase === 'TURN' ? '还没轮到你出牌' : '现在还不能出牌') + '（' + why + '）', true);
         return;
     }
     var id = parseInt(tile.getAttribute('data-id'), 10);
