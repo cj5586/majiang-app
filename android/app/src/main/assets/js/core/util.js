@@ -39,6 +39,10 @@ function show(el) {
     if (!el) {
         return;
     }
+    // 原本就显示着：只补 class，别再做后面的强制重排。
+    // 牌桌每 380ms 轮询一次都会走 show()，而 void el.offsetWidth 会逼浏览器
+    // 同步排版整张桌子（几十张牌背 + 阴影），老机器上这就是持续掉帧的来源。
+    var wasHidden = el.classList.contains('hidden');
     var isModal = el.classList.contains('modal');
     if (isModal) {
         // 旧 WebView 上 DOM 顺序靠后的元素才会画在最上面，只靠 z-index 在部分国产 ROM 上会失效
@@ -56,8 +60,10 @@ function show(el) {
         el.style.display = 'flex';
     }
     el.classList.remove('hidden');
-    // 强制一次重排，避免个别机型首帧不重绘
-    void el.offsetWidth;
+    if (wasHidden) {
+        // 只有从隐藏切到显示时才需要强制一次重排，避免个别机型首帧不重绘
+        void el.offsetWidth;
+    }
 }
 
 function hide(el) {

@@ -39,9 +39,35 @@ function later(fn, ms) {
 
 var diceBusy = false;
 var diceBusyAt = 0;
+/** 骰子锁的保险丝定时器 */
+var diceBusyGuard = 0;
+
+/**
+ * 骰子动画卡死时的保险丝。
+ *
+ * <p>老内核（Chrome 76 + 国产 ROM）上视频的 loadeddata / ended 偶尔不回调，
+ * 动画的收尾回调就永远不来，diceBusy 一直挂着 true——手牌被锁住，点哪张都出不去，
+ * 玩家只会说「打不出去牌」。这里兜一个上限：到点直接放开，牌可以正常出。
+ */
+function armDiceGuard() {
+    if (diceBusyGuard) {
+        clearTimeout(diceBusyGuard);
+    }
+    diceBusyGuard = setTimeout(function () {
+        diceBusyGuard = 0;
+        if (diceBusy) {
+            diceBusy = false;
+            diceBusyAt = 0;
+        }
+    }, 6000);
+}
 
 function hideDice() {
     clearDiceTimers();
+    if (diceBusyGuard) {
+        clearTimeout(diceBusyGuard);
+        diceBusyGuard = 0;
+    }
     diceBusy = false;
     diceBusyAt = 0;
     later(function () {
@@ -496,6 +522,7 @@ function playDealDiceOverlay(view) {
         dealDiceShown = handKeyOf(view);
         diceBusy = true;
         diceBusyAt = Date.now();
+        armDiceGuard();
         prepareOneRow();
         $('diceTitle').textContent = '摇骰开门 · 第一把';
         $('diceRows').innerHTML = dealDiceRowHTML(dealer.name);
@@ -523,6 +550,7 @@ function playDealDiceOverlay(view) {
         dealDice2Shown = handKeyOf(view);
         diceBusy = true;
         diceBusyAt = Date.now();
+        armDiceGuard();
         prepareOneRow();
         $('diceTitle').textContent = '摇骰开门 · 第二把';
         $('diceRows').innerHTML = dealDiceRowHTML(opener.name);
@@ -664,6 +692,7 @@ function syncDice(view) {
 
     if (view.diceDecide && dealerDiceShown !== key) {
         dealerDiceShown = key; diceBusy = true; diceBusyAt = Date.now();
+        armDiceGuard();
         playDealerDiceOverlay(view); return;
     }
     if (view.dealDice && view.dealDice.total > 0
@@ -673,6 +702,7 @@ function syncDice(view) {
     }
     if (view.hunEnabled && view.hunCode >= 0 && hunDiceShown !== key) {
         hunDiceShown = key; diceBusy = true; diceBusyAt = Date.now();
+        armDiceGuard();
         playHunDiceOverlay(view); return;
     }
 

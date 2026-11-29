@@ -23,6 +23,18 @@ function fmtScore(v) {
     return v > 0 ? '+' + v : String(v);
 }
 
+/**
+ * 只在内容真的变了才写 textContent。
+ *
+ * <p>牌桌每 380ms 轮询重画一遍，房间号、局数、牌墙张数这些绝大多数轮次都是同一个值；
+ * 老机器上反复赋值会白白触发样式重算，攒起来就是肉眼可见的顿挫。
+ */
+function setText(el, text) {
+    if (el && el.textContent !== text) {
+        el.textContent = text;
+    }
+}
+
 /** 玩家当前总分（带入的分数，输赢都记在这里） */
 function balanceOf(p) {
     if (!p) {
@@ -144,10 +156,24 @@ function renderRivers(view) {
  * @param {number} count 牌河里一共几张
  */
 function fitRiver(el, count) {
-    el.style.removeProperty('--river-w');
-    if (!count || !el.clientWidth) {
+    if (!count) {
         return;
     }
+    /*
+     * 这函数会清 --river-w、再读 getComputedStyle / clientWidth / getBoundingClientRect，
+     * 等于每次调用都逼浏览器同步排版一遍整桌。以前每 380ms 轮询都调，
+     * 牌河里七十来张牌时老机器上一卡一卡的。牌数和屏幕尺寸都没变就不再量。
+     */
+    var fitKey = count + '|' + (el.clientWidth | 0) + '|' + (window.innerWidth | 0)
+        + 'x' + (window.innerHeight | 0);
+    if (el.__fitKey === fitKey) {
+        return;
+    }
+    if (!el.clientWidth) {
+        return;
+    }
+    el.__fitKey = fitKey;
+    el.style.removeProperty('--river-w');
     var cs = getComputedStyle(el);
     var gap = parseFloat(cs.gap) || 2;
     var padTop = parseFloat(cs.paddingTop) || 0;
@@ -369,45 +395,45 @@ function renderTimer(view) {
 function renderGame(view) {
     var meSeat = view.mySeat;
     trackDraw(view);
-    $('infoRoom').textContent = view.roomId;
-    $('infoTable').textContent = view.tableNo || 1;
-    $('infoHand').textContent = view.handName || '东一局';
+    setText($('infoRoom'), view.roomId);
+    setText($('infoTable'), view.tableNo || 1);
+    setText($('infoHand'), view.handName || '东一局');
     // 圈风比「第几圈」好认：东风圈 / 南风圈 / 西风圈 / 北风圈
-    $('infoRound').textContent = (view.roundWind || '东') + '风圈';
-    $('infoWall').textContent = view.wallCount || 0;
-    $('infoHun').textContent = view.hunName || '无';
-    $('infoEvent').textContent = view.lastEvent || '';
+    setText($('infoRound'), (view.roundWind || '东') + '风圈');
+    setText($('infoWall'), view.wallCount || 0);
+    setText($('infoHun'), view.hunName || '无');
+    setText($('infoEvent'), view.lastEvent || '');
     var dealer = playerBySeat(view, view.dealerSeat) || {};
-    $('infoDealer').textContent = (dealer.name || '-') + (dealer.wind ? '·' + dealer.wind : '');
+    setText($('infoDealer'), (dealer.name || '-') + (dealer.wind ? '·' + dealer.wind : ''));
 
     renderOpp($('oppTop'), playerBySeat(view, (meSeat + 2) % 4), view, view.currentSeat === (meSeat + 2) % 4);
     renderOpp($('oppLeft'), playerBySeat(view, (meSeat + 3) % 4), view, view.currentSeat === (meSeat + 3) % 4);
     renderOpp($('oppRight'), playerBySeat(view, (meSeat + 1) % 4), view, view.currentSeat === (meSeat + 1) % 4);
 
     var info = turnInfo(view);
-    $('centerTurn').textContent = info.text;
+    setText($('centerTurn'), info.text);
     renderTimer(view);
 
     renderRivers(view);
     var last = view.lastDiscard;
     if (last) {
         var who = playerBySeat(view, last.seat);
-        $('centerLast').textContent = ((who && who.name) || '对手') + ' 打出 ' + tileName(last.code);
+        setText($('centerLast'), ((who && who.name) || '对手') + ' 打出 ' + tileName(last.code));
     } else {
-        $('centerLast').textContent = '';
+        setText($('centerLast'), '');
     }
 
     var me = playerBySeat(view, meSeat) || {};
-    $('meName').textContent = me.name || '我';
-    $('meWind').textContent = me.wind || '';
+    setText($('meName'), me.name || '我');
+    setText($('meWind'), me.wind || '');
     // 风位徽章跟着庄家换金底，手牌区也能直接看出自己是不是庄
     var iAmDealer = me.seat === view.dealerSeat;
     $('meWind').classList.toggle('dealer', iAmDealer);
     $('meDealer').classList.toggle('hidden', !iAmDealer);
-    $('meScore').textContent = String(balanceOf(me));
+    setText($('meScore'), String(balanceOf(me)));
     $('meScore').className = 'score' + (balanceOf(me) <= 0 ? ' zero' : '');
     var delta = me.score || 0;
-    $('meDelta').textContent = delta === 0 ? '' : '本局 ' + fmtScore(delta);
+    setText($('meDelta'), delta === 0 ? '' : '本局 ' + fmtScore(delta));
     $('meDelta').className = 'score-delta ' + (delta >= 0 ? 'up' : 'down');
     $('meTing').innerHTML = me.ting ? '<span class="tag">已扣听</span>' : '';
     renderMeldSides(view);
@@ -432,16 +458,25 @@ async function act(type, extra, retry) {
         return;
     }
     if (S.busy) {
-        // 上一个动作还在路上（里面带一次整局刷新）。直接丢会让玩家觉得「点了没反应」，
-        // 所以等一小会儿重提一次；仍忙就放弃，避免连点堆出一串重复请求。
-        if (!retry) {
-            setTimeout(function () {
-                act(type, extra, true);
-            }, 150);
+        // 保险丝：老机器 + 局域网抖动时，上一次请求有可能挂很久（见 net.js 的超时保险）。
+        // 卡超过 12 秒就直接放开，不能让整局都点不动。
+        if (S.busyAt && Date.now() - S.busyAt > 12000) {
+            S.busy = false;
+            S.busyAt = 0;
+        } else {
+            // 上一个动作还在路上（里面带一次整局刷新）。直接丢会让玩家觉得「点了没反应」，
+            // 所以等一小会儿重提；老机器上一来一回要几百毫秒，只补一次很容易把这一下丢掉。
+            var n = retry | 0;
+            if (n < 2) {
+                setTimeout(function () {
+                    act(type, extra, n + 1);
+                }, n === 0 ? 180 : 450);
+            }
+            return;
         }
-        return;
     }
     S.busy = true;
+    S.busyAt = Date.now();
     try {
         var body = {token: S.token, type: type};
         if (extra) {
@@ -458,6 +493,7 @@ async function act(type, extra, retry) {
         toast(e.message, true);
     } finally {
         S.busy = false;
+        S.busyAt = 0;
     }
 }
 

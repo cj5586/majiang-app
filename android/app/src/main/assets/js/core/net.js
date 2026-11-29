@@ -41,15 +41,49 @@ async function api(path, options) {
         init.headers['Content-Type'] = 'application/json; charset=UTF-8';
         init.body = JSON.stringify(options.body);
     }
-    var res = await fetch(url, init);
-    var json;
+    /*
+     * 超时保险：老手机 + 局域网抖动时，fetch 有可能一直挂着不 resolve 也不 reject。
+     * 出牌走的是 act()，那里用 S.busy 挡住并发请求——请求一挂住，S.busy 就永远不复位，
+     * 之后每一次点牌都会被当成「上一个动作还没回来」丢掉，表现就是「打不出去牌」。
+     */
+    var timeout = options.timeout == null ? 10000 : options.timeout;
+    var timedOut = false;
+    var timer = 0;
+    var ctrl = null;
+    var race = null;
+    if (timeout > 0) {
+        if (typeof AbortController === 'function') {
+            ctrl = new AbortController();
+            init.signal = ctrl.signal;
+        }
+        race = new Promise(function (_, reject) {
+            timer = setTimeout(function () {
+                timedOut = true;
+                if (ctrl) { try { ctrl.abort(); } catch (e) {} }
+                reject(new Error('网络超时，请重试'));
+            }, timeout);
+        });
+    }
     try {
-        json = await res.json();
+        var res = await (race ? Promise.race([fetch(url, init), race]) : fetch(url, init));
+        var json;
+        try {
+            json = await res.json();
+        } catch (e) {
+            throw new Error('服务器返回异常');
+        }
+        if (!json.success) {
+            throw new Error(json.message || '操作失败');
+        }
+        return json.data;
     } catch (e) {
-        throw new Error('服务器返回异常');
+        if (timedOut) {
+            throw new Error('网络超时，请重试');
+        }
+        throw e;
+    } finally {
+        if (timer) {
+            clearTimeout(timer);
+        }
     }
-    if (!json.success) {
-        throw new Error(json.message || '操作失败');
-    }
-    return json.data;
 }

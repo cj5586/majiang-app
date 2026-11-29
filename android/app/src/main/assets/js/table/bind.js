@@ -130,6 +130,27 @@ function bindTap(box, handler) {
 /* ------------------------------------------------------------------ */
 
 /**
+ * 点了牌先给个视觉反馈。
+ *
+ * <p>出牌要走一次请求、回来还要整刷一遍，老机器上这一来一回几百毫秒很正常；
+ * 这段时间牌面一动不动，玩家会以为「没点上 / 牌打不出去」，然后反复戳。
+ * 先把它压暗，等服务端结果回来重画自然就复原了。
+ */
+function markTilePending(tile) {
+    if (!tile || !tile.style) {
+        return;
+    }
+    tile.style.opacity = '.45';
+    // 服务端拒了（比如轮次已经变了）手牌内容没变、不会重画，这里兜一个复原，
+    // 免得这张牌一直灰着
+    setTimeout(function () {
+        if (tile.style) {
+            tile.style.opacity = '';
+        }
+    }, 1200);
+}
+
+/**
  * 点一张手牌：出牌、扣听、扭花都在这里。
  *
  * @param tile 手牌里的一个 .tile
@@ -140,7 +161,7 @@ function tapTile(tile) {
         return;
     }
     // 骰子/翻混动画还在播就按住手牌（带个时长上限：动画万一半路断了，别把人卡死）
-    var diceAnimating = diceBusy && Date.now() - (diceBusyAt || 0) < 8000;
+    var diceAnimating = diceBusy && Date.now() - (diceBusyAt || 0) < 5000;
     if (code >= 34) {
         // 花牌打不出去：点它一下就是「扭花」，亮出门前算分
         // 定混那串动画没播完时先按住：那时候服务端还没进 TURN，点了也是白点
@@ -171,9 +192,11 @@ function tapTile(tile) {
     if ((view.tingDiscardIds || []).indexOf(id) >= 0) {
         // 这一张打出去就听牌：点了直接扣倒，省掉「先选中再点扣听」
         toast('扣听 · 打出' + tileName(code));
+        markTilePending(tile);
         act('TING', {tileId: id});
         return;
     }
+    markTilePending(tile);
     act('DISCARD', {tileId: id, tileCode: code});
 }
 
