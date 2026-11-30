@@ -6,6 +6,7 @@ function bindHome() {
     bindWallet();
     refreshWallet(true);
     refreshHomeRules();
+    bindCompatDiag();
 
     $('btnSingleStart').addEventListener('click', async function () {
         var name = ($('inputName').value || '').trim().slice(0, 5) || '玩家';
@@ -364,6 +365,143 @@ function refreshHomeRules() {
     if (ver) {
         ver.textContent = 'v' + APP_VERSION;
     }
+}
+
+/* ------------------------------------------------------------------ */
+/* 兼容性诊断（版本号连点 5 下）                                       */
+/* ------------------------------------------------------------------ */
+
+var _diagTaps = 0;
+var _diagTapTimer = 0;
+
+/** 首页右下角版本号连点 5 下打开诊断面板，方便老机型用户截图反馈 */
+function bindCompatDiag() {
+    var ver = $('homeVersion');
+    if (!ver || ver.__diagBound) {
+        return;
+    }
+    ver.__diagBound = true;
+    ver.addEventListener('click', function () {
+        clearTimeout(_diagTapTimer);
+        _diagTaps++;
+        _diagTapTimer = setTimeout(function () { _diagTaps = 0; }, 1500);
+        if (_diagTaps >= 5) {
+            _diagTaps = 0;
+            showCompatDiag();
+        }
+    });
+}
+
+/**
+ * 诊断面板：内核版本、缩略图渲染结果、四类视频各自能不能起播、音频占用。
+ * 全部写在一屏里，用户截图发过来就能定位。
+ */
+function showCompatDiag() {
+    var old = document.getElementById('compatDiag');
+    if (old) {
+        old.parentNode.removeChild(old);
+    }
+    var box = document.createElement('div');
+    box.id = 'compatDiag';
+    box.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:3000;'
+        + 'background:rgba(8,10,14,.96);color:#e6e6e6;font:11px/1.55 monospace;'
+        + 'padding:14px;overflow:auto;-webkit-overflow-scrolling:touch';
+    var close = document.createElement('button');
+    close.textContent = '关闭';
+    close.style.cssText = 'position:fixed;right:18px;top:12px;z-index:3001;padding:6px 14px;'
+        + 'border:0;border-radius:6px;background:#c9a24a;color:#111;font:12px monospace';
+    close.onclick = function () { box.parentNode.removeChild(box); };
+    var pre = document.createElement('div');
+    pre.style.cssText = 'margin-top:30px;white-space:pre-wrap;word-break:break-all';
+    box.appendChild(pre);
+    box.appendChild(close);
+    document.body.appendChild(box);
+
+    var ua = navigator.userAgent || '';
+    var chrome = ua.match(/Chrome\/([\d.]+)/);
+    var android = ua.match(/Android ([\d.]+)/);
+    var lines = [];
+    lines.push('内核 Chrome ' + (chrome ? chrome[1] : '?') + ' / Android ' + (android ? android[1] : '?'));
+    lines.push('屏幕 ' + window.innerWidth + 'x' + window.innerHeight + ' dpr' + (window.devicePixelRatio || 1));
+    lines.push('aspect-ratio ' + (window.CSS && CSS.supports && CSS.supports('aspect-ratio', '1/1') ? '支持' : '不支持'));
+    lines.push('');
+    lines.push('【设置页缩略图】');
+    var th = document.querySelector('#themeGrid .theme-thumb');
+    if (th) {
+        var cs = getComputedStyle(th);
+        var rect = th.getBoundingClientRect();
+        lines.push('内置 ' + Math.round(rect.width) + 'x' + Math.round(rect.height)
+            + ' bg=' + String(cs.backgroundImage || 'none').slice(0, 110));
+    } else {
+        lines.push('内置缩略图元素未找到');
+    }
+    var img = document.querySelector('.thumb-img');
+    if (img) {
+        lines.push('图片 ' + String(img.getAttribute('src') || '').slice(-30)
+            + ' ' + img.naturalWidth + 'x' + img.naturalHeight + ' complete=' + img.complete);
+    } else {
+        lines.push('图片套系卡片未加载');
+    }
+    lines.push('');
+    lines.push('【视频起播自检】');
+    pre.textContent = lines.join('\n');
+
+    var tests = [
+        ['首页图标', 'images/mode-solo.mp4'],
+        ['骰子', 'fx/dice/dice-1.mp4'],
+        ['吃碰杠', 'fx/act/chi.mp4'],
+        ['胡牌', 'fx/fenghuang.mp4']
+    ];
+    var tasks = [];
+    tests.forEach(function (t) {
+        var row = document.createElement('div');
+        row.textContent = t[0] + ' 检测中…';
+        pre.appendChild(row);
+        var v = document.createElement('video');
+        v.muted = true;
+        v.playsInline = true;
+        v.preload = 'auto';
+        v.setAttribute('muted', '');
+        v.setAttribute('playsinline', '');
+        v.setAttribute('webkit-playsinline', '');
+        v.style.cssText = 'position:fixed;left:-20px;top:-20px;width:2px;height:2px;opacity:.01';
+        v.src = t[1];
+        document.body.appendChild(v);
+        var p = v.play();
+        if (p && p.catch) {
+            p.catch(function () {});
+        }
+        tasks.push({el: v, row: row, name: t[0]});
+    });
+
+    setTimeout(function () {
+        tasks.forEach(function (x) {
+            var v = x.el;
+            x.row.textContent = x.name
+                + ' rs=' + v.readyState
+                + ' net=' + v.networkState
+                + ' paused=' + v.paused
+                + ' t=' + (v.currentTime || 0).toFixed(1)
+                + ' err=' + (v.error ? v.error.code : 0)
+                + ' ' + (v.videoWidth ? v.videoWidth + 'x' + v.videoHeight : '无画面');
+            try { v.pause(); } catch (e) {}
+            v.removeAttribute('src');
+            try { v.load(); } catch (e) {}
+            if (v.parentNode) {
+                v.parentNode.removeChild(v);
+            }
+        });
+        var audios = document.querySelectorAll('audio');
+        var extra = '\n【音频】audio 元素 ' + audios.length;
+        for (var i = 0; i < audios.length; i++) {
+            var src = String(audios[i].currentSrc || audios[i].src || '').split('/').pop();
+            extra += '\n ' + src.slice(0, 26) + ' paused=' + audios[i].paused;
+        }
+        extra += '\n【页面内 video】' + document.querySelectorAll('video').length + ' 个';
+        var tail = document.createElement('div');
+        tail.textContent = extra;
+        pre.appendChild(tail);
+    }, 1500);
 }
 
 /* ------------------------------------------------------------------ */
