@@ -317,6 +317,19 @@ var LanWs = (function () {
         bind: bind,
         disconnect: disconnect,
         isOpen: isOpen,
+        /** 调试面板用：把连接状态一次性摊开，出问题不用再猜是没连上还是没收到推送 */
+        stats: function () {
+            return {
+                open: !!isOpen(),
+                url: wsUrl || '',
+                roomId: bindRoomId || '',
+                openedAt: openedAt || 0,
+                lastRecvAt: lastRecvAt || 0,
+                shortFailures: shortFailures || 0,
+                reconnect: !!shouldReconnect,
+                now: Date.now()
+            };
+        },
         getSnapshot: function () { return snapshotCache; },
         restoreSnapshot: function () {
             if (!bindRoomId) return null;

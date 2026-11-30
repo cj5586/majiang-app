@@ -154,6 +154,19 @@ function renderHand(view) {
     // 点一张打一张，不再有「默认选中刚摸的牌」这一步，牌也不会被抬起来
     // 能扣听的那几张角上有金色「听」，点它就是「出这张 + 整手扣倒」
     var tingIds = view.tingDiscardIds || [];
+    // 每张能扣听的牌听什么：tileId → {count, names}，用来在牌角写「听3」、标题写明听哪几张
+    // 设置里关掉「听牌提示」后就不再显示数量，牌角退回原来的「听」
+    var hintOn = true;
+    try {
+        hintOn = loadSettings().tingHint !== false;
+    } catch (e) {
+        hintOn = true;
+    }
+    var tingMap = {};
+    var hints = hintOn ? (view.tingHints || []) : [];
+    for (var h = 0; h < hints.length; h++) {
+        tingMap[hints[h].tileId] = hints[h];
+    }
     // 只有轮到自己、服务端也把出牌权交出来了，手牌才画成可点：
     // 定庄、摇骰、定混、等别人出牌这些时候牌是「死」的，不留手型光标，
     // 免得看着像能出、点了没反应
@@ -167,22 +180,34 @@ function renderHand(view) {
             html += '<i class="back in-hand-back"></i>';
             continue;
         }
+        var isTing = tingIds.indexOf(t.id) >= 0;
+        var hint = tingMap[t.id];
         html += tileHTML(t.code, {
             id: t.id,
             cls: (touchCls || '') + (t.code >= 34 ? ' in-hand-flower' : '')
-                + (tingIds.indexOf(t.id) >= 0 ? ' can-ting' : ''),
-            title: t.code >= 34 ? '花牌，点一下扭花' : (t.name || tileName(t.code))
+                + (isTing ? ' can-ting' : ''),
+            title: t.code >= 34 ? '花牌，点一下扭花'
+                : (isTing && hint
+                    ? '打这张扣听，听 ' + hint.names.join('、') + '（' + hint.count + ' 张）'
+                    : (t.name || tileName(t.code))),
+            attrs: isTing && hint ? ' data-ting="听' + hint.count + '"' : ''
         });
     }
     if (drawn) {
         // 扣听时唯一看得见的就是刚摸进来的这张：摸什么打什么，不用挑。
         // drawn-slot 是「和手牌隔开」的那个类：飞入动画结束后 just-drawn 会被摘掉，
         // 间隔得挂在另一个类上，不然牌一落定就贴回手牌里，看不出哪张是新摸的
+        var isTingDrawn = tingIds.indexOf(drawn.id) >= 0;
+        var hintDrawn = tingMap[drawn.id];
         html += tileHTML(drawn.code, {
             id: drawn.id,
             cls: 'just-drawn drawn-slot' + touchCls + (drawn.code >= 34 ? ' in-hand-flower' : '')
-                + (tingIds.indexOf(drawn.id) >= 0 ? ' can-ting' : ''),
-            title: drawn.code >= 34 ? '花牌，点一下扭花' : (drawn.name || tileName(drawn.code))
+                + (isTingDrawn ? ' can-ting' : ''),
+            title: drawn.code >= 34 ? '花牌，点一下扭花'
+                : (isTingDrawn && hintDrawn
+                    ? '打这张扣听，听 ' + hintDrawn.names.join('、') + '（' + hintDrawn.count + ' 张）'
+                    : (drawn.name || tileName(drawn.code))),
+            attrs: isTingDrawn && hintDrawn ? ' data-ting="听' + hintDrawn.count + '"' : ''
         });
     }
     // 内容没变就不重画：避免轮询时把手牌 DOM 换掉，导致点击落在被移除的节点上（点了没反应）

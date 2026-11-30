@@ -41,6 +41,8 @@ var DEFAULTS = {
     huangZhuangDouble: true,
     hunEnabled: true,
     allowChi: true,
+    /* 听牌提示：能扣听的牌角上写「听N」。纯本地显示，不传给服务端 */
+    tingHint: true,
     turnSeconds: 15,
     /* 电脑难度：low / mid / high，默认中级 */
     aiLevel: 'mid'
@@ -194,6 +196,7 @@ function settingsFromForm() {
         huangZhuangDouble: $('setHuangDouble').checked,
         hunEnabled: $('setHun').checked,
         allowChi: $('setChi').checked,
+        tingHint: $('setTingHint').checked,
         turnSeconds: Math.max(5, Math.min(60, parseInt($('setTurnSeconds').value, 10) || 15)),
         aiLevel: (function () {
             var r = document.querySelector('input[name="setAiLevel"]:checked');
@@ -210,6 +213,7 @@ function fillForm(s) {
     $('setHuangDouble').checked = !!s.huangZhuangDouble;
     $('setHun').checked = !!s.hunEnabled;
     $('setChi').checked = !!s.allowChi;
+    $('setTingHint').checked = s.tingHint === undefined ? true : !!s.tingHint;
     $('setTurnSeconds').value = s.turnSeconds || 15;
     var target = s.aiLevel || 'mid';
     document.querySelectorAll('input[name="setAiLevel"]').forEach(function (el) {

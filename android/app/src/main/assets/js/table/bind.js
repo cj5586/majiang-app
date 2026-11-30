@@ -198,15 +198,23 @@ function tapTile(tile) {
         return;
     }
     var id = parseInt(tile.getAttribute('data-id'), 10);
-    if ((view.tingDiscardIds || []).indexOf(id) >= 0) {
-        // 这一张打出去就听牌：点了直接扣倒，省掉「先选中再点扣听」
-        toast('扣听 · 打出' + tileName(code));
-        markTilePending(tile);
-        act('TING', {tileId: id});
-        return;
-    }
+    var code = parseInt(tile.getAttribute('data-code'), 10);
+    var isTingTile = (view.tingDiscardIds || []).indexOf(id) >= 0;
     markTilePending(tile);
-    act('DISCARD', {tileId: id, tileCode: code});
+    if (isTingTile && typeof openConfirm === 'function') {
+        // 能扣听的牌弹确认：给玩家选择权，而不是像之前那样直接扣。
+        // 自动扣听会剥夺玩家判断——听口窄、点炮风险大的情况下玩家可能不想锁手牌；
+        // AI 是按听口宽窄决定扣不扣的，人类被强行扣听只剩窄听口，自然总输。
+        openConfirm({
+            title: '扣听',
+            text: '打出「' + tileName(code) + '」并扣听？\n扣听后整手牌锁死，此后摸什么打什么，只能自摸胡。',
+            okText: '扣听',
+            cancelText: '只出牌',
+            onOk: function () { act('TING', {tileId: id}); }
+        });
+    } else {
+        act('DISCARD', {tileId: id, tileCode: code});
+    }
 }
 
 /** 点一个吃 / 碰 / 杠 / 扭 / 过 按钮 */

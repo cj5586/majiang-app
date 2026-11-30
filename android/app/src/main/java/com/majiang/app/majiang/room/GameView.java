@@ -238,6 +238,8 @@ public final class GameView {
         view.put("niuMoreCodes", game.niuMoreCodes(me.getSeat()));
         // 哪几张牌打出去能扣听：前端按「当前选中的那张」亮按钮，选错牌就不给扣
         view.put("tingDiscardIds", game.tingDiscardIds(me.getSeat()));
+        // 每张能听的牌具体听什么：前端做「打这张听 X、Y」的提示
+        view.put("tingHints", game.tingHints(me.getSeat()));
         List<Map<String, Object>> chi = new ArrayList<>();
         if (options.contains(Action.Type.CHI)) {
             for (int[] combo : game.chiOptions(me.getSeat())) {

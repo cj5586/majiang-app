@@ -86,6 +86,9 @@ window.appBack = function () {
 
 /** 切到后台：停轮询、停语音，BGM 只暂停（keepWant = true，回来接着放） */
 window.appPause = function () {
+    if (window.VideoKit) {
+        VideoKit.suspendAll();
+    }
     S.paused = true;
     stopPolling();
     if (typeof stopSpeech === 'function') {
@@ -107,6 +110,9 @@ window.appResume = function () {
     }
     var wasPaused = !!S.paused;
     S.paused = false;
+    if (window.VideoKit) {
+        VideoKit.resumeAll();
+    }
     if (typeof startBgm === 'function') {
         startBgm();
     }

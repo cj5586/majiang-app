@@ -24,6 +24,21 @@ function bindHome() {
                 }
             });
             enterRoom(data.roomId, data.token);
+            // 单机推送：牌局变化由服务端主动推，推送通了轮询就退成 4 秒一次的对账；
+            // 推送起不来也没关系，保持原来的轮询，不影响打牌
+            try {
+                var soloBridge = window.MajiangNative;
+                if (soloBridge && soloBridge.startSoloPush && window.LanWs) {
+                    var push = JSON.parse(soloBridge.startSoloPush());
+                    if (push && push.ok && push.wsPort) {
+                        LanWs.connect('ws://127.0.0.1:' + push.wsPort);
+                        LanWs.bind(data.roomId, data.token);
+                        S.soloPush = true;
+                    }
+                }
+            } catch (pushErr) {
+                console.warn('单机推送不可用，继续轮询', pushErr);
+            }
         } catch (e) {
             $('homeMsg').textContent = e.message;
         } finally {

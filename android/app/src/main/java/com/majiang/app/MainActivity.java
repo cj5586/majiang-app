@@ -35,16 +35,16 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import com.majiang.app.server.GameService;
-import com.majiang.app.server.LocalServer;
-
-import java.io.IOException;
-
 import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
+
+import com.majiang.app.server.GameService;
+import com.majiang.app.server.LocalServer;
+
+import java.io.IOException;
 
 /**
  * 唯一的 Activity：全屏承载 WebView。
@@ -406,6 +406,27 @@ public class MainActivity extends AppCompatActivity {
                     MainActivity.this.openWebViewUpdate();
                 }
             });
+        }
+
+        /**
+         * 单机开局调用：起本机 WebSocket + 状态推送巡检。
+         * 返回 {ok, wsPort}；失败 {ok:false}，前端继续走轮询。
+         */
+        @JavascriptInterface
+        public String startSoloPush() {
+            try {
+                if (server == null) {
+                    return "{\"ok\":false,\"msg\":\"本地服务未启动\"}";
+                }
+                int wsPort = server.startSoloPush();
+                if (wsPort <= 0) {
+                    return "{\"ok\":false,\"msg\":\"WS 启动失败\"}";
+                }
+                return "{\"ok\":true,\"wsPort\":" + wsPort + "}";
+            } catch (Throwable t) {
+                Log.e(TAG, "startSoloPush 异常", t);
+                return "{\"ok\":false,\"msg\":\"" + t.getClass().getSimpleName() + "\"}";
+            }
         }
 
         // === 局域网联机桥接方法 ===

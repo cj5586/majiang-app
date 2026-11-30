@@ -2,7 +2,7 @@
 'use strict';
 
 /* 版本号：每改一次就往上加一格，首页右下角显示，装完机一眼认出是不是新包 */
-var APP_VERSION = '1.4.25f';
+var APP_VERSION = '1.4.28';
 
 /**
  * 初始化分步容错：某个模块在个别机型上抛错时，不能把后面的绑定一起带崩。
@@ -43,6 +43,7 @@ function init() {    // 内核太老的机器停在说明页，别再往破版�
     safeInit('prepareFaces', prepareFaces);
     safeInit('showScreen', function () { showScreen('home'); });
     safeInit('bootModeVideos', bootModeVideos);
+    safeInit('initVersionDebug', initVersionDebug);
     safeInit('bindClickFallback', bindClickFallback);
     // 如果上次是蓝牙加入者，杀进程后重启自动恢复
     safeInit('btAutoRestore', function () {
@@ -91,200 +92,137 @@ function init() {    // 内核太老的机器停在说明页，别再往破版�
 }
 
 /**
- * 首页两张模式卡的 mp4 图标播不起来时的兜底。
- *
- * <p>核心问题：Chrome 76 WebView + 部分国产 ROM（ColorOS / MIUI）的 WebView
- * 会忽略 muted autoplay，或把 video 静音暂停，页面上留一个原生播放按钮。
- *
- * <p>策略：video 默认完全不显示（CSS opacity:0），底下压着静态麻将牌；
- * 只有确认 currentTime 真在走（timeupdate 回调）才挂 is-playing 露出视频。
- * 播不起来就删掉 video，静态牌一直留着，任何机型都不会出现原生播放按钮。
- *
- * <p>老内核（Chrome 76）额外加固：
- * <ul>
- *   <li>HTML loop 属性在部分内核上失效 → 手动监听 ended 调 currentTime=0 + play()</li>
- *   <li>play() 被静默拒绝不抛错 → 多次 retry 带递增延迟（100/200/500/800ms）</li>
- *   <li>有些内核需要 pause() → play() 才能重新激活 autoplay 管线</li>
- *   <li>preload="auto" 被忽略 → 显式 load() 兜底</li>
- *   <li>hideArt 从 4s 延长到 8s，老内核首帧解码慢</li>
- * </ul>
+ * 隐藏调试面板：连点首页右下角版本号 5 次打开。
+ * <p>
+ * 单机推送失效时轮询要 4 秒才兜底，玩家只会觉得「AI 卡住了」。
+ * 有了这个面板，现场就能看出是 WS 没连上、连上但没收到推送，还是轮询自己停了。
+ * 面板只读不影响牌局，点一下面板任意位置即可关闭。
+ */
+function initVersionDebug() {
+    var ver = $('homeVersion');
+    if (!ver) {
+        return;
+    }
+    var taps = 0;
+    var resetTimer = 0;
+    var panel = null;
+    var tickTimer = 0;
+
+    function ago(ts) {
+        if (!ts) {
+            return '从未';
+        }
+        var s = Math.round((Date.now() - ts) / 1000);
+        return s <= 1 ? '刚刚' : (s + ' 秒前');
+    }
+
+    function line(label, value) {
+        return '<div style="display:flex;justify-content:space-between;padding:3px 0;">'
+            + '<span style="color:#9aa;">' + label + '</span>'
+            + '<span style="color:#fff;">' + value + '</span></div>';
+    }
+
+    function paint() {
+        if (!panel) {
+            return;
+        }
+        var ws = (window.LanWs && LanWs.stats) ? LanWs.stats() : null;
+        var html = ''
+            + '<div style="font-weight:bold;color:#ffd479;margin-bottom:6px;">v' + APP_VERSION + ' 运行状态</div>'
+            + line('推送模式', S.soloPush ? '单机 WS' : '仅轮询')
+            + line('WS 连接', ws ? (ws.open ? '已连接' : '未连接') : '不支持')
+            + line('最后收到推送', ws ? ago(ws.lastRecvAt) : '-')
+            + line('连续抖动', ws ? String(ws.shortFailures) : '-')
+            + line('轮询次数', String(S.pollCount || 0))
+            + line('最后轮询成功', ago(S.pollOkAt))
+            + line('当前阶段', (S.view && S.view.phase) || '不在牌桌')
+            + line('等待出牌座位', S.view && S.view.currentSeat != null ? String(S.view.currentSeat) : '-')
+            + line('我的座位', S.view && S.view.mySeat != null ? String(S.view.mySeat) : '-')
+            + line('网络异常', S.netDown ? '是' : '否')
+            + '<div style="margin-top:8px;color:#789;font-size:11px;text-align:center;">点任意处关闭</div>';
+        panel.innerHTML = html;
+    }
+
+    function close() {
+        if (tickTimer) {
+            clearInterval(tickTimer);
+            tickTimer = 0;
+        }
+        if (panel && panel.parentNode) {
+            panel.parentNode.removeChild(panel);
+        }
+        panel = null;
+    }
+
+    function open() {
+        if (panel) {
+            return;
+        }
+        panel = document.createElement('div');
+        // 老内核不认 inset，四边必须分开写
+        panel.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:99999;'
+            + 'background:rgba(0,0,0,.88);color:#fff;font-size:13px;line-height:1.5;'
+            + 'padding:24px 18px;overflow:auto;-webkit-user-select:none;';
+        panel.addEventListener('click', close);
+        document.body.appendChild(panel);
+        paint();
+        tickTimer = setInterval(paint, 500);
+    }
+
+    ver.addEventListener('click', function () {
+        taps++;
+        if (resetTimer) {
+            clearTimeout(resetTimer);
+        }
+        resetTimer = setTimeout(function () {
+            taps = 0;
+        }, 1200);
+        if (taps >= 5) {
+            taps = 0;
+            open();
+        }
+    });
+}
+
+/**
+ * 首页两张模式卡的 mp4 图标：VideoKit 统一负责老内核起播、循环和切屏挂起。 * 视频默认 opacity:0，底下压着静态麻将牌；确认真出帧后才挂 is-playing。
+ * 8 秒仍播不起来就删掉 video，任何机型都不会留下原生播放按钮。
  */
 function bootModeVideos() {
     var vids = document.querySelectorAll('#home video.mode-gif');
-    if (!vids.length) {
-        return;
-    }
-
-    /**
-     * 核心：让 video 真跑起来。Chrome 76 / ColorOS / MIUI 上 autoplay 经常被静默拒绝，
-     * 所以用 pause→play 重启播放管线 + 递增延迟多次 retry。
-     */
-    function tryPlay(v, attempt) {
-        if (v.__frozen || !v.parentNode) {
-            return;
-        }
-        attempt = attempt || 0;
-        var maxAttempts = 8;
-
-        try {
-            // 显式设属性：不依赖 HTML 标签，某些内核不认 HTML 属性只认 JS setter
-            v.muted = true;
-            v.loop = true;
-            v.autoplay = true;
-            v.playsInline = true;
-            if (typeof v.webkitPlaysInline !== 'undefined') {
-                v.webkitPlaysInline = true;
-            }
-
-            // 赋 src 本身就会开始加载，这里不再手动 load()：
-            // Chrome 76 上 load() 紧跟 pause() 会把刚发起的请求掐断，play() 永远 pending
-
-            // 关键：已播过、被系统静默暂停的才需要 pause→play 重启播放管线；
-            // 首次播放不要 pause，否则老内核会把正在加载的流直接停掉
-            if (!v.paused) {
-                try { v.pause(); } catch (e) {}
-            }
-
-            var p = v.play();
-            if (p && typeof p.catch === 'function') {
-                p.catch(function () {
-                    // 自动播放被拦：延迟后 retry，递增延迟给内核更多时间
-                    if (attempt < maxAttempts && !v.__frozen) {
-                        var delay = [100, 200, 500, 800, 1200, 1800, 2500, 3500][attempt];
-                        setTimeout(function () { tryPlay(v, attempt + 1); }, delay);
-                    }
-                });
-            }
-        } catch (e) { /* 忽略，某些内核 pause()/play() 直接抛 */ }
-    }
-
-    /** 确认画面真的在走才露出视频 */
-    function markPlaying(v) {
-        if (v.__frozen || !v.parentNode || v.paused || v.currentTime <= 0.15) {
-            return;
-        }
-        if (v.readyState < 2 || v.videoWidth <= 0) {
-            return;
-        }
-        v.__playing = true;
-        v.parentNode.classList.add('is-playing');
-    }
-
-    /**
-     * 彻底播不起来：把 video 删掉，只留底下那张静态麻将牌。
-     * 删掉节点才能保证原生播放按钮不可能再冒出来。
-     */
-    function hideArt(v) {
-        if (!v || v.__frozen) {
-            return;
-        }
-        v.__frozen = true;
-        v.__playing = false;
-        if (v.parentNode) {
-            v.parentNode.classList.remove('is-playing');
-            v.parentNode.removeChild(v);
-        }
-    }
-
     Array.prototype.forEach.call(vids, function (v) {
         // 根据父元素 class 判断源：mode-solo → images/mode-solo.mp4，mode-online → images/mode-online.mp4
         var card = v.closest('.mode-card');
         var src = card && card.classList.contains('mode-online')
             ? 'images/mode-online.mp4' : 'images/mode-solo.mp4';
 
-        // 用 video.src 赋值（不是 <source> 标签），某些内核对 source 支持不好
-        v.src = src;
-        v.preload = 'auto';
-
-        // HTML 属性补全（虽然 JS setter 也设了，但某些内核认 HTML 不认 JS）
-        v.setAttribute('muted', '');
-        v.setAttribute('playsinline', '');
-        v.setAttribute('webkit-playsinline', '');
-        v.setAttribute('autoplay', '');
-        v.setAttribute('loop', '');
-
-        // Chrome 76 loop 属性可能失效 → 手动监听 ended
-        // 每次播放结束，立即从头开始，形成无缝循环
-        v.addEventListener('ended', function onEnded() {
-            if (v.__frozen || !v.parentNode) return;
-            try {
-                v.currentTime = 0;
-                v.play();
-            } catch (e) {}
-        });
-
-        // 事件链：任何能触发播放的时机都尝试 play()
-        if (v.readyState >= 2) {
-            tryPlay(v);
-        }
-        v.addEventListener('loadstart', function () { tryPlay(v); });
-        v.addEventListener('loadeddata', function () { tryPlay(v); });
-        v.addEventListener('loadedmetadata', function () { tryPlay(v); });
-        v.addEventListener('canplay', function () { tryPlay(v); });
-        v.addEventListener('durationchange', function () { tryPlay(v); });
-        v.addEventListener('error', function () { hideArt(v); });
-        v.addEventListener('playing', function () { markPlaying(v); });
-        v.addEventListener('timeupdate', function () { markPlaying(v); });
+        // 暂停只负责收回画面；续播、看门狗和切屏挂起全部由 VideoKit 统一处理
         v.addEventListener('pause', function () {
             if (v.parentNode) {
                 v.parentNode.classList.remove('is-playing');
             }
-            setTimeout(function () {
-                if (!document.hidden) {
-                    tryPlay(v);
-                }
-            }, 300);
         });
-    });
-
-    // 用户手势兜底：某些内核必须用户触摸/点击才允许 autoplay
-    document.addEventListener('touchstart', function once() {
-        document.removeEventListener('touchstart', once);
-        Array.prototype.forEach.call(vids, function (v) { tryPlay(v); });
-    }, { passive: true });
-
-    document.addEventListener('click', function onceClick() {
-        document.removeEventListener('click', onceClick);
-        Array.prototype.forEach.call(vids, function (v) { tryPlay(v); });
-    }, true);
-
-    document.addEventListener('visibilitychange', function () {
-        if (!document.hidden) {
-            Array.prototype.forEach.call(vids, function (v) { tryPlay(v); });
-        }
-    });
-
-    // 看门狗：前 20 秒每 400ms 兜一次，被系统静默暂停就立刻续播
-    var ticks = 0;
-    var watchdog = setInterval(function () {
-        ticks++;
-        Array.prototype.forEach.call(vids, function (v) {
-            if (!v.parentNode) {
-                return;
-            }
-            if (v.paused || v.ended) {
+        VideoKit.play(v, {
+            src: src,
+            loop: true,
+            group: 'home',
+            giveUpAfterMs: 8000,
+            onPlaying: function () {
+                // 首帧真的渲染后才露出视频，静态牌在此之前一直垫着
+                if (v.parentNode) {
+                    v.parentNode.classList.add('is-playing');
+                }
+            },
+            onGiveUp: function () {
+                // 删掉节点才能保证原生播放按钮不再冒出来，只留下静态麻将牌
+                VideoKit.release(v);
                 if (v.parentNode) {
                     v.parentNode.classList.remove('is-playing');
+                    v.parentNode.removeChild(v);
                 }
-                tryPlay(v);
-                return;
-            }
-            markPlaying(v);
-        });
-        if (ticks >= 50) {  // 50 * 400ms = 20s
-            clearInterval(watchdog);
-        }
-    }, 400);
-
-    // 8 秒还没出画面就彻底放弃视频，删掉节点，静态牌顶上
-    // 老内核首帧解码慢，给足等待时间
-    setTimeout(function () {
-        Array.prototype.forEach.call(vids, function (v) {
-            if (!v.__playing) {
-                hideArt(v);
             }
         });
-    }, 8000);
+    });
 }
 
 /**

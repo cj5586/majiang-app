@@ -18,6 +18,19 @@ function showScreen(name) {
             hide($(id));
         }
     });
+    // display:none 不会停止解码：只恢复当前场景的组，离开后立即真正 pause
+    if (window.VideoKit) {
+        if (name === 'home') {
+            VideoKit.resumeGroup('home');
+        } else {
+            VideoKit.suspendGroup('home');
+        }
+        if (name === 'game') {
+            VideoKit.resumeGroup('game');
+        } else {
+            VideoKit.suspendGroup('game');
+        }
+    }
     // 每次回首页都按当前设置重写牌匾下面那行规则：设置里改过开关，回来就是新的
     if (name === 'home' && typeof refreshHomeRules === 'function') {
         refreshHomeRules();
@@ -193,6 +206,8 @@ function enterRoom(roomId, token) {
     S.selectedId = null;
     S.autoDrawnId = null;
     S.netDown = false;
+    // 默认不当成单机推送局：只有 home.js 单机开局、且 WS 真连上了才会置 true
+    S.soloPush = false;
     // 进新房间先把上一桌的聊天清干净
     if (typeof resetChat === 'function') {
         resetChat();
@@ -254,6 +269,9 @@ async function pollOnce() {
             toast('已重新连上，牌局继续');
         }
         S.view = view;
+        // 调试面板用：轮询次数与最后一次成功时间，用来判断推送失效后兜底有没有在工作
+        S.pollCount = (S.pollCount || 0) + 1;
+        S.pollOkAt = Date.now();
         // 调试出口：自动化脚本靠它读牌墙/座位，不影响界面
         window.__mv = view;
         render(view);
@@ -267,6 +285,10 @@ async function pollOnce() {
             // 抓牌是一批一批地发（每批 4 张 = 两叠），轮询得比发牌快，
             // 不然一次跳过两批，看着就像一口气抓了四叠
             delay = 180;
+        } else if (view.phase === 'TURN' && view.currentSeat === view.mySeat) {
+            // 轮到我、等我出牌：这段时间服务端不会自己动，问得再勤内容也一样。
+            // 放慢到 900ms，读秒仍然约一秒一跳；AI 或别人行动时保持 380ms 不变
+            delay = 900;
         }
     } catch (e) {
         if (/房间|不存在|失效/.test(e.message)) {
@@ -289,6 +311,10 @@ async function pollOnce() {
     S.pollBusy = false;
     if (S.paused) {
         return;
+    }
+    // 单机推送在线时轮询只做兜底对账；WS 一断（锁屏/被回收）自动回到原频率
+    if (S.soloPush && window.LanWs && LanWs.isOpen() && delay < 4000) {
+        delay = 4000;
     }
     S.pollTimer = setTimeout(pollOnce, delay);
 }

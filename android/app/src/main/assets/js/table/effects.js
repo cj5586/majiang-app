@@ -37,13 +37,7 @@ function removeActVideo() {
     if (actVideoEl) {
         var v = actVideoEl.querySelector('video');
         if (v) {
-            try {
-                v.pause();
-                v.removeAttribute('src');
-                v.load();
-            } catch (e) {
-                // 释放失败不影响后续动作
-            }
+            VideoKit.release(v);
         }
         if (actVideoEl.parentNode) {
             actVideoEl.parentNode.removeChild(actVideoEl);
@@ -98,76 +92,24 @@ function playActVideo(kind, action, tile, who, onFail) {
     actVideoEl = wrap;
     var video = wrap.querySelector('video');
     if (video) {
-        var confirmedPlaying = false;
-
-        // 赋 src + load：显式比 HTML 属性更可靠
-        video.src = src;
-        // 不再手动 load()：src 赋值就会加载，load() 紧跟 pause() 在老内核上会把流掐断
-
-        // 加 HTML 属性兜底（有些 ROM 只认 HTML 属性，不认 JS property）
-        video.setAttribute('muted', '');
-        video.setAttribute('playsinline', '');
-        video.setAttribute('webkit-playsinline', '');
-        // 明确不要原生控件：ColorOS 之类的 ROM 会自己盖一层播放条/播放按钮
-        video.controls = false;
-        video.removeAttribute('controls');
-
-        // playing 事件 = 真在播，给它加 .playing class 让 CSS 亮起来
-        video.addEventListener('playing', function () {
-            if (gen === actVideoGen) {
-                confirmedPlaying = true;
-                video.classList.add('playing');
-            }
-        });
-        video.addEventListener('timeupdate', function () {
-            if (gen === actVideoGen && !confirmedPlaying && video.currentTime > 0.1) {
-                confirmedPlaying = true;
-                video.classList.add('playing');
-            }
-        });
-        video.addEventListener('error', function () {
-            if (gen === actVideoGen) {
-                clearActFx();
-                onFail();
-            }
-        });
-
-        // pause→play + 递增延迟 retry
-        function tryPlayAct(attempt) {
-            if (gen !== actVideoGen || confirmedPlaying) return;
-            attempt = attempt || 0;
-            var maxAttempts = 5;
-            try {
-                video.muted = true;
-                // 首次直接 play；只有恢复播放/重试时才 pause→play，别把刚发起的加载掐断
-                if (attempt > 0 || !video.paused) {
-                    try { video.pause(); } catch (e) {}
+        // 真出帧后才加 .playing 亮起来；播放失败仍退回原来的文字横幅
+        VideoKit.play(video, {
+            src: src,
+            loop: false,
+            group: 'game',
+            giveUpAfterMs: 2000,
+            onPlaying: function () {
+                if (gen === actVideoGen) {
+                    video.classList.add('playing');
                 }
-                var p = video.play();
-                if (p && p.catch) {
-                    p.catch(function () {
-                        if (attempt < maxAttempts && gen === actVideoGen && !confirmedPlaying) {
-                            var delay = [100, 250, 500, 900, 1500][attempt];
-                            setTimeout(function () { tryPlayAct(attempt + 1); }, delay);
-                        } else if (!confirmedPlaying) {
-                            // retry 耗尽：降级到横幅
-                            if (gen === actVideoGen) {
-                                clearActFx();
-                                onFail();
-                            }
-                        }
-                    });
-                }
-            } catch (e) {
-                if (!confirmedPlaying && gen === actVideoGen) {
+            },
+            onGiveUp: function () {
+                if (gen === actVideoGen) {
                     clearActFx();
                     onFail();
                 }
             }
-        }
-
-        // 立即尝试第一次
-        tryPlayAct(0);
+        });
 
         // 2000ms 后收掉（视频约 1.5 秒一轮；老机型解码启动慢，多留一点时间）
         actVideoTimer = setTimeout(function () {

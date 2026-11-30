@@ -518,6 +518,14 @@ public class Game {
         return responseFlow.handleResponseAction(seat, action);
     }
 
+    /**
+     * 状态序号：引擎每推进一步（发牌/出牌/响应/扭/结算）turnToken 都会 ++。
+     * 单机 WebSocket 推送靠它识别「牌局变了」，不用在每个推进点再埋一遍钩子。
+     */
+    public int stateSeq() {
+        return turnToken;
+    }
+
     boolean isHunCode(int code) {
         return settings.isHunEnabled() && code == hunCode;
     }
@@ -702,6 +710,56 @@ public class Game {
         // counts 里混牌是按牌面记着的（只排除花牌），buildContext 会自己把混牌挑出来
         // 记进 hunCount，所以这里不用再单独传混牌张数
         return !HandAnalyzer.tingTiles(counts, p.getFlowers().size(), p.getMelds(), 0, settings).isEmpty();
+    }
+
+    /**
+     * 每张能扣听的牌分别听什么。
+     * <p>
+     * {@link #tingDiscardIds} 只回答「哪几张打完能听」，这里再补上「听哪些牌、听几张」，
+     * 前端据此给玩家提示——新手最痛的就是不知道该打哪张才听。
+     * 判据与 {@link #canTingOnDiscard} 完全一致，两处结果必须对得上。
+     *
+     * @return 每项 {tileId, tileCode, waits(牌面编码列表), names(中文名列表), count}
+     */
+    public List<Map<String, Object>> tingHints(int seat) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        if (!settings.isKouTing() || phase != Phase.TURN || seat != currentSeat) {
+            return out;
+        }
+        GamePlayer p = players.get(seat);
+        if (p.isTing() || !p.getDiscards().isEmpty()) {
+            return out;
+        }
+        if (p.getFlowers().size() == 1 || p.getHand().size() % 3 != 2) {
+            return out;
+        }
+        for (TileItem t : p.getHand()) {
+            if (Tile.isFlower(t.getCode())) {
+                continue;
+            }
+            int[] counts = p.counts();
+            if (counts[t.getCode()] <= 0) {
+                continue;
+            }
+            counts[t.getCode()]--;
+            List<Integer> waits = HandAnalyzer.tingTiles(
+                    counts, p.getFlowers().size(), p.getMelds(), 0, settings);
+            if (waits.isEmpty()) {
+                continue;
+            }
+            List<String> names = new ArrayList<>();
+            for (int code : waits) {
+                names.add(Tile.name(code));
+            }
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("tileId", t.getId());
+            m.put("tileCode", t.getCode());
+            m.put("waits", waits);
+            m.put("names", names);
+            m.put("count", waits.size());
+            out.add(m);
+        }
+        return out;
     }
 
     /** 当前可以吃的组合（每项是两张手牌的编码） */    public List<int[]> chiOptions(int seat) {

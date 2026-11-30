@@ -210,6 +210,9 @@ function tileHTML(code, opts) {
     if (opts.title) {
         attrs += ' title="' + opts.title + '"';
     }
+    if (opts.attrs) {
+        attrs += opts.attrs;
+    }
     return '<div class="' + cls.join(' ') + '"' + attrs + '>' + faceHTML(code) + '</div>';
 }
 

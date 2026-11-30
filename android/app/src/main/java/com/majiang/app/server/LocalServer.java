@@ -146,118 +146,7 @@ public class LocalServer extends NanoHTTPD {
     /* 局域网联机控制                                                       */
     /* ================================================================== */
 
-    /**
-     * 切换到局域网模式：关闭当前 127.0.0.1 监听，重新绑定 0.0.0.0；
-     * 同时启动 WebSocket 服务器和 UDP 房间广播。
-     *
-     * <p>必须先 stop 再 start，因为 NanoHTTPD 的 host 只在构造函数里指定，运行时改不了。
-     * 为了让前端不感知这个重启，端口保持不变。
-     *
-     * @param roomId 房间号，用在 UDP 广播里让加入者能看到
-     */
-    public synchronized void startLan(String roomId) throws IOException {
-        Log.i(TAG, "startLan 调用: roomId=" + roomId + ", lanBind=" + lanBind
-                + ", wsServer=" + (wsServer != null)
-                + ", lanBroadcaster=" + (lanBroadcaster != null));
-
-        // 半启动状态：之前某次 try 里 WsServer 或 UDP 没起来但 HTTP 已切 0.0.0.0
-        // 检测到就彻底清掉 → 再完整走一遍
-        boolean halfStarted = lanBind && (wsServer == null || !wsServer.isRunning() || lanBroadcaster == null);
-        if (lanBind && wsServer != null && wsServer.isRunning() && lanBroadcaster != null) {
-            // 完整启动 → 只更新 roomId
-            lanBroadcaster.updateRoomId(roomId);
-            Log.i(TAG, "LAN 已在运行，更新 roomId=" + roomId);
-            return;
-        }
-        if (halfStarted) {
-            Log.w(TAG, "检测到半启动状态，先彻底清理再重走 LAN 流程");
-            stopLanInternal();
-        }
-
-        // --- 第一步：把 HTTP 从 127.0.0.1 切到 0.0.0.0 ---
-        try {
-            super.stop();
-        } catch (Exception e) {
-            Log.w(TAG, "停 localhost HTTP 时的小异常", e);
-        }
-        lanBind = true;
-        try {
-            java.lang.reflect.Field hostField = NanoHTTPD.class.getDeclaredField("hostname");
-            hostField.setAccessible(true);
-            hostField.set(this, "0.0.0.0");
-            Log.i(TAG, "反射切换 hostname → 0.0.0.0");
-        } catch (Exception e) {
-            Log.w(TAG, "反射修改 host 失败", e);
-        }
-        start(SOCKET_READ_TIMEOUT, false);
-        Log.i(TAG, "✓ LAN HTTP 已启动：0.0.0.0:" + port);
-
-        // --- 第二步：起 WebSocket（端口冲突时自动 +1） ---
-        try {
-            wsServer = new WsServer(WS_PORT, new WsServer.Listener() {
-                @Override public void onConnect(WsServer.Client c) {
-                    Log.i(TAG, "WS 连接: " + c.id);
-                }
-                @Override public void onDisconnect(WsServer.Client c) {
-                    Log.i(TAG, "WS 断开: " + c.id + " room=" + c.roomId);
-                    // 故意不在这里 markDisconnected：
-                    // 模拟器互连（guest→10.0.2.2→adb forward）时 WS 长连接会被中间层静默掐断，
-                    // 但客户端仍在每秒 HTTP 轮询。掉线判定统一交给 presenceSweeper，
-                    // 避免「明明还在打牌却被判掉线，60 秒后转 AI」。
-                }
-                @Override public void onMessage(WsServer.Client c, String text) {
-                    try {
-                        Map<?, ?> m = gson.fromJson(text, Map.class);
-                        if ("bind".equals(m.get("action"))) {
-                            String roomId = String.valueOf(m.get("roomId"));
-                            String token = String.valueOf(m.get("token"));
-                            c.bind(roomId, token);
-                            // 如果 Room 里这个玩家是掉线状态 → 标记已重连
-                            try {
-                                Room room = router.gameService().find(roomId);
-                                if (room != null) {
-                                    boolean rc = room.markReconnected(token);
-                                    Log.i(TAG, "WS bind 后 markReconnected: " + (rc) + " roomId=" + roomId);
-                                }
-                            } catch (Throwable t) {
-                                Log.w(TAG, "markReconnected 异常", t);
-                            }
-                            wsServer.sendRaw(c, WsServer.encodeText(gson.toJson(Collections.singletonMap("ok", true))));
-                        } else if ("ping".equals(m.get("action"))) {
-                            // 加入者保活用：回一个 pong，既刷新双向 NAT 映射，也帮客户端看门狗确认链路
-                            wsServer.sendRaw(c, WsServer.encodeText("{\"type\":\"pong\"}"));
-                        }
-                    } catch (Exception e) {
-                        Log.w(TAG, "WS 消息解析失败: " + text, e);
-                    }
-                }
-            });
-            wsServer.start();
-            Log.i(TAG, "✓ WebSocket 已启动：" + wsServer.actualPort());
-        } catch (IOException e) {
-            Log.e(TAG, "✗ WebSocket 启动失败", e);
-            stopLanInternal();
-            throw e;
-        }
-
-        // --- 第三步：起 UDP 广播 ---
-        try {
-            // 广播必须带上 HTTP 实际端口：8888 被占时会顺延到 8889，加入者不能写死 8888
-            lanBroadcaster = new LanDiscovery.Broadcaster(port, wsServer.actualPort(), roomId);
-            lanBroadcaster.start();
-            Log.i(TAG, "✓ UDP 广播已启动：8890，roomId=" + roomId
-                    + ", HTTP=" + port + ", WS=" + wsServer.actualPort());
-        } catch (Exception e) {
-            Log.e(TAG, "✗ UDP 广播启动失败", e);
-            stopLanInternal();
-            throw new IOException("UDP 广播启动失败", e);
-        }
-
-        Log.i(TAG, "★ LAN 联机全部就绪：HTTP=" + port + " WS=" + wsServer.actualPort() + " UDP=8890");
-
-        // --- 第四步：起在场巡检（HTTP 轮询为准的掉线判定） ---
-        startPresenceSweeper();
-    }
+    private final Map<String, Integer> soloSeqSeen = new java.util.HashMap<>();
 
     private synchronized void startPresenceSweeper() {
         stopPresenceSweeper();
@@ -385,6 +274,207 @@ public class LocalServer extends NanoHTTPD {
 
     /** 暴露给 ApiRouter 用于触发广播 */
     public ApiRouter router() { return router; }
+    private ScheduledExecutorService soloPushSweeper;
+
+    /* ================================================================== */
+    /* 单机推送：状态由服务端主动推，前端不再 380ms 空轮询                     */
+    /* ================================================================== */
+
+    /**
+     * 切换到局域网模式：关闭当前 127.0.0.1 监听，重新绑定 0.0.0.0；
+     * 同时启动 WebSocket 服务器和 UDP 房间广播。
+     *
+     * <p>必须先 stop 再 start，因为 NanoHTTPD 的 host 只在构造函数里指定，运行时改不了。
+     * 为了让前端不感知这个重启，端口保持不变。
+     *
+     * @param roomId 房间号，用在 UDP 广播里让加入者能看到
+     */
+    public synchronized void startLan(String roomId) throws IOException {
+        Log.i(TAG, "startLan 调用: roomId=" + roomId + ", lanBind=" + lanBind
+                + ", wsServer=" + (wsServer != null)
+                + ", lanBroadcaster=" + (lanBroadcaster != null));
+
+        // 半启动状态：之前某次 try 里 WsServer 或 UDP 没起来但 HTTP 已切 0.0.0.0
+        // 检测到就彻底清掉 → 再完整走一遍
+        boolean halfStarted = lanBind && (wsServer == null || !wsServer.isRunning() || lanBroadcaster == null);
+        if (lanBind && wsServer != null && wsServer.isRunning() && lanBroadcaster != null) {
+            // 完整启动 → 只更新 roomId
+            lanBroadcaster.updateRoomId(roomId);
+            Log.i(TAG, "LAN 已在运行，更新 roomId=" + roomId);
+            return;
+        }
+        if (halfStarted) {
+            Log.w(TAG, "检测到半启动状态，先彻底清理再重走 LAN 流程");
+            stopLanInternal();
+        }
+
+        // --- 第一步：把 HTTP 从 127.0.0.1 切到 0.0.0.0 ---
+        try {
+            super.stop();
+        } catch (Exception e) {
+            Log.w(TAG, "停 localhost HTTP 时的小异常", e);
+        }
+        lanBind = true;
+        try {
+            java.lang.reflect.Field hostField = NanoHTTPD.class.getDeclaredField("hostname");
+            hostField.setAccessible(true);
+            hostField.set(this, "0.0.0.0");
+            Log.i(TAG, "反射切换 hostname → 0.0.0.0");
+        } catch (Exception e) {
+            Log.w(TAG, "反射修改 host 失败", e);
+        }
+        start(SOCKET_READ_TIMEOUT, false);
+        Log.i(TAG, "✓ LAN HTTP 已启动：0.0.0.0:" + port);
+
+        // --- 第二步：起 WebSocket（端口冲突时自动 +1） ---
+        try {
+            ensureWsStarted();
+            Log.i(TAG, "✓ WebSocket 已启动：" + wsServer.actualPort());
+        } catch (IOException e) {
+            Log.e(TAG, "✗ WebSocket 启动失败", e);
+            stopLanInternal();
+            throw e;
+        }
+
+        // --- 第三步：起 UDP 广播 ---
+        try {
+            // 广播必须带上 HTTP 实际端口：8888 被占时会顺延到 8889，加入者不能写死 8888
+            lanBroadcaster = new LanDiscovery.Broadcaster(port, wsServer.actualPort(), roomId);
+            lanBroadcaster.start();
+            Log.i(TAG, "✓ UDP 广播已启动：8890，roomId=" + roomId
+                    + ", HTTP=" + port + ", WS=" + wsServer.actualPort());
+        } catch (Exception e) {
+            Log.e(TAG, "✗ UDP 广播启动失败", e);
+            stopLanInternal();
+            throw new IOException("UDP 广播启动失败", e);
+        }
+
+        Log.i(TAG, "★ LAN 联机全部就绪：HTTP=" + port + " WS=" + wsServer.actualPort() + " UDP=8890");
+
+        // --- 第四步：起在场巡检（HTTP 轮询为准的掉线判定） ---
+        startPresenceSweeper();
+    }
+
+    /**
+     * 起 WebSocket（已启动就直接返回）。LAN 与单机推送共用这一份。
+     */
+    private void ensureWsStarted() throws IOException {
+        if (wsServer != null && wsServer.isRunning()) {
+            return;
+        }
+        wsServer = new WsServer(WS_PORT, new WsServer.Listener() {
+            @Override
+            public void onConnect(WsServer.Client c) {
+                Log.i(TAG, "WS 连接: " + c.id);
+            }
+
+            @Override
+            public void onDisconnect(WsServer.Client c) {
+                Log.i(TAG, "WS 断开: " + c.id + " room=" + c.roomId);
+                // 故意不在这里 markDisconnected：
+                // 模拟器互连（guest→10.0.2.2→adb forward）时 WS 长连接会被中间层静默掐断，
+                // 但客户端仍在每秒 HTTP 轮询。掉线判定统一交给 presenceSweeper，
+                // 避免「明明还在打牌却被判掉线，60 秒后转 AI」。
+            }
+
+            @Override
+            public void onMessage(WsServer.Client c, String text) {
+                try {
+                    Map<?, ?> m = gson.fromJson(text, Map.class);
+                    if ("bind".equals(m.get("action"))) {
+                        String roomId = String.valueOf(m.get("roomId"));
+                        String token = String.valueOf(m.get("token"));
+                        c.bind(roomId, token);
+                        // 如果 Room 里这个玩家是掉线状态 → 标记已重连
+                        try {
+                            Room room = router.gameService().find(roomId);
+                            if (room != null) {
+                                boolean rc = room.markReconnected(token);
+                                Log.i(TAG, "WS bind 后 markReconnected: " + (rc) + " roomId=" + roomId);
+                            }
+                        } catch (Throwable t) {
+                            Log.w(TAG, "markReconnected 异常", t);
+                        }
+                        wsServer.sendRaw(c, WsServer.encodeText(gson.toJson(Collections.singletonMap("ok", true))));
+                    } else if ("ping".equals(m.get("action"))) {
+                        // 加入者保活用：回一个 pong，既刷新双向 NAT 映射，也帮客户端看门狗确认链路
+                        wsServer.sendRaw(c, WsServer.encodeText("{\"type\":\"pong\"}"));
+                    }
+                } catch (Exception e) {
+                    Log.w(TAG, "WS 消息解析失败: " + text, e);
+                }
+            }
+        });
+        wsServer.start();
+    }
+
+    /**
+     * 单机开局时调用：起本机 WebSocket + 状态巡检。
+     *
+     * @return 实际 WS 端口；失败返回 -1，前端继续走原来的轮询，不影响打牌
+     */
+    public synchronized int startSoloPush() {
+        try {
+            ensureWsStarted();
+        } catch (IOException e) {
+            Log.e(TAG, "单机 WS 启动失败", e);
+            return -1;
+        }
+        if (soloPushSweeper == null) {
+            soloPushSweeper = Executors.newSingleThreadScheduledExecutor(r -> {
+                Thread t = new Thread(r, "solo-push");
+                t.setDaemon(true);
+                return t;
+            });
+            soloPushSweeper.scheduleWithFixedDelay(this::sweepSoloPush, 200, 200, TimeUnit.MILLISECONDS);
+        }
+        Log.i(TAG, "✓ 单机推送已就绪：WS=" + wsServer.actualPort());
+        return wsServer.actualPort();
+    }
+
+    /**
+     * 引擎每推进一步 turnToken 就 ++，序号变了立刻推给前端
+     */
+    private void sweepSoloPush() {
+        try {
+            for (Room room : router.gameService().rooms().values()) {
+                if (!room.isSinglePlayer()) {
+                    continue;
+                }
+                com.majiang.app.majiang.engine.Game g = room.getGame();
+                if (g == null) {
+                    continue;
+                }
+                int seq = g.stateSeq();
+                Integer seen = soloSeqSeen.get(room.getId());
+                if (seen != null && seen == seq) {
+                    continue;
+                }
+                soloSeqSeen.put(room.getId(), seq);
+                broadcastRoomStateLite(room.getId());
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "单机推送巡检异常", t);
+        }
+    }
+
+    /**
+     * 轻量广播：只发 room-state，不抓快照（单机没有房主被杀接盘的场景，省一次大 JSON）
+     */
+    private void broadcastRoomStateLite(String roomId) {
+        if (wsServer == null) {
+            return;
+        }
+        try {
+            Map<String, Object> evt = new LinkedHashMap<>();
+            evt.put("type", "room-state");
+            evt.put("roomId", roomId);
+            evt.put("data", Collections.emptyMap());
+            wsServer.broadcast(gson.toJson(evt));
+        } catch (Exception e) {
+            Log.w(TAG, "单机推送失败", e);
+        }
+    }
 
     /** 写操作后调这个，把房间状态推给所有 LAN 加入者 */
     public void broadcastRoomState(String roomId, String stateJson) {
@@ -634,6 +724,9 @@ public class LocalServer extends NanoHTTPD {
             if (pool != null && !pool.isShutdown()) {
                 pool.submit(() -> broadcastRoomState(roomId, stateBody));
             }
+        } else if (!lanBind && result.broadcastRoomId != null && wsServer != null) {
+            // 单机：自己的操作（出牌/摇骰/扭花）也立刻推一份，不等巡检的 200ms
+            broadcastRoomStateLite(result.broadcastRoomId);
         }
         // 蓝牙房间也一样：房主的写操作立刻推给蓝牙加入者，不必干等下一次轮询
         BtRelay relay = btRelay;

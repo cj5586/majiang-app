@@ -84,9 +84,7 @@ var diceFxVideos = [];
 function stopDiceFx() {
     diceFxGen++;
     for (var i = 0; i < diceFxVideos.length; i++) {
-        try {
-            diceFxVideos[i].pause();
-        } catch (e) {}
+        VideoKit.release(diceFxVideos[i]);
     }
     diceFxVideos = [];
 }
@@ -106,7 +104,8 @@ function playDiceFx(pair, a, b, done) {
         finished = true;
         for (var i = 0; i < items.length; i++) {
             var it = items[i];
-            try { it.video.pause(); } catch (e) {}
+            // 动画只放这一轮，静态骰面接管后立即释放解码器
+            VideoKit.release(it.video);
             it.video.style.display = 'none';
             it.img.src = DICE_STOP_SRC + values[i] + '.png';
             it.img.style.display = 'block';
@@ -133,16 +132,6 @@ function playDiceFx(pair, a, b, done) {
         (function (idx) {
             var video = document.createElement('video');
             video.className = 'dice-fx-img';
-            video.muted = true;
-            video.autoplay = true;
-            video.loop = true;
-            video.setAttribute('muted', '');
-            video.setAttribute('playsinline', '');
-            video.setAttribute('webkit-playsinline', '');
-            // 不要原生控件：部分 ROM 会在骰子视频上盖播放按钮
-            video.controls = false;
-            video.removeAttribute('controls');
-            video.preload = 'auto';
             // 关键：不要设 visibility:hidden 或 opacity:0 — Chrome 76 会对隐藏的
             // video 做性能优化跳过解码，loadeddata 永远不触发
             // video 创建时就可见，播放失败时才降级到 img
@@ -162,9 +151,9 @@ function playDiceFx(pair, a, b, done) {
                 settle();
             }
             function fallback() {
+                if (item.failed || gen !== diceFxGen) return;
                 item.failed = true;
-                video.__diceDone = true;
-                try { video.pause(); } catch (e) {}
+                VideoKit.release(video);
                 video.style.display = 'none';
                 img.src = DICE_STOP_SRC + values[idx] + '.png';
                 img.style.display = 'block';
@@ -172,61 +161,23 @@ function playDiceFx(pair, a, b, done) {
                 mark();
             }
 
-            // 赋 src 就会自动加载，别再手动 load()（老内核上会和随后的 pause/play 打架）
-            video.src = DICE_FX_SRC + values[idx] + '.mp4';
-
-            // 事件链：playing 是最可靠的"真在播"证据
-            video.addEventListener('loadeddata', function () {
-                tryPlayDice(video, 0);
-            });
-            video.addEventListener('canplay', function () {
-                tryPlayDice(video, 0);
-            });
-            video.addEventListener('playing', mark);
-            video.addEventListener('error', fallback);
-
             pair.appendChild(video);
             pair.appendChild(img);
             items.push(item);
             diceFxVideos.push(video);
 
-            // 立即尝试第一次 play
-            tryPlayDice(video, 0);
+            // 老内核的属性双写、pause→play 和重试统一走 VideoKit；失败仍降级为静态骰面
+            VideoKit.play(video, {
+                src: DICE_FX_SRC + values[idx] + '.mp4',
+                loop: true,
+                group: 'game',
+                giveUpAfterMs: 2500,
+                onPlaying: mark,
+                onGiveUp: fallback
+            });
         })(k);
     }
-    // 兜底：如果播放一直没成功，2.5 秒后强制降级到 img
-    setTimeout(function () {
-        for (var i = 0; i < items.length; i++) {
-            if (gen === diceFxGen && !items[i].failed) {
-                fallback();
-            }
-        }
-    }, 2500);
     later(finish, DICE_FX_MS + 500);
-}
-
-/** 骰子 video 的 pause→play + 递增延迟 retry */
-function tryPlayDice(video, attempt) {
-    if (!video || video.__diceDone) return;
-    attempt = attempt || 0;
-    var maxAttempts = 6;
-    try {
-        video.muted = true;
-        video.loop = true;
-        // 首次直接 play；重试/恢复时才 pause→play，避免老内核把加载中的流掐断
-        if (attempt > 0 || !video.paused) {
-            try { video.pause(); } catch (e) {}
-        }
-        var p = video.play();
-        if (p && p.catch) {
-            p.catch(function () {
-                if (attempt < maxAttempts && !video.__diceDone) {
-                    var delay = [100, 250, 500, 800, 1300, 2000][attempt];
-                    setTimeout(function () { tryPlayDice(video, attempt + 1); }, delay);
-                }
-            });
-        }
-    } catch (e) {}
 }
 
 function preloadDiceFx() {

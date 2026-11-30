@@ -271,31 +271,25 @@ function startWinFxVideo(src) {
     var gen = ++winFxState.gen;
     // 首帧真正开始渲染才把视频露出来，避免闪内核默认的播放图标
     video.classList.remove('playing');
-    video.onplaying = function () {
-        if (gen === winFxState.gen) {
-            video.classList.add('playing');
-        }
-    };
     video.onended = function () {
         if (gen === winFxState.gen) {
             finishWinFx();
         }
     };
-    video.onerror = function () {
-        onWinFxVideoFail(gen);
-    };
-    try {
-        video.src = src;
-        video.load();
-        var p = video.play();
-        if (p && p.then) {
-            p.then(null, function () {
-                onWinFxVideoFail(gen);
-            });
+    VideoKit.play(video, {
+        src: src,
+        loop: false,
+        group: 'game',
+        giveUpAfterMs: 2000,
+        onPlaying: function () {
+            if (gen === winFxState.gen) {
+                video.classList.add('playing');
+            }
+        },
+        onGiveUp: function () {
+            onWinFxVideoFail(gen);
         }
-    } catch (e) {
-        onWinFxVideoFail(gen);
-    }
+    });
 }
 
 /** 这个档位的文件缺失/解码失败：先回落一次，再失败就直接放结算 */
@@ -322,17 +316,9 @@ function clearWinFxLayer() {
     var layer = winFxPart('winFx');
     var video = winFxPart('winFxVideo');
     if (video) {
-        try {
-            video.onplaying = null;
-            video.onended = null;
-            video.onerror = null;
-            video.classList.remove('playing');
-            video.pause();
-            video.removeAttribute('src');
-            video.load();
-        } catch (e) {
-            // 释放失败不影响后续牌局
-        }
+        video.onended = null;
+        video.classList.remove('playing');
+        VideoKit.release(video);
     }
     if (layer) {
         hide(layer);

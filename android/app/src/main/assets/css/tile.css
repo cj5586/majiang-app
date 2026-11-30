@@ -192,6 +192,13 @@
     pointer-events: none;
 }
 
+/* 知道听口的牌把角标写成「听N」（N 是听几张）。
+ * 没带 data-ting 的老数据仍然显示「听」，不会出现空角标。
+ * attr() 在 Chrome 里支持得很早，老内核也认得。 */
+.tile.can-ting[data-ting]::after {
+    content: attr(data-ting);
+}
+
 
 /* 牌面花纹层：--face-art 是 skins.css 给的花纹，没选皮肤时是 none。
  * 放在最底下（z-index 负数），牌面切图 img.face 仍然压在它上面，字不会被花纹盖住。 */
