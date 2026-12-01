@@ -74,6 +74,8 @@ var VIEW_TABLE = `
                     <span class="score" id="meScore">0</span>
                     <span class="score-delta" id="meDelta"></span>
                     <span id="meTing"></span>
+                    <!-- 牌型配齐却被规则开关卡住时的一句话（平度 8 张差几张 / 258 将），平时是空的 -->
+                    <span class="win-hint" id="meHint"></span>
                 </div>
                 <!-- 手牌上方只剩混牌浮标：自己的副露/花牌已经并到左侧栏，
                      牌海在正中不会被自己的吃碰扭压住 -->

@@ -5,6 +5,16 @@
 var WALLET_RATE = 20;
 /** 单笔上限（元），跟服务端的校验对齐，免得填个天文数字 */
 var WALLET_MAX_YUAN = 10000;
+/**
+ * 充值赠送档位：充得越多送得越多，198 元封顶翻倍。
+ * 服务端 ApiRouter.pointsFor 用的是同一张表，改这里必须同步改那边，否则预览和到账会对不上。
+ */
+var WALLET_BONUS_TIERS = [
+    {min: 198, mult: 2},
+    {min: 68, mult: 1.5},
+    {min: 30, mult: 1.2},
+    {min: 6, mult: 1.1}
+];
 /** 正在下单：防连点，免得一次点击生成好几张订单 */
 var walletBusy = false;
 /** 选中的支付渠道：wechat / alipay */
@@ -148,10 +158,45 @@ function walletYuan() {
     return Math.min(Math.floor(raw), WALLET_MAX_YUAN);
 }
 
-/** 金额变了就把「到账多少分」跟着算一遍，让人一眼看清 1 元 = 20 分 */
+/**
+ * 某个金额实际到账多少分：基础分 × 档位倍率，向下抹到 10 分，数字好看也方便对账。
+ *
+ * @param {number} yuan 金额（元）
+ * @returns {number} 到账分数
+ */
+function walletPointsFor(yuan) {
+    var mult = 1;
+    for (var i = 0; i < WALLET_BONUS_TIERS.length; i++) {
+        if (yuan >= WALLET_BONUS_TIERS[i].min) {
+            mult = WALLET_BONUS_TIERS[i].mult;
+            break;
+        }
+    }
+    return Math.floor(yuan * WALLET_RATE * mult / 10) * 10;
+}
+
+/** 把每档按钮上的「多少分 / 多送多少」按档位表重填一遍，避免手写数字和算法对不上 */
+function renderWalletPicks() {
+    var picks = document.querySelectorAll('#walletPicks .wallet-pick');
+    for (var i = 0; i < picks.length; i++) {
+        var yuan = parseInt(picks[i].getAttribute('data-yuan'), 10);
+        var base = yuan * WALLET_RATE;
+        var points = walletPointsFor(yuan);
+        var span = picks[i].querySelector('span');
+        var badge = picks[i].querySelector('em');
+        if (span) {
+            span.textContent = points + ' 分';
+        }
+        if (badge) {
+            badge.textContent = points > base ? '多送 ' + (points - base) : '';
+        }
+    }
+}
+
+/** 金额变了就把「到账多少分」跟着算一遍，让人一眼看清充多送多 */
 function syncWalletPreview() {
     var yuan = walletYuan();
-    $('walletPoints').textContent = yuan * WALLET_RATE;
+    $('walletPoints').textContent = walletPointsFor(yuan);
     var picks = document.querySelectorAll('#walletPicks .wallet-pick');
     for (var i = 0; i < picks.length; i++) {
         picks[i].classList.toggle('active', parseInt(picks[i].getAttribute('data-yuan'), 10) === yuan);
@@ -290,6 +335,7 @@ async function checkPendingOrder() {
  * 保证「按钮上写的分数」和「真正到账的分数」永远是同一个算法。
  */
 function bindWallet() {
+    renderWalletPicks();
     $('btnOpenWallet').addEventListener('click', openWallet);
     $('btnCloseWalletMask').addEventListener('click', closeWallet);
     $('btnWalletCancel').addEventListener('click', closeWallet);

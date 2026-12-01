@@ -116,7 +116,7 @@ body[data-theme="sea"] #home .home-bg {
     z-index: 1;
     display: grid;
     /* �󵥻������������ȿ��������������š������С��ɰ� */
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 18px;
 }
 
@@ -159,7 +159,8 @@ body[data-theme="sea"] #home .home-bg {
     background-size: cover;
     background-position: center;
     background-repeat: no-repeat;
-    opacity: .15;
+    /* 左右两张卡片的底图亮度要拉齐：左卡原来 .15 太淡，看着像没有底图 */
+    opacity: .3;
     filter: saturate(.8) blur(.3px);
     pointer-events: none;
     z-index: 0;

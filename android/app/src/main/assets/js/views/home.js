@@ -21,7 +21,7 @@ var VIEW_HOME = `
                     <span class="chip-score-unit">分</span>
                 </span>
             </button>
-            <button class="icon-btn" id="btnOpenWallet" title="充值（1 元 = 20 分）">
+            <button class="icon-btn" id="btnOpenWallet" title="充值（充多送多，最高翻倍）">
                 <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
                     <path fill="currentColor"
                           d="M4 6.5A2.5 2.5 0 0 1 6.5 4H18a2 2 0 0 1 2 2v1H6.5a.5.5 0 0 0 0 1H20a2 2 0 0 1 2 2v7.5A2.5 2.5 0 0 1 19.5 20h-13A2.5 2.5 0 0 1 4 17.5v-11zm3.2 8.2h3.4v1.6H7.2v-1.6zm5.1-2.6h4.5v1.6h-4.5v-1.6zm0 5.2h4.5v1.6h-4.5v-1.6z"/>
@@ -63,6 +63,7 @@ var VIEW_HOME = `
                          <source> 标签支持不好，video.src = '...' 更可靠 -->
                     <video class="mode-gif" autoplay loop muted playsinline webkit-playsinline
                            x5-playsinline x5-video-player-type="h5-page" x5-video-player-fullscreen="false"
+                           poster="images/blank.png"
                            preload="auto" disablepictureinpicture>
                     </video>
                 </span>
@@ -77,6 +78,7 @@ var VIEW_HOME = `
                     <span class="mode-tile"></span>
                     <video class="mode-gif" autoplay loop muted playsinline webkit-playsinline
                            x5-playsinline x5-video-player-type="h5-page" x5-video-player-fullscreen="false"
+                           poster="images/blank.png"
                            preload="auto" disablepictureinpicture>
                     </video>
                 </span>
@@ -100,6 +102,18 @@ var VIEW_HOME = `
                         </svg>蓝牙对战
                     </button>
                 </div>
+            </div>
+
+            <!-- 局间休息：麻将牌连连看。玩家在等朋友凑桌、打完一局歇口气时进来消两句 -->
+            <div class="mode-card mode-link" id="modeLink">
+                <span class="mode-art art-link" aria-hidden="true">
+                    <span class="link-art-tiles"><i>筒</i><i>条</i><i>万</i><i class="red">中</i></span>
+                </span>
+                <div class="mode-link-text">
+                    <span class="mode-title">歇一会儿 · 麻将连连看</span>
+                    <span class="mode-desc">23×6 麻将牌，三分钟内成对消光；每局 +2 分，每天 3 局计分</span>
+                </div>
+                <button class="btn gold mode-btn" id="btnLinkGame" type="button">来一局</button>
             </div>
         </div>
 

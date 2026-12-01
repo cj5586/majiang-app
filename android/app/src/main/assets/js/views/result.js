@@ -26,7 +26,8 @@ var VIEW_RESULT = `
 <!-- ============================ 胡牌 AI 大片 ============================ -->
 <!-- 盖在牌桌上方、结算下方（z-index 94）：视频放完或点了跳过，才弹结算面板 -->
 <div class="win-fx hidden" id="winFx" aria-hidden="true">
-    <video id="winFxVideo" class="win-fx-video" muted playsinline webkit-playsinline preload="none"></video>
+    <video id="winFxVideo" class="win-fx-video" muted playsinline webkit-playsinline preload="none"
+           poster="images/blank-16x9.png"></video>
     <p class="win-fx-caption" id="winFxCaption"></p>
     <button class="win-fx-skip" id="btnWinFxSkip" type="button">跳过 ›</button>
 </div>

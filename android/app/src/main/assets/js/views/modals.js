@@ -63,6 +63,12 @@ var VIEW_MODALS = `
                 <p class="hint" id="profileHint">VIP 按累计充值升级；身份随积分成长。</p>
             </section>
 
+            <!-- 数据安全：存档被改过 / 设备环境有风险（root、调试器、注入框架）时才露出来 -->
+            <section class="set-group hidden" id="securityGroup">
+                <h3>数据安全</h3>
+                <p class="hint" id="securityHint"></p>
+            </section>
+
             <!-- 首页顶栏只留「充值 + 分数」和设置：规则、日志收进设置里，想看的自然会进来找 -->
             <section class="set-group">
                 <h3>帮助</h3>
@@ -71,6 +77,7 @@ var VIEW_MODALS = `
                     <button class="btn ghost" id="btnOpenRules" type="button">游戏规则</button>
                     <button class="btn ghost" id="btnOpenChangelog" type="button">更新日志</button>
                     <button class="btn ghost" id="btnOpenHistoryFromSettings" type="button">最近战绩</button>
+                    <button class="btn ghost" id="btnReplayTutorial" type="button">新手引导</button>
                 </div>
             </section>
             </div><!-- /panel player -->
@@ -90,9 +97,11 @@ var VIEW_MODALS = `
                 </div>
                 <p class="hint">
                     「只允许自摸」勾选后，放炮胡和抢杠胡会一并禁用 — 没人能点炮胡你，你也不能抢别人补杠的胡。<br/>
-                    「平度 8 张」指听牌时手头剩余牌不能少于 8 张，防止有人刚打两张就扣听不放炮。<br/>
-                    「允许扣听」就是听牌后可以继续选打哪张（青岛麻将特色），关掉的话听牌即立直、自动胡。<br/>
-                    「荒庄后胡牌翻倍」：这一局打到流局没结束，下一个胡牌的人分数 ×2，荒庄次数越多倍率越高。<br/>
+                    「必须 2/5/8 作将」只卡普通屁胡：清一色、对对胡这类牌型胡不看将牌，手里有混牌时也不卡将。<br/>
+                    「平度 8 张」勾上以后，胡牌时手里（含副露）必须有一门花色凑够 8 张，不够就胡不了；混牌按张数补到最多的那门里。只卡胡牌，不影响吃碰杠和扣听。<br/>
+                    牌型已经配齐、却被「平度 8 张」或「2/5/8 作将」卡住时，手牌上方会写清差在哪（比如「平度 8 张：万子才 6 张，还差 2 张」），不用自己数。<br/>
+                    「允许扣听」就是听牌后可以继续选打哪张（青岛麻将特色），扣听后摸什么打什么，胡了分数 ×2；关掉的话没有扣听按钮。<br/>
+                    「荒庄后胡牌翻倍」：这一局流局没结束，下一局谁胡都 ×2，只加一次，连着荒庄也不叠加。<br/>
                     「启用混牌」关闭后，红中 / 发财 / 白板 就是普通字牌，不能当任何牌的万能替补。<br/>
                     「听牌提示」打开后，能扣听的牌角上会写「听N」，N 是听几张；只看提示，不影响出牌。
                 </p>
@@ -319,15 +328,16 @@ var VIEW_MODALS = `
                 <span class="wallet-balance-label">当前分数</span>
                 <b class="wallet-balance-value" id="walletBalance">--</b>
                 <span class="wallet-balance-unit">分</span>
-                <span class="wallet-rate-inline">1 元 = <b>20</b> 分，充多少按这个折算，到账直接变成分数</span>
+                <span class="wallet-rate-inline">1 元 = <b>20</b> 分，充得多送得多，198 元封顶翻倍</span>
             </div>
 
             <div class="wallet-picks" id="walletPicks">
-                <button class="wallet-pick" type="button" data-yuan="1"><b>1 元</b><span>20 分</span></button>
-                <button class="wallet-pick" type="button" data-yuan="6"><b>6 元</b><span>120 分</span></button>
-                <button class="wallet-pick" type="button" data-yuan="30"><b>30 元</b><span>600 分</span></button>
-                <button class="wallet-pick" type="button" data-yuan="68"><b>68 元</b><span>1360 分</span></button>
-                <button class="wallet-pick" type="button" data-yuan="198"><b>198 元</b><span>3960 分</span></button>
+                <!-- 分数和「多送 X」都由 wallet.js 按同一张档位表填，改档位只改那一处 -->
+                <button class="wallet-pick" type="button" data-yuan="1"><b>1 元</b><span>20 分</span><em></em></button>
+                <button class="wallet-pick" type="button" data-yuan="6"><b>6 元</b><span>-- 分</span><em></em></button>
+                <button class="wallet-pick" type="button" data-yuan="30"><b>30 元</b><span>-- 分</span><em></em></button>
+                <button class="wallet-pick" type="button" data-yuan="68"><b>68 元</b><span>-- 分</span><em></em></button>
+                <button class="wallet-pick" type="button" data-yuan="198"><b>198 元</b><span>-- 分</span><em></em></button>
             </div>
 
             <div class="wallet-custom">
@@ -398,11 +408,56 @@ var VIEW_MODALS = `
         <header class="modal-head">
             <h2>最近战绩</h2>
             <div class="rules-head-actions">
-                <span class="rules-src">只记在本机</span>
+                <button class="btn ghost history-share" id="btnShareHistory" type="button">生成战绩图</button>
                 <button class="icon-btn close" id="btnCloseHistory" title="关闭">✕</button>
             </div>
         </header>
         <div class="modal-body rules-body history-body" id="historyBody"></div>
+    </div>
+</div>
+
+<!-- ============================ 牌谱回放 ============================ -->
+<!-- 点「最近战绩」里的一条，把这一手记下来的对局日志一步一步放出来 -->
+<div class="modal hidden" id="replayModal">
+    <div class="modal-mask" id="btnCloseReplayMask"></div>
+    <div class="modal-card replay-card">
+        <header class="modal-head">
+            <h2>牌谱回放</h2>
+            <div class="rules-head-actions">
+                <button class="icon-btn close" id="btnCloseReplay" title="关闭">✕</button>
+            </div>
+        </header>
+        <p class="replay-meta" id="replayMeta"></p>
+        <!-- 四家当时的手牌：跟着步骤走，摸到什么、打出什么都在这里高亮 -->
+        <div class="replay-seats hidden" id="replaySeats"></div>
+        <div class="modal-body replay-body" id="replayBody"></div>
+        <footer class="modal-foot replay-foot">
+            <button class="btn ghost small" id="btnReplayPrev" type="button">上一步</button>
+            <button class="btn gold small" id="btnReplayPlay" type="button">播放</button>
+            <button class="btn ghost small" id="btnReplayNext" type="button">下一步</button>
+            <span class="replay-count" id="replayCount">0 / 0</span>
+        </footer>
+    </div>
+</div>
+
+<!-- ============================ 战绩分享图 ============================ -->
+<!-- 画在 canvas 上的一张图，可以存相册也可以走系统分享 -->
+<div class="modal hidden" id="shareModal">
+    <div class="modal-mask" id="btnCloseShareMask"></div>
+    <div class="modal-card share-card">
+        <header class="modal-head">
+            <h2>战绩图</h2>
+            <div class="rules-head-actions">
+                <button class="icon-btn close" id="btnCloseShare" title="关闭">✕</button>
+            </div>
+        </header>
+        <div class="modal-body share-body">
+            <img class="share-preview" id="sharePreview" alt="战绩图"/>
+        </div>
+        <footer class="modal-foot">
+            <button class="btn ghost" id="btnSaveShare" type="button">存到相册</button>
+            <button class="btn gold" id="btnSendShare" type="button">分享给好友</button>
+        </footer>
     </div>
 </div>
 

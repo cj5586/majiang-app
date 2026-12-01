@@ -13,6 +13,17 @@ function appLayerOpen(id) {
  * @returns {string} 'handled' 表示已经处理掉（原生不要退出）；'exit' 表示可以走退出确认
  */
 window.appBack = function () {
+    // 新手引导：返回键等同「跳过」
+    if ($('tutorialMask')) {
+        if (typeof markTutorialDone === 'function') {
+            markTutorialDone();
+        }
+        var tm = $('tutorialMask');
+        if (tm.parentNode) {
+            tm.parentNode.removeChild(tm);
+        }
+        return 'handled';
+    }
     // 1. 文档类弹窗：按返回只是收起来，不退出
     if (appLayerOpen('rulesModal')) {
         hide($('rulesModal'));
@@ -27,6 +38,15 @@ window.appBack = function () {
     }
     if (appLayerOpen('changelogModal')) {
         hide($('changelogModal'));
+        return 'handled';
+    }
+    if (appLayerOpen('shareModal')) {
+        hide($('shareModal'));
+        return 'handled';
+    }
+    // 牌谱回放在战绩上面一层：先收回放，再按才收战绩
+    if (appLayerOpen('replayModal')) {
+        closeReplay();
         return 'handled';
     }
     if (appLayerOpen('historyModal')) {
@@ -61,6 +81,11 @@ window.appBack = function () {
     if (appLayerOpen('overlay')) {
         return 'handled';
     }
+    // 局间休息的连连看：返回键直接回首页，牌局那边一点不受影响
+    if (appLayerOpen('link')) {
+        closeLinkGame();
+        return 'handled';
+    }
     // 3. 牌局进行中：先确认，避免误触直接丢一局
     var inGame = appLayerOpen('game');
     var inLobby = appLayerOpen('lobby');
@@ -86,9 +111,6 @@ window.appBack = function () {
 
 /** 切到后台：停轮询、停语音，BGM 只暂停（keepWant = true，回来接着放） */
 window.appPause = function () {
-    if (window.VideoKit) {
-        VideoKit.suspendAll();
-    }
     S.paused = true;
     stopPolling();
     if (typeof stopSpeech === 'function') {
@@ -110,9 +132,6 @@ window.appResume = function () {
     }
     var wasPaused = !!S.paused;
     S.paused = false;
-    if (window.VideoKit) {
-        VideoKit.resumeAll();
-    }
     if (typeof startBgm === 'function') {
         startBgm();
     }

@@ -11,7 +11,7 @@ var currentScreen = null;
 function showScreen(name) {
     var changed = currentScreen !== name;
     currentScreen = name;
-    ['home', 'lobby', 'game'].forEach(function (id) {
+    ['home', 'lobby', 'game', 'link'].forEach(function (id) {
         if (id === name) {
             show($(id));
         } else {

@@ -432,6 +432,33 @@ function openSettingsPanel() {
     if (typeof syncSoundControls === 'function') {
         syncSoundControls();
     }
+    // 数据安全：存档被改过、设备环境有风险才提示，正常不打扰
+    refreshSecurityStatus();
+}
+
+/**
+ * 数据安全状态：正常就整组收起来，有异常才写一行给玩家看。
+ *
+ * <p>服务端判断的是「存档签名对不对」「有没有 root / 调试器 / 注入框架」；
+ * 接口不通就当查不到，不能因为这项查询把设置面板卡住。
+ */
+async function refreshSecurityStatus() {
+    var group = $('securityGroup');
+    var hint = $('securityHint');
+    if (!group || !hint) {
+        return;
+    }
+    try {
+        var data = await api('/api/security/status');
+        if (data && (data.tampered || data.highRisk)) {
+            hint.textContent = data.message || '数据异常';
+            show(group);
+        } else {
+            hide(group);
+        }
+    } catch (e) {
+        hide(group);
+    }
 }
 
 function initSettings() {
@@ -462,7 +489,6 @@ function initSettings() {
             refreshHomeRules();
         }
         hide($('settingsModal'));
-        toast('设置已保存');
     });
     $('btnResetSettings').addEventListener('click', function () {
         fillForm(DEFAULTS);

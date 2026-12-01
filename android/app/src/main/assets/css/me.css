@@ -30,6 +30,19 @@
     flex: none;
 }
 
+/* 胡不了的原因：靠右、金色、单行，窄屏放不下就省略，别把分数挤掉 */
+.win-hint {
+    margin-left: auto;
+    flex: 0 1 auto;
+    min-width: 0;
+    color: var(--gold);
+    font-weight: 600;
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 /* ---------------------- 手牌上方：混牌 + 自己的副露 ---------------------- */
 
 /*

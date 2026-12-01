@@ -69,6 +69,12 @@
 
 /* ���÷ֳ� 6 �飺������� tab���ұ�ֻ��ʾ��ǰ��һ�飬ʡ������ռ������ */
 .settings-card {
+    /* 设置页背景：与充值页同一套做法，底图 + 深色渐变遮罩 */
+    background-image: linear-gradient(178deg, rgba(10, 24, 19, .7), rgba(6, 15, 12, .86)),
+    url('../images/ui/shezhi.jpg');
+    background-size: auto, cover;
+    background-position: center, center;
+    background-repeat: no-repeat, no-repeat;
     display: grid;
     grid-template-columns: 92px minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
@@ -856,6 +862,13 @@
 
 .wallet-card {
     max-width: 600px;
+    /* 充值页背景：底图铺满圆角卡片，上面压一层深色渐变保证文字可读。
+       老内核不认 inset/clamp，这里只用 background-image/size/position 这些 Chrome 76 认识的属性 */
+    background-image: linear-gradient(178deg, rgba(10, 24, 19, .68), rgba(6, 15, 12, .84)),
+    url('../images/ui/chongzhi.jpg');
+    background-size: auto, cover;
+    background-position: center, center;
+    background-repeat: no-repeat, no-repeat;
     /* һҳչʾȫ�����õ����ڲ����� */
     max-height: 92vh;
 }
@@ -962,6 +975,23 @@
 .wallet-pick span {
     font-size: 11px;
     color: var(--text-dim);
+}
+
+/* 「多送 X」小标签：让充得多的档位一眼看出甜头，空的不占位 */
+.wallet-pick em {
+    display: none;
+    font-style: normal;
+    font-size: 10px;
+    line-height: 1;
+    padding: 2px 5px;
+    border-radius: 999px;
+    color: #3a2408;
+    background: linear-gradient(180deg, #ffe6a8, #e3c37b);
+    white-space: nowrap;
+}
+
+.wallet-pick em:not(:empty) {
+    display: block;
 }
 
 .wallet-pick:hover {
@@ -1150,7 +1180,225 @@
         url('../images/result-bg.jpg') center / cover no-repeat;
 }
 
+/* 战绩里点一条就回放：提示行 + 可点的行样式 */
+.history-tip {
+    margin: 0 0 6px;
+    font-size: 12px;
+    color: rgba(255, 227, 166, .55);
+}
+
+.history-row.has-replay:active {
+    background: rgba(227, 195, 123, .08);
+}
+
+.history-row.has-replay .history-time::after {
+    content: ' ›';
+    color: rgba(227, 195, 123, .8);
+}
+
+/* 牌谱回放面板：抬头 + 牌谱列表 + 上一步 / 播放 / 下一步 */
+.replay-card {
+    max-width: 620px;
+    max-height: 92vh;
+    display: flex;
+    flex-direction: column;
+    background:
+        radial-gradient(120% 85% at 50% 6%, rgba(8, 20, 16, .3), rgba(5, 14, 11, .5)),
+        url('../images/result-bg.jpg') center / cover no-repeat;
+}
+
+.replay-meta {
+    /* flex 子项默认会被压缩：卡片撑到上限高度时会把这一行压扁，顶部的字被切掉 */
+    flex: 0 0 auto;
+    line-height: 1.6;
+    margin: 0;
+    padding: 2px 18px 8px;
+    font-size: 12.5px;
+    color: rgba(255, 227, 166, .72);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.replay-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    padding: 0 14px 8px;
+}
+
+/* 四家当时的牌：回放时固定在上面，跟着步骤走，摸到什么、打了什么都看得见 */
+.replay-seats {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 0 14px 8px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid rgba(255, 255, 255, .1);
+}
+
+.replay-seat {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+}
+
+/* 我这家的名字用金色，一眼找到自己 */
+.replay-seat.me .rs-name {
+    color: var(--gold);
+}
+
+.rs-name {
+    flex: 0 0 auto;
+    min-width: 46px;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+    font-size: 12px;
+    color: rgba(255, 255, 255, .62);
+}
+
+.rs-name em {
+    font-style: normal;
+    max-width: 62px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 10.5px;
+    color: rgba(255, 255, 255, .38);
+}
+
+.rs-hand {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+}
+
+.rs-tile {
+    position: relative;
+    display: inline-block;
+    flex: none;
+    width: 21px;
+    height: 30px;
+    border-radius: 4px;
+    background: linear-gradient(180deg, #fffef9 0%, #fdf9ec 58%, #eae1c6 100%);
+    border: 1px solid #d9cfb4;
+    box-shadow: 0 2px 0 #c6ba98;
+    overflow: hidden;
+    font-style: normal;
+    vertical-align: middle;
+}
+
+/* 牌面切图铺满小牌，比例跟牌桌一致 */
+.rs-tile .face {
+    position: absolute;
+    top:0;right:0;bottom:0;left:0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    padding: 2%;
+    box-sizing: border-box;
+}
+
+/* 混牌标出来：复盘时「这张是混」很关键 */
+.rs-tile.hun {
+    box-shadow: 0 0 0 2px rgba(227, 195, 123, .9), 0 2px 0 #c6ba98;
+}
+
+.rs-tile.meld {
+    opacity: .78;
+}
+
+.rs-tile.empty {
+    opacity: .35;
+    display: inline-block;
+    width: 21px;
+    height: 30px;
+    text-align: center;
+    line-height: 28px;
+    font-size: 11.5px;
+    color: rgba(255, 255, 255, .6);
+    background: rgba(255, 255, 255, .06);
+    border-color: rgba(255, 255, 255, .14);
+    box-shadow: none;
+}
+
+.rs-split {
+    align-self: center;
+    padding: 0 2px;
+    font-size: 10.5px;
+    color: rgba(255, 255, 255, .35);
+}
+
+.rs-act {
+    margin-left: auto;
+    display: flex;
+    gap: 5px;
+}
+
+.rs-act b {
+    font-weight: 600;
+    font-size: 11.5px;
+    padding: 1px 7px;
+    border-radius: 99px;
+}
+
+.rs-in {
+    color: #9fe6b0;
+    background: rgba(90, 200, 120, .16);
+}
+
+.rs-out {
+    color: #ffb0a0;
+    background: rgba(230, 110, 90, .16);
+}
+
+.replay-step {
+    padding: 6px 10px;
+    margin-bottom: 4px;
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: rgba(255, 255, 255, .38);
+    border-left: 2px solid transparent;
+    transition: background .15s ease, color .15s ease;
+}
+
+.replay-step.done {
+    color: rgba(255, 255, 255, .62);
+}
+
+.replay-step.now {
+    color: #ffe9b8;
+    background: rgba(227, 195, 123, .12);
+    border-left-color: rgba(227, 195, 123, .85);
+}
+
+.replay-foot {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px 12px;
+}
+
+.replay-foot .btn {
+    flex: 0 0 auto;
+}
+
+.replay-count {
+    margin-left: auto;
+    font-size: 12px;
+    color: rgba(255, 255, 255, .5);
+    font-variant-numeric: tabular-nums;
+}
+
 .history-row {
+    cursor: pointer;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -1213,6 +1461,36 @@
 .history-empty {
     font-size: 13px;
     color: var(--text-dim);
+}
+
+/* ���ս���ϵġ����ɳɼ�ͼ�����ȱȱ����Сһ�㣬�����������ڱ��� */
+.history-share {
+    padding: 4px 12px;
+    font-size: 12.5px;
+}
+
+/* ---------------------------- �ɼ�ͼԤ�� ---------------------------- */
+
+.share-card {
+    max-width: 420px;
+}
+
+/* Ԥ��ͼ�������������̫��ʱ���ڹ����Լ��� */
+.share-body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+    overflow: auto;
+}
+
+.share-preview {
+    display: block;
+    width: 100%;
+    max-width: 360px;
+    border-radius: 12px;
+    border: 1px solid rgba(227, 195, 123, .3);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, .45);
 }
 
 /* ---------------------------- ����ȷ�� ---------------------------- */
@@ -1769,4 +2047,99 @@
     /* 头像裁剪舞台：aspect-ratio 丢了 height 塌成 0 → 恢复正方形高度 */
     /* 注意：之前的选择器 .avatar-crop 写错了，实际类名是 .avatar-crop-stage */
     .avatar-crop-stage { height: 280px; }
+}
+
+/* ---------------------------- 新手引导 ---------------------------- */
+
+/* 盖在牌桌上面：半透明黑底 + 中间一张卡，点哪都不穿透 */
+.tutorial-mask {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 960;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    background: rgba(3, 10, 8, .72);
+}
+
+.tutorial-card {
+    width: 100%;
+    max-width: 400px;
+    padding: 20px 22px 16px;
+    border-radius: 18px;
+    border: 1px solid rgba(227, 195, 123, .35);
+    background: linear-gradient(178deg, rgba(19, 43, 35, .98), rgba(8, 21, 17, .99));
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+
+.tutorial-step {
+    font-size: 11.5px;
+    letter-spacing: 1px;
+    color: var(--gold, #e3c37b);
+    opacity: .8;
+}
+
+.tutorial-title {
+    margin: 6px 0 8px;
+    font-size: 17px;
+    font-weight: 600;
+    color: #ffe9b8;
+}
+
+.tutorial-text {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.65;
+    color: var(--text-dim, #9db3a8);
+}
+
+.tutorial-dots {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 14px 0 0;
+}
+
+.tutorial-dot {
+    width: 6px;
+    height: 6px;
+    margin: 0 4px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .22);
+}
+
+.tutorial-dot.on {
+    background: var(--gold, #e3c37b);
+}
+
+.tutorial-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 12px;
+}
+
+.tutorial-actions .btn {
+    min-width: 96px;
+}
+
+/* Chrome 76: no flex gap on flex containers, use sibling margins */
+@supports not (gap: 1px) {
+    .set-row > * + * { margin-left: 12px; }
+    .set-row-inline > * + * { margin-left: 10px; }
+    .set-radio-row > * + * { margin-left: 8px; }
+    .set-help > * + * { margin-left: 10px; }
+    .pill-switch > * + * { margin-left: 8px; }
+    .history-row > * + * { margin-left: 8px; }
+    .rules-head-actions > * + * { margin-left: 12px; }
+    .wallet-balance > * + * { margin-left: 8px; }
+    .wallet-custom > * + * { margin-left: 12px; }
+    .wallet-channel > * + * { margin-left: 8px; }
+    .profile-head > * + * { margin-left: 6px; }
+    .profile-line > * + * { margin-left: 6px; }
+    .avatar-crop-actions > * + * { margin-left: 10px; }
 }

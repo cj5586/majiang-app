@@ -1388,3 +1388,15 @@
 @supports not (aspect-ratio: 1/1) {
     .act-video-mp4 { height: 169px; }
 }
+/* Chrome 76: no flex gap on flex containers, use sibling margins */
+@supports not (gap: 1px) {
+    .topbar > * + * { margin-left: 8px; }
+    .center-dock .actions > * + * { margin-left: 10px; }
+    .opp-head > * + * { margin-left: 6px; }
+    .side-head > * + * { margin-left: 3px; }
+    .meld-side .meld > * + * { margin-left: 1px; }
+    .meld-side .flower-row > * + * { margin-left: 1px; }
+    .flower-row > * + * { margin-left: 2px; }
+    .act-band > * + * { margin-left: 12px; }
+    .act-video-cap > * + * { margin-left: 8px; }
+}

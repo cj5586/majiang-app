@@ -1,20 +1,14 @@
 package com.majiang.app.majiang.wallet;
 
 import android.content.Context;
-import android.util.Log;
 
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
+import com.majiang.app.security.Integrity;
+import com.majiang.app.security.SecureJsonFile;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.io.InputStreamReader;
-import java.io.OutputStreamWriter;
-import java.io.Reader;
-import java.io.Writer;
 import java.lang.reflect.Type;
-import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -36,11 +30,13 @@ import java.util.Map;
  * 两者相加才是玩家看到的那一个数。以前充值时会顺手把同一个数也写进账本，
  * 上桌时余额再被 {@link #take(String)} 加到账本分上，等于同一笔钱加了两遍。
  *
+ * <p>存档走 {@link SecureJsonFile}：带签名，改文件会被认出来并回滚到上一版。
+ * 每次读写前都重新从磁盘读一遍，内存里的值不作数——金手指改的就是内存。
+ *
  * @author PC
  */
 public class WalletStore {
 
-    private static final String TAG = "WalletStore";
     /** 存档文件名，放在 filesDir 下 */
     private static final String FILE_NAME = "wallet.json";
     /** 昵称上限，跟开桌时的清洗规则一致（最多 5 个汉字 / 字符） */
@@ -50,7 +46,7 @@ public class WalletStore {
     /** 开局分：跟开桌时的默认分一致，没记过账的名字按它显示 */
     public static final int OPENING_SCORE = 20;
 
-    private final File file;
+    private final SecureJsonFile store;
     private final Gson gson = new Gson();
     /** 昵称 -> 余额，LinkedHashMap 只为存档顺序稳定，方便排查 */
     private final Map<String, Integer> balances = new LinkedHashMap<>();
@@ -59,7 +55,9 @@ public class WalletStore {
      * @param context 应用上下文，用来定位私有目录
      */
     public WalletStore(Context context) {
-        this.file = new File(context.getApplicationContext().getFilesDir(), FILE_NAME);
+        this.store = new SecureJsonFile(
+                new File(context.getApplicationContext().getFilesDir(), FILE_NAME),
+                Integrity.key(context));
         load();
     }
 
@@ -90,6 +88,7 @@ public class WalletStore {
      * @return 待上桌余额（分），没记过就是 0
      */
     public synchronized int balance(String rawName) {
+        syncFromDisk();
         Integer v = balances.get(cleanName(rawName));
         return v == null ? 0 : Math.max(0, v);
     }
@@ -102,8 +101,9 @@ public class WalletStore {
      * @return 充值后的余额
      */
     public synchronized int recharge(String rawName, int points) {
+        syncFromDisk();
         String name = cleanName(rawName);
-        int next = balance(name) + Math.max(0, points);
+        int next = balanceOf(name) + Math.max(0, points);
         balances.put(name, next);
         flush();
         return next;
@@ -115,6 +115,7 @@ public class WalletStore {
      * @param rawName 昵称
      */
     public synchronized void clear(String rawName) {
+        syncFromDisk();
         if (balances.remove(cleanName(rawName)) != null) {
             flush();
         }
@@ -126,6 +127,7 @@ public class WalletStore {
      * @return 昵称 -> 待上桌余额
      */
     public synchronized Map<String, Integer> snapshot() {
+        syncFromDisk();
         return new LinkedHashMap<>(balances);
     }
 
@@ -141,21 +143,22 @@ public class WalletStore {
      * @return 改名后的余额
      */
     public synchronized int rename(String rawFrom, String rawTo) {
+        syncFromDisk();
         String from = cleanName(rawFrom);
         String to = cleanName(rawTo);
         if (from.equals(to)) {
-            return balance(to);
+            return balanceOf(to);
         }
         Integer old = balances.remove(from);
         if (old == null) {
-            return balance(to);
+            return balanceOf(to);
         }
         Integer target = balances.get(to);
         if (target == null || old > target) {
             balances.put(to, old);
         }
         flush();
-        return balance(to);
+        return balanceOf(to);
     }
 
     /**
@@ -167,6 +170,7 @@ public class WalletStore {
      * @return 取出的分数，没余额就是 0
      */
     public synchronized int take(String rawName) {
+        syncFromDisk();
         String name = cleanName(rawName);
         Integer v = balances.remove(name);
         if (v == null || v <= 0) {
@@ -176,51 +180,62 @@ public class WalletStore {
         return v;
     }
 
-    /** 读存档；文件没写过或者读坏了就当空钱包，别因为一份存档起不来 */
+    /**
+     * 不清盘直接查余额（内部用，调用方已经 sync 过）
+     */
+    private int balanceOf(String name) {
+        Integer v = balances.get(name);
+        return v == null ? 0 : Math.max(0, v);
+    }
+
+    /**
+     * 首次装载：读存档、校验签名
+     */
     private void load() {
-        if (!file.exists()) {
+        apply(store.load());
+    }
+
+    /**
+     * 每次读写前都拿磁盘上的合法内容盖掉内存。
+     *
+     * <p>金手指改内存只能改到这份 Map，一进接口就被磁盘内容冲掉。
+     * 磁盘读不出来（首次启动 / 备份也没了）就保留内存值，不能因为一次读失败把分清了。
+     */
+    private void syncFromDisk() {
+        String json = store.load();
+        if (json == null) {
             return;
         }
-        FileInputStream in = null;
+        apply(json);
+    }
+
+    /**
+     * 把一份 JSON 解析进内存；解析失败保持原样
+     */
+    private void apply(String json) {
+        if (json == null) {
+            return;
+        }
         try {
-            in = new FileInputStream(file);
-            Reader reader = new InputStreamReader(in, StandardCharsets.UTF_8);
             Type type = new TypeToken<LinkedHashMap<String, Integer>>() {
             }.getType();
-            Map<String, Integer> saved = gson.fromJson(reader, type);
-            if (saved != null) {
-                balances.putAll(saved);
+            Map<String, Integer> saved = gson.fromJson(json, type);
+            if (saved == null) {
+                return;
+            }
+            balances.clear();
+            for (Map.Entry<String, Integer> e : saved.entrySet()) {
+                if (e.getKey() != null && e.getValue() != null) {
+                    balances.put(e.getKey(), e.getValue());
+                }
             }
         } catch (Exception e) {
-            Log.w(TAG, "钱包存档读取失败，按空钱包处理", e);
-        } finally {
-            close(in);
+            // 解析不出来就保留内存里那份
         }
     }
 
-    /** 写存档：整份覆盖写，一次就几百字节，没必要搞临时文件 */
+    /** 写存档：整份覆盖写，几分钟一次，没必要搞临时文件（签名文件自己会走 tmp + rename） */
     private void flush() {
-        FileOutputStream out = null;
-        try {
-            out = new FileOutputStream(file);
-            Writer writer = new OutputStreamWriter(out, StandardCharsets.UTF_8);
-            gson.toJson(balances, writer);
-            writer.flush();
-        } catch (Exception e) {
-            Log.w(TAG, "钱包存档写入失败", e);
-        } finally {
-            close(out);
-        }
-    }
-
-    private void close(java.io.Closeable c) {
-        if (c == null) {
-            return;
-        }
-        try {
-            c.close();
-        } catch (Exception ignored) {
-            // 关闭失败没有补救手段，忽略
-        }
+        store.save(gson.toJson(balances));
     }
 }

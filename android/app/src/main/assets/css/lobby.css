@@ -171,3 +171,9 @@
 /* Chrome < 84 不认 flex gap，用 margin 代替 */
 @supports not (gap: 1px) {
 }
+
+/* Chrome 76: no flex gap on flex containers, use sibling margins */
+@supports not (gap: 1px) {
+    .loan-row > * + * { margin-left: 10px; }
+    .seat > * + * { margin-left: 12px; }
+}

@@ -9,5 +9,5 @@ function mountViews() {
     // 用 beforeend：弹窗要排在首页 / 牌桌之后，部分国产 ROM 的老 WebView
     // 只要弹窗在 DOM 里排在首页前面，就会被首页整块盖住（表现为点了没反应）
     document.body.insertAdjacentHTML('beforeend',
-        VIEW_HOME + VIEW_MODALS + VIEW_LOBBY + VIEW_TABLE + VIEW_DICE + VIEW_RESULT);
+        VIEW_HOME + VIEW_MODALS + VIEW_LOBBY + VIEW_TABLE + VIEW_DICE + VIEW_RESULT + VIEW_LINK);
 }

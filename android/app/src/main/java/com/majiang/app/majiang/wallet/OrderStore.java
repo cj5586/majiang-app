@@ -1,20 +1,14 @@
 package com.majiang.app.majiang.wallet;
 
 import android.content.Context;
-import android.util.Log;
 
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
+import com.majiang.app.security.Integrity;
+import com.majiang.app.security.SecureJsonFile;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.io.InputStreamReader;
-import java.io.OutputStreamWriter;
-import java.io.Reader;
-import java.io.Writer;
 import java.lang.reflect.Type;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -26,11 +20,12 @@ import java.util.Map;
  * <p>为什么落盘：支付到账可能比玩家关页面还晚，App 被系统杀掉重开也不能把待支付的单子弄丢，
  * 不然钱收了却认不出是谁的。订单号是唯一凭据，{@link #markPaid} 保证同一笔只到账一次。
  *
+ * <p>存档走 {@link SecureJsonFile}：带签名，直接把某笔订单改成「已到账」会被认出来
+ * 并回滚到上一版。每次读写前重新从磁盘读，内存里的状态不作数。
+ *
  * @author PC
  */
 public class OrderStore {
-
-    private static final String TAG = "OrderStore";
 
     /** 存档文件名，放在 filesDir 下 */
     private static final String FILE_NAME = "orders.json";
@@ -38,7 +33,7 @@ public class OrderStore {
     /** 内存里最多留这么多单，再老的随文件留着也不进内存 */
     private static final int KEEP = 500;
 
-    private final File file;
+    private final SecureJsonFile store;
 
     private final Gson gson = new Gson();
 
@@ -49,7 +44,9 @@ public class OrderStore {
      * @param context 应用上下文，用来定位私有目录
      */
     public OrderStore(Context context) {
-        this.file = new File(context.getApplicationContext().getFilesDir(), FILE_NAME);
+        this.store = new SecureJsonFile(
+                new File(context.getApplicationContext().getFilesDir(), FILE_NAME),
+                Integrity.key(context));
         load();
     }
 
@@ -63,6 +60,7 @@ public class OrderStore {
         if (order == null || order.orderNo == null || order.orderNo.trim().isEmpty()) {
             throw new IllegalArgumentException("订单号不能为空");
         }
+        syncFromDisk();
         orders.put(order.orderNo, order);
         trim();
         flush();
@@ -76,6 +74,7 @@ public class OrderStore {
      * @return 订单；没有这一单就是 null
      */
     public synchronized PayOrder find(String orderNo) {
+        syncFromDisk();
         return orderNo == null ? null : orders.get(orderNo);
     }
 
@@ -90,6 +89,7 @@ public class OrderStore {
      * @return 这次真正到账的订单；不存在或已到账返回 null
      */
     public synchronized PayOrder markPaid(String orderNo, String tradeNo) {
+        syncFromDisk();
         PayOrder order = find(orderNo);
         if (order == null || PayOrder.STATUS_PAID.equals(order.status)) {
             return null;
@@ -108,6 +108,7 @@ public class OrderStore {
      * @return 累计实付金额（元，向下取整）
      */
     public synchronized long paidYuan(String playerName) {
+        syncFromDisk();
         if (playerName == null) {
             return 0;
         }
@@ -129,52 +130,52 @@ public class OrderStore {
         }
     }
 
-    /** 读存档；文件没写过或者读坏了就当空账，别因为一份存档起不来 */
+    /**
+     * 首次装载：读存档、校验签名
+     */
     private void load() {
-        if (!file.exists()) {
+        apply(store.load());
+    }
+
+    /**
+     * 每次读写前以磁盘上的合法内容为准：内存里被改过的「已到账」不算数
+     */
+    private void syncFromDisk() {
+        String json = store.load();
+        if (json == null) {
             return;
         }
-        FileInputStream in = null;
+        apply(json);
+    }
+
+    /**
+     * 把一份 JSON 解析进内存；解析失败保持原样
+     */
+    private void apply(String json) {
+        if (json == null) {
+            return;
+        }
         try {
-            in = new FileInputStream(file);
-            Reader reader = new InputStreamReader(in, StandardCharsets.UTF_8);
-            Type type = new TypeToken<LinkedHashMap<String, PayOrder>>() {
+            Type type = new TypeToken<ArrayList<PayOrder>>() {
             }.getType();
-            Map<String, PayOrder> saved = gson.fromJson(reader, type);
-            if (saved != null) {
-                orders.putAll(saved);
+            List<PayOrder> saved = gson.fromJson(json, type);
+            if (saved == null) {
+                return;
+            }
+            orders.clear();
+            for (PayOrder order : saved) {
+                if (order != null && order.orderNo != null) {
+                    orders.put(order.orderNo, order);
+                }
             }
         } catch (Exception e) {
-            Log.w(TAG, "订单账读取失败，按空账处理", e);
-        } finally {
-            close(in);
+            // 解析不出来就保留内存里那份
         }
     }
 
-    /** 整份覆盖写：一次也就几 KB，没必要搞临时文件 */
+    /** 整份覆盖写：一次也就几 KB，没必要搞临时文件（签名文件自己会走 tmp + rename） */
     private void flush() {
-        FileOutputStream out = null;
-        try {
-            out = new FileOutputStream(file);
-            Writer writer = new OutputStreamWriter(out, StandardCharsets.UTF_8);
-            List<PayOrder> list = new ArrayList<>(orders.values());
-            gson.toJson(list, writer);
-            writer.flush();
-        } catch (Exception e) {
-            Log.w(TAG, "订单账写入失败", e);
-        } finally {
-            close(out);
-        }
-    }
-
-    private void close(java.io.Closeable c) {
-        if (c == null) {
-            return;
-        }
-        try {
-            c.close();
-        } catch (Exception ignored) {
-            // 关闭失败没有补救手段，忽略
-        }
+        List<PayOrder> list = new ArrayList<>(orders.values());
+        store.save(gson.toJson(list));
     }
 }

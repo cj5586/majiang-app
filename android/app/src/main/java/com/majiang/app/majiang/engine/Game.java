@@ -50,12 +50,24 @@ public class Game {
     }
 
     /**
+     * 数牌花色名，平度 8 张的提示要说出是哪一门
+     */
+    private static final String[] SUIT_NAMES = {"万子", "条子", "筒子"};
+
+    /**
      * 牌墙：138 张 = 69 叠。庄家门前 18 叠，其余三家各 17 叠。
      * 前端按这个数量画墙，多出来的那一叠画在庄家那段。
      */
     public static final int WALL_STACKS_PER_SIDE = 17;
     public static final int WALL_STACKS_DEALER_SIDE = 18;
     public static final int WALL_TOTAL_STACKS = WALL_STACKS_DEALER_SIDE + WALL_STACKS_PER_SIDE * 3;
+    /**
+     * 牌谱快照：每写一条日志就拍一张四家的手牌照下来。
+     * <p>
+     * 战绩里的「牌谱回放」要靠它还原每一步每家手里有什么牌、摸了什么、打了什么，
+     * 只留文字日志的话复盘时只能看个热闹，看不到牌。
+     */
+    final List<ReplayStep> replay = new ArrayList<>();
     /** 电脑摸完牌后额外停一下（毫秒）：界面上看得见牌墙少一张、手上多一张，再出牌 */
     static final long DRAW_PAUSE_MS = 620;
     /**
@@ -175,6 +187,64 @@ public class Game {
     public final Map<Integer, TileItem> winTiles = new LinkedHashMap<>();
 
     final List<String> logs = new ArrayList<>();
+
+    /**
+     * @param firstDealDelayMs 开局摇骰动画要播多久才抓第一把牌（毫秒，0 = 用默认值）；
+     *                         开桌那局还要先播定庄骰，等得久一点，不然抓牌过程全被骰子盖住了
+     */
+    public synchronized void start(int dealerSeat, boolean huangZhuangDouble, long firstDealDelayMs) {
+        this.dealerSeat = dealerSeat;
+        this.currentSeat = dealerSeat;
+        this.huangZhuangDoubleActive = huangZhuangDouble;
+        this.result = null;
+        this.pending = null;
+        this.anyDiscard = false;
+        this.revealHands.clear();
+        this.winTiles.clear();
+        this.logs.clear();
+        this.replay.clear();
+        this.discardLine.clear();
+        for (GamePlayer p : players) {
+            p.getHand().clear();
+            p.getFlowers().clear();
+            p.getFlowersOut().clear();
+            p.getMelds().clear();
+            p.getDiscards().clear();
+            p.setTing(false);
+            p.setTingLocked(false);
+            p.setDrawnOnce(false);
+            p.setScore(0);
+            p.setFlowerScore(0);
+            p.setGangScore(0);
+            p.setFirstDraw(true);
+        }
+        wall = new Wall(random);
+        // 开局先摇两把骰子：庄家摇 → 数到的那家再摇 → 两把合计就是从开门家门前数过去的叠数
+        dealFlow.rollDealDice();
+        // 数过去的那几叠是留墩（牌尾），牌头从第 N+1 叠开始：把牌墙转一下，让牌头就是列表第 0 张，
+        // 之后正面摸牌照旧从第 0 张走，留墩自然落在牌尾那一边（杠补牌就从这头往回取）
+        wall.skipFrontStacks(dealTotalStacks);
+        // 摇骰定混不在发牌时摇：抓完牌由庄家摇，每局重新摇，混牌位置每局都不一样
+        hunDiceA = 0;
+        hunDiceB = 0;
+        hunRerolls = 0;
+        hunIndicator = null;
+        hunCode = -1;
+        hunSlot = -1;
+        // 摇混是抓完牌以后的事：这之前不许扭牌（见 hunRolled 的说明）
+        hunRolled = false;
+        aiDelayBoostMs = 0;
+        settings.setHunCode(-1);
+        lastDrawTile = null;
+        lastDrawFromGang = false;
+        lastGangSeat = -1;
+        dealerExtraTile = null;
+        deadline = 0;
+        phase = Phase.DEAL;
+        currentSeat = dealerSeat;
+        turnToken++;
+        dealFlow.runDeal(firstDealDelayMs);
+    }
     int turnToken;
     long deadline;
     int actionTimeoutSeconds = 15;
@@ -273,61 +343,9 @@ public class Game {
         start(dealerSeat, huangZhuangDouble, 0);
     }
 
-    /**
-     * @param firstDealDelayMs 开局摇骰动画要播多久才抓第一把牌（毫秒，0 = 用默认值）；
-     *                         开桌那局还要先播定庄骰，等得久一点，不然抓牌过程全被骰子盖住了
-     */
-    public synchronized void start(int dealerSeat, boolean huangZhuangDouble, long firstDealDelayMs) {
-        this.dealerSeat = dealerSeat;
-        this.currentSeat = dealerSeat;
-        this.huangZhuangDoubleActive = huangZhuangDouble;
-        this.result = null;
-        this.pending = null;
-        this.anyDiscard = false;
-        this.revealHands.clear();
-        this.winTiles.clear();
-        this.logs.clear();
-        this.discardLine.clear();
-        for (GamePlayer p : players) {
-            p.getHand().clear();
-            p.getFlowers().clear();
-            p.getFlowersOut().clear();
-            p.getMelds().clear();
-            p.getDiscards().clear();
-            p.setTing(false);
-            p.setTingLocked(false);
-            p.setDrawnOnce(false);
-            p.setScore(0);
-            p.setFlowerScore(0);
-            p.setGangScore(0);
-            p.setFirstDraw(true);
-        }
-        wall = new Wall(random);
-        // 开局先摇两把骰子：庄家摇 → 数到的那家再摇 → 两把合计就是从开门家门前数过去的叠数
-        dealFlow.rollDealDice();
-        // 数过去的那几叠是留墩（牌尾），牌头从第 N+1 叠开始：把牌墙转一下，让牌头就是列表第 0 张，
-        // 之后正面摸牌照旧从第 0 张走，留墩自然落在牌尾那一边（杠补牌就从这头往回取）
-        wall.skipFrontStacks(dealTotalStacks);
-        // 摇骰定混不在发牌时摇：抓完牌由庄家摇，每局重新摇，混牌位置每局都不一样
-        hunDiceA = 0;
-        hunDiceB = 0;
-        hunRerolls = 0;
-        hunIndicator = null;
-        hunCode = -1;
-        hunSlot = -1;
-        // 摇混是抓完牌以后的事：这之前不许扭牌（见 hunRolled 的说明）
-        hunRolled = false;
-        aiDelayBoostMs = 0;
-        settings.setHunCode(-1);
-        lastDrawTile = null;
-        lastDrawFromGang = false;
-        lastGangSeat = -1;
-        dealerExtraTile = null;
-        deadline = 0;
-        phase = Phase.DEAL;
-        currentSeat = dealerSeat;
-        turnToken++;
-        dealFlow.runDeal(firstDealDelayMs);
+    /** extra 为 null 表示自摸（牌已在手中）；否则为别人打出的牌 */
+    public WinInfo checkWinWith(int seat, TileItem extra, boolean selfDraw, boolean qiangGang) {
+        return checkWinWith(seat, extra, selfDraw, qiangGang, settings);
     }
 
 
@@ -436,14 +454,17 @@ public class Game {
     /* 胡牌判定                                                             */
     /* ------------------------------------------------------------------ */
 
-    /** extra 为 null 表示自摸（牌已在手中）；否则为别人打出的牌 */
-    public WinInfo checkWinWith(int seat, TileItem extra, boolean selfDraw, boolean qiangGang) {
+    /**
+     * 用指定的一份规则判定能不能胡——{@link #winBlockHint} 靠它「把卡胡的开关先关掉」再看牌型成没成。
+     */
+    private WinInfo checkWinWith(int seat, TileItem extra, boolean selfDraw, boolean qiangGang,
+                                 GameSettings st) {
         GamePlayer p = players.get(seat);
         List<TileItem> all = new ArrayList<>(p.getHand());
         if (extra != null) {
             all.add(extra);
         }
-        WinContext ctx = WinContext.of(all, p.getMelds(), settings);
+        WinContext ctx = WinContext.of(all, p.getMelds(), st);
         ctx.setSelfDraw(selfDraw);
         // 天胡 / 地胡都看「本人第一手、还没打出过牌」：中间扭牌（扭花、四风、幺鸡东南、中发白）
         // 不算破坏——庄家起手先扭再胡照样是天胡，闲家摸第一张先扭再胡照样是地胡。
@@ -461,6 +482,87 @@ public class Game {
                 && (selfDraw ? p.getHand().size() == 2 : p.getHand().size() == 1);
         ctx.setShouBaYi(shouBaYi);
         return HandAnalyzer.evaluate(ctx);
+    }
+
+    /**
+     * 「牌都配齐了，怎么还胡不了？」——规则开关卡住时给一句大白话。
+     * <p>
+     * 只在轮到自己、摸完牌还没出的这一手提示。做法是先把「平度 8 张」「258 做将」
+     * 两个开关依次关掉再看牌型成没成：牌型本来就没成（离胡还远）就什么都不说，
+     * 免得每一手都报「还差几张」；成牌了才说明是哪个开关卡住的、还差多少。
+     *
+     * @param seat 座位
+     * @return 提示文案；不该提示或没有可提示的返回 {@code null}
+     */
+    public String winBlockHint(int seat) {
+        if (settings == null || phase != Phase.TURN || seat != currentSeat) {
+            return null;
+        }
+        if (!settings.isPingDu8() && !settings.isRequire258()) {
+            return null;
+        }
+        GamePlayer p = players.get(seat);
+        // 只在 14-3n 张（摸完还没出）这一刻说得清；扣听之后整手锁死，也不用再提示
+        if (p.isTing() || p.getHand().size() % 3 != 2) {
+            return null;
+        }
+        if (checkWinWith(seat, null, true, false).isWin()) {
+            return null;
+        }
+        GameSettings relaxed = settings.copy();
+        relaxed.setPingDu8(false);
+        relaxed.setRequire258(false);
+        if (!checkWinWith(seat, null, true, false, relaxed).isWin()) {
+            return null;
+        }
+        // 先只把平度 8 张放回去：还是胡不了，就是它卡的
+        if (settings.isPingDu8()) {
+            relaxed.setPingDu8(true);
+            if (!checkWinWith(seat, null, true, false, relaxed).isWin()) {
+                return pingDu8Hint(p);
+            }
+            relaxed.setPingDu8(false);
+        }
+        // 剩下只可能是 258 做将：别的都配齐了，就差一对 2/5/8
+        return "258 做将：牌型已配齐，就差一对 2/5/8";
+    }
+
+    /**
+     * 平度 8 张还差几张：混牌按万能牌补到最多的那门花色上，口径与 HandAnalyzer 一致
+     */
+    private String pingDu8Hint(GamePlayer p) {
+        // counts 里混牌还按牌面记着，先排掉，免得跟下面「混牌补一张」重复算
+        int[] all = p.counts(hunExcludeCode());
+        for (Meld m : p.getMelds()) {
+            for (TileItem t : m.getTiles()) {
+                if (!Tile.isFlower(t.getCode())) {
+                    all[t.getCode()]++;
+                }
+            }
+        }
+        int[] suitCount = new int[3];
+        for (int i = 0; i < 27; i++) {
+            suitCount[i / 9] += all[i];
+        }
+        int best = 0;
+        for (int s = 1; s < 3; s++) {
+            if (suitCount[s] > suitCount[best]) {
+                best = s;
+            }
+        }
+        int most = suitCount[best] + p.hunCount(hunExcludeCode());
+        if (most >= 8) {
+            return null;
+        }
+        return "平度 8 张：" + SUIT_NAMES[best] + "才 " + most + " 张，还差 " + (8 - most) + " 张";
+    }
+
+    void log(String text) {
+        logs.add(text);
+        if (logs.size() > 300) {
+            logs.remove(0);
+        }
+        snapshot(text);
     }
 
     /** 副露里只有扭牌（四风 / 幺鸡东南 / 中发白），没有吃、碰、杠 */
@@ -837,10 +939,56 @@ public class Game {
         return list;
     }
 
-    void log(String text) {
-        logs.add(text);
-        if (logs.size() > 300) {
-            logs.remove(0);
+    /**
+     * 写日志的同时拍一张四家手牌的快照，给战绩里的牌谱回放用。
+     * <p>
+     * 前端拿相邻两步的手牌一对比，就知道这一步谁摸了什么、谁打了什么，
+     * 所以这里只存「当时有什么」，不用在每个流程里另外记摸牌 / 出牌。
+     */
+    private void snapshot(String text) {
+        ReplayStep step = new ReplayStep(text);
+        for (GamePlayer p : players) {
+            List<Integer> hand = new ArrayList<>(p.getHand().size());
+            for (TileItem t : p.getHand()) {
+                hand.add(t.getCode());
+            }
+            java.util.Collections.sort(hand);
+            step.hands.add(hand);
+            List<Integer> meldCodes = new ArrayList<>();
+            for (Meld m : p.getMelds()) {
+                for (TileItem t : m.getTiles()) {
+                    meldCodes.add(t.getCode());
+                }
+            }
+            step.melds.add(meldCodes);
+        }
+        replay.add(step);
+        if (replay.size() > 300) {
+            replay.remove(0);
+        }
+    }
+
+    /**
+     * 牌谱的一步：一条日志 + 这一刻四家的手牌和副露。
+     * <p>
+     * 手牌只存牌编码（0~35），前端自己按编码念牌名，省得整份牌谱塞满中文。
+     */
+    public static class ReplayStep {
+        /**
+         * 这一步的日志原文，比如「张三 摸牌，剩余 62 张」
+         */
+        public final String text;
+        /**
+         * 四家的手牌编码（已排序），下标是座位号
+         */
+        public final List<List<Integer>> hands = new ArrayList<>(4);
+        /**
+         * 四家的副露编码（摊平成一串），下标是座位号
+         */
+        public final List<List<Integer>> melds = new ArrayList<>(4);
+
+        ReplayStep(String text) {
+            this.text = text;
         }
     }
 }

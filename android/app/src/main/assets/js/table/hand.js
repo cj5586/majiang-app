@@ -139,10 +139,10 @@ function renderHand(view) {
     if (view.drawnTileId >= 0) {
         for (var i = list.length - 1; i >= 0; i--) {
             if (list[i].id === view.drawnTileId) {
-                // 混牌永远排最左，即使它是刚摸到的那张
-                if (list[i].code !== view.hunCode) {
-                    drawn = list.splice(i, 1)[0];
-                }
+                // 刚摸到的牌一律单独抽出来摆最右边，混牌也不例外：
+                // 服务端摸牌（正面摸、杠后从牌尾补、扭牌补牌）都会把这张记成 drawnTileId，
+                // 打完这张 draftedId 就没了，整手回到 sortHand 的顺序
+                drawn = list.splice(i, 1)[0];
                 break;
             }
         }

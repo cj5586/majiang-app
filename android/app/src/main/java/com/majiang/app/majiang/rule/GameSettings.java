@@ -22,8 +22,10 @@ public class GameSettings {
     /** 平度 8 张：胡牌时手里必须有一门花色达到 8 张 */
     private boolean pingDu8 = false;
 
-    /** 是否开启扣听（扣听后番数 ×2） */
-    private boolean kouTing = false;
+    /**
+     * 是否开启扣听（扣听后番数 ×2）；默认开，和前端 settings.js 的 DEFAULTS.kouTing 保持一致
+     */
+    private boolean kouTing = true;
 
     /** 荒庄翻倍：本局荒庄，下一局胡牌翻倍 */
     private boolean huangZhuangDouble = true;

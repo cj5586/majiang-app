@@ -240,6 +240,8 @@ public final class GameView {
         view.put("tingDiscardIds", game.tingDiscardIds(me.getSeat()));
         // 每张能听的牌具体听什么：前端做「打这张听 X、Y」的提示
         view.put("tingHints", game.tingHints(me.getSeat()));
+        // 牌型已经配齐、却被「平度 8 张」「258 做将」卡住时的一句大白话，前端写在自己信息条上
+        view.put("winHint", game.winBlockHint(me.getSeat()));
         List<Map<String, Object>> chi = new ArrayList<>();
         if (options.contains(Action.Type.CHI)) {
             for (int[] combo : game.chiOptions(me.getSeat())) {
@@ -272,8 +274,28 @@ public final class GameView {
             logs = new ArrayList<>(logs.subList(logs.size() - 60, logs.size()));
         }
         view.put("logs", logs);
+        // 牌谱回放：只在结算之后给。轮询期间每一帧都带一份整局快照太重，
+        // 而回放本来就是打完才看的
+        if (game.getPhase() == Game.Phase.FINISHED) {
+            view.put("replay", replayView(game.getReplay()));
+        }
         view.put("result", resultView(game.getResult()));
         return view;
+    }
+
+    /**
+     * 牌谱快照转成前端能直接吃的结构：{t: 日志, h: 四家手牌编码, m: 四家副露编码}
+     */
+    private static List<Map<String, Object>> replayView(List<Game.ReplayStep> steps) {
+        List<Map<String, Object>> list = new ArrayList<>();
+        for (Game.ReplayStep step : steps) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("t", step.text);
+            m.put("h", step.hands);
+            m.put("m", step.melds);
+            list.add(m);
+        }
+        return list;
     }
 
     private static Map<String, Object> settingsView(Room room) {

@@ -755,6 +755,145 @@ public class MainActivity extends AppCompatActivity {
             btDisconnect();
             return "{\"ok\":true}";
         }
+
+        // === 战绩分享图 ===
+
+        /**
+         * 存到相册。
+         *
+         * <p>Android 10 起走 MediaStore，不需要任何存储权限；再往下（7~9）
+         * 只能写应用自己的图片目录，玩家得用文件管理器找。
+         *
+         * @param dataUrl  形如 data:image/png;base64,xxx
+         * @param fileName 文件名，不带路径
+         * @return {ok:true,path:"..."} 或 {ok:false,msg:"..."}
+         */
+        @JavascriptInterface
+        public String saveImage(String dataUrl, String fileName) {
+            byte[] bytes = decodeImage(dataUrl);
+            if (bytes == null) {
+                return "{\"ok\":false,\"msg\":\"图片数据无效\"}";
+            }
+            String name = cleanImageName(fileName);
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    android.content.ContentValues cv = new android.content.ContentValues();
+                    cv.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, name);
+                    cv.put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png");
+                    cv.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/青岛麻将");
+                    Uri uri = getContentResolver().insert(
+                            android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
+                    if (uri == null) {
+                        return "{\"ok\":false,\"msg\":\"相册写入失败\"}";
+                    }
+                    java.io.OutputStream out = getContentResolver().openOutputStream(uri);
+                    if (out == null) {
+                        return "{\"ok\":false,\"msg\":\"相册写入失败\"}";
+                    }
+                    try {
+                        out.write(bytes);
+                        out.flush();
+                    } finally {
+                        out.close();
+                    }
+                    return "{\"ok\":true,\"path\":\"相册/青岛麻将/" + name + "\"}";
+                }
+                java.io.File dir = getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES);
+                if (dir == null) {
+                    dir = new java.io.File(getFilesDir(), "pictures");
+                }
+                if (!dir.exists() && !dir.mkdirs()) {
+                    return "{\"ok\":false,\"msg\":\"目录创建失败\"}";
+                }
+                java.io.File f = new java.io.File(dir, name);
+                java.io.FileOutputStream fos = new java.io.FileOutputStream(f);
+                try {
+                    fos.write(bytes);
+                    fos.flush();
+                } finally {
+                    fos.close();
+                }
+                return "{\"ok\":true,\"path\":\"" + f.getAbsolutePath() + "\"}";
+            } catch (Throwable t) {
+                Log.e(TAG, "saveImage 失败", t);
+                return "{\"ok\":false,\"msg\":\"保存失败：" + t.getClass().getSimpleName() + "\"}";
+            }
+        }
+
+        /**
+         * 调系统分享面板把图发出去：先落到 cache/share，再由 FileProvider 给个临时可读的 uri。
+         */
+        @JavascriptInterface
+        public String shareImage(String dataUrl, String fileName) {
+            byte[] bytes = decodeImage(dataUrl);
+            if (bytes == null) {
+                return "{\"ok\":false,\"msg\":\"图片数据无效\"}";
+            }
+            try {
+                java.io.File dir = new java.io.File(getCacheDir(), "share");
+                if (!dir.exists() && !dir.mkdirs()) {
+                    return "{\"ok\":false,\"msg\":\"临时目录创建失败\"}";
+                }
+                final java.io.File f = new java.io.File(dir, cleanImageName(fileName));
+                java.io.FileOutputStream fos = new java.io.FileOutputStream(f);
+                try {
+                    fos.write(bytes);
+                    fos.flush();
+                } finally {
+                    fos.close();
+                }
+                final Uri uri = androidx.core.content.FileProvider.getUriForFile(
+                        MainActivity.this, getPackageName() + ".fileprovider", f);
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        Intent it = new Intent(Intent.ACTION_SEND);
+                        it.setType("image/png");
+                        it.putExtra(Intent.EXTRA_STREAM, uri);
+                        it.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        try {
+                            startActivity(Intent.createChooser(it, "分享战绩"));
+                        } catch (Throwable t) {
+                            Log.w(TAG, "分享面板打不开: " + t.getMessage());
+                        }
+                    }
+                });
+                return "{\"ok\":true}";
+            } catch (Throwable t) {
+                Log.e(TAG, "shareImage 失败", t);
+                return "{\"ok\":false,\"msg\":\"分享失败\"}";
+            }
+        }
+
+        /**
+         * data:image/png;base64,xxx -> 字节；不是这种格式就返回 null
+         */
+        private byte[] decodeImage(String dataUrl) {
+            if (dataUrl == null) {
+                return null;
+            }
+            int comma = dataUrl.indexOf(',');
+            if (comma < 0) {
+                return null;
+            }
+            try {
+                return android.util.Base64.decode(dataUrl.substring(comma + 1), android.util.Base64.DEFAULT);
+            } catch (Throwable t) {
+                Log.w(TAG, "图片 base64 解析失败: " + t.getMessage());
+                return null;
+            }
+        }
+
+        /**
+         * 文件名清洗：只留字母数字和点，避免拿玩家输入去拼路径
+         */
+        private String cleanImageName(String raw) {
+            String name = raw == null ? "" : raw.replaceAll("[^A-Za-z0-9._-]", "");
+            if (name.length() == 0) {
+                name = "majiang-" + System.currentTimeMillis() + ".png";
+            }
+            return name.length() > 64 ? name.substring(name.length() - 64) : name;
+        }
     }
 
     /** 当前系统 WebView 的包信息；API 26 起有官方接口，24/25 只能按常见包名查 */

@@ -367,29 +367,96 @@ function turnInfo(view) {
     return {text: '本局结束', mine: false};
 }
 
-function renderTimer(view) {
-    var active = view.phase === 'TURN' || view.phase === 'RESPONSE' || view.phase === 'ROLL_HUN';
-    var sec = Math.max(0, view.remainingSeconds | 0);
+/* ---------------------------- 读秒 ---------------------------- */
+/*
+ * 倒计时不能跟着轮询跳：单机推送局（WS 在线）时前端 4 秒才回服务端对一次账，
+ * 数字就成了 4 秒动一下。这里拿服务端给的秒数在本地对时，自己每 250ms 走一格，
+ * 服务端的新值只用来校准：变大了说明是新的一轮（截止时间被重置），
+ * 比本地小说明本地慢了，这两种情况才重新对时，否则数字会被拉回去原地打转。
+ */
+var timerBaseSec = -1;
+var timerBaseAt = 0;
+var timerLive = false;
+var timerTickId = 0;
+
+/** 本地推算这一秒还剩几秒 */
+function timerSecLocal() {
+    if (timerBaseSec <= 0) {
+        return 0;
+    }
+    var passed = Math.floor((Date.now() - timerBaseAt) / 1000);
+    return Math.max(0, timerBaseSec - passed);
+}
+
+/** 只刷读秒那个数字和紧急态，别的 DOM 一概不碰 */
+function paintClock(sec) {
     var clock = $('turnClock');
-    var show = active && sec > 0;
+    if (!clock) {
+        return;
+    }
+    var show = timerLive && sec > 0;
     clock.classList.toggle('hidden', !show);
-    if (show) {
-        // 读秒就一个数字，挂在牌海上面那行最右边；最后 5 秒变暖色闪一下
-        if (clock.__sec !== sec) {
-            clock.__sec = sec;
-            $('clockNum').textContent = sec;
-        }
-        var urgent = sec <= 5;
-        clock.classList.toggle('urgent', urgent);
-        $('pool').classList.toggle('urgent', urgent);
-        $('centerTurn').classList.toggle('urgent', urgent);
-    } else {
+    if (!show) {
         clock.classList.remove('urgent');
         $('pool').classList.remove('urgent');
         $('centerTurn').classList.remove('urgent');
+        return;
     }
+    // 读秒就一个数字，挂在牌海上面那行最右边；最后 5 秒变暖色闪一下
+    if (clock.__sec !== sec) {
+        clock.__sec = sec;
+        $('clockNum').textContent = sec;
+    }
+    var urgent = sec <= 5;
+    clock.classList.toggle('urgent', urgent);
+    $('pool').classList.toggle('urgent', urgent);
+    $('centerTurn').classList.toggle('urgent', urgent);
+}
+
+/** 250ms 一跳：有倒计时的时候自己读表，不用等轮询 */
+function tickClock() {
+    if (!timerLive) {
+        return;
+    }
+    // 已经回首页（S.view 被清空）就把定时器停掉，别在后台空转
+    if (!S.view) {
+        timerLive = false;
+        timerBaseSec = 0;
+        if (timerTickId) {
+            clearInterval(timerTickId);
+            timerTickId = 0;
+        }
+        return;
+    }
+    var sec = timerSecLocal();
+    paintClock(sec);
+    if (typeof soundOnTimer === 'function') {
+        soundOnTimer(S.view, true, sec);
+    }
+}
+
+function renderTimer(view) {
+    var active = view.phase === 'TURN' || view.phase === 'RESPONSE' || view.phase === 'ROLL_HUN';
+    var serverSec = Math.max(0, view.remainingSeconds | 0);
+    var localSec = timerSecLocal();
+    if (!active || serverSec <= 0) {
+        timerBaseSec = 0;
+        timerBaseAt = Date.now();
+    } else if (timerBaseSec <= 0 || serverSec < localSec || serverSec > localSec + 1) {
+        timerBaseSec = serverSec;
+        timerBaseAt = Date.now();
+    }
+    timerLive = active && serverSec > 0;
+    var sec = timerLive ? timerSecLocal() : 0;
+    paintClock(sec);
     // 滴答、最后三秒的急响、轮到自己没出牌时催一句，都在这里挂
-    soundOnTimer(view, active, sec);
+    soundOnTimer(view, timerLive, sec);
+    if (timerLive && !timerTickId) {
+        timerTickId = setInterval(tickClock, 250);
+    } else if (!timerLive && timerTickId) {
+        clearInterval(timerTickId);
+        timerTickId = 0;
+    }
 }
 
 /* 上一帧牌局签名：牌局没动就不重画，见 renderGame 开头 */
@@ -474,6 +541,8 @@ function renderGame(view) {
     setText($('meDelta'), delta === 0 ? '' : '本局 ' + fmtScore(delta));
     $('meDelta').className = 'score-delta ' + (delta >= 0 ? 'up' : 'down');
     $('meTing').innerHTML = me.ting ? '<span class="tag">已扣听</span>' : '';
+    // 胡不了的原因：牌型已配齐、却被平度 8 张 / 258 将卡住时，服务端会给一句话
+    setText($('meHint'), view.winHint || '');
     renderMeldSides(view);
 
     renderHunPile(view);

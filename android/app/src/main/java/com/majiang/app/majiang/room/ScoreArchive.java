@@ -1,20 +1,11 @@
 package com.majiang.app.majiang.room;
 
-import android.util.Log;
-
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
+import com.majiang.app.security.SecureJsonFile;
 
-import java.io.Closeable;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.io.InputStreamReader;
-import java.io.OutputStreamWriter;
-import java.io.Reader;
-import java.io.Writer;
 import java.lang.reflect.Type;
-import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -30,13 +21,13 @@ import java.util.Map;
  * <p>跟钱包 {@code WalletStore} 的分工：钱包记「充进来还没上桌」的分，
  * 账本记「上过桌、打完之后」的分。查分时先看账本，账本没记录才看钱包。
  *
- * <p>存档是整份覆盖写，一次四条人，几百字节，没必要搞临时文件。
+ * <p>存档走 {@link SecureJsonFile}：带签名，改文件会被认出来并回滚到上一版。
+ * 每次读写前重新从磁盘读一遍，内存里的值不作数——金手指改的就是内存。
  *
  * @author PC
  */
 public class ScoreArchive {
 
-    private static final String TAG = "ScoreArchive";
     /** 存档文件名，放在 filesDir 下 */
     private static final String FILE_NAME = "scores.json";
     /** 昵称上限，跟开桌、钱包用同一套清洗规则（12 字） */
@@ -44,18 +35,20 @@ public class ScoreArchive {
     /** 昵称兜底 */
     private static final String FALLBACK_NAME = "玩家";
 
-    private final File file;
+    /**
+     * 带签名的存档：主文件 + 上一版快照（.bak）都归它管
+     */
+    private final SecureJsonFile store;
     private final Gson gson = new Gson();
     /** 昵称 -> 分数，LinkedHashMap 只为存档顺序稳定，方便排查 */
     private final Map<String, Integer> scores = new LinkedHashMap<>();
-    /** 上次写出去的内容：没变就不重复落盘（touch 会调得很勤） */
-    private String lastSaved = "";
 
     /**
      * @param dir 应用私有目录（context.getFilesDir()）
+     * @param key 存档签名密钥（{@code Integrity.key(context)}）
      */
-    public ScoreArchive(File dir) {
-        this.file = new File(dir, FILE_NAME);
+    public ScoreArchive(File dir, String key) {
+        this.store = new SecureJsonFile(new File(dir, FILE_NAME), key);
         load();
     }
 
@@ -88,6 +81,7 @@ public class ScoreArchive {
      * @return 应该带进牌桌的分
      */
     public synchronized int restore(String rawName, int fallback) {
+        syncFromDisk();
         Integer v = scores.get(cleanName(rawName));
         return v == null ? fallback : Math.max(0, v);
     }
@@ -99,6 +93,7 @@ public class ScoreArchive {
      * @return 记的分；没记录给 -1（好跟「真的是 0 分」区分开）
      */
     public synchronized int peek(String rawName) {
+        syncFromDisk();
         Integer v = scores.get(cleanName(rawName));
         return v == null ? -1 : v;
     }
@@ -110,6 +105,7 @@ public class ScoreArchive {
      * @param score   下桌时的分
      */
     public synchronized void put(String rawName, int score) {
+        syncFromDisk();
         scores.put(cleanName(rawName), score);
         flush();
     }
@@ -118,13 +114,16 @@ public class ScoreArchive {
      * 改名：把旧昵称名下的分挪到新昵称上。
      *
      * <p>账本按昵称认人，玩家改了名字如果不同步挪账，
-     * 他下次上桌就退回开局分 —— 看着像分丢了。新名字上本来有分时取大的，
-     * 宁可多给，也不能把玩家原有的分冲掉（跟钱包 rename 一个道理）。
+     * 他下次上桌就退回开局分 —— 看着像分丢了。
+     *
+     * <p>新名字上本来就有分时<b>相加</b>，不再取大的：取大的会把小的那份直接扔掉，
+     * 玩家改名到别人用过的名字上，自己原来的分就凭空消失了。相加保证账本总额守恒。
      *
      * @param rawFrom 旧昵称
      * @param rawTo   新昵称
      */
     public synchronized void rename(String rawFrom, String rawTo) {
+        syncFromDisk();
         String from = cleanName(rawFrom);
         String to = cleanName(rawTo);
         if (from.equals(to)) {
@@ -135,75 +134,63 @@ public class ScoreArchive {
             return;
         }
         Integer target = scores.get(to);
-        if (target == null || old > target) {
-            scores.put(to, old);
-        }
+        int kept = target == null ? 0 : target;
+        scores.put(to, kept + old);
         flush();
     }
 
-    /** 读存档；文件没写过或者读坏了就当空账本，别因为一份存档起不来 */
+    /**
+     * 这次进程里有没有查出存档被改过。
+     *
+     * @return 查出过返回 true（设置页用来提示「数据异常」）
+     */
+    public synchronized boolean tampered() {
+        return store.isTampered();
+    }
+
+    /** 首次装载：读存档、校验签名，签名不对自动回滚到上一版 */
     private void load() {
-        if (!file.exists()) {
-            return;
-        }
-        FileInputStream in = null;
-        try {
-            in = new FileInputStream(file);
-            Reader reader = new InputStreamReader(in, StandardCharsets.UTF_8);
-            Type type = new TypeToken<LinkedHashMap<String, Integer>>() {
-            }.getType();
-            Map<String, Integer> saved = gson.fromJson(reader, type);
-            if (saved != null) {
-                scores.putAll(saved);
-            }
-            lastSaved = gson.toJson(scores);
-        } catch (Exception e) {
-            Log.w(TAG, "积分存档读取失败，按空账本处理", e);
-        } finally {
-            close(in);
-        }
+        apply(store.load());
     }
 
     /**
-     * 写存档：先写 .tmp，再 rename 覆盖 — rename 原子，不会中途断电搞出空账本
+     * 每次读写前拿磁盘上的合法内容盖掉内存：金手指改内存，接口这里以磁盘为准
      */
-    private void flush() {
-        String text = gson.toJson(scores);
-        if (text.equals(lastSaved)) {
+    private void syncFromDisk() {
+        String json = store.load();
+        if (json == null) {
             return;
         }
-        File tmp = new File(file.getParentFile(), file.getName() + ".tmp");
-        FileOutputStream out = null;
+        apply(json);
+    }
+
+    /**
+     * 把一份 JSON 解析进内存；解析失败保持原样
+     */
+    private void apply(String json) {
+        if (json == null) {
+            return;
+        }
         try {
-            out = new FileOutputStream(tmp);
-            Writer writer = new OutputStreamWriter(out, StandardCharsets.UTF_8);
-            writer.write(text);
-            writer.flush();
-            close(out);
-            out = null;
-            // rename 原子替换：整份 JSON 要么完整要么不存在，不会出现半截
-            if (tmp.renameTo(file)) {
-                lastSaved = text;
-            } else {
-                Log.w(TAG, "积分存档 rename 失败，目标文件被占用？");
+            Type type = new TypeToken<LinkedHashMap<String, Integer>>() {
+            }.getType();
+            Map<String, Integer> saved = gson.fromJson(json, type);
+            if (saved == null) {
+                return;
+            }
+            scores.clear();
+            for (Map.Entry<String, Integer> e : saved.entrySet()) {
+                if (e.getKey() != null && e.getValue() != null) {
+                    scores.put(e.getKey(), e.getValue());
+                }
             }
         } catch (Exception e) {
-            Log.w(TAG, "积分存档写入失败", e);
-        } finally {
-            close(out);
-            // 清理残留 tmp（正常 rename 后 tmp 应该已经不存在）
-            tmp.delete();
+            // 解析不出来就保留内存里那份
         }
     }
 
-    private void close(Closeable c) {
-        if (c == null) {
-            return;
-        }
-        try {
-            c.close();
-        } catch (Exception ignored) {
-            // 关闭失败没有补救手段，忽略
-        }
+    /** 整份覆盖写；内容没变时 SecureJsonFile 会自己跳过 */
+    private void flush() {
+        store.save(gson.toJson(scores));
     }
 }

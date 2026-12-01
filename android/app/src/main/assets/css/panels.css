@@ -776,3 +776,13 @@
     .win-fx-caption { bottom: 28px; }
     .win-fx-skip { right: 20px; bottom: 20px; }
 }
+/* Chrome 76: no flex gap on flex containers, use sibling margins */
+@supports not (gap: 1px) {
+    .result-top > * + * { margin-left: 8px; }
+    .result-head > * + * { margin-left: 10px; }
+    .reveal-row > * + * { margin-left: 4px; }
+    .reveal-row .rv-delta > * + * { margin-left: 7px; }
+    .delta .who > * + * { margin-left: 6px; }
+    .chat-quick > * + * { margin-left: 6px; }
+    .chat-input-row > * + * { margin-left: 8px; }
+}

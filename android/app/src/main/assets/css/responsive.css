@@ -208,6 +208,11 @@
         overflow: hidden;
     }
 
+    /* 矮屏这一条只有 18px 高，提示字号跟着收一点，免得被裁掉半截 */
+    .me-head .win-hint {
+        font-size: 12px;
+    }
+
     /* 手牌上方一行再收一点：矮屏省下的高度都留给牌河 */
     .hand-top {
         height: 32px;

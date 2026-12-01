@@ -2,7 +2,7 @@
 'use strict';
 
 /* 版本号：每改一次就往上加一格，首页右下角显示，装完机一眼认出是不是新包 */
-var APP_VERSION = '1.4.28';
+var APP_VERSION = '1.4.38';
 
 /**
  * 初始化分步容错：某个模块在个别机型上抛错时，不能把后面的绑定一起带崩。
@@ -31,11 +31,14 @@ function init() {    // 内核太老的机器停在说明页，别再往破版�
     safeInit('bindRules', bindRules);
     safeInit('initConfirm', initConfirm);
     safeInit('initHistory', initHistory);
+    safeInit('initTutorial', initTutorial);
     // 先把上次的分数摆上，再去认人查分：占位是 "--"，不能让人先看到假的数
     safeInit('paintCachedBalance', paintCachedBalance);
     // 先认人再刷分：昵称是账本的账号，顺序反了会拿旧值去查分
     safeInit('restoreProfile', restoreProfile);
     safeInit('bindHome', bindHome);
+    // 局间休息的连连看：屏幕结构在 views/link.js，玩法与绑定在 screens/link.js
+    safeInit('initLinkGame', initLinkGame);
     safeInit('bindTable', bindTable);
     // 档案卡与聊天都要等视图挂好、认完人再绑
     safeInit('initProfile', initProfile);
@@ -62,6 +65,7 @@ function init() {    // 内核太老的机器停在说明页，别再往破版�
             || !$('rulesModal').classList.contains('hidden')
             || !$('changelogModal').classList.contains('hidden')
             || !$('historyModal').classList.contains('hidden')
+            || !$('shareModal').classList.contains('hidden')
             || !$('confirmModal').classList.contains('hidden')) {
             return;
         }

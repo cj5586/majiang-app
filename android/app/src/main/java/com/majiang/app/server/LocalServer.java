@@ -217,8 +217,20 @@ public class LocalServer extends NanoHTTPD {
     /**
      * 只停 LAN 组件，不切回 localhost（停 LAN 调用 stopLan() 才会切回）
      */
+    /**
+     * 停单机推送巡检：不退房就退出的话，这个线程会一直每 200ms 空转，白耗电
+     */
+    private synchronized void stopSoloPush() {
+        if (soloPushSweeper != null) {
+            soloPushSweeper.shutdownNow();
+            soloPushSweeper = null;
+        }
+        soloSeqSeen.clear();
+    }
+
     private synchronized void stopLanInternal() {
         stopPresenceSweeper();
+        stopSoloPush();
         if (lanBroadcaster != null) {
             try {
                 lanBroadcaster.stop();
@@ -238,6 +250,7 @@ public class LocalServer extends NanoHTTPD {
     /** 退出 LAN 模式：停 WS 和 UDP 广播；HTTP 监听继续保持（但回到 localhost） */
     public synchronized void stopLan() {
         stopPresenceSweeper();
+        stopSoloPush();
         if (lanBroadcaster != null) {
             lanBroadcaster.stop();
             lanBroadcaster = null;
@@ -437,6 +450,7 @@ public class LocalServer extends NanoHTTPD {
      */
     private void sweepSoloPush() {
         try {
+            java.util.Set<String> alive = new java.util.HashSet<>();
             for (Room room : router.gameService().rooms().values()) {
                 if (!room.isSinglePlayer()) {
                     continue;
@@ -445,6 +459,7 @@ public class LocalServer extends NanoHTTPD {
                 if (g == null) {
                     continue;
                 }
+                alive.add(room.getId());
                 int seq = g.stateSeq();
                 Integer seen = soloSeqSeen.get(room.getId());
                 if (seen != null && seen == seq) {
@@ -452,6 +467,10 @@ public class LocalServer extends NanoHTTPD {
                 }
                 soloSeqSeen.put(room.getId(), seq);
                 broadcastRoomStateLite(room.getId());
+            }
+            // 房间已经被 5 分钟清理掉了，序号表也要跟着收，否则一直涨着
+            if (soloSeqSeen.size() > alive.size()) {
+                soloSeqSeen.keySet().retainAll(alive);
             }
         } catch (Throwable t) {
             Log.w(TAG, "单机推送巡检异常", t);
