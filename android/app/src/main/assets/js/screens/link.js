@@ -1,0 +1,937 @@
+/* 青岛麻将 · 局间休息：麻将牌连连看
+ *
+ * 23×6 棋盘，138 张牌 = 69 对：万 / 条 / 筒 各 9 种 + 字牌 7 种（共 34 种，每种 2 对），
+ * 再加春夏两张花牌（花牌之间可以互消，正好凑一对）。
+ * 两张一样的牌，连接路线最多拐两个弯、路上不能压别的牌，就能消掉；
+ * 单局 3 分钟，提示 3 次、洗牌 3 次，消光或时间到结算。
+ * 结算时把成绩报到服务端，奖励（固定 2 分、每天前 3 局）由服务端入账。
+ */
+'use strict';
+
+var LINK_ROWS = 6;
+var LINK_COLS = 23;
+/** 单局时长（秒） */
+var LINK_SECONDS = 180;
+var LINK_HINT_TIMES = 3;
+var LINK_SHUFFLE_TIMES = 3;
+/** 棋盘外留一圈空位：连线允许绕出棋盘边缘，不然贴边的牌很难连上 */
+var LINK_PAD = 1;
+/** 格子高宽比：按真牌的比例来（1.42），牌面才不变形 */
+var LINK_RATIO = 1.42;
+/** 每对牌摆几张：34 种牌 × 2 对 = 68 对，再加春夏花牌 1 对 = 69 对 = 138 张 */
+var LINK_PAIRS_PER_KIND = 2;
+/** 花牌：34 春、35 夏，只有这两张，彼此能消 */
+var LINK_FLOWER_MIN = 34;
+
+/** 结算时上报用了多长时间，留给服务端做记录 */
+var LINK = {
+    tiles: [],
+    sel: null,
+    hints: LINK_HINT_TIMES,
+    shuffles: LINK_SHUFFLE_TIMES,
+    left: 0,
+    pairs: 0,
+    deadline: 0,
+    startedAt: 0,
+    hiddenAt: 0,
+    ticker: 0,
+    running: false,
+    finished: false,
+    cellW: 0,
+    cellH: 0,
+    gap: 0,
+    dailyLimit: 3,
+    playedToday: 0
+};
+
+/* ------------------------------------------------------------------ */
+/* 开一局 / 收一局                                                     */
+/* ------------------------------------------------------------------ */
+
+/** 从首页进连连看：先问今日次数，再摆一副新牌 */
+function openLinkGame() {
+    showScreen('link');
+    refreshLinkDaily();
+    newLinkGame();
+}
+
+/** 退出连连看回首页：停表、收起结算层 */
+function closeLinkGame() {
+    stopLinkClock();
+    LINK.running = false;
+    LINK.sel = null;
+    hide($('linkEnd'));
+    showScreen('home');
+    // 这一局要是有加分，首页的分要跟着变
+    if (typeof refreshWallet === 'function') {
+        refreshWallet(true);
+    }
+}
+
+/** 摆一副新牌、重新计时 */
+function newLinkGame() {
+    if (!$('link') || $('link').classList.contains('hidden')) {
+        return;
+    }
+    hide($('linkEnd'));
+    LINK.sel = null;
+    LINK.hints = LINK_HINT_TIMES;
+    LINK.shuffles = LINK_SHUFFLE_TIMES;
+    LINK.pairs = 0;
+    LINK.left = LINK_ROWS * LINK_COLS;
+    LINK.finished = false;
+    LINK.hiddenAt = 0;
+    LINK.tiles = linkDeal();
+    linkLayout(true);
+    renderLinkHud();
+    $('linkTime').textContent = linkClockText(LINK_SECONDS * 1000);
+    $('linkTime').classList.remove('urgent');
+    setLinkTip('点两张一样的牌，路线拐弯不超过两个就能消掉');
+    LINK.running = true;
+    LINK.startedAt = Date.now();
+    LINK.deadline = LINK.startedAt + LINK_SECONDS * 1000;
+    startLinkClock();
+    // 刚切过来时窗口尺寸可能还没落定，量到 0 就下一帧补一次
+    setTimeout(function () {
+        if (LINK.tiles.length && !$('linkBoard').children.length) {
+            linkLayout(true);
+        }
+    }, 60);
+}
+
+/* ------------------------------------------------------------------ */
+/* 发牌                                                                */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 挑这局用哪些牌面。
+ *
+ * 牌库全上：万 / 条 / 筒 各 9 种、字牌箭牌 7 种，一共 34 种，
+ * 每种 2 对，正好 68 对 136 张；再补春夏两张花牌（互为一对），合计 69 对 138 张。
+ *
+ * @returns {number[]} 牌码列表
+ */
+function linkPickKinds() {
+    var list = [];
+    for (var i = 0; i < 34; i++) {
+        list.push(i);
+    }
+    return list;
+}
+
+/**
+ * 两张牌算不算同一对。
+ *
+ * 花牌只有春夏两张，牌面上是两个字，但它们是一对，可以互相消掉。
+ *
+ * @param {number} a 牌码
+ * @param {number} b 牌码
+ * @returns {boolean} 能不能当一对
+ */
+function linkSame(a, b) {
+    if (a == null || b == null) {
+        return false;
+    }
+    if (a === b) {
+        return true;
+    }
+    return a >= LINK_FLOWER_MIN && b >= LINK_FLOWER_MIN;
+}
+
+/**
+ * 发一副 23×6 的牌。
+ *
+ * 随机摆完要是连一对都消不掉（概率不高，但不是零），就把牌重新洗一遍再试；
+ * 试够次数还不行，就直接把一对牌摆成相邻的两格，保证一上手有得消。
+ *
+ * @returns {number[][]} 6 行 × 23 列，每格一个牌码
+ */
+function linkDeal() {
+    var kinds = linkPickKinds();
+    var pool = [];
+    for (var i = 0; i < kinds.length; i++) {
+        for (var p = 0; p < LINK_PAIRS_PER_KIND; p++) {
+            pool.push(kinds[i]);
+            pool.push(kinds[i]);
+        }
+    }
+    // 春夏各一张：两张花牌互为一对
+    pool.push(34);
+    pool.push(35);
+    var board = linkBoardFrom(pool);
+    var tries = 0;
+    while (!linkFindPair(board) && tries < 60) {
+        linkShuffleArray(pool);
+        board = linkBoardFrom(pool);
+        tries += 1;
+    }
+    if (!linkFindPair(board)) {
+        linkForcePair(board);
+    }
+    return board;
+}
+
+/**
+ * 兜底：硬凑一对相邻的牌。
+ *
+ * 只交换牌的位置、不改每种牌的张数 —— 改成单张会让某一种牌凑不成对，
+ * 整盘就永远消不光了。
+ *
+ * @param {number[][]} board 棋盘（就地修改）
+ */
+function linkForcePair(board) {
+    var pos = {};
+    var r;
+    var c;
+    for (r = 0; r < LINK_ROWS; r++) {
+        for (c = 0; c < LINK_COLS; c++) {
+            var code = board[r][c];
+            if (code == null) {
+                continue;
+            }
+            // 春夏两张花牌互为一对，归到同一组
+            var key = code >= LINK_FLOWER_MIN ? 'flower' : String(code);
+            if (!pos[key]) {
+                pos[key] = [];
+            }
+            pos[key].push([r, c]);
+        }
+    }
+    for (var key in pos) {
+        if (!pos.hasOwnProperty(key) || pos[key].length < 2) {
+            continue;
+        }
+        var a = pos[key][0];
+        var b = pos[key][1];
+        // 把 b 那张换到 a 的右边（贴着），两张就能直连
+        var qr = a[0];
+        var qc = a[1] + 1 < LINK_COLS ? a[1] + 1 : a[1] - 1;
+        if (qc < 0) {
+            qc = a[1];
+            qr = a[0] + 1 < LINK_ROWS ? a[0] + 1 : a[0] - 1;
+        }
+        var tmp = board[qr][qc];
+        board[qr][qc] = board[b[0]][b[1]];
+        board[b[0]][b[1]] = tmp;
+        return;
+    }
+}
+
+/** 把一维牌堆按行摆成二维棋盘 */
+function linkBoardFrom(pool) {
+    var board = [];
+    var n = 0;
+    for (var r = 0; r < LINK_ROWS; r++) {
+        var row = [];
+        for (var c = 0; c < LINK_COLS; c++) {
+            row.push(pool[n]);
+            n += 1;
+        }
+        board.push(row);
+    }
+    return board;
+}
+
+/** 就地打乱一个数组 */
+function linkShuffleArray(list) {
+    for (var i = list.length - 1; i > 0; i--) {
+        var k = Math.floor(Math.random() * (i + 1));
+        var t = list[i];
+        list[i] = list[k];
+        list[k] = t;
+    }
+    return list;
+}
+
+/* ------------------------------------------------------------------ */
+/* 棋盘布局与绘制                                                      */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 按可用宽高定格子大小：23 列 × 6 行，横屏下宽度才是瓶颈，
+ * 所以先按宽度算出格子宽，再按真牌比例（1.42）算高；高度不够再回收一点。
+ *
+ * @param {boolean} force 尺寸没变也重画（换局、洗牌后要用）
+ */
+function linkLayout(force) {
+    var wrap = $('linkBoardWrap');
+    var board = $('linkBoard');
+    if (!wrap || !board) {
+        return;
+    }
+    var availW = wrap.clientWidth - 6;
+    var availH = wrap.clientHeight - 6;
+    if (availW <= 0 || availH <= 0) {
+        return;
+    }
+    // 格子之间的缝只留 3px：23 列时缝一大，牌就小一圈；太小又容易点串
+    var gap = 3;
+    var maxW = Math.floor((availW - gap * (LINK_COLS - 1)) / LINK_COLS);
+    var maxH = Math.floor((availH - gap * (LINK_ROWS - 1)) / LINK_ROWS);
+    var cellW = Math.min(maxW, Math.floor(maxH / LINK_RATIO));
+    var cellH = Math.floor(cellW * LINK_RATIO);
+    // 夹一个下限只为「窗口被挤成竖条」时别撑出棋盘外，正常横屏下这俩值远大于它
+    cellW = Math.max(10, cellW);
+    cellH = Math.max(14, cellH);
+    if (!force && cellW === LINK.cellW && cellH === LINK.cellH) {
+        return;
+    }
+    LINK.cellW = cellW;
+    LINK.cellH = cellH;
+    LINK.gap = gap;
+    var w = LINK_COLS * cellW + (LINK_COLS - 1) * gap;
+    var h = LINK_ROWS * cellH + (LINK_ROWS - 1) * gap;
+    board.style.width = w + 'px';
+    board.style.height = h + 'px';
+    // 路线层把棋盘外那圈空位也包进来，绕出去的线才画得出来
+    var svg = $('linkPath');
+    if (svg) {
+        var padX = cellW + gap;
+        var padY = cellH + gap;
+        svg.style.left = -padX + 'px';
+        svg.style.top = -padY + 'px';
+        svg.setAttribute('width', String(w + padX * 2));
+        svg.setAttribute('height', String(h + padY * 2));
+        svg.setAttribute('viewBox', '0 0 ' + (w + padX * 2) + ' ' + (h + padY * 2));
+    }
+    linkPaint();
+}
+
+/** 格子左上角坐标 */
+function linkCellLeft(c) {
+    return c * (LINK.cellW + LINK.gap);
+}
+
+function linkCellTop(r) {
+    return r * (LINK.cellH + LINK.gap);
+}
+
+/**
+ * 把整盘牌画出来。
+ *
+ * 138 个格子不算多，但相机快门一样的频繁重画在老人机上会闪，
+ * 所以只在「牌面/选中/消掉」真的变了时调用，不跟任何轮询走。
+ */
+function linkPaint() {
+    var board = $('linkBoard');
+    if (!board || !LINK.tiles.length) {
+        return;
+    }
+    var html = '';
+    for (var r = 0; r < LINK_ROWS; r++) {
+        for (var c = 0; c < LINK_COLS; c++) {
+            var code = LINK.tiles[r][c];
+            if (code == null) {
+                continue;
+            }
+            var sel = LINK.sel && LINK.sel.r === r && LINK.sel.c === c;
+            html += '<div class="link-cell' + (sel ? ' sel' : '') + '"'
+                + ' data-r="' + r + '" data-c="' + c + '"'
+                + ' style="left:' + linkCellLeft(c) + 'px;top:' + linkCellTop(r) + 'px;'
+                + 'width:' + LINK.cellW + 'px;height:' + LINK.cellH + 'px">'
+                + '<div class="tile" title="' + tileName(code) + '">' + faceHTML(code) + '</div>'
+                + '</div>';
+        }
+    }
+    board.innerHTML = html;
+}
+
+/** 牌桌上那行小字：提示语都走这里，一次只留一句 */
+function setLinkTip(text) {
+    var el = $('linkTip');
+    if (el && el.textContent !== text) {
+        el.textContent = text;
+    }
+}
+
+/** 顶栏数字：剩余张数、已消对数、今日计分、两个道具的次数 */
+function renderLinkHud() {
+    var left = $('linkLeft');
+    if (left) {
+        left.textContent = String(LINK.left);
+    }
+    var pairs = $('linkPairs');
+    if (pairs) {
+        pairs.textContent = String(LINK.pairs);
+    }
+    var daily = $('linkDaily');
+    if (daily) {
+        daily.textContent = LINK.playedToday + '/' + LINK.dailyLimit;
+    }
+    var hint = $('btnLinkHint');
+    if (hint) {
+        hint.textContent = LINK.hints > 0 ? '提示 ×' + LINK.hints : '提示 用完';
+        hint.disabled = LINK.hints <= 0 || !LINK.running;
+    }
+    var shuffle = $('btnLinkShuffle');
+    if (shuffle) {
+        shuffle.textContent = LINK.shuffles > 0 ? '洗牌 ×' + LINK.shuffles : '洗牌 用完';
+        shuffle.disabled = LINK.shuffles <= 0 || !LINK.running;
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* 点牌与消除                                                          */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 点了一张牌。
+ *
+ * 已经选了一张：一样的牌就找路，能连上就消；不一样、或者连不上，
+ * 就把选中挪到新点的这张 —— 老人连着点两张不一样的，不该还得再点一次取消。
+ */
+function linkTap(r, c) {
+    if (!LINK.running || LINK.finished || LINK.tiles[r][c] == null) {
+        return;
+    }
+    var sel = LINK.sel;
+    if (sel && sel.r === r && sel.c === c) {
+        LINK.sel = null;
+        linkPaint();
+        setLinkTip('取消了，重新选两张一样的牌');
+        return;
+    }
+    if (!sel) {
+        LINK.sel = {r: r, c: c};
+        linkPaint();
+        setLinkTip('再点一张一样的，就能连起来');
+        return;
+    }
+    if (!linkSame(LINK.tiles[sel.r][sel.c], LINK.tiles[r][c])) {
+        LINK.sel = {r: r, c: c};
+        linkPaint();
+        setLinkTip('这两张不一样，要消一样的牌');
+        return;
+    }
+    var path = linkFindPath(LINK.tiles, sel.r, sel.c, r, c);
+    if (!path) {
+        LINK.sel = {r: r, c: c};
+        linkPaint();
+        setLinkTip('这两张连不上：路线最多拐两个弯，中间不能压牌');
+        return;
+    }
+    linkClearPair(sel, {r: r, c: c}, path);
+}
+
+/**
+ * 消掉一对：先亮出连线，再把两张牌淡出，最后重画并检查输赢。
+ *
+ * @param {{r:number,c:number}} a 第一张
+ * @param {{r:number,c:number}} b 第二张
+ * @param {number[][]} path 用 padded 坐标表示的路线拐点
+ */
+function linkClearPair(a, b, path) {
+    var board = $('linkBoard');
+    drawLinkPath(path);
+    markLinkCell(board, a, 'gone');
+    markLinkCell(board, b, 'gone');
+    LINK.tiles[a.r][a.c] = null;
+    LINK.tiles[b.r][b.c] = null;
+    LINK.sel = null;
+    LINK.left -= 2;
+    LINK.pairs += 1;
+    renderLinkHud();
+    setLinkTip('消掉一对，继续！');
+    var token = LINK.startedAt;
+    setTimeout(function () {
+        if (LINK.finished || token !== LINK.startedAt) {
+            return;
+        }
+        clearLinkPath();
+        linkPaint();
+        if (LINK.left <= 0) {
+            finishLinkGame(true);
+            return;
+        }
+        if (!linkFindPair(LINK.tiles)) {
+            setLinkTip('没有能消的对了，点「洗牌」换一换');
+        }
+    }, 240);
+}
+
+/** 给某个格子挂个状态类（老内核没有 dataset 之外的花哨 API，用 querySelector 兜底） */
+function markLinkCell(board, at, cls) {
+    if (!board) {
+        return;
+    }
+    var el = board.querySelector('.link-cell[data-r="' + at.r + '"][data-c="' + at.c + '"]');
+    if (el) {
+        el.classList.add(cls);
+    }
+}
+
+/** 把路线画出来：一条亮金色的折线，消完就收 */
+function drawLinkPath(path) {
+    var svg = $('linkPath');
+    if (!svg || !path || path.length < 2) {
+        return;
+    }
+    var padX = LINK.cellW + LINK.gap;
+    var padY = LINK.cellH + LINK.gap;
+    var points = [];
+    for (var i = 0; i < path.length; i++) {
+        var x = padX + (path[i][1] - LINK_PAD) * (LINK.cellW + LINK.gap) + LINK.cellW / 2;
+        var y = padY + (path[i][0] - LINK_PAD) * (LINK.cellH + LINK.gap) + LINK.cellH / 2;
+        points.push(x + ',' + y);
+    }
+    // 老内核不一定认 SVG 元素的 innerHTML，用 createElementNS 最稳
+    while (svg.firstChild) {
+        svg.removeChild(svg.firstChild);
+    }
+    var line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+    line.setAttribute('points', points.join(' '));
+    line.setAttribute('fill', 'none');
+    line.setAttribute('stroke', '#ffd479');
+    line.setAttribute('stroke-width', '4');
+    line.setAttribute('stroke-linecap', 'round');
+    line.setAttribute('stroke-linejoin', 'round');
+    line.setAttribute('opacity', '0.95');
+    svg.appendChild(line);
+}
+
+function clearLinkPath() {
+    var svg = $('linkPath');
+    if (!svg) {
+        return;
+    }
+    while (svg.firstChild) {
+        svg.removeChild(svg.firstChild);
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* 寻路：最多拐两个弯                                                  */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 棋盘占位：外面补一圈空格（{@link LINK_PAD}），连线可以绕出边界。
+ *
+ * @param {number[][]} tiles 6×23 牌码
+ * @returns {number[][]} 8×25 占位表，1 = 有牌挡着
+ */
+function linkOccupancy(tiles) {
+    var R = LINK_ROWS + LINK_PAD * 2;
+    var C = LINK_COLS + LINK_PAD * 2;
+    var occ = [];
+    for (var r = 0; r < R; r++) {
+        var row = [];
+        for (var c = 0; c < C; c++) {
+            var rr = r - LINK_PAD;
+            var cc = c - LINK_PAD;
+            var inside = rr >= 0 && rr < LINK_ROWS && cc >= 0 && cc < LINK_COLS;
+            row.push(inside && tiles[rr][cc] != null ? 1 : 0);
+        }
+        occ.push(row);
+    }
+    return occ;
+}
+
+/**
+ * 找一条连接两张牌的路线，拐点不超过两个、路上没有别的牌。
+ *
+ * <p>做法是按「格子 + 来向」记状态、每个状态只管往别的方向直线探到底：
+ * 第一个方向不转弯，之后每换一次方向算一个弯，超过两个就丢掉。
+ * 棋盘只有 12×12，这点搜索量在老人机上也只是一瞬间。
+ *
+ * @param {number[][]} tiles 棋盘牌码
+ * @param {number} r1 起点行
+ * @param {number} c1 起点列
+ * @param {number} r2 终点行
+ * @param {number} c2 终点列
+ * @returns {number[][]|null} 路线拐点（padded 坐标），连不上返回 null
+ */
+function linkFindPath(tiles, r1, c1, r2, c2) {
+    var occ = linkOccupancy(tiles);
+    var R = occ.length;
+    var C = occ[0].length;
+    var sr = r1 + LINK_PAD;
+    var sc = c1 + LINK_PAD;
+    var tr = r2 + LINK_PAD;
+    var tc = c2 + LINK_PAD;
+    // 起终点本身也是牌，寻路时当空格看，不然第一步就撞墙
+    occ[sr][sc] = 0;
+    occ[tr][tc] = 0;
+    var dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+    var best = [];
+    var from = [];
+    for (var r = 0; r < R; r++) {
+        var bRow = [];
+        var fRow = [];
+        for (var c = 0; c < C; c++) {
+            bRow.push([9, 9, 9, 9]);
+            fRow.push([null, null, null, null]);
+        }
+        best.push(bRow);
+        from.push(fRow);
+    }
+    // 第一段：从起点四个方向直线出去，0 个弯
+    var queue = [];
+    for (var d0 = 0; d0 < 4; d0++) {
+        var rr = sr + dirs[d0][0];
+        var cc = sc + dirs[d0][1];
+        while (rr >= 0 && rr < R && cc >= 0 && cc < C && !occ[rr][cc]) {
+            if (best[rr][cc][d0] > 0) {
+                best[rr][cc][d0] = 0;
+                from[rr][cc][d0] = [sr, sc, -1];
+                queue.push([rr, cc, d0, 0]);
+            }
+            if (rr === tr && cc === tc) {
+                break;
+            }
+            rr += dirs[d0][0];
+            cc += dirs[d0][1];
+        }
+    }
+    // 之后每转一次方向就是一个弯，最多两个
+    var head = 0;
+    while (head < queue.length) {
+        var st = queue[head];
+        head += 1;
+        var r0 = st[0];
+        var c0 = st[1];
+        var d = st[2];
+        var turns = st[3];
+        if (r0 === tr && c0 === tc) {
+            continue;
+        }
+        for (var nd = 0; nd < 4; nd++) {
+            if (nd === d) {
+                continue;
+            }
+            var nt = turns + 1;
+            if (nt > 2) {
+                continue;
+            }
+            var nr = r0 + dirs[nd][0];
+            var nc = c0 + dirs[nd][1];
+            while (nr >= 0 && nr < R && nc >= 0 && nc < C && !occ[nr][nc]) {
+                if (best[nr][nc][nd] > nt) {
+                    best[nr][nc][nd] = nt;
+                    from[nr][nc][nd] = [r0, c0, d];
+                    queue.push([nr, nc, nd, nt]);
+                }
+                if (nr === tr && nc === tc) {
+                    break;
+                }
+                nr += dirs[nd][0];
+                nc += dirs[nd][1];
+            }
+        }
+    }
+    var bestDir = -1;
+    var bestTurn = 9;
+    for (var dd = 0; dd < 4; dd++) {
+        if (best[tr][tc][dd] < bestTurn) {
+            bestTurn = best[tr][tc][dd];
+            bestDir = dd;
+        }
+    }
+    if (bestDir < 0) {
+        return null;
+    }
+    // 回溯路线：每格的 from 指向「上一次拐弯的那一格」，所以天然只剩拐点
+    var pts = [[tr, tc]];
+    var dir = bestDir;
+    var node = from[tr][tc][bestDir];
+    var curR = tr;
+    var curC = tc;
+    while (node) {
+        pts.push([node[0], node[1]]);
+        dir = node[2];
+        curR = node[0];
+        curC = node[1];
+        if (dir < 0) {
+            break;
+        }
+        node = from[curR][curC][dir];
+    }
+    pts.reverse();
+    return pts;
+}
+
+/**
+ * 找一对当前能消的牌。
+ *
+ * 先按牌码分组，只比同码的两张：138 张牌全两两试一遍是九千多次寻路，
+ * 分组之后同码最多 4 张，总次数只剩几百。
+ *
+ * @param {number[][]} tiles 棋盘牌码
+ * @returns {number[][]|null} [[r,c],[r,c]]，没有能消的返回 null
+ */
+function linkFindPair(tiles) {
+    var byCode = {};
+    for (var r = 0; r < LINK_ROWS; r++) {
+        for (var c = 0; c < LINK_COLS; c++) {
+            var code = tiles[r][c];
+            if (code == null) {
+                continue;
+            }
+            // 春夏两张花牌互为一对，归到同一组
+            var key = code >= LINK_FLOWER_MIN ? 'flower' : String(code);
+            if (!byCode[key]) {
+                byCode[key] = [];
+            }
+            byCode[key].push([r, c]);
+        }
+    }
+    for (var key in byCode) {
+        if (!byCode.hasOwnProperty(key)) {
+            continue;
+        }
+        var list = byCode[key];
+        for (var i = 0; i < list.length; i++) {
+            for (var j = i + 1; j < list.length; j++) {
+                if (linkFindPath(tiles, list[i][0], list[i][1], list[j][0], list[j][1])) {
+                    return [list[i], list[j]];
+                }
+            }
+        }
+    }
+    return null;
+}
+
+/* ------------------------------------------------------------------ */
+/* 提示 / 洗牌                                                         */
+/* ------------------------------------------------------------------ */
+
+/** 提示：亮一对能消的牌，扣一次次数 */
+function useLinkHint() {
+    if (!LINK.running || LINK.finished) {
+        return;
+    }
+    if (LINK.hints <= 0) {
+        setLinkTip('提示用完了，自己找找看，或者点「洗牌」');
+        return;
+    }
+    var pair = linkFindPair(LINK.tiles);
+    if (!pair) {
+        setLinkTip('现在没有能消的对了，点「洗牌」换一换');
+        return;
+    }
+    LINK.hints -= 1;
+    renderLinkHud();
+    var board = $('linkBoard');
+    markLinkCell(board, {r: pair[0][0], c: pair[0][1]}, 'hint');
+    markLinkCell(board, {r: pair[1][0], c: pair[1][1]}, 'hint');
+    setTimeout(function () {
+        var cells = board ? board.querySelectorAll('.link-cell.hint') : [];
+        for (var i = 0; i < cells.length; i++) {
+            cells[i].classList.remove('hint');
+        }
+    }, 2100);
+    setLinkTip('这两张能连上，点它们消掉');
+}
+
+/** 洗牌：把剩下的牌重新摆一遍，扣一次次数 */
+function useLinkShuffle() {
+    if (!LINK.running || LINK.finished) {
+        return;
+    }
+    if (LINK.shuffles <= 0) {
+        setLinkTip('洗牌也用完了，只能自己找');
+        return;
+    }
+    LINK.shuffles -= 1;
+    LINK.sel = null;
+    var codes = [];
+    var cells = [];
+    for (var r = 0; r < LINK_ROWS; r++) {
+        for (var c = 0; c < LINK_COLS; c++) {
+            if (LINK.tiles[r][c] != null) {
+                codes.push(LINK.tiles[r][c]);
+                cells.push([r, c]);
+            }
+        }
+    }
+    // 洗完必须至少有一对能消，不然就是白扣一次次数
+    var tries = 0;
+    do {
+        linkShuffleArray(codes);
+        for (var i = 0; i < cells.length; i++) {
+            LINK.tiles[cells[i][0]][cells[i][1]] = codes[i];
+        }
+        tries += 1;
+    } while (!linkFindPair(LINK.tiles) && tries < 40);
+    linkPaint();
+    renderLinkHud();
+    setLinkTip('牌面重新洗过了，接着找一样的');
+}
+
+/* ------------------------------------------------------------------ */
+/* 倒计时与结算                                                        */
+/* ------------------------------------------------------------------ */
+
+/** 毫秒转 m:ss */
+function linkClockText(ms) {
+    var sec = Math.max(0, Math.ceil(ms / 1000));
+    var m = Math.floor(sec / 60);
+    var s = sec % 60;
+    return m + ':' + (s < 10 ? '0' + s : s);
+}
+
+function startLinkClock() {
+    stopLinkClock();
+    LINK.ticker = setInterval(tickLinkClock, 200);
+}
+
+function stopLinkClock() {
+    if (LINK.ticker) {
+        clearInterval(LINK.ticker);
+        LINK.ticker = 0;
+    }
+}
+
+function tickLinkClock() {
+    if (!LINK.running) {
+        stopLinkClock();
+        return;
+    }
+    var remain = Math.max(0, LINK.deadline - Date.now());
+    var el = $('linkTime');
+    if (el) {
+        el.textContent = linkClockText(remain);
+        el.classList.toggle('urgent', remain <= 30000);
+    }
+    if (remain <= 0) {
+        finishLinkGame(false);
+    }
+}
+
+/**
+ * 结算：消光（cleared = true）或时间到。
+ *
+ * 先盖结算层，再上报；奖励文案等接口回来才写，免得先写「+2 分」结果没到账。
+ *
+ * @param {boolean} cleared 是不是把牌全消光了
+ */
+function finishLinkGame(cleared) {
+    if (LINK.finished) {
+        return;
+    }
+    LINK.finished = true;
+    LINK.running = false;
+    LINK.sel = null;
+    stopLinkClock();
+    clearLinkPath();
+    linkPaint();
+    renderLinkHud();
+    var used = Math.max(0, Date.now() - LINK.startedAt);
+    var title = $('linkEndTitle');
+    if (title) {
+        title.textContent = cleared ? '全消完了，厉害！' : '时间到';
+    }
+    var stats = $('linkEndStats');
+    if (stats) {
+        stats.textContent = '这一局消掉 ' + LINK.pairs + ' 对 · 用了 '
+            + linkClockText(used) + (cleared ? '' : '，还剩 ' + (LINK.left / 2) + ' 对没消');
+    }
+    var reward = $('linkEndReward');
+    if (reward) {
+        reward.textContent = '正在上报成绩…';
+    }
+    show($('linkEnd'));
+    reportLinkScore(cleared, used);
+}
+
+/**
+ * 上报本局成绩：奖励多少由服务端说了算（固定 2 分、每天前 3 局）。
+ *
+ * @param {boolean} cleared 是否消光
+ * @param {number} used 本局用了多少毫秒
+ */
+async function reportLinkScore(cleared, used) {
+    var reward = $('linkEndReward');
+    try {
+        var data = await api('/api/link/report', {
+            body: {
+                playerName: walletPlayerName(),
+                pairs: LINK.pairs,
+                cleared: !!cleared,
+                durationMs: used
+            }
+        });
+        LINK.playedToday = data.playedToday == null ? LINK.playedToday : data.playedToday;
+        LINK.dailyLimit = data.dailyLimit || LINK.dailyLimit;
+        renderLinkHud();
+        if (data.awarded > 0) {
+            if (reward) {
+                reward.textContent = '本局 +' + data.awarded + ' 分已到账，今天还能计分 '
+                    + data.remaining + ' 局';
+            }
+            // 首页角标跟着变：分是进钱包的，回来就能看见
+            if (typeof refreshWallet === 'function') {
+                refreshWallet(true);
+            }
+        } else if (reward) {
+            // 设备环境有风险时（root / 调试器 / 注入框架）服务端不给分也不扣次数，文案以服务端为准
+            reward.textContent = data.risk
+                ? (data.message || '设备环境异常，本局不计分')
+                : '今天 ' + LINK.dailyLimit + ' 局计分已经打满，这局不加分（照样能玩）';
+        }
+    } catch (e) {
+        if (reward) {
+            reward.textContent = '成绩没上报成功（' + ((e && e.message) || '网络不稳') + '），这局没加分';
+        }
+    }
+}
+
+/** 今日计分次数：进小游戏时问一次，查不到就按上次的数显示，不影响玩 */
+async function refreshLinkDaily() {
+    try {
+        var data = await api('/api/link/status?playerName=' + encodeURIComponent(walletPlayerName()));
+        LINK.playedToday = data.playedToday || 0;
+        LINK.dailyLimit = data.dailyLimit || 3;
+        renderLinkHud();
+    } catch (e) {
+        // 查不到就算了：次数以服务端上报结果为准，这里只是写个数字
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* 绑定                                                                */
+/* ------------------------------------------------------------------ */
+
+/** 绑定连连看的所有点击；main.js 的 init 里调一次 */
+function initLinkGame() {
+    var board = $('linkBoard');
+    if (!board) {
+        return;
+    }
+    board.addEventListener('click', function (e) {
+        var node = e.target;
+        while (node && node !== board) {
+            if (node.classList && node.classList.contains('link-cell')) {
+                linkTap(parseInt(node.getAttribute('data-r'), 10),
+                    parseInt(node.getAttribute('data-c'), 10));
+                return;
+            }
+            node = node.parentNode;
+        }
+    });
+    $('btnLinkGame').addEventListener('click', openLinkGame);
+    $('btnLinkBack').addEventListener('click', closeLinkGame);
+    $('btnLinkHome').addEventListener('click', closeLinkGame);
+    $('btnLinkAgain').addEventListener('click', newLinkGame);
+    $('btnLinkHint').addEventListener('click', useLinkHint);
+    $('btnLinkShuffle').addEventListener('click', useLinkShuffle);
+    // 屏幕尺寸变了（旋转、分屏）就重算格子
+    window.addEventListener('resize', function () {
+        if (LINK.tiles.length) {
+            linkLayout(true);
+        }
+    });
+    // 切后台不算时间：回来把这段补回截止时间，别让人接个电话就输一局
+    document.addEventListener('visibilitychange', function () {
+        if (!LINK.running) {
+            return;
+        }
+        if (document.hidden) {
+            if (!LINK.hiddenAt) {
+                LINK.hiddenAt = Date.now();
+            }
+        } else if (LINK.hiddenAt) {
+            LINK.deadline += Date.now() - LINK.hiddenAt;
+            LINK.hiddenAt = 0;
+        }
+    });
+}

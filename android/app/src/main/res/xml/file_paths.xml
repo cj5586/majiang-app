@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?><!-- 只开放 cache/share 一个目录给 FileProvider：战绩分享图临时落在这里 -->
+<paths>
+    <cache-path
+        name="share"
+        path="share/" />
+</paths>

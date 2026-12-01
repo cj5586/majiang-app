@@ -1,0 +1,1332 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>青岛麻将 · UI 改版原型</title>
+<style>
+/* ==========================================================================
+   青岛麻将 · UI 改版原型（纯视觉，不接任何逻辑）
+   设计基调：松烟墨底 + 海水青桌面 + 象牙牌 + 鎏金细线
+   ========================================================================== */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --ink-0:#040e10;
+  --ink-1:#07181b;
+  --ink-2:#0b2429;
+  --felt-1:#12594c;
+  --felt-2:#0c4038;
+  --felt-3:#041e1b;
+  --ivory:#fdf8ec;
+  --gold:#dcb978;
+  --gold-hi:#f4e2b6;
+  --gold-lo:#a9813f;
+  --seal:#b3382b;
+  --txt:#eef4ef;
+  --dim:#9db2a8;
+  --line:rgba(255,255,255,.10);
+  --serif:"Songti SC","STSong","Noto Serif SC","Source Han Serif SC","SimSun",serif;
+  --sans:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",system-ui,sans-serif;
+}
+
+body{
+  background:#0a0c0e;
+  color:var(--txt);
+  font-family:var(--sans);
+  -webkit-font-smoothing:antialiased;
+  overflow:hidden;
+}
+
+/* ---------------------------------------------------------------- 工作室外壳 */
+.studio{display:grid;grid-template-columns:236px 1fr;height:100vh}
+
+.rail{
+  border-right:1px solid #1a1f22;
+  background:linear-gradient(180deg,#0b0e10,#080a0c);
+  padding:26px 22px;
+  display:flex;flex-direction:column;gap:26px;
+}
+.rail .mark{
+  display:flex;align-items:center;gap:10px;
+}
+.rail .mark .stamp{
+  width:34px;height:34px;border-radius:8px;display:grid;place-items:center;
+  font-family:var(--serif);font-size:19px;color:var(--gold-hi);
+  background:linear-gradient(160deg,#1a2622,#0d1714);
+  border:1px solid rgba(220,185,120,.45);
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.5),0 4px 12px rgba(0,0,0,.5);
+}
+.rail .mark .mt{font-size:13px;letter-spacing:.14em;color:#cfd8d4}
+.rail .mark .mt b{display:block;font-size:11px;letter-spacing:.2em;color:#5c6a66;margin-top:3px;font-weight:500}
+
+.tabs{display:flex;flex-direction:column;gap:4px}
+.tabs button{
+  appearance:none;border:0;background:transparent;cursor:pointer;
+  display:flex;align-items:baseline;gap:12px;
+  padding:11px 10px;border-radius:9px;text-align:left;color:#8d9a96;
+  font-family:var(--sans);font-size:14px;letter-spacing:.08em;transition:.16s;
+  border-left:2px solid transparent;
+}
+.tabs button i{font-style:normal;font-size:10px;letter-spacing:.1em;color:#4d5a56;font-variant-numeric:tabular-nums}
+.tabs button:hover{color:#e6dcc4;background:rgba(255,255,255,.03)}
+.tabs button.on{color:var(--gold-hi);background:linear-gradient(90deg,rgba(220,185,120,.12),transparent);border-left-color:var(--gold)}
+.tabs button.on i{color:var(--gold-lo)}
+
+.rail .note{
+  margin-top:auto;font-size:11px;line-height:1.9;color:#5d6a67;letter-spacing:.04em;
+  border-top:1px solid #1b2124;padding-top:16px;
+}
+.rail .note b{color:#93a09b;font-weight:500}
+
+/* 舞台 */
+.stage-wrap{position:relative;display:grid;place-items:center;overflow:hidden;
+  background:radial-gradient(circle at 50% 34%,#14181b 0%,#0a0c0e 62%,#060708 100%);}
+.holder{position:relative;flex:none}
+.stage{
+  position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:top left;
+  border-radius:16px;overflow:hidden;background:#05110f;
+  box-shadow:0 40px 90px rgba(0,0,0,.72),0 0 0 1px rgba(255,255,255,.06);
+}
+
+/* 屏幕切换 */
+.screen{position:absolute;inset:0;display:none}
+.screen.on{display:block;animation:fade .32s ease both}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* ---------------------------------------------------------------- 通用零件 */
+.tile{
+  --tw:44px;
+  position:relative;flex:none;overflow:hidden;
+  width:var(--tw);height:calc(var(--tw)*1.28);
+  border-radius:calc(var(--tw)*.1);
+  background:linear-gradient(177deg,#fffef9 0%,#fdf8ea 58%,#f2e6cc 100%);
+  box-shadow:
+    0 calc(var(--tw)*.05) 0 #ddcfaa,
+    0 calc(var(--tw)*.10) 0 #b7a47d,
+    0 calc(var(--tw)*.11) 1px rgba(0,0,0,.30),
+    0 calc(var(--tw)*.19) calc(var(--tw)*.30) rgba(0,0,0,.42),
+    inset 0 1px 0 #fff, inset 0 0 0 1px rgba(255,255,255,.6);
+  transform:translateY(var(--lift,0));
+  transition:transform .18s cubic-bezier(.2,.8,.3,1),box-shadow .18s;
+}
+.tile img{position:absolute;left:5%;top:5%;width:90%;height:90%;object-fit:contain;display:block;pointer-events:none}
+.tile .face-fallback{position:absolute;inset:0;display:grid;place-items:center;
+  font-family:var(--serif);font-size:calc(var(--tw)*.33);color:#20303f;letter-spacing:0}
+.tile .t-mark{position:absolute;left:0;top:0;padding:1px 3px;font-size:9px;line-height:11px;
+  background:linear-gradient(180deg,#ffe9a8,#d9a63c);color:#3a2400;border-bottom-right-radius:4px;
+  letter-spacing:.06em;font-style:normal}
+.tile .t-badge{position:absolute;right:0;top:0;padding:1px 4px;font-size:9px;line-height:11px;
+  background:linear-gradient(180deg,#ffe9a8,#d9a63c);color:#3a2400;border-bottom-left-radius:4px;
+  letter-spacing:.06em;font-style:normal}
+.tile.hot{box-shadow:
+  0 0 0 2px var(--gold),
+  0 0 20px rgba(236,205,144,.55),
+  0 calc(var(--tw)*.05) 0 #ddcfaa,
+  0 calc(var(--tw)*.10) 0 #b7a47d,
+  0 calc(var(--tw)*.19) calc(var(--tw)*.3) rgba(0,0,0,.42)}
+.tile.selected{--lift:calc(var(--tw)*-.16)}
+.tile.lay{transform:rotate(90deg);margin:0 8px}
+.tile.sm{--tw:28px}
+.tile.md{--tw:40px}
+.tile.lg{--tw:56px}
+.tile.xl{--tw:64px}
+.tile.xs{--tw:22px}
+.tile.riv{--tw:36px;filter:saturate(.94) brightness(.97)}
+
+/* 牌背 */
+.back{
+  --bw:12px;position:relative;flex:none;
+  width:var(--bw);height:calc(var(--bw)*1.32);border-radius:3px;
+  background:linear-gradient(158deg,#1f7d64 0%,#115243 52%,#0a332b 100%);
+  box-shadow:0 1px 0 rgba(0,0,0,.5),inset 0 0 0 1px rgba(220,185,120,.30);
+  overflow:hidden;
+}
+.back::after{
+  content:'';position:absolute;left:2px;top:2px;right:2px;bottom:2px;border-radius:2px;
+  background:
+    repeating-linear-gradient(45deg,rgba(240,225,180,.16) 0 1px,transparent 1px 4px),
+    radial-gradient(circle at 50% 50%,rgba(240,225,180,.18),transparent 60%);
+  opacity:.85;
+}
+.backs{display:flex}
+.backs .back{margin-left:-3px}
+.backs .back:first-child{margin-left:0}
+.backs.rot{transform-origin:top left;transform:rotate(90deg)}
+
+/* 名牌 */
+.plate{
+  display:flex;align-items:center;gap:9px;height:54px;padding:0 15px 0 7px;
+  border-radius:27px;
+  background:linear-gradient(180deg,rgba(12,38,33,.80),rgba(5,20,17,.92));
+  border:1px solid rgba(220,185,120,.24);
+  box-shadow:0 12px 28px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.08);
+  backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);
+  white-space:nowrap;
+}
+.plate .ava{
+  width:38px;height:38px;border-radius:50%;display:grid;place-items:center;
+  font-family:var(--serif);font-size:17px;color:#f6e8c8;
+  background:radial-gradient(circle at 40% 30%,#2a5148,#122b26 70%);
+  box-shadow:inset 0 0 0 1px rgba(220,185,120,.45),0 2px 6px rgba(0,0,0,.5);
+}
+.plate .who{display:flex;flex-direction:column;gap:2px;line-height:1}
+.plate .who b{font-size:13px;font-weight:600;color:#edf2ec;letter-spacing:.06em}
+.plate .who span{font-size:10px;color:#7f948b;letter-spacing:.08em}
+.plate .wind{
+  width:24px;height:24px;border-radius:5px;display:grid;place-items:center;
+  font-family:var(--serif);font-size:14px;color:var(--gold-hi);
+  border:1px solid rgba(220,185,120,.35);background:rgba(0,0,0,.25);
+}
+.plate .pt{font-size:13px;font-weight:600;color:#cfd9d1;font-variant-numeric:tabular-nums;letter-spacing:.02em;margin-left:2px}
+.plate .dealer{
+  font-size:9px;padding:1px 4px;border-radius:3px;color:#ffe4b8;
+  background:rgba(179,56,43,.85);letter-spacing:.1em;align-self:flex-start;margin-top:2px;
+}
+.plate.dim{opacity:.86}
+
+/* 图标按钮 */
+.ibtn{
+  width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+  background:rgba(4,16,14,.55);border:1px solid rgba(255,255,255,.14);
+  color:#93a79e;cursor:pointer;transition:.16s;
+}
+.ibtn:hover{color:var(--gold-hi);border-color:rgba(220,185,120,.7);background:rgba(12,30,26,.8)}
+.ibtn svg{width:15px;height:15px;display:block}
+
+/* 按钮 */
+.btn{
+  border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:11px 22px;
+  font-family:var(--sans);font-size:14px;font-weight:600;letter-spacing:.06em;
+  color:var(--txt);background:rgba(255,255,255,.06);cursor:pointer;transition:.16s;
+  white-space:nowrap;
+}
+.btn:hover{background:rgba(255,255,255,.1)}
+.btn.gold{
+  color:#2d1f07;border-color:rgba(255,255,255,.5);
+  background:linear-gradient(180deg,#f6e3b4,#e2c380 45%,#bd9440);
+  box-shadow:0 10px 26px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.7);
+}
+.btn.gold:hover{filter:brightness(1.05)}
+.btn.ghost{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.2);color:#cdd8d2}
+.btn.small{padding:8px 16px;font-size:12.5px;border-radius:10px}
+.btn.big{padding:14px 34px;font-size:15.5px;border-radius:14px}
+
+/* 标签 */
+.chip{
+  display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:20px;
+  font-size:11px;letter-spacing:.08em;color:#c9d5ce;
+  background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.10);
+}
+.chip.gold{color:var(--gold-hi);border-color:rgba(220,185,120,.34);background:rgba(220,185,120,.10)}
+.chip.off{color:#7d8b85;border-color:rgba(255,255,255,.07);background:rgba(0,0,0,.18)}
+
+/* ==========================================================================
+   01 · 首页
+   ========================================================================== */
+.home .bg{
+  position:absolute;inset:0;
+  background:
+    radial-gradient(90% 70% at 50% 26%,rgba(255,255,255,0) 30%,rgba(2,12,14,.66) 100%),
+    url('android/app/src/main/assets/images/qingdao.svg') center/cover no-repeat,
+    linear-gradient(160deg,#04121a 0%,#082a30 55%,#0b3a34 100%);
+}
+.home .bg::after{
+  content:'';position:absolute;inset:0;
+  background:
+    linear-gradient(180deg,rgba(3,14,16,.72) 0%,rgba(3,14,16,.18) 34%,rgba(3,14,16,.55) 100%),
+    linear-gradient(90deg,rgba(3,14,16,.82) 0%,rgba(3,14,16,.28) 52%,rgba(3,14,16,.68) 100%);
+}
+.home .frame{position:absolute;left:26px;top:22px;right:26px;bottom:22px;display:flex;flex-direction:column}
+
+.home-top{display:flex;align-items:flex-start;justify-content:space-between;gap:20px}
+.brand{display:flex;align-items:center;gap:16px}
+.seal{
+  width:58px;height:58px;border-radius:10px;display:grid;place-items:center;
+  font-family:var(--serif);font-size:30px;color:var(--gold-hi);letter-spacing:0;
+  background:linear-gradient(160deg,#5f2318,#2d120c 78%);
+  border:1px solid rgba(220,185,120,.55);
+  box-shadow:inset 0 0 0 2px rgba(0,0,0,.35),inset 0 0 22px rgba(220,185,120,.22),0 10px 26px rgba(0,0,0,.55);
+  position:relative;
+}
+.seal::after{content:'';position:absolute;inset:5px;border:1px solid rgba(220,185,120,.28);border-radius:6px}
+.brand h1{
+  font-family:var(--serif);font-size:37px;font-weight:600;letter-spacing:.16em;line-height:1.1;
+  color:#f7f2e4;text-shadow:0 2px 18px rgba(0,0,0,.6);
+}
+.brand .sub{
+  margin-top:9px;font-size:11.5px;letter-spacing:.34em;color:rgba(220,205,175,.66);
+}
+
+.home-actions{display:flex;align-items:center;gap:9px}
+.user{
+  display:flex;align-items:center;gap:10px;height:52px;padding:0 16px 0 6px;border-radius:26px;
+  background:rgba(6,22,19,.72);border:1px solid rgba(220,185,120,.24);cursor:pointer;
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+}
+.user .ava{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;
+  font-family:var(--serif);font-size:17px;color:#f6e8c8;
+  background:radial-gradient(circle at 40% 30%,#2a5148,#122b26 70%);
+  box-shadow:inset 0 0 0 1px rgba(220,185,120,.5)}
+.user .nm{font-size:13px;color:#e8eee8;letter-spacing:.06em}
+.user .pt{font-size:15px;color:var(--gold-hi);font-variant-numeric:tabular-nums;font-weight:600}
+.user .pt small{font-size:10px;color:#8b9b93;margin-left:2px;letter-spacing:.1em}
+
+.home-rules{display:flex;gap:8px;margin-top:22px;flex-wrap:wrap}
+.home-rules .lbl{font-size:10.5px;letter-spacing:.2em;color:#6f8179;align-self:center;margin-right:2px}
+
+.home-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px;margin:auto 0;height:392px}
+
+.mode{
+  position:relative;border-radius:20px;overflow:hidden;
+  background:linear-gradient(182deg,rgba(14,38,33,.82) 0%,rgba(5,18,16,.94) 100%);
+  border:1px solid rgba(220,185,120,.16);
+  box-shadow:0 26px 52px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.07);
+  display:flex;flex-direction:column;padding:22px 22px 20px;
+  transition:.24s;
+}
+.mode::after{
+  content:'';position:absolute;left:18px;right:18px;top:0;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(240,225,180,.36),transparent);
+}
+.mode:hover{transform:translateY(-3px);border-color:rgba(220,185,120,.42);box-shadow:0 34px 60px rgba(0,0,0,.58)}
+.mode.hero{border-color:rgba(220,185,120,.34);background:linear-gradient(182deg,rgba(22,52,44,.86) 0%,rgba(6,22,19,.95) 100%)}
+.mode.hero::before{
+  content:'';position:absolute;right:-60px;top:-40px;width:260px;height:260px;border-radius:50%;
+  background:radial-gradient(circle,rgba(220,185,120,.20),transparent 66%);
+}
+.mode .art{height:152px;position:relative;flex:none}
+
+/* 首页牌面扇形 */
+.fan{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);display:flex;align-items:flex-end}
+.fan .tile{transform-origin:50% 120%}
+.fan .tile:nth-child(1){transform:rotate(-15deg) translateY(9px)}
+.fan .tile:nth-child(2){transform:rotate(-7deg) translateY(2px)}
+.fan .tile:nth-child(3){transform:rotate(0deg) translateY(-2px)}
+.fan .tile:nth-child(4){transform:rotate(7deg) translateY(2px)}
+.fan .tile:nth-child(5){transform:rotate(15deg) translateY(9px)}
+.fan .tile + .tile{margin-left:-9px}
+
+.mode .art .tag-rec{
+  position:absolute;left:0;top:4px;font-size:10px;letter-spacing:.22em;
+  color:#2d1f07;background:linear-gradient(180deg,#f6e3b4,#d9b46c);
+  padding:3px 9px;border-radius:3px;
+}
+.mode h3{font-family:var(--serif);font-size:21px;letter-spacing:.14em;color:#f4eedc;font-weight:600;margin-top:6px}
+.mode p{font-size:11.5px;line-height:1.85;color:#8fa39a;letter-spacing:.05em;margin-top:9px}
+.mode .push{margin-top:auto}
+
+/* 联机卡：四个头像 */
+.net-art{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:0}
+.net-art .n{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;
+  font-family:var(--serif);font-size:16px;color:#f2e6cc;
+  background:radial-gradient(circle at 40% 30%,#2b544a,#122b26 72%);
+  box-shadow:inset 0 0 0 1px rgba(220,185,120,.4),0 6px 16px rgba(0,0,0,.4);position:relative;z-index:2}
+.net-art .n i{position:absolute;right:-2px;bottom:-2px;font-style:normal;font-size:9px;
+  width:16px;height:16px;border-radius:50%;display:grid;place-items:center;
+  background:#0d241f;border:1px solid rgba(220,185,120,.4);color:var(--gold)}
+.net-art .link{width:26px;height:1px;background:repeating-linear-gradient(90deg,rgba(220,185,120,.5) 0 4px,transparent 4px 8px)}
+.net-art .n.ok i{background:rgba(38,120,84,.9);color:#c6f0d8;border-color:rgba(140,220,180,.5)}
+
+/* 连连看卡 */
+.link-art{position:absolute;inset:0;display:grid;place-items:center}
+.link-art .quad{display:grid;grid-template-columns:repeat(2,auto);gap:5px;transform:rotate(-8deg)}
+.link-art .quad .tile{--tw:38px}
+
+.home-foot{display:flex;align-items:center;justify-content:space-between;margin-top:18px}
+.home-foot .ver{font-size:10px;letter-spacing:.16em;color:#5f7169}
+
+/* ==========================================================================
+   02 · 牌桌
+   ========================================================================== */
+.tb{position:relative;width:100%;height:100%;overflow:hidden}
+.tb .felt{
+  position:absolute;inset:0;
+  background:
+    radial-gradient(120% 88% at 50% -12%,rgba(240,215,160,.10),transparent 58%),
+    radial-gradient(66% 58% at 50% 44%,#17604f 0%,#0f453c 46%,#072720 100%);
+}
+.tb .felt::after{
+  content:'';position:absolute;inset:0;opacity:.55;mix-blend-mode:overlay;
+  background:
+    repeating-linear-gradient(45deg,rgba(255,255,255,.022) 0 1px,transparent 1px 3px),
+    repeating-linear-gradient(-45deg,rgba(0,0,0,.05) 0 1px,transparent 1px 4px);
+}
+.tb .vig{
+  position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(120% 100% at 50% 50%,transparent 52%,rgba(2,10,9,.72) 100%);
+}
+
+/* 顶部信息条 */
+.hud{
+  position:absolute;left:0;top:0;right:0;height:64px;display:flex;align-items:center;gap:20px;padding:0 24px;
+  background:linear-gradient(180deg,rgba(2,12,11,.88) 0%,rgba(2,12,11,.5) 58%,rgba(2,12,11,0) 100%);
+  z-index:3;
+}
+.hud .round{line-height:1}
+.hud .round b{font-family:var(--serif);font-size:17px;letter-spacing:.16em;color:#f5efdd;font-weight:600}
+.hud .round span{display:block;margin-top:5px;font-size:10px;letter-spacing:.2em;color:#7f938b}
+.hud .grow{flex:1}
+.hud .wall{display:flex;align-items:center;gap:10px}
+.hud .wall span{font-size:10px;letter-spacing:.22em;color:#7f938b}
+.hud .wall .bar{width:124px;height:5px;border-radius:3px;background:rgba(255,255,255,.1);position:relative;overflow:hidden}
+.hud .wall .bar i{position:absolute;left:0;top:0;bottom:0;width:45%;
+  background:linear-gradient(90deg,#8f7033,#eed9a6);border-radius:3px}
+.hud .wall b{font-size:14px;color:var(--gold-hi);font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.hud .hun{display:flex;align-items:center;gap:9px;padding:5px 13px 5px 7px;border-radius:12px;
+  background:rgba(0,0,0,.26);border:1px solid rgba(220,185,120,.26)}
+.hud .hun span{font-size:10px;letter-spacing:.18em;color:var(--gold)}
+.hud .tools{display:flex;align-items:center;gap:8px}
+
+/* 座位 */
+.seat{position:absolute;z-index:2}
+.seat-top{left:490px;top:70px;width:300px}
+.seat-top .plate{width:300px}
+.seat-sub{position:absolute;left:490px;top:132px;width:300px;display:flex;align-items:flex-start;justify-content:center;gap:14px}
+
+.seat-left{left:24px;top:256px;width:236px}
+.seat-left .plate{width:236px}
+.seat-right{right:24px;top:256px;width:236px}
+.seat-right .plate{width:236px}
+
+.melds{display:flex;gap:2px}
+.melds .tile{--tw:20px}
+.seat-left .melds{position:absolute;left:0;top:64px}
+.seat-right .melds{position:absolute;right:0;top:64px}
+
+.side-backs{position:absolute;top:-6px}
+.seat-left .side-backs{left:250px}
+.seat-right .side-backs{right:266px}
+
+/* 桌面徽章 */
+.medallion{
+  position:absolute;left:410px;top:80px;width:460px;height:460px;border-radius:50%;
+  border:1px solid rgba(220,185,120,.13);pointer-events:none;
+}
+.medallion::before{content:'';position:absolute;inset:26px;border-radius:50%;border:1px solid rgba(220,185,120,.07)}
+.medallion::after{content:'';position:absolute;inset:-16px;border-radius:50%;
+  background:radial-gradient(circle,rgba(230,205,150,.07),transparent 62%)}
+.medallion i{
+  position:absolute;font-family:var(--serif);font-style:normal;font-size:19px;
+  color:rgba(220,185,120,.20);letter-spacing:0;
+}
+.medallion i.b{left:50%;top:-13px;transform:translateX(-50%)}
+.medallion i.s{left:50%;bottom:-13px;transform:translateX(-50%)}
+.medallion i.w{left:-9px;top:50%;transform:translateY(-50%)}
+.medallion i.e{right:-9px;top:50%;transform:translateY(-50%)}
+
+/* 中央出牌提示 */
+.turn{
+  position:absolute;left:0;right:0;top:172px;display:flex;align-items:center;justify-content:center;gap:12px;z-index:3;
+}
+.turn .say{
+  font-size:12.5px;letter-spacing:.1em;color:#b7c8bf;
+  display:flex;align-items:center;gap:8px;
+  padding:6px 14px;border-radius:20px;background:rgba(3,16,14,.5);border:1px solid rgba(255,255,255,.08);
+}
+.turn .say b{color:var(--gold-hi);font-weight:600;letter-spacing:.06em}
+.turn .clock{position:relative;width:34px;height:34px;display:grid;place-items:center}
+.turn .clock svg{position:absolute;inset:0;width:34px;height:34px}
+.turn .clock circle{fill:none;stroke-width:2;stroke-linecap:round}
+.turn .clock .bg{stroke:rgba(255,255,255,.12)}
+.turn .clock .fg{stroke:var(--gold);stroke-dasharray:100;animation:clock 9s linear infinite}
+@keyframes clock{from{stroke-dashoffset:0}to{stroke-dashoffset:100}}
+.turn .clock b{font-size:12px;color:var(--gold-hi);font-variant-numeric:tabular-nums}
+
+/* 牌河 */
+.river{
+  position:absolute;left:416px;top:214px;width:448px;
+  display:flex;flex-wrap:wrap;gap:7px;justify-content:center;align-content:flex-start;z-index:2;
+}
+.river .tile{--tw:36px}
+.river .tile.last{box-shadow:
+  0 0 0 2px var(--gold),0 0 18px rgba(240,220,160,.5),
+  0 2px 0 #ddcfaa,0 4px 0 #b7a47d,0 8px 14px rgba(0,0,0,.4);
+  transform:translateY(-3px)}
+
+/* 操作坞 */
+.dock{
+  position:absolute;left:0;right:0;top:462px;display:flex;align-items:center;justify-content:center;gap:12px;z-index:4;
+}
+.acts{display:flex;gap:8px}
+.act{
+  width:58px;height:58px;border-radius:14px;cursor:pointer;
+  font-family:var(--serif);font-size:20px;letter-spacing:.05em;
+  color:var(--gold-hi);
+  background:linear-gradient(180deg,rgba(18,46,39,.9),rgba(6,22,19,.95));
+  border:1px solid rgba(220,185,120,.4);
+  box-shadow:0 10px 22px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.12);
+  transition:.16s;
+}
+.act:hover{transform:translateY(-2px);border-color:rgba(240,225,180,.85);box-shadow:0 14px 26px rgba(0,0,0,.5),0 0 18px rgba(220,185,120,.25)}
+.act.off{
+  color:#6e8079;border-color:rgba(255,255,255,.10);
+  background:rgba(4,16,14,.42);box-shadow:none;opacity:.5;cursor:not-allowed;
+}
+.act.off:hover{transform:none;box-shadow:none;border-color:rgba(255,255,255,.1)}
+.hu{
+  position:relative;width:92px;height:92px;border-radius:50%;border:0;cursor:pointer;
+  background:radial-gradient(circle at 50% 30%,#cf7350 0%,#b3382b 52%,#7c1f18 100%);
+  box-shadow:
+    0 0 0 2px rgba(244,226,182,.92),0 0 0 6px rgba(244,226,182,.14),
+    0 16px 34px rgba(0,0,0,.55),inset 0 2px 0 rgba(255,255,255,.35),inset 0 -10px 24px rgba(0,0,0,.35);
+  color:#fdf4e4;display:grid;place-items:center;transition:.18s;
+}
+.hu span{font-family:var(--serif);font-size:34px;font-weight:700;letter-spacing:.06em;
+  text-shadow:0 2px 8px rgba(0,0,0,.45);line-height:1}
+.hu em{position:absolute;left:0;right:0;bottom:-19px;font-style:normal;
+  font-size:10px;letter-spacing:.14em;color:var(--gold-hi);text-align:center}
+.hu::after{
+  content:'';position:absolute;inset:-11px;border-radius:50%;
+  border:1px solid rgba(244,226,182,.30);animation:halo 2.8s ease-out infinite;
+}
+@keyframes halo{0%{transform:scale(.94);opacity:.0}30%{opacity:.9}100%{transform:scale(1.16);opacity:0}}
+.hu:hover{transform:translateY(-2px);filter:brightness(1.06)}
+
+/* 我的区域 */
+.me-id{
+  position:absolute;left:24px;top:552px;width:176px;padding:12px 13px 11px;border-radius:16px;
+  background:linear-gradient(180deg,rgba(12,38,33,.78),rgba(5,20,17,.9));
+  border:1px solid rgba(220,185,120,.26);
+  box-shadow:0 16px 34px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.08);
+}
+.me-id .row1{display:flex;align-items:center;gap:9px}
+.me-id .ava{
+  width:40px;height:40px;border-radius:50%;display:grid;place-items:center;
+  font-family:var(--serif);font-size:18px;color:#f6e8c8;
+  background:radial-gradient(circle at 40% 30%,#2a5148,#122b26 70%);
+  box-shadow:inset 0 0 0 1px rgba(220,185,120,.5);
+}
+.me-id .nm{font-size:13px;color:#edf2ec;letter-spacing:.08em}
+.me-id .sub{display:block;margin-top:4px;font-size:10px;color:#7f938b;letter-spacing:.1em}
+.me-id .balance{display:flex;align-items:baseline;gap:4px;margin-top:11px}
+.me-id .balance b{font-size:22px;color:var(--gold-hi);font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.me-id .balance span{font-size:10px;color:#7f938b;letter-spacing:.12em}
+.me-id .state{
+  margin-top:9px;font-size:10px;letter-spacing:.14em;color:#ffd9a0;
+  border-top:1px solid rgba(255,255,255,.08);padding-top:8px;display:flex;align-items:center;gap:6px;
+}
+.me-id .state i{width:5px;height:5px;border-radius:50%;background:var(--gold);box-shadow:0 0 8px var(--gold);animation:blip 1.6s infinite}
+@keyframes blip{0%,100%{opacity:.4}50%{opacity:1}}
+.me-id.turn{border-color:rgba(240,225,180,.7);box-shadow:0 0 0 1px rgba(240,225,180,.2),0 0 26px rgba(220,185,120,.28),0 16px 34px rgba(0,0,0,.45)}
+
+.me-melds{position:absolute;left:216px;top:538px;display:flex;gap:14px}
+.me-melds .tile{--tw:36px}
+.me-melds .group{position:relative;padding-top:11px}
+.me-melds .group .lab{position:absolute;left:0;top:0;font-size:9px;letter-spacing:.16em;color:#7f938b}
+.me-melds .group .row{display:flex;gap:2px}
+
+.hand{position:absolute;left:240px;right:190px;bottom:20px;display:flex;justify-content:center;gap:5px}
+.hand .tile{--tw:62px;cursor:pointer}
+.hand .tile:hover{--lift:-8px}
+.hand .tile.hot{--lift:-8px}
+
+.ting-hint{
+  position:absolute;right:190px;top:552px;display:flex;align-items:center;gap:8px;
+  padding:6px 12px;border-radius:18px;
+  background:rgba(220,185,120,.10);border:1px solid rgba(220,185,120,.4);
+}
+.ting-hint b{font-family:var(--serif);font-size:13px;color:var(--gold-hi);letter-spacing:.1em}
+.ting-hint span{font-size:10.5px;color:#c4d2ca;letter-spacing:.06em}
+
+/* ==========================================================================
+   03 · 结算
+   ========================================================================== */
+.res{position:relative;width:100%;height:100%;overflow:hidden}
+.res .felt{
+  position:absolute;inset:0;
+  background:
+    radial-gradient(120% 90% at 50% -10%,rgba(240,215,160,.10),transparent 58%),
+    radial-gradient(70% 62% at 50% 44%,#145546 0%,#0c3d34 48%,#061f1a 100%);
+}
+.res .felt::after{content:'';position:absolute;inset:0;background:rgba(2,10,9,.42);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}
+
+.panel{
+  position:absolute;left:110px;top:54px;width:1060px;height:612px;border-radius:22px;
+  background:linear-gradient(178deg,rgba(14,34,30,.96) 0%,rgba(5,16,14,.98) 100%);
+  border:1px solid rgba(220,185,120,.26);
+  box-shadow:0 46px 90px rgba(0,0,0,.68),inset 0 1px 0 rgba(255,255,255,.08);
+  display:flex;flex-direction:column;overflow:hidden;
+}
+.panel::after{content:'';position:absolute;left:34px;right:34px;top:0;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(240,225,180,.45),transparent)}
+
+.panel .ph{padding:22px 34px 14px;display:flex;align-items:flex-start;justify-content:space-between;gap:20px}
+.panel .ph .lab{font-size:10px;letter-spacing:.3em;color:#7f938b}
+.panel .ph h2{font-family:var(--serif);font-size:28px;letter-spacing:.2em;color:#f7f1df;font-weight:600;margin-top:9px}
+.panel .ph h2 em{font-style:normal;color:var(--gold-hi)}
+.panel .ph p{margin-top:9px;font-size:11.5px;letter-spacing:.1em;color:#93a79e}
+.panel .ph .fans{display:flex;gap:8px;margin-top:12px}
+
+.panel .win-strip{padding:0 34px 16px}
+.win-lab{display:flex;align-items:center;gap:12px;font-size:10px;letter-spacing:.24em;color:#7f938b;margin-bottom:12px}
+.win-lab::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,rgba(255,255,255,.14),transparent)}
+.win-line{display:flex;align-items:flex-end;gap:12px}
+.win-line .meld{display:flex;gap:3px}
+.win-line .meld .tile{--tw:44px}
+.win-line .sep{width:1px;height:52px;background:linear-gradient(180deg,transparent,rgba(255,255,255,.2),transparent);margin:0 6px}
+.win-line .hand-tiles{display:flex;gap:4px}
+.win-line .hand-tiles .tile{--tw:50px}
+.win-line .tile.win{box-shadow:
+  0 0 0 2px var(--gold),0 0 22px rgba(240,220,160,.45),
+  0 3px 0 #ddcfaa,0 6px 0 #b7a47d,0 12px 20px rgba(0,0,0,.45)}
+.win-line .tile.win::after{content:'胡';position:absolute;left:0;bottom:0;padding:1px 5px;
+  font-size:9px;letter-spacing:.1em;background:linear-gradient(180deg,#ffe9a8,#d9a63c);color:#3a2400;border-top-right-radius:4px}
+
+.panel .pb{flex:1;display:grid;grid-template-columns:1fr 372px;min-height:0}
+.panel .pb .left{padding:2px 32px 0 34px;display:flex;flex-direction:column}
+.panel .pb .right{border-left:1px solid rgba(255,255,255,.07);padding:10px 28px 0;display:flex;flex-direction:column}
+
+.calc-row{display:flex;align-items:baseline;justify-content:space-between;padding:10px 0;
+  border-bottom:1px solid rgba(255,255,255,.06);font-size:12px;letter-spacing:.08em;color:#96a9a0}
+.calc-row b{font-size:14px;color:var(--gold-hi);font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.calc-row.total{border-bottom:0;padding-top:14px;color:#dce7e1}
+.calc-row.total b{font-size:20px}
+.calc-note{margin-top:auto;padding:16px 0 18px;font-size:11px;line-height:1.95;letter-spacing:.06em;color:#7f938b}
+
+.s-row{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.s-row:first-child{border-top:1px solid rgba(255,255,255,.06)}
+.s-row .wind{width:26px;height:26px;border-radius:6px;display:grid;place-items:center;
+  font-family:var(--serif);font-size:14px;color:var(--gold-hi);
+  border:1px solid rgba(220,185,120,.3);background:rgba(0,0,0,.22)}
+.s-row .who{flex:1;line-height:1}
+.s-row .who b{font-size:13px;color:#e9efea;letter-spacing:.06em}
+.s-row .who span{display:block;margin-top:4px;font-size:10px;color:#7f938b;letter-spacing:.08em}
+.s-row .delta{font-size:13px;font-variant-numeric:tabular-nums;width:58px;text-align:right;letter-spacing:.02em}
+.s-row .delta.up{color:#87d3a3}
+.s-row .delta.down{color:#e08b7e}
+.s-row .delta.flat{color:#6d7c76}
+.s-row .total{font-size:14px;color:#dfe8e1;font-variant-numeric:tabular-nums;width:64px;text-align:right}
+.s-row.me .who b{color:var(--gold-hi)}
+
+.panel .pf{padding:16px 34px 22px;display:flex;align-items:center;justify-content:space-between;gap:20px;
+  border-top:1px solid rgba(255,255,255,.07)}
+.panel .pf .hint{font-size:11px;letter-spacing:.08em;color:#7f938b}
+
+/* ==========================================================================
+   04 · 房间等待
+   ========================================================================== */
+.lb{position:relative;width:100%;height:100%;overflow:hidden}
+.lb .bg{position:absolute;inset:0;background:
+  radial-gradient(90% 70% at 50% 20%,rgba(240,215,160,.10),transparent 60%),
+  radial-gradient(70% 60% at 50% 46%,#12594c 0%,#0b3d34 50%,#041d19 100%)}
+.lb .bg::after{content:'';position:absolute;inset:0;
+  background:repeating-linear-gradient(45deg,rgba(255,255,255,.018) 0 1px,transparent 1px 3px)}
+
+.lb .frame{position:absolute;left:40px;top:34px;right:40px;bottom:34px;display:flex;flex-direction:column}
+.lb-top{display:flex;align-items:center;gap:14px}
+.lb-top .seal{width:44px;height:44px;font-size:23px;border-radius:8px}
+.lb-top h1{font-family:var(--serif);font-size:24px;letter-spacing:.2em;color:#f4eedc;font-weight:600}
+.lb-top p{font-size:11px;letter-spacing:.1em;color:#7f938b;margin-top:5px}
+
+.lb-grid{display:grid;grid-template-columns:392px 1fr;gap:26px;margin-top:34px;flex:1;min-height:0}
+
+.room-card{
+  border-radius:20px;padding:26px;display:flex;flex-direction:column;
+  background:linear-gradient(180deg,rgba(12,36,31,.8),rgba(5,18,16,.92));
+  border:1px solid rgba(220,185,120,.24);
+  box-shadow:0 26px 54px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.07);
+}
+.room-card .lab{font-size:10px;letter-spacing:.3em;color:#7f938b}
+.room-card .code{
+  font-family:var(--serif);font-size:58px;letter-spacing:.22em;color:#f6eddb;
+  margin-top:12px;line-height:1;text-shadow:0 0 30px rgba(220,185,120,.25);
+}
+.room-card .code em{font-style:normal;color:var(--gold-hi)}
+.room-card .meta{display:flex;gap:8px;margin-top:16px}
+.room-card .rules{margin-top:auto;display:flex;flex-wrap:wrap;gap:7px}
+.room-card .btns{display:flex;gap:10px;margin-top:18px}
+
+.seats{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:16px}
+.seat-card{
+  border-radius:16px;padding:20px;display:flex;flex-direction:column;justify-content:center;gap:12px;
+  background:linear-gradient(180deg,rgba(12,36,31,.72),rgba(5,18,16,.9));
+  border:1px solid rgba(220,185,120,.18);position:relative;overflow:hidden;
+}
+.seat-card.me{border-color:rgba(220,185,120,.5);box-shadow:0 0 26px rgba(220,185,120,.16)}
+.seat-card.empty{border-style:dashed;border-color:rgba(255,255,255,.16);background:rgba(4,16,14,.42)}
+.seat-card .top{display:flex;align-items:center;gap:12px}
+.seat-card .ava{
+  width:52px;height:52px;border-radius:50%;display:grid;place-items:center;
+  font-family:var(--serif);font-size:22px;color:#f6e8c8;
+  background:radial-gradient(circle at 40% 30%,#2a5148,#122b26 70%);
+  box-shadow:inset 0 0 0 1px rgba(220,185,120,.45);
+}
+.seat-card.empty .ava{background:rgba(255,255,255,.04);color:#6f8079;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.seat-card .who b{font-size:15px;color:#eaefe9;letter-spacing:.08em}
+.seat-card .who span{display:block;margin-top:5px;font-size:10.5px;color:#7f938b;letter-spacing:.1em}
+.seat-card .wind{
+  position:absolute;right:18px;top:18px;width:28px;height:28px;border-radius:6px;display:grid;place-items:center;
+  font-family:var(--serif);font-size:15px;color:var(--gold-hi);
+  border:1px solid rgba(220,185,120,.3);background:rgba(0,0,0,.22);
+}
+.seat-card .st{display:flex;align-items:center;gap:7px;font-size:11px;letter-spacing:.12em;color:#8fa39a}
+.seat-card .st i{width:5px;height:5px;border-radius:50%;background:#4f615b}
+.seat-card .st.ready{color:#9fe0b8}
+.seat-card .st.ready i{background:#59c98d;box-shadow:0 0 8px rgba(89,201,141,.8)}
+.seat-card .st.host{color:#ffd9a0}
+.seat-card .st.host i{background:var(--gold);box-shadow:0 0 8px rgba(220,185,120,.8)}
+
+/* ==========================================================================
+   05 · 设计规范
+   ========================================================================== */
+.ds{position:absolute;inset:0;background:
+  radial-gradient(90% 70% at 50% 0,#0d2428 0%,#071417 55%,#040c0e 100%);padding:30px 40px}
+.ds h2{font-family:var(--serif);font-size:22px;letter-spacing:.2em;color:#f2ecd9;font-weight:600}
+.ds .lead{margin-top:7px;font-size:10.5px;letter-spacing:.16em;color:#7c8f88}
+.ds-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:18px}
+.ds-card{
+  border-radius:14px;padding:16px 18px;background:rgba(255,255,255,.028);
+  border:1px solid rgba(255,255,255,.075);
+}
+.ds-card h3{font-size:10.5px;letter-spacing:.24em;color:var(--gold);font-weight:500}
+.ds-card .body{margin-top:12px}
+
+.swatches{display:flex;flex-direction:column;gap:8px}
+.sw{display:flex;align-items:center;gap:10px}
+.sw i{width:26px;height:26px;border-radius:6px;flex:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.sw b{font-size:11px;color:#dbe4de;font-weight:500;letter-spacing:.06em}
+.sw span{margin-left:auto;font-size:9.5px;color:#6f807a;font-variant-numeric:tabular-nums;letter-spacing:.08em}
+
+.type-row{display:flex;align-items:baseline;justify-content:space-between;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+.type-row .t{font-family:var(--serif);color:#f0ead7;letter-spacing:.1em}
+.type-row span{font-size:9.5px;color:#6f807a;letter-spacing:.06em}
+
+.tile-spec{display:flex;gap:16px;align-items:flex-start}
+.tile-spec .note{font-size:10px;line-height:2.05;color:#8a9c94;letter-spacing:.03em}
+.tile-spec .note b{color:var(--gold-hi);font-weight:500}
+
+.list{display:flex;flex-direction:column;gap:9px}
+.list div{display:flex;gap:8px;font-size:10.5px;line-height:1.75;color:#9db0a7;letter-spacing:.02em}
+.list div em{font-style:normal;color:var(--gold);font-family:var(--serif);font-size:11.5px}
+
+.ds-foot{margin-top:auto;position:absolute;left:40px;right:40px;bottom:26px;display:flex;justify-content:space-between;
+  font-size:9.5px;letter-spacing:.14em;color:#556560;border-top:1px solid rgba(255,255,255,.07);padding-top:12px}
+
+@media (prefers-reduced-motion:reduce){
+  *{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+<body>
+
+<div class="studio">
+  <aside class="rail">
+    <div class="mark">
+      <span class="stamp">雀</span>
+      <div class="mt">青岛麻将<b>UI REDESIGN</b></div>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button class="on" data-goto="home"><i>01</i>首页</button>
+      <button data-goto="table"><i>02</i>牌桌</button>
+      <button data-goto="result"><i>03</i>结算</button>
+      <button data-goto="lobby"><i>04</i>房间等待</button>
+      <button data-goto="system"><i>05</i>设计规范</button>
+    </nav>
+    <div class="note">
+      原型尺寸 <b>1280 × 720</b><br>
+      牌面沿用 <b>images/tiles</b> 原始切图<br>
+      只做视觉，不改动工程代码
+    </div>
+  </aside>
+
+  <div class="stage-wrap" id="stageWrap">
+    <div class="holder" id="holder">
+      <div class="stage" id="stage">
+
+        <!-- ================= 首页 ================= -->
+        <section class="screen on home" data-screen="home">
+          <div class="bg"></div>
+          <div class="frame">
+            <header class="home-top">
+              <div class="brand">
+                <div class="seal">雀</div>
+                <div>
+                  <h1>青岛麻将</h1>
+                  <div class="sub">栈桥夜色 · 一桌四人 · 混牌翻番</div>
+                </div>
+              </div>
+              <div class="home-actions">
+                <div class="user">
+                  <span class="ava">父</span>
+                  <span class="nm">爸爸</span>
+                  <span class="pt">1,240<small>分</small></span>
+                </div>
+                <button class="ibtn" title="充值">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.5" y="6" width="19" height="13" rx="2.5"/><path d="M2.5 10.5h19"/><circle cx="17" cy="14.8" r="1.4" fill="currentColor" stroke="none"/></svg>
+                </button>
+                <button class="ibtn" title="战绩">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5.4l3.4 2"/></svg>
+                </button>
+                <button class="ibtn" title="设置">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3.2"/><path d="M12 3.2v2.2M12 18.6v2.2M20.8 12h-2.2M5.4 12H3.2M18.2 5.8l-1.6 1.6M7.4 16.6l-1.6 1.6M18.2 18.2l-1.6-1.6M7.4 7.4L5.8 5.8"/></svg>
+                </button>
+              </div>
+            </header>
+
+            <div class="home-rules">
+              <span class="lbl">本桌规则</span>
+              <span class="chip gold">混牌 · 开</span>
+              <span class="chip gold">扣听 · 开</span>
+              <span class="chip off">2/5/8 作将 · 关</span>
+              <span class="chip off">平度 8 张 · 关</span>
+              <span class="chip">出牌 15 秒</span>
+              <span class="chip">电脑 · 中级</span>
+            </div>
+
+            <div class="home-grid">
+              <article class="mode hero">
+                <div class="art">
+                  <span class="tag-rec">推荐</span>
+                  <div class="fan" id="homeFan"></div>
+                </div>
+                <h3>来来，三缺一了</h3>
+                <p>与三位电脑同桌，随时开局，无需等人。<br>难度随时可调，输赢只算自己的分。</p>
+                <div class="push">
+                  <button class="btn gold big" data-goto="table" style="width:100%">开始单机对局</button>
+                </div>
+              </article>
+
+              <article class="mode">
+                <div class="art">
+                  <div class="net-art">
+                    <span class="n ok">我<i>北</i></span><span class="link"></span>
+                    <span class="n ok">张<i>东</i></span><span class="link"></span>
+                    <span class="n">?</span><span class="link"></span>
+                    <span class="n">?</span>
+                  </div>
+                </div>
+                <h3>快快，就等你了</h3>
+                <p>和好友同桌，同一 WiFi 建房间，<br>房号一报，四个人坐齐就开。</p>
+                <div class="push" style="display:flex;gap:8px">
+                  <button class="btn gold small" style="flex:1">创建房间</button>
+                  <button class="btn ghost small" style="flex:1">搜索加入</button>
+                  <button class="btn ghost small" style="flex:1">蓝牙对战</button>
+                </div>
+              </article>
+
+              <article class="mode">
+                <div class="art">
+                  <div class="link-art"><div class="quad" id="linkQuad"></div></div>
+                </div>
+                <h3>歇一会儿 · 连连看</h3>
+                <p>10×10 麻将牌，三分钟内成对消光。<br>每局 +2 分，每天前三局计分。</p>
+                <div class="push">
+                  <button class="btn ghost big" style="width:100%">来一局</button>
+                </div>
+              </article>
+            </div>
+
+            <footer class="home-foot">
+              <div style="display:flex;gap:18px;font-size:10.5px;letter-spacing:.14em;color:#6f8179">
+                <span>规则</span><span>最近战绩</span><span>皮肤</span><span>语音包</span>
+              </div>
+              <span class="ver">v1.4.37</span>
+            </footer>
+          </div>
+        </section>
+
+        <!-- ================= 牌桌 ================= -->
+        <section class="screen table" data-screen="table">
+          <div class="tb">
+            <div class="felt"></div>
+            <div class="medallion"><i class="b">北</i><i class="s">南</i><i class="w">西</i><i class="e">东</i></div>
+
+            <header class="hud">
+              <div class="round"><b>东一局</b><span>东风圈 · 房 8842 · 第 1 桌</span></div>
+              <div class="grow"></div>
+              <div class="wall">
+                <span>牌墙</span>
+                <div class="bar"><i style="width:45%"></i></div>
+                <b>62</b>
+                <span>张</span>
+              </div>
+              <div class="hun"><span class="tile xs" id="hunTile"></span><span>混牌</span></div>
+              <div class="tools">
+                <button class="ibtn" title="静音">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 9.5h3l4.4-3.6v12.2L7 14.5H4z"/><path d="M15.4 8.8a4.6 4.6 0 0 1 0 6.4"/></svg>
+                </button>
+                <button class="ibtn" title="暂停">
+                  <svg viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="5" width="3.4" height="14" rx="1"/><rect x="13.6" y="5" width="3.4" height="14" rx="1"/></svg>
+                </button>
+                <button class="ibtn" title="规则">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 4.5h11.5a2 2 0 0 1 2 2v13H7a2 2 0 0 1-2-2z"/><path d="M8.5 8.6h7M8.5 12h7"/></svg>
+                </button>
+                <button class="ibtn" title="退出">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 5.5H6.5a1.5 1.5 0 0 0-1.5 1.5v10a1.5 1.5 0 0 0 1.5 1.5H14"/><path d="M17 8.5l3.5 3.5-3.5 3.5"/><path d="M11 12h9"/></svg>
+                </button>
+              </div>
+            </header>
+
+            <!-- 对家：南 -->
+            <div class="seat seat-top">
+              <div class="plate">
+                <span class="ava">珍</span>
+                <div class="who"><b>阿珍</b><span>南家 · 闲家</span></div>
+                <span class="wind">南</span>
+                <b class="pt">1,180</b>
+              </div>
+            </div>
+            <div class="seat-sub">
+              <div class="backs" id="topBacks"></div>
+              <div class="melds" id="topMelds"></div>
+            </div>
+
+            <!-- 上家：西 -->
+            <div class="seat seat-left">
+              <div class="plate">
+                <span class="ava">周</span>
+                <div class="who"><b>老周</b><span>西家 · 上家</span></div>
+                <span class="wind">西</span>
+                <b class="pt">1,150</b>
+              </div>
+              <div class="melds" id="leftMelds"></div>
+              <div class="side-backs"><div class="backs rot" id="leftBacks"></div></div>
+            </div>
+
+            <!-- 下家：东（庄） -->
+            <div class="seat seat-right">
+              <div class="plate">
+                <span class="ava">张</span>
+                <div class="who"><b>老张</b><span>东家 · 庄</span></div>
+                <span class="wind">东</span>
+                <b class="pt">1,320</b>
+              </div>
+              <div class="melds" id="rightMelds"></div>
+              <div class="side-backs"><div class="backs rot" id="rightBacks"></div></div>
+            </div>
+
+            <div class="turn">
+              <span class="say">南家 打出 <b>六筒</b> · 等你决定</span>
+              <div class="clock">
+                <svg viewBox="0 0 34 34"><circle class="bg" cx="17" cy="17" r="15.9"/><circle class="fg" cx="17" cy="17" r="15.9"/></svg>
+                <b>8</b>
+              </div>
+            </div>
+
+            <div class="river" id="river"></div>
+
+            <div class="dock">
+              <div class="acts">
+                <button class="act off">吃</button>
+                <button class="act off">碰</button>
+                <button class="act off">杠</button>
+                <button class="act">过</button>
+              </div>
+              <button class="hu" data-goto="result"><span>胡</span><em>六筒 · 点这里</em></button>
+            </div>
+
+            <div class="me-id turn">
+              <div class="row1">
+                <span class="ava">父</span>
+                <div>
+                  <span class="nm">爸爸</span>
+                  <span class="sub">北家 · 闲家</span>
+                </div>
+              </div>
+              <div class="balance"><b>1,240</b><span>分</span></div>
+              <div class="state"><i></i>待你决定</div>
+            </div>
+
+            <div class="me-melds" id="meMelds"></div>
+            <div class="ting-hint"><b>听</b><span>六筒 · 桌上还有 2 张</span></div>
+            <div class="hand" id="meHand"></div>
+            <div class="vig"></div>
+          </div>
+        </section>
+
+        <!-- ================= 结算 ================= -->
+        <section class="screen result" data-screen="result">
+          <div class="res">
+            <div class="felt"></div>
+            <div class="panel">
+              <header class="ph">
+                <div>
+                  <div class="lab">东一局 · 第 1 桌 · 结束</div>
+                  <h2>北家 <em>胡了</em></h2>
+                  <p>南家 点炮 · 单钓六筒 · 清一色对对胡</p>
+                  <div class="fans">
+                    <span class="chip gold">清一色 +10</span>
+                    <span class="chip gold">对对胡 +5</span>
+                    <span class="chip">底分 2</span>
+                  </div>
+                </div>
+                <button class="ibtn" data-goto="table" title="关闭">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                </button>
+              </header>
+
+              <div class="win-strip">
+                <div class="win-lab">胡 牌 手 牌</div>
+                <div class="win-line" id="resultHand"></div>
+              </div>
+
+              <div class="pb">
+                <div class="left">
+                  <div class="calc-row"><span>清一色</span><b>+10</b></div>
+                  <div class="calc-row"><span>对对胡</span><b>+5</b></div>
+                  <div class="calc-row"><span>底分</span><b>2</b></div>
+                  <div class="calc-row"><span>庄 / 自摸 倍数</span><b>× 1</b></div>
+                  <div class="calc-row total"><span>本局得分</span><b>17</b></div>
+                  <div class="calc-note">
+                    接炮胡，只由点炮的南家付一份；胡家和点炮的都不是庄，这一笔不翻倍。
+                    荒庄翻倍本局未触发。
+                  </div>
+                </div>
+                <div class="right" id="scoreList"></div>
+              </div>
+
+              <footer class="pf">
+                <span class="hint">荒庄后胡牌 ×2 · 本局未触发</span>
+                <div style="display:flex;gap:10px">
+                  <button class="btn ghost" data-goto="lobby">返回房间</button>
+                  <button class="btn gold" data-goto="table">继续下一局</button>
+                </div>
+              </footer>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= 房间等待 ================= -->
+        <section class="screen lobby" data-screen="lobby">
+          <div class="lb">
+            <div class="bg"></div>
+            <div class="frame">
+              <header class="lb-top">
+                <div class="seal">雀</div>
+                <div>
+                  <h1>房间等待</h1>
+                  <p>同一 WiFi 的牌友报房号就能进来，空位由电脑补</p>
+                </div>
+                <div style="margin-left:auto;display:flex;gap:8px">
+                  <span class="chip gold">局域网</span>
+                  <span class="chip">4 人桌</span>
+                </div>
+              </header>
+
+              <div class="lb-grid">
+                <div class="room-card">
+                  <span class="lab">房 间 号</span>
+                  <div class="code">88<em>42</em></div>
+                  <div class="meta">
+                    <span class="chip">混牌 开</span>
+                    <span class="chip">扣听 开</span>
+                    <span class="chip off">258 将 关</span>
+                  </div>
+                  <div class="rules">
+                    <span class="chip">出牌 15 秒</span>
+                    <span class="chip">电脑 中级</span>
+                    <span class="chip">荒庄翻倍</span>
+                    <span class="chip">平度 8 张 关</span>
+                  </div>
+                  <div class="btns">
+                    <button class="btn ghost small">复制房号</button>
+                    <button class="btn ghost small">游戏规则</button>
+                  </div>
+                </div>
+
+                <div class="seats" id="seatGrid"></div>
+              </div>
+
+              <div style="display:flex;align-items:center;gap:12px;margin-top:26px">
+                <span style="font-size:11px;letter-spacing:.1em;color:#7f938b">四人坐齐后由房主开始，空位可用电脑补齐</span>
+                <div style="margin-left:auto;display:flex;gap:10px">
+                  <button class="btn ghost">添加电脑</button>
+                  <button class="btn ghost" style="border-color:rgba(224,87,74,.5);color:#ffb8ae">离开房间</button>
+                  <button class="btn gold big">开始对局</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= 设计规范 ================= -->
+        <section class="screen system" data-screen="system">
+          <div class="ds">
+            <h2>一套界面，四层信息</h2>
+            <p class="lead">墨底承住气氛，海水青承住牌桌，象牙牌承住内容，鎏金只用来指路。</p>
+
+            <div class="ds-grid">
+              <div class="ds-card">
+                <h3>色 彩</h3>
+                <div class="body swatches">
+                  <div class="sw"><i style="background:#06171a"></i><b>松烟墨</b><span>#06171A</span></div>
+                  <div class="sw"><i style="background:#0f4a40"></i><b>海水青</b><span>#0F4A40</span></div>
+                  <div class="sw"><i style="background:#fdf8ec"></i><b>象牙</b><span>#FDF8EC</span></div>
+                  <div class="sw"><i style="background:#dcb978"></i><b>鎏金</b><span>#DCB978</span></div>
+                  <div class="sw"><i style="background:#b3382b"></i><b>印朱</b><span>#B3382B</span></div>
+                  <div class="sw"><i style="background:#87d3a3"></i><b>赢绿</b><span>#87D3A3</span></div>
+                </div>
+              </div>
+
+              <div class="ds-card">
+                <h3>字 级</h3>
+                <div class="body">
+                  <div class="type-row"><span class="t" style="font-size:26px">东一局</span><span>宋 26 / .16em</span></div>
+                  <div class="type-row"><span class="t" style="font-size:19px">北家 胡了</span><span>宋 19 / .2em</span></div>
+                  <div class="type-row"><span class="t" style="font-family:var(--sans);font-size:14px">碰 杠 吃 过</span><span>黑 14 / .06em</span></div>
+                  <div class="type-row"><span class="t" style="font-family:var(--sans);font-size:12px;color:#9db2a8">南家 打出 六筒</span><span>黑 12 / .1em</span></div>
+                  <div class="type-row"><span class="t" style="font-family:var(--sans);font-size:10px;color:#7f938b">牌墙 · 混牌 · 分数</span><span>黑 10 / .2em</span></div>
+                </div>
+              </div>
+
+              <div class="ds-card">
+                <h3>牌 面</h3>
+                <div class="body tile-spec">
+                  <div class="tile lg" id="specTile"></div>
+                  <div class="note">
+                    宽高比 <b>1 : 1.28</b>，圆角 10%<br>
+                    象牙渐变 + 两层硬阴影压出 <b>牌厚</b><br>
+                    切图缩到 <b>90%</b> 居中，四周留白统一<br>
+                    选中只抬 <b>16%</b>，不发光、不描边
+                  </div>
+                </div>
+              </div>
+
+              <div class="ds-card">
+                <h3>节 奏</h3>
+                <div class="body list">
+                  <div><em>1</em><span>摸牌 260ms，cubic-bezier(.22,1.4,.5,1)，落地不弹第二下</span></div>
+                  <div><em>2</em><span>出牌 180ms，飞向牌河，落点留 2px 抖动余量</span></div>
+                  <div><em>3</em><span>胡按钮 2.8s 一圈光环，只呼吸一次，不连续闪</span></div>
+                  <div><em>4</em><span>回合倒计时用弧线，不用进度条抢视线</span></div>
+                  <div><em>5</em><span>系统开了「减少动态」就整套停掉，只留淡入</span></div>
+                </div>
+              </div>
+
+              <div class="ds-card">
+                <h3>改版要点</h3>
+                <div class="body list">
+                  <div><em>·</em><span>顶栏收成一条：局况、牌墙、混牌三块，其余进图标</span></div>
+                  <div><em>·</em><span>对手手牌改成牌背叠条，不再占掉半个牌桌</span></div>
+                  <div><em>·</em><span>手牌放大到 62px，摸牌独立一格并标「摸」</span></div>
+                  <div><em>·</em><span>吃碰杠做成可点/灰化的真实状态，一眼知道能不能点</span></div>
+                  <div><em>·</em><span>听口写成一枚金色提示条，替代牌角挤着的小字</span></div>
+                  <div><em>·</em><span>结算把「谁胡了什么」和四家得失分开两栏，不用来回找</span></div>
+                </div>
+              </div>
+
+              <div class="ds-card">
+                <h3>兼 容 皮 肤</h3>
+                <div class="body list">
+                  <div><em>·</em><span>桌面、牌背、牌面全部走 CSS 变量，10 套皮肤照旧换</span></div>
+                  <div><em>·</em><span>金色只在边框与文字上用，浅色皮肤可换成墨色</span></div>
+                  <div><em>·</em><span>所有面板留 8pt 网格，横屏 16:9 / 19.5:9 都不破版</span></div>
+                  <div><em>·</em><span>触控热区 ≥ 48px，操作按钮集中在屏幕右下拇指区</span></div>
+                  <div><em>·</em><span>文字对比度不低于 4.5:1，牌桌底纹不做高频噪点</span></div>
+                </div>
+              </div>
+            </div>
+
+            <footer class="ds-foot">
+              <span>青岛麻将 · UI 改版原型 / 静态视觉方案，不改工程代码</span>
+              <span>2026.12</span>
+            </footer>
+          </div>
+        </section>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ---------------------------------------------------------- 牌码与牌名 */
+var IMG = 'android/app/src/main/assets/images/';
+var SUIT = ['万', '条', '筒'];
+var HONOR = ['东', '南', '西', '北', '中', '发', '白'];
+
+function tileName(c) {
+  if (c < 27) return (c % 9 + 1) + SUIT[Math.floor(c / 9)];
+  if (c < 34) return HONOR[c - 27];
+  return c === 34 ? '春' : '夏';
+}
+
+/* 图挂了就退回文字牌面，保证任何机器上都不会出现空白牌 */
+function faceFail(img, code) {
+  var s = document.createElement('span');
+  s.className = 'face-fallback';
+  s.textContent = tileName(code);
+  img.replaceWith(s);
+}
+window.faceFail = faceFail;
+
+function tileHTML(code, o) {
+  o = o || {};
+  var cls = 'tile ' + (o.size || 'md') + (o.cls ? ' ' + o.cls : '');
+  var inner = '<img src="' + IMG + 'tiles/' + code + '.png" alt="' + tileName(code) +
+    '" draggable="false" onerror="faceFail(this,' + code + ')">';
+  if (o.mark) inner += '<i class="t-mark">' + o.mark + '</i>';
+  if (o.badge) inner += '<i class="t-badge">' + o.badge + '</i>';
+  return '<div class="' + cls + '">' + inner + '</div>';
+}
+function tilesHTML(list, o) {
+  return list.map(function (c) { return tileHTML(c, o); }).join('');
+}
+
+/* ---------------------------------------------------------- 首页 */
+document.getElementById('homeFan').innerHTML =
+  [19, 20, 21, 22, 23].map(function (c) {
+    return '<div class="tile lg">' +
+      '<img src="' + IMG + 'tiles/' + c + '.png" alt="' + tileName(c) +
+      '" draggable="false" onerror="faceFail(this,' + c + ')"></div>';
+  }).join('');
+
+document.getElementById('linkQuad').innerHTML =
+  [0, 9, 18, 30].map(function (c) { return tileHTML(c, { size: 'lg' }); }).join('');
+
+document.getElementById('hunTile').innerHTML =
+  '<img src="' + IMG + 'tiles/12.png" alt="四条" draggable="false" onerror="faceFail(this,12)">';
+
+document.getElementById('specTile').innerHTML =
+  '<img src="' + IMG + 'tiles/23.png" alt="六筒" draggable="false" onerror="faceFail(this,23)">';
+
+/* ---------------------------------------------------------- 牌桌 */
+/* 对家 / 上家 / 下家的手牌：13 张牌背 */
+var backsHTML = new Array(13).join().split(',').map(function () { return '<span class="back"></span>'; }).join('');
+['topBacks', 'leftBacks', 'rightBacks'].forEach(function (id) {
+  document.getElementById(id).innerHTML = backsHTML;
+});
+/* 副露（迷你牌） */
+document.getElementById('topMelds').innerHTML = tilesHTML([13, 13, 13], { size: 'xs' });
+document.getElementById('leftMelds').innerHTML = tilesHTML([19, 20, 21], { size: 'xs' });
+document.getElementById('rightMelds').innerHTML = tilesHTML([6, 6, 6, 6], { size: 'xs' });
+
+/* 牌河：22 张弃牌，最后一张是南家刚打出的六筒 */
+var RIVER = [0, 13, 27, 5, 19, 9, 22, 3, 17, 30,
+             1, 14, 26, 8, 20, 31, 10, 2, 16, 24,
+             4, 23];
+document.getElementById('river').innerHTML =
+  RIVER.map(function (c, i) {
+    return tileHTML(c, { size: 'riv', cls: i === RIVER.length - 1 ? 'last' : '' });
+  }).join('');
+
+/* 我的副露 + 手牌：碰二筒，摸听六筒 */
+document.getElementById('meMelds').innerHTML =
+  '<div class="group"><span class="lab">碰</span><div class="row">' +
+  tilesHTML([19, 19, 19], { size: 'md' }) + '</div></div>' +
+  '<div class="group"><span class="lab">碰</span><div class="row">' +
+  tilesHTML([22, 22, 22], { size: 'md' }) + '</div></div>';
+
+var HAND = [20, 20, 20, 21, 21, 21, 23];
+document.getElementById('meHand').innerHTML =
+  HAND.map(function (c, i) {
+    return tileHTML(c, { size: 'xl', cls: i === HAND.length - 1 ? 'hot' : '' });
+  }).join('');
+
+/* ---------------------------------------------------------- 结算 */
+/* 胡牌：碰二筒 + 碰五筒 + 三筒刻 + 四筒刻 + 六筒将（六筒为胡的那张） */
+document.getElementById('resultHand').innerHTML =
+  '<div class="meld">' + tilesHTML([19, 19, 19], { size: 'md' }) + '</div>' +
+  '<div class="meld">' + tilesHTML([22, 22, 22], { size: 'md' }) + '</div>' +
+  '<span class="sep"></span>' +
+  '<div class="hand-tiles">' +
+  tilesHTML([20, 20, 20, 21, 21, 21], { size: 'lg' }) +
+  tileHTML(23, { size: 'lg', cls: 'win' }) +
+  tileHTML(23, { size: 'lg' }) +
+  '</div>';
+
+var ROWS = [
+  { w: '北', name: '爸爸', role: '闲家 · 本局胡牌', d: '+17', t: '1,257', cls: 'up', me: true },
+  { w: '南', name: '阿珍', role: '闲家 · 点炮', d: '-17', t: '1,163', cls: 'down' },
+  { w: '东', name: '老张', role: '庄家', d: '0', t: '1,320', cls: 'flat' },
+  { w: '西', name: '老周', role: '闲家', d: '0', t: '1,150', cls: 'flat' }
+];
+document.getElementById('scoreList').innerHTML = ROWS.map(function (r) {
+  return '<div class="s-row' + (r.me ? ' me' : '') + '">' +
+    '<span class="wind">' + r.w + '</span>' +
+    '<div class="who"><b>' + r.name + '</b><span>' + r.role + '</span></div>' +
+    '<span class="delta ' + r.cls + '">' + r.d + '</span>' +
+    '<span class="total">' + r.t + '</span>' +
+    '</div>';
+}).join('');
+
+/* ---------------------------------------------------------- 房间等待 */
+var SEATS = [
+  { w: '北', name: '爸爸', tag: '房主 · 你', st: 'host', ready: '房主，等待开始', me: true },
+  { w: '东', name: '老张', tag: '4 人桌', st: 'ready', ready: '已准备' },
+  { w: '南', name: '阿珍', tag: '4 人桌', st: 'ready', ready: '已准备' },
+  { w: '西', name: '', tag: '空位', st: '', ready: '等待牌友，可用电脑补齐', empty: true }
+];
+document.getElementById('seatGrid').innerHTML = SEATS.map(function (s) {
+  return '<div class="seat-card' + (s.me ? ' me' : '') + (s.empty ? ' empty' : '') + '">' +
+    '<span class="wind">' + s.w + '</span>' +
+    '<div class="top">' +
+    '<span class="ava">' + (s.empty ? '＋' : s.name.charAt(0)) + '</span>' +
+    '<div class="who"><b>' + (s.empty ? '空位' : s.name) + '</b><span>' + s.tag + '</span></div>' +
+    '</div>' +
+    '<div class="st ' + s.st + '"><i></i>' + s.ready + '</div>' +
+    '</div>';
+}).join('');
+
+/* ---------------------------------------------------------- 切屏 */
+var screens = document.querySelectorAll('.screen');
+var tabBtns = document.querySelectorAll('#tabs button');
+
+function show(name) {
+  screens.forEach(function (s) {
+    s.classList.toggle('on', s.dataset.screen === name);
+  });
+  tabBtns.forEach(function (b) {
+    b.classList.toggle('on', b.dataset.goto === name);
+  });
+}
+document.addEventListener('click', function (e) {
+  var el = e.target.closest('[data-goto]');
+  if (!el) return;
+  show(el.dataset.goto);
+});
+
+/* ---------------------------------------------------------- 缩放适应 */
+var stage = document.getElementById('stage');
+var holder = document.getElementById('holder');
+var wrap = document.getElementById('stageWrap');
+
+function fit() {
+  var pad = 46;
+  var w = wrap.clientWidth - pad * 2;
+  var h = wrap.clientHeight - pad * 2;
+  var s = Math.min(w / 1280, h / 720);
+  s = Math.max(s, 0.2);
+  stage.style.transform = 'scale(' + s + ')';
+  holder.style.width = (1280 * s) + 'px';
+  holder.style.height = (720 * s) + 'px';
+}
+window.addEventListener('resize', fit);
+fit();
+
+/* 手牌可点：点一下抬起/落下，只是原型手感 */
+document.getElementById('meHand').addEventListener('click', function (e) {
+  var t = e.target.closest('.tile');
+  if (t) t.classList.toggle('selected');
+});
+</script>
+<script>
+window.addEventListener('load',function(){setTimeout(function(){
+  var stage=document.getElementById('stage');
+  var sr=stage.getBoundingClientRect(); var scale=sr.width/1280;
+  var SELS=['.home .frame','.home-top','.home-rules','.home-grid','.mode.hero','.mode.hero .push',
+   '.hud','.seat-top','.seat-sub','.seat-left','.seat-right','.turn','.river','.dock','.me-id','.me-melds','.ting-hint','.hand',
+   '.panel','.panel .ph','.win-strip','.pb','.calc-row.total','.panel .pf','#scoreList',
+   '.lb .frame','.lb-top','.lb-grid','.room-card','.seats','.seat-card',
+   '.ds h2','.ds-grid','.ds-card','.ds-foot','.ds'];
+  var out={scale:Math.round(scale*1000)/1000,screens:{}};
+  var screens=document.querySelectorAll('.screen');
+  for(var i=0;i<screens.length;i++){
+    var sc=screens[i]; var wasOn=sc.classList.contains('on'); sc.classList.add('on');
+    var res={};
+    SELS.forEach(function(sel){
+      var el=document.querySelector(sel); if(!el) return;
+      var r=el.getBoundingClientRect();
+      res[sel]={x:Math.round((r.left-sr.left)/scale),y:Math.round((r.top-sr.top)/scale),
+        w:Math.round(r.width/scale),h:Math.round(r.height/scale),
+        b:Math.round((r.bottom-sr.top)/scale),rt:Math.round((r.right-sr.left)/scale),
+        sh:el.scrollHeight,ch:el.clientHeight};
+    });
+    out.screens[sc.dataset.screen]=res;
+    if(!wasOn) sc.classList.remove('on');
+  }
+  var pre=document.createElement('pre'); pre.id='__dbg';
+  pre.textContent='DBGSTART'+JSON.stringify(out)+'DBGEND'; document.body.appendChild(pre);
+},500);});
+</script></body>
+</html>
