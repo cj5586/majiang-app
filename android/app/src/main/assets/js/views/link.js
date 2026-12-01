@@ -12,7 +12,6 @@ var VIEW_LINK = `
 <main id="link" class="hidden">
     <header class="link-hud">
         <button class="btn ghost link-back" id="btnLinkBack" type="button">← 回首页</button>
-        <div class="link-big-stat">时间 <b id="linkTime">3:00</b></div>
         <div class="link-big-stat">剩 <b id="linkLeft">138</b> 张</div>
         <div class="link-big-stat">已消 <b id="linkPairs">0</b> 对</div>
         <div class="link-big-stat link-hud-daily">今日计分 <b id="linkDaily">0/3</b></div>
@@ -31,7 +30,7 @@ var VIEW_LINK = `
     <!-- 结算：消光或时间到，盖在整屏上；奖励等上报接口回来才写 -->
     <div class="link-end hidden" id="linkEnd">
         <div class="link-end-box">
-            <h3 id="linkEndTitle">时间到</h3>
+            <h3 id="linkEndTitle">全消完了，厉害！</h3>
             <p class="link-end-stats" id="linkEndStats"></p>
             <p class="link-end-reward" id="linkEndReward">正在上报成绩…</p>
             <div class="link-end-btns">

@@ -44,10 +44,7 @@
     letter-spacing: 1px;
 }
 
-/* 最后半分钟数字变暖色，不用另外弹提示 */
-.link-big-stat b.urgent {
-    color: #ff8a72;
-}
+/* 顶栏数字不再有「最后半分钟变红」，倒计时已经去掉了 */
 
 .link-tool {
     flex: none;
@@ -258,6 +255,11 @@
 
 #home .mode-card {
     padding: 12px 14px;
+}
+
+/* 三张卡等高，最后一颗按钮 / 按钮行一律贴底：中间那张三颗小按钮原来会高出一截 */
+#home .mode-card > *:last-child {
+    margin-top: auto;
 }
 
 #home .mode-art {

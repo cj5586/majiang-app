@@ -111,7 +111,7 @@ var VIEW_HOME = `
                 </span>
                 <div class="mode-link-text">
                     <span class="mode-title">歇一会儿 · 麻将连连看</span>
-                    <span class="mode-desc">23×6 麻将牌，三分钟内成对消光；每局 +2 分，每天 3 局计分</span>
+                    <span class="mode-desc">23×6 麻将牌，不限时慢慢消；消光 +2 分，每天 3 局计分</span>
                 </div>
                 <button class="btn gold mode-btn" id="btnLinkGame" type="button">来一局</button>
             </div>

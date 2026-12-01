@@ -2,16 +2,14 @@
  *
  * 23×6 棋盘，138 张牌 = 69 对：万 / 条 / 筒 各 9 种 + 字牌 7 种（共 34 种，每种 2 对），
  * 再加春夏两张花牌（花牌之间可以互消，正好凑一对）。
- * 两张一样的牌，连接路线最多拐两个弯、路上不能压别的牌，就能消掉；
- * 单局 3 分钟，提示 3 次、洗牌 3 次，消光或时间到结算。
- * 结算时把成绩报到服务端，奖励（固定 2 分、每天前 3 局）由服务端入账。
+ * 两张一样的牌，连接路线最多拐两个弯、路上不能压别的牌，就能消掉。
+ * 单局不限时，提示 3 次、洗牌 3 次，消光即结算；洗牌用完又卡住就只能重开一局。
+ * 清盘后把成绩报到服务端，奖励（固定 2 分、每天前 3 局）由服务端入账。
  */
 'use strict';
 
 var LINK_ROWS = 6;
 var LINK_COLS = 23;
-/** 单局时长（秒） */
-var LINK_SECONDS = 180;
 var LINK_HINT_TIMES = 3;
 var LINK_SHUFFLE_TIMES = 3;
 /** 棋盘外留一圈空位：连线允许绕出棋盘边缘，不然贴边的牌很难连上 */
@@ -31,10 +29,7 @@ var LINK = {
     shuffles: LINK_SHUFFLE_TIMES,
     left: 0,
     pairs: 0,
-    deadline: 0,
     startedAt: 0,
-    hiddenAt: 0,
-    ticker: 0,
     running: false,
     finished: false,
     cellW: 0,
@@ -55,9 +50,8 @@ function openLinkGame() {
     newLinkGame();
 }
 
-/** 退出连连看回首页：停表、收起结算层 */
+/** 退出连连看回首页：停手、收起结算层 */
 function closeLinkGame() {
-    stopLinkClock();
     LINK.running = false;
     LINK.sel = null;
     hide($('linkEnd'));
@@ -68,7 +62,7 @@ function closeLinkGame() {
     }
 }
 
-/** 摆一副新牌、重新计时 */
+/** 摆一副新牌，重新开始（不限时） */
 function newLinkGame() {
     if (!$('link') || $('link').classList.contains('hidden')) {
         return;
@@ -80,17 +74,12 @@ function newLinkGame() {
     LINK.pairs = 0;
     LINK.left = LINK_ROWS * LINK_COLS;
     LINK.finished = false;
-    LINK.hiddenAt = 0;
     LINK.tiles = linkDeal();
     linkLayout(true);
     renderLinkHud();
-    $('linkTime').textContent = linkClockText(LINK_SECONDS * 1000);
-    $('linkTime').classList.remove('urgent');
     setLinkTip('点两张一样的牌，路线拐弯不超过两个就能消掉');
     LINK.running = true;
     LINK.startedAt = Date.now();
-    LINK.deadline = LINK.startedAt + LINK_SECONDS * 1000;
-    startLinkClock();
     // 刚切过来时窗口尺寸可能还没落定，量到 0 就下一帧补一次
     setTimeout(function () {
         if (LINK.tiles.length && !$('linkBoard').children.length) {
@@ -158,6 +147,8 @@ function linkDeal() {
     // 春夏各一张：两张花牌互为一对
     pool.push(34);
     pool.push(35);
+    // 发牌前先把整副牌洗乱：不洗的话 pool 是按牌码排好的，牌面会一行一行顺序出来
+    linkShuffleArray(pool);
     var board = linkBoardFrom(pool);
     var tries = 0;
     while (!linkFindPair(board) && tries < 60) {
@@ -440,11 +431,16 @@ function linkClearPair(a, b, path) {
         clearLinkPath();
         linkPaint();
         if (LINK.left <= 0) {
-            finishLinkGame(true);
+            finishLinkGame();
             return;
         }
         if (!linkFindPair(LINK.tiles)) {
-            setLinkTip('没有能消的对了，点「洗牌」换一换');
+            // 不限时，卡住只有两个出口：还有洗牌就洗，洗完了这局就只能重开
+            if (LINK.shuffles > 0) {
+                setLinkTip('没有能消的对了，点「洗牌」换一换');
+            } else {
+                finishLinkStuck();
+            }
         }
     }, 240);
 }
@@ -758,95 +754,92 @@ function useLinkShuffle() {
 }
 
 /* ------------------------------------------------------------------ */
-/* 倒计时与结算                                                        */
+/* 结算                                                                */
 /* ------------------------------------------------------------------ */
 
-/** 毫秒转 m:ss */
+/** 毫秒转 m:ss（结算时显示「用了多久」，不是倒计时） */
 function linkClockText(ms) {
-    var sec = Math.max(0, Math.ceil(ms / 1000));
+    var sec = Math.max(0, Math.round(ms / 1000));
     var m = Math.floor(sec / 60);
     var s = sec % 60;
     return m + ':' + (s < 10 ? '0' + s : s);
 }
 
-function startLinkClock() {
-    stopLinkClock();
-    LINK.ticker = setInterval(tickLinkClock, 200);
-}
-
-function stopLinkClock() {
-    if (LINK.ticker) {
-        clearInterval(LINK.ticker);
-        LINK.ticker = 0;
-    }
-}
-
-function tickLinkClock() {
-    if (!LINK.running) {
-        stopLinkClock();
-        return;
-    }
-    var remain = Math.max(0, LINK.deadline - Date.now());
-    var el = $('linkTime');
-    if (el) {
-        el.textContent = linkClockText(remain);
-        el.classList.toggle('urgent', remain <= 30000);
-    }
-    if (remain <= 0) {
-        finishLinkGame(false);
-    }
-}
-
 /**
- * 结算：消光（cleared = true）或时间到。
+ * 清盘结算：不限时，所以只有「全消完」才算一局打完。
  *
  * 先盖结算层，再上报；奖励文案等接口回来才写，免得先写「+2 分」结果没到账。
- *
- * @param {boolean} cleared 是不是把牌全消光了
  */
-function finishLinkGame(cleared) {
+function finishLinkGame() {
     if (LINK.finished) {
         return;
     }
     LINK.finished = true;
     LINK.running = false;
     LINK.sel = null;
-    stopLinkClock();
     clearLinkPath();
     linkPaint();
     renderLinkHud();
     var used = Math.max(0, Date.now() - LINK.startedAt);
     var title = $('linkEndTitle');
     if (title) {
-        title.textContent = cleared ? '全消完了，厉害！' : '时间到';
+        title.textContent = '全消完了，厉害！';
     }
     var stats = $('linkEndStats');
     if (stats) {
-        stats.textContent = '这一局消掉 ' + LINK.pairs + ' 对 · 用了 '
-            + linkClockText(used) + (cleared ? '' : '，还剩 ' + (LINK.left / 2) + ' 对没消');
+        stats.textContent = '这一局 ' + LINK.pairs + ' 对全消完 · 用了 ' + linkClockText(used);
     }
     var reward = $('linkEndReward');
     if (reward) {
         reward.textContent = '正在上报成绩…';
     }
     show($('linkEnd'));
-    reportLinkScore(cleared, used);
+    reportLinkScore(used);
+}
+
+/**
+ * 洗牌用完、又实在没有能连的牌：这局就消不下去了。
+ *
+ * 不限时也没有「输」，这里只是给个出口（再来一局 / 回首页），不上报、不计分。
+ */
+function finishLinkStuck() {
+    if (LINK.finished) {
+        return;
+    }
+    LINK.finished = true;
+    LINK.running = false;
+    LINK.sel = null;
+    clearLinkPath();
+    linkPaint();
+    renderLinkHud();
+    var title = $('linkEndTitle');
+    if (title) {
+        title.textContent = '没有能连的牌了';
+    }
+    var stats = $('linkEndStats');
+    if (stats) {
+        stats.textContent = '这一局消掉 ' + LINK.pairs + ' 对，还剩 ' + Math.floor(LINK.left / 2) + ' 对没消';
+    }
+    var reward = $('linkEndReward');
+    if (reward) {
+        reward.textContent = '洗牌次数用完了，这局不计分';
+    }
+    show($('linkEnd'));
 }
 
 /**
  * 上报本局成绩：奖励多少由服务端说了算（固定 2 分、每天前 3 局）。
  *
- * @param {boolean} cleared 是否消光
  * @param {number} used 本局用了多少毫秒
  */
-async function reportLinkScore(cleared, used) {
+async function reportLinkScore(used) {
     var reward = $('linkEndReward');
     try {
         var data = await api('/api/link/report', {
             body: {
                 playerName: walletPlayerName(),
                 pairs: LINK.pairs,
-                cleared: !!cleared,
+                cleared: true,
                 durationMs: used
             }
         });
@@ -918,20 +911,6 @@ function initLinkGame() {
     window.addEventListener('resize', function () {
         if (LINK.tiles.length) {
             linkLayout(true);
-        }
-    });
-    // 切后台不算时间：回来把这段补回截止时间，别让人接个电话就输一局
-    document.addEventListener('visibilitychange', function () {
-        if (!LINK.running) {
-            return;
-        }
-        if (document.hidden) {
-            if (!LINK.hiddenAt) {
-                LINK.hiddenAt = Date.now();
-            }
-        } else if (LINK.hiddenAt) {
-            LINK.deadline += Date.now() - LINK.hiddenAt;
-            LINK.hiddenAt = 0;
         }
     });
 }
