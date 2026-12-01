@@ -1,0 +1,1051 @@
+/* 青岛麻将 · UI 改版视觉层
+ *
+ * 设计基调（见「青岛麻将-UI改版原型.html」）：
+ *   松烟墨底 + 海水青桌面 + 象牙牌 + 鎏金细线 + 印朱点缀。
+ *
+ * 这一层只改「看起来怎样」，不动位置和 DOM 结构：
+ *   颜色、字级、圆角、描边、阴影、动效。
+ * 各屏原有的布局与尺寸仍由 home.css / table.css 等负责，
+ * 所以老内核、矮屏断点都照旧生效，不会因为换皮把牌桌挤破。
+ *
+ * 加载顺序必须排在 responsive.css 之后（见 index.html 最后一行 link）。
+ */
+
+:root {
+    /* 墨 / 水 / 金 三组基础色 */
+    --ink-0: #040e10;
+    --ink-1: #07181b;
+    --ink-2: #0b2429;
+    --felt-1: #12594c;
+    --felt-2: #0c4038;
+    --felt-3: #041e1b;
+    --ivory: #fdf8ec;
+    --gold-hi: #f4e2b6;
+    --gold-lo: #a9813f;
+    --seal: #b3382b;
+    --win: #87d3a3;
+    --loss: #e0836f;
+    --txt-new: #eef4ef;
+    --dim-new: #9db2a8;
+    --line: rgba(255, 255, 255, .10);
+    --line-gold: rgba(220, 185, 120, .26);
+    /* 标题用宋，正文用黑 */
+    --serif: "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", "SimSun", serif;
+    --sans: "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", system-ui, sans-serif;
+    /* 面板统一的玻璃底 */
+    --panel-glass: linear-gradient(180deg, rgba(12, 38, 33, .82), rgba(5, 20, 17, .92));
+    --panel-glass-soft: linear-gradient(180deg, rgba(14, 38, 33, .62), rgba(5, 18, 16, .80));
+}
+
+/* =====================================================================
+   1 · 全局：字体、氛围、滚动条
+   ===================================================================== */
+
+body {
+    font-family: var(--sans);
+    color: var(--txt-new);
+    -webkit-font-smoothing: antialiased;
+}
+
+/* 全站极淡的冷暖双光斑：给墨底一点「空气」，纯静态不上 GPU 动画 */
+body::after {
+    content: '';
+    position: fixed;
+    left: -20%;
+    top: -20%;
+    right: -20%;
+    bottom: -20%;
+    z-index: 0;
+    pointer-events: none;
+    background:
+        radial-gradient(circle at 18% 26%, rgba(38, 150, 116, .07), transparent 42%),
+        radial-gradient(circle at 82% 74%, rgba(206, 164, 96, .06), transparent 44%);
+}
+
+/* 所有页面主体压在光斑之上，别被盖灰 */
+#home, #game, #lobby, #link, .modal, .overlay {
+    position: relative;
+    z-index: 1;
+}
+
+/* 标题统一走宋体 + 字距，跟原型一致 */
+.brand-text h1,
+.mode-title,
+.modal-head h2,
+.settings-head h2,
+#resultTitle,
+.result h2,
+.link-end-box h3,
+.log-head h3,
+.pause-box h2,
+.dice-block h3 {
+    font-family: var(--serif);
+    font-weight: 600;
+}
+
+/* =====================================================================
+   2 · 按钮与胶囊：全部改成胶囊圆角，金色主按钮带一道斜光
+   ===================================================================== */
+
+.btn {
+    border-radius: 999px;
+    letter-spacing: .06em;
+    font-weight: 600;
+    transition: transform .12s ease, filter .16s, box-shadow .16s;
+}
+
+.btn.small {
+    border-radius: 999px;
+}
+
+.btn.big {
+    border-radius: 999px;
+    letter-spacing: .1em;
+}
+
+.btn.gold {
+    position: relative;
+    overflow: hidden;
+    color: #2b1d05;
+    border-color: rgba(255, 255, 255, .5);
+    background: linear-gradient(180deg, #f6e3b4, #e2c380 46%, #bd9440);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, .42), inset 0 1px 0 rgba(255, 255, 255, .7);
+}
+
+/* 斜光：只给金色按钮，慢慢扫，不抢卡片 */
+.btn.gold::before {
+    content: '';
+    position: absolute;
+    top: -70%;
+    left: -46%;
+    width: 22%;
+    height: 240%;
+    z-index: 3;
+    pointer-events: none;
+    background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .34), transparent);
+    transform: rotate(12deg);
+    animation: ui-shimmer 5.6s ease-in-out infinite;
+}
+
+.btn.gold > span,
+.btn.gold > svg,
+.btn.gold > i {
+    position: relative;
+    z-index: 4;
+}
+
+.btn.ghost {
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .04);
+    border-color: rgba(255, 255, 255, .20);
+    color: #cdd8d2;
+}
+
+.icon-btn {
+    border-radius: 999px;
+    background: rgba(4, 16, 14, .55);
+    border: 1px solid rgba(255, 255, 255, .14);
+    color: #93a79e;
+    transition: .16s;
+}
+
+.icon-btn:hover {
+    color: var(--gold-hi);
+    border-color: rgba(220, 185, 120, .7);
+    background: rgba(12, 30, 26, .8);
+}
+
+/* =====================================================================
+   3 · 首页：印朱牌匾、金箔标题、三张玻璃入口卡
+   ===================================================================== */
+
+#home {
+    background:
+        radial-gradient(90% 70% at 50% 22%, rgba(255, 255, 255, 0) 34%, rgba(2, 12, 14, .58) 100%);
+}
+
+body[data-theme="sea"] #home .home-bg {
+    background:
+        linear-gradient(180deg, rgba(3, 12, 16, .30), rgba(3, 14, 14, .58) 46%, rgba(2, 10, 10, .88)),
+        radial-gradient(80% 60% at 74% 16%, rgba(220, 185, 120, .10), transparent 62%);
+}
+
+/* 牌匾：朱漆底 + 鎏金边 + 一圈往外推的光环 */
+.seal {
+    border-radius: 12px;
+    font-family: var(--serif);
+    color: var(--gold-hi);
+    background: linear-gradient(160deg, #5f2318, #2d120c 78%);
+    border: 1px solid rgba(220, 185, 120, .55);
+    box-shadow: inset 0 0 0 2px rgba(0, 0, 0, .35), inset 0 0 22px rgba(220, 185, 120, .20),
+    0 10px 26px rgba(0, 0, 0, .55);
+    position: relative;
+    overflow: visible;
+}
+
+.seal::after {
+    content: '';
+    position: absolute;
+    left: -4px;
+    top: -4px;
+    right: -4px;
+    bottom: -4px;
+    border-radius: 15px;
+    pointer-events: none;
+    border: 1px solid rgba(255, 216, 152, .5);
+    animation: ui-seal-ring 3.6s ease-out infinite;
+}
+
+/* 金箔标题：一道高光在字上缓慢流过 */
+.brand-text h1 {
+    font-size: clamp(26px, 3.2vw, 36px);
+    letter-spacing: .16em;
+    line-height: 1.1;
+    color: #f7f2e4;
+    background: linear-gradient(100deg, #f6e5bf 0%, #f6e5bf 28%, #fffdf2 42%, #ffe9b6 50%, #e3bb6e 64%, #f6e5bf 80%);
+    background-size: 240% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-fill-color: transparent;
+    animation: ui-title-shine 8s linear infinite;
+    text-shadow: none;
+}
+
+/* 规则摘要：做成一条细玻璃带，读起来像牌桌上的小注 */
+.brand-rules {
+    display: inline-block;
+    max-width: 100%;
+    padding: 5px 14px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    letter-spacing: .12em;
+    color: #c2d3c9;
+    background: rgba(6, 22, 19, .55);
+    border: 1px solid var(--line-gold);
+}
+
+.brand-rules:empty {
+    display: none;
+}
+
+/* 用户条：胶囊 + 头像金边 */
+.player-chip {
+    border-radius: 999px;
+    background: rgba(6, 22, 19, .72);
+    border: 1px solid var(--line-gold);
+    transition: border-color .16s, background .16s;
+}
+
+.player-chip:hover {
+    border-color: rgba(220, 185, 120, .55);
+    background: rgba(10, 30, 26, .82);
+}
+
+.chip-face {
+    box-shadow: inset 0 0 0 1px rgba(220, 185, 120, .45);
+}
+
+.chip-score {
+    color: var(--gold-hi);
+}
+
+/* 入口卡：玻璃底 + 顶部一道鎏金细线 + 原有的斜光扫过（花在 ::after 上，这里不去动它） */
+.mode-card {
+    border-radius: 20px;
+    border: 1px solid rgba(220, 185, 120, .16);
+    background: linear-gradient(182deg, rgba(14, 38, 33, .82) 0%, rgba(5, 18, 16, .94) 100%);
+    box-shadow: 0 26px 52px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(240, 225, 180, .22);
+}
+
+.mode-card:hover {
+    transform: translateY(-3px);
+    border-color: rgba(220, 185, 120, .45);
+    box-shadow: 0 34px 60px rgba(0, 0, 0, .58);
+}
+
+.mode-card.active {
+    border-color: rgba(220, 185, 120, .42);
+    box-shadow: 0 30px 58px rgba(0, 0, 0, .55), inset 0 0 42px rgba(220, 185, 120, .07);
+}
+
+.mode-card.mode-solo {
+    background: linear-gradient(182deg, rgba(22, 52, 44, .86) 0%, rgba(6, 22, 19, .95) 100%);
+}
+
+.mode-title {
+    font-size: 20px;
+    letter-spacing: .14em;
+    color: #f4eedc;
+    font-weight: 600;
+}
+
+.mode-desc {
+    font-size: 11.5px;
+    line-height: 1.8;
+    letter-spacing: .04em;
+    color: #8fa39a;
+}
+
+/* 单机卡：右下角站一位招手的角色（图来自原型内嵌的 AI 插画） */
+.mode-card.mode-solo {
+    position: relative;
+}
+
+.hero-figure {
+    position: absolute;
+    right: -4px;
+    bottom: -2px;
+    width: 116px;
+    height: 126px;
+    z-index: 0;
+    pointer-events: none;
+}
+
+.hero-figure::before {
+    content: '';
+    position: absolute;
+    left: 6%;
+    top: 0;
+    right: 6%;
+    height: 74%;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(96, 222, 182, .20), rgba(96, 222, 182, .06) 46%, transparent 70%);
+    animation: ui-glow 6.8s ease-in-out infinite;
+}
+
+.hero-figure::after {
+    content: '';
+    position: absolute;
+    left: 10%;
+    right: 4%;
+    bottom: 0;
+    height: 14px;
+    border-radius: 50%;
+    background: radial-gradient(ellipse at 50% 50%, rgba(255, 216, 154, .22), rgba(255, 216, 154, .05) 55%, transparent 74%);
+}
+
+.hero-figure img {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+    filter: drop-shadow(0 10px 20px rgba(0, 0, 0, .5)) drop-shadow(0 0 26px rgba(72, 200, 160, .18));
+    transform-origin: 50% 100%;
+    animation: ui-hero-sway 4.8s ease-in-out infinite;
+}
+
+/* 版本号：右下角小字 */
+.home-ver {
+    color: rgba(220, 185, 120, .7);
+    letter-spacing: .16em;
+}
+
+/* 首页底部快捷入口 */
+.home-foot {
+    position: relative;
+    z-index: 3;
+    width: 100%;
+    max-width: 1080px;
+    margin: 14px auto 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.home-foot-links {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.home-foot-links button {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: #8fa39a;
+    font-family: inherit;
+    font-size: 11.5px;
+    letter-spacing: .14em;
+    padding: 5px 9px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: color .16s, background .16s;
+}
+
+.home-foot-links button:hover {
+    color: var(--gold-hi);
+    background: rgba(220, 185, 120, .10);
+}
+
+/* =====================================================================
+   4 · 牌桌：海水青桌面 + 象牙牌 + 圆形操作坞
+   ===================================================================== */
+
+#game {
+    color: var(--txt-new);
+}
+
+/* 顶栏：一条半透明墨带，信息块之间不再各画一个框 */
+.topbar {
+    padding: 0 2px 8px;
+    color: #9fb5ab;
+}
+
+.topbar .pill {
+    background: rgba(4, 18, 16, .62);
+    border: 1px solid rgba(220, 185, 120, .18);
+    border-radius: 999px;
+    padding: 4px 12px;
+    font-size: 12px;
+    letter-spacing: .05em;
+}
+
+.topbar .pill b {
+    color: var(--gold-hi);
+    font-weight: 600;
+}
+
+.topbar .pill.event {
+    color: #ffdca6;
+    border-color: rgba(220, 185, 120, .4);
+}
+
+.topbar .btn.small {
+    border-radius: 999px;
+    background: rgba(4, 18, 16, .55);
+    border-color: rgba(255, 255, 255, .12);
+    color: #a9bdb3;
+}
+
+/* 桌面：中间亮、四周沉，牌河有个软坑 */
+.table {
+    border-radius: 22px;
+    background-color: var(--felt-3);
+    background-image:
+        var(--desk-art, none),
+        radial-gradient(ellipse at 50% 40%, var(--desk-glow, rgba(38, 160, 110, .34)), transparent 60%),
+        radial-gradient(circle at 50% 46%, var(--desk-core, #17604f) 0%, var(--desk-mid, #0f453c) 46%, var(--desk-edge, #072720) 100%);
+    /* 台面图的铺法仍由皮肤给（--desk-art-size），换桌面不影响 */
+    background-size: var(--desk-art-size, auto, auto, auto);
+    background-position: center;
+    background-repeat: no-repeat, no-repeat, no-repeat;
+    box-shadow:
+        0 0 0 1px rgba(220, 185, 120, .22),
+        0 0 0 9px var(--desk-rim, #3d2a16),
+        0 0 0 10px rgba(0, 0, 0, .65),
+        0 26px 60px rgba(0, 0, 0, .6),
+        inset 0 0 90px rgba(0, 0, 0, .5);
+}
+
+/* 牌河：一块微微下陷的暗区，牌落上去有对比 */
+.pool {
+    border-radius: 18px;
+}
+
+.river {
+    filter: none;
+}
+
+.river .tile.small,
+.river-all .tile.small {
+    box-shadow: 0 2px 0 #cbbd9a, 0 4px 8px rgba(0, 0, 0, .42);
+}
+
+/* 对手信息块：玻璃胶囊 */
+.opp {
+    border-radius: 16px;
+    background: linear-gradient(180deg, rgba(9, 26, 23, .86), rgba(4, 16, 14, .92));
+    border: 1px solid rgba(220, 185, 120, .16);
+    box-shadow: 0 10px 22px rgba(0, 0, 0, .42), inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+
+.opp.active {
+    border-color: rgba(220, 185, 120, .62);
+    box-shadow: 0 0 0 2px rgba(220, 185, 120, .13), 0 10px 26px rgba(0, 0, 0, .5);
+}
+
+.wind {
+    border-radius: 6px;
+    color: var(--gold-hi);
+    border: 1px solid rgba(220, 185, 120, .35);
+    background: rgba(0, 0, 0, .25);
+}
+
+.wind.dealer {
+    color: #3a2400;
+    border-color: rgba(255, 235, 180, .9);
+    background: linear-gradient(180deg, #ffe9a8, #d9a63c);
+}
+
+.opp-name {
+    color: #edf2ec;
+    letter-spacing: .06em;
+}
+
+.score {
+    color: var(--gold-hi);
+    font-variant-numeric: tabular-nums;
+}
+
+/* 对手牌背：深绿压暗，不再抢戏。
+   底色和花纹都仍走皮肤变量（--back-bg / --back-art），换牌面时正反成套一起换 */
+.back {
+    border-radius: 3px;
+    background: var(--back-bg, linear-gradient(158deg, #1d6a54, #0b3229 62%, #04120f));
+    box-shadow: inset 0 0 0 1px var(--back-edge, rgba(220, 185, 120, .20)), 0 2px 4px rgba(0, 0, 0, .4);
+}
+
+.back::after {
+    opacity: .88;
+}
+
+/* 自己的区域：信息条做成玻璃胶囊 */
+.me-head {
+    color: #a9bdb3;
+    letter-spacing: .05em;
+}
+
+.me-head .opp-name {
+    font-size: 12.5px;
+}
+
+/* 手牌：下面是手牌架，摸到的那张轻轻呼吸 */
+.my-hand {
+    position: relative;
+}
+
+.my-hand::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 10px;
+    border-radius: 6px;
+    pointer-events: none;
+    z-index: 0;
+    background: linear-gradient(180deg, #226a56 0%, #0d332a 45%, #04140f 100%);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(232, 204, 150, .38);
+}
+
+.my-hand .tile {
+    z-index: 1;
+}
+
+.tile {
+    border-radius: calc(var(--w) * .11);
+    border-color: #d9cfb4;
+    box-shadow: 0 2px 0 #d9ccab, 0 4px 0 #c8ba98, 0 10px 16px -6px rgba(0, 0, 0, .7), inset 0 1px 0 #fff;
+}
+
+.tile.selected {
+    box-shadow: 0 3px 0 #d9ccab, 0 6px 0 #c8ba98, 0 0 0 2px rgba(244, 226, 182, .85),
+    0 18px 26px -10px rgba(0, 0, 0, .8);
+}
+
+.tile.last {
+    box-shadow: 0 0 0 2px var(--gold), 0 0 18px rgba(240, 220, 160, .5), 0 8px 16px rgba(0, 0, 0, .45);
+}
+
+/* 摸到的那张：只有它会抬起来并呼吸（牌桌上永远只有一张在呼吸）。
+   飞入那 260ms 还在飞的时候（just-drawn）不接管，让 draw-in 把牌送进来 */
+.my-hand .tile.drawn-slot:not(.just-drawn) {
+    animation: ui-draw 2.6s ease-in-out infinite;
+}
+
+/* 操作按钮：圆形金边，能点的亮、不能点的灰 */
+.center-dock .act {
+    border-radius: 999px;
+    border: 1px solid rgba(220, 185, 120, .45);
+    color: var(--gold-hi);
+    font-family: var(--serif);
+    letter-spacing: .16em;
+    background: linear-gradient(180deg, rgba(18, 46, 39, .92), rgba(6, 22, 19, .95));
+    box-shadow: 0 10px 22px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .12);
+}
+
+.center-dock .act:hover {
+    filter: none;
+    border-color: rgba(240, 225, 180, .85);
+    box-shadow: 0 14px 26px rgba(0, 0, 0, .5), 0 0 18px rgba(220, 185, 120, .25);
+}
+
+.center-dock .act.pass {
+    color: #93a79e;
+    border-color: rgba(255, 255, 255, .16);
+    background: rgba(4, 16, 14, .55);
+}
+
+.center-dock .act.niu {
+    border-color: rgba(220, 185, 120, .45);
+    color: var(--gold-hi);
+}
+
+.center-dock .act:disabled,
+.center-dock .act.off {
+    opacity: .45;
+    color: #6e8079;
+    border-color: rgba(255, 255, 255, .10);
+    box-shadow: none;
+}
+
+/* 胡：印朱大圆，一圈圈往外推的红光 */
+.hu-big {
+    background: radial-gradient(circle at 50% 30%, #cf7350 0%, #b3382b 52%, #7c1f18 100%);
+    box-shadow:
+        0 0 0 2px rgba(244, 226, 182, .92),
+        0 0 0 6px rgba(244, 226, 182, .13),
+        0 16px 34px rgba(0, 0, 0, .55),
+        inset 0 2px 0 rgba(255, 255, 255, .35),
+        inset 0 -10px 24px rgba(0, 0, 0, .35);
+    color: #fdf4e4;
+}
+
+.hu-big .hu-char {
+    font-family: var(--serif);
+    text-shadow: 0 2px 8px rgba(0, 0, 0, .45);
+}
+
+.hu-big .hu-sub {
+    letter-spacing: .12em;
+    color: var(--gold-hi);
+}
+
+/* 中央提示（谁打了什么）：一条墨色胶囊 */
+.pool-head .turn-text {
+    color: #cddbd1;
+    letter-spacing: .08em;
+}
+
+.pool-head .turn-text b {
+    color: var(--gold-hi);
+}
+
+/* 副露栏：每副一个小托 */
+.meld {
+    border-radius: 7px;
+    background: linear-gradient(180deg, rgba(0, 0, 0, .38), rgba(0, 0, 0, .16));
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, .5);
+}
+
+.meld .tag {
+    border-radius: 4px;
+    color: #fbeacb;
+    background: linear-gradient(180deg, #b3382b, #8b271c);
+    letter-spacing: .06em;
+}
+
+/* 抽屉 / 遮罩 */
+.log-drawer {
+    background: linear-gradient(180deg, rgba(10, 32, 28, .97), rgba(4, 14, 12, .99));
+    border-left: 1px solid var(--line-gold);
+    box-shadow: -20px 0 50px rgba(0, 0, 0, .55);
+}
+
+.log-head {
+    border-bottom: 1px solid rgba(255, 255, 255, .07);
+}
+
+.log-head h3 {
+    letter-spacing: .16em;
+    color: #f2ecd9;
+}
+
+.pause-box {
+    border-radius: 20px;
+    background: linear-gradient(178deg, rgba(14, 34, 30, .97), rgba(5, 16, 14, .99));
+    border: 1px solid var(--line-gold);
+    box-shadow: 0 40px 80px rgba(0, 0, 0, .65);
+}
+
+.pause-box h2 {
+    letter-spacing: .16em;
+    color: #f7f1df;
+}
+
+/* =====================================================================
+   5 · 弹窗 / 设置 / 皮肤
+   ===================================================================== */
+
+.modal-mask {
+    background: rgba(2, 8, 8, .68);
+}
+
+.modal-card,
+.settings-card {
+    border-radius: 20px;
+    background: linear-gradient(178deg, rgba(14, 34, 30, .97) 0%, rgba(5, 16, 14, .99) 100%);
+    border: 1px solid var(--line-gold);
+    box-shadow: 0 44px 88px rgba(0, 0, 0, .66), inset 0 1px 0 rgba(255, 255, 255, .08);
+}
+
+.modal-head h2,
+.settings-head h2 {
+    font-size: 20px;
+    letter-spacing: .18em;
+    color: #f7f1df;
+}
+
+.modal-head {
+    border-bottom: 1px solid rgba(255, 255, 255, .07);
+}
+
+/* 设置 tab：横排胶囊，选中是实心金 */
+.set-tabs {
+    border-bottom: 1px solid rgba(255, 255, 255, .06);
+}
+
+.set-tab {
+    border-radius: 999px;
+    color: #8fa198;
+    letter-spacing: .14em;
+    transition: color .16s, background .16s;
+}
+
+.set-tab:hover {
+    color: #e6dcc4;
+    background: rgba(255, 255, 255, .04);
+}
+
+.set-tab.active {
+    color: #1b2c25;
+    background: linear-gradient(180deg, #ecd5a5, #c8a970);
+    border-color: transparent;
+    box-shadow: 0 6px 16px rgba(200, 165, 110, .3);
+}
+
+.set-group h3 {
+    font-size: 10px;
+    letter-spacing: .24em;
+    color: var(--gold);
+    font-weight: 500;
+}
+
+/* 开关：选中是淡绿内发光，跟「赢绿」一个色系 */
+.pill-switch i {
+    background: rgba(255, 255, 255, .10);
+}
+
+.pill-switch input:checked + i {
+    background: rgba(135, 211, 163, .28);
+    box-shadow: inset 0 0 10px rgba(135, 211, 163, .3);
+}
+
+.pill-switch input:checked + i::after {
+    background: var(--win);
+    box-shadow: 0 0 8px rgba(135, 211, 163, .8);
+}
+
+/* 皮肤卡片：图铺满、下面一条名字，选中描金 */
+.skin-grid {
+    gap: 12px;
+}
+
+.skin-card {
+    border-radius: 14px;
+    background: rgba(255, 255, 255, .03);
+    border: 1px solid rgba(255, 255, 255, .08);
+    overflow: hidden;
+    transition: border-color .16s, transform .16s, box-shadow .16s;
+}
+
+.skin-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(220, 185, 120, .45);
+}
+
+.skin-card.active {
+    border-color: rgba(220, 185, 120, .85);
+    box-shadow: 0 0 0 1px rgba(220, 185, 120, .5), 0 16px 30px rgba(0, 0, 0, .45);
+}
+
+.thumb-tag {
+    border-radius: 4px;
+    background: linear-gradient(180deg, #ffe9a8, #d9a63c);
+    color: #3a2400;
+}
+
+/* =====================================================================
+   6 · 房间等待 / 结算 / 连连看 / 钱包 / 战绩
+   ===================================================================== */
+
+#lobby {
+    background:
+        radial-gradient(90% 70% at 50% 18%, rgba(240, 215, 160, .08), transparent 60%),
+        radial-gradient(70% 60% at 50% 46%, #12594c 0%, #0b3d34 50%, #041d19 100%);
+}
+
+#lobby > .card {
+    border-radius: 20px;
+    background: linear-gradient(180deg, rgba(12, 36, 31, .82), rgba(5, 18, 16, .93));
+    border: 1px solid var(--line-gold);
+    box-shadow: 0 26px 54px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .07);
+}
+
+.room-code {
+    font-family: var(--serif);
+    letter-spacing: .22em;
+    color: #f6eddb;
+    text-shadow: 0 0 30px rgba(220, 185, 120, .25);
+}
+
+.code-label {
+    letter-spacing: .3em;
+    color: #7f938b;
+}
+
+.seat {
+    border-radius: 16px;
+    background: linear-gradient(180deg, rgba(12, 36, 31, .72), rgba(5, 18, 16, .9));
+    border: 1px solid rgba(220, 185, 120, .18);
+}
+
+.seat.empty {
+    border-style: dashed;
+    border-color: rgba(255, 255, 255, .16);
+    background: rgba(4, 16, 14, .42);
+}
+
+.seat .avatar {
+    box-shadow: inset 0 0 0 1px rgba(220, 185, 120, .45);
+}
+
+.seat .tag.state.ready {
+    color: #9fe0b8;
+}
+
+/* 结算：一块压在牌桌上的深色面板 */
+.overlay {
+    background: rgba(2, 10, 9, .55);
+}
+
+.result {
+    border-radius: 20px;
+    background: linear-gradient(178deg, rgba(14, 34, 30, .97) 0%, rgba(5, 16, 14, .99) 100%);
+    border: 1px solid var(--line-gold);
+    box-shadow: 0 46px 90px rgba(0, 0, 0, .68), inset 0 1px 0 rgba(255, 255, 255, .08);
+    position: relative;
+}
+
+.result h2 {
+    letter-spacing: .2em;
+    color: #f7f1df;
+}
+
+.result h2 em,
+#resultTitle em {
+    font-style: normal;
+    color: var(--gold-hi);
+}
+
+.delta {
+    border-radius: 12px;
+    background: rgba(255, 255, 255, .028);
+    border: 1px solid rgba(255, 255, 255, .055);
+}
+
+.delta.winner {
+    background: linear-gradient(90deg, rgba(220, 185, 120, .18), rgba(220, 185, 120, .03));
+    border-color: rgba(220, 185, 120, .45);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, .35);
+}
+
+.delta .up,
+.rv-delta .up,
+.score-delta.up {
+    color: var(--win);
+}
+
+.delta .down,
+.rv-delta .down,
+.score-delta.down {
+    color: var(--loss);
+}
+
+/* 胡了：印朱盖章 */
+#resultTitle.win-stamp {
+    animation: ui-stamp .9s cubic-bezier(.2, .9, .3, 1) both;
+}
+
+/* 连连看：牌盘做成一块嵌进桌面的木框 */
+#link {
+    background:
+        radial-gradient(60% 52% at 50% 8%, #123027 0%, #08171a 56%, #040c0e 100%);
+}
+
+.link-board {
+    border-radius: 18px;
+    background:
+        radial-gradient(80% 90% at 50% 0, rgba(255, 255, 255, .05), rgba(0, 0, 0, .25)),
+        linear-gradient(180deg, #0e2a26, #0a1f20);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 22px 44px -22px rgba(0, 0, 0, .9), 0 0 0 1px rgba(220, 185, 120, .14);
+}
+
+.link-cell.sel .tile {
+    box-shadow: 0 0 0 3px rgba(255, 214, 150, .92), 0 0 24px rgba(255, 196, 110, .6), 0 10px 18px -8px rgba(0, 0, 0, .8);
+    animation: ui-sel-pulse 1.2s ease-in-out infinite;
+}
+
+.link-hud,
+.link-tip {
+    letter-spacing: .1em;
+}
+
+.link-big-stat b {
+    font-family: var(--serif);
+    color: var(--gold-hi);
+}
+
+.link-end-box {
+    border-radius: 18px;
+    background: linear-gradient(178deg, rgba(14, 34, 30, .97), rgba(5, 16, 14, .99));
+    border: 1px solid var(--line-gold);
+    box-shadow: 0 40px 80px rgba(0, 0, 0, .65);
+}
+
+.link-end-box h3 {
+    letter-spacing: .18em;
+    color: #f7f1df;
+}
+
+/* =====================================================================
+   7 · 动效
+   ===================================================================== */
+
+@keyframes ui-shimmer {
+    0% {
+        left: -46%;
+    }
+    54%, 100% {
+        left: 134%;
+    }
+}
+
+@keyframes ui-title-shine {
+    0% {
+        background-position: 130% 0;
+    }
+    100% {
+        background-position: -70% 0;
+    }
+}
+
+@keyframes ui-seal-ring {
+    0% {
+        opacity: .5;
+        transform: scale(.94);
+    }
+    68%, 100% {
+        opacity: 0;
+        transform: scale(1.16);
+    }
+}
+
+@keyframes ui-glow {
+    0%, 100% {
+        opacity: .45;
+    }
+    50% {
+        opacity: 1;
+    }
+}
+
+@keyframes ui-hero-sway {
+    0%, 100% {
+        transform: rotate(-1.3deg) translateY(0);
+    }
+    50% {
+        transform: rotate(1.1deg) translateY(-4px);
+    }
+}
+
+@keyframes ui-draw {
+    0%, 100% {
+        transform: translateY(var(--lift, 0px)) translateY(-2px);
+    }
+    50% {
+        transform: translateY(var(--lift, 0px)) translateY(-6px);
+    }
+}
+
+@keyframes ui-stamp {
+    0% {
+        opacity: 0;
+        transform: scale(1.9) rotate(-10deg);
+    }
+    60% {
+        opacity: 1;
+        transform: scale(1.04) rotate(-2deg);
+    }
+    100% {
+        opacity: 1;
+        transform: scale(1) rotate(-2deg);
+    }
+}
+
+@keyframes ui-sel-pulse {
+    0%, 100% {
+        filter: brightness(1);
+    }
+    50% {
+        filter: brightness(1.18);
+    }
+}
+
+/* 系统开了「减少动态」就整套停掉，只留淡入，不为动效耗电 */
+@media (prefers-reduced-motion: reduce) {
+    .btn.gold::before,
+    .brand-text h1,
+    .seal::after,
+    .hero-figure img,
+    .hero-figure::before,
+    .my-hand .tile.drawn-slot,
+    .link-cell.sel .tile,
+    #resultTitle.win-stamp {
+        animation: none !important;
+    }
+}
+
+/* 矮屏横屏（安卓实际视口）：动效留色不留位移，牌桌不抖 */
+@media (orientation: landscape) and (max-height: 400px) {
+    .hero-figure {
+        width: 86px;
+        height: 94px;
+    }
+
+    .mode-title {
+        font-size: 17px;
+    }
+
+    .my-hand::after {
+        height: 9px;
+        bottom: -1px;
+    }
+
+    .center-dock .act {
+        letter-spacing: .1em;
+    }
+
+    /* 首页这一屏本来就顶到边：底部快捷入口压成一行小字，别把卡片顶出屏幕 */
+    #home {
+        padding-top: 18px;
+        padding-bottom: 16px;
+    }
+
+    .home-main {
+        padding: 14px 0 4px;
+    }
+
+    .home-foot {
+        margin-top: 6px;
+    }
+
+    .home-foot-links button {
+        font-size: 10.5px;
+        padding: 3px 7px;
+    }
+}

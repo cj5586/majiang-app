@@ -67,6 +67,11 @@ var VIEW_HOME = `
                            preload="auto" disablepictureinpicture>
                     </video>
                 </span>
+                <!-- 改版后单机卡右下角站一位招手的角色：图取自 UI 原型的 AI 插画，
+                     纯装饰不接事件，缺图时只是少个人影，卡片照常能用 -->
+                <span class="hero-figure" aria-hidden="true">
+                    <img src="images/ui/hero-call.png" alt=""/>
+                </span>
                 <span class="mode-title">来来，三缺一了</span>
                 <span class="mode-desc">与三位电脑同桌，随时开局，无需等人</span>
                 <button class="btn gold mode-btn" id="btnSingleStart" type="button">开始单机对局</button>
@@ -119,6 +124,17 @@ var VIEW_HOME = `
 
         <div class="msg" id="homeMsg"></div>
     </section>
+
+    <!-- 首页底部快捷入口：跟顶栏图标是同一批弹窗，只是给不想找图标的人留一条路 -->
+    <footer class="home-foot">
+        <div class="home-foot-links">
+            <button type="button" id="btnFootRules">规则</button>
+            <button type="button" id="btnFootHistory">最近战绩</button>
+            <button type="button" id="btnFootSkin">皮肤</button>
+            <button type="button" id="btnFootVoice">语音包</button>
+        </div>
+        <span></span>
+    </footer>
 
     <!-- 首页氛围光点：纯装饰，不接事件 -->
     <div class="home-sparks" aria-hidden="true">
