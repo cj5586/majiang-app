@@ -331,6 +331,11 @@ public class ApiRouter {
         if ("security".equals(p[2]) && p.length == 4 && "status".equals(p[3])) {
             return securityStatus();
         }
+        // BUG-060：设置页「知道了」——把没恢复的写入失败标成已恢复（历史留着给客服回查）
+        if ("security".equals(p[2]) && p.length == 5 && "write-errors".equals(p[3])
+                && "ack".equals(p[4])) {
+            return ackWriteErrors();
+        }
 
         /* ---------------------- 皮肤存档 ------------------------------ */
         // 主题、桌面、牌面是玩家一张张点出来的，跟设置一样得存在文件里：
@@ -755,11 +760,22 @@ public class ApiRouter {
      * @return {tampered,lastTamperAt,tamperCount,writeFailed,lastWriteFailAt,writeFailNote,highRisk,reasons,message}
      */
     private Result securityStatus() {
+        return securityStatus(0);
+    }
+
+    /**
+     * 同上，多带一个「本次刚关掉几条」的计数（BUG-060 的 ack 接口用）
+     *
+     * @param cleared 刚标成已恢复的条数
+     * @return 同 {@link #securityStatus()}
+     */
+    private Result securityStatus(int cleared) {
         File dir = context.getFilesDir();
         List<String> logs = TamperLog.read(dir);
         // BUG-058：存档没写进去（Keystore 异常、磁盘满）以前是静默的，玩家只会觉得「分丢了」。
-        // 走独立通道读出来，跟「被改过」分开提示——两者处理方式完全不同
-        List<String> writeErrors = ArchiveHealth.read(dir);
+        // 走独立通道读出来，跟「被改过」分开提示——两者处理方式完全不同。
+        // BUG-060：只取「还没恢复」的那些，写成功过一次就不再报，否则一次瞬时失败会永久误报
+        List<String> writeErrors = ArchiveHealth.outstandingFailures(dir);
         List<String> reasons = EnvGuard.get(context).reasons();
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("tampered", !logs.isEmpty());
@@ -768,6 +784,7 @@ public class ApiRouter {
         data.put("writeFailed", !writeErrors.isEmpty());
         data.put("lastWriteFailAt", writeErrors.isEmpty() ? "" : ArchiveHealth.lastTime(dir));
         data.put("writeFailNote", writeErrors.isEmpty() ? "" : ArchiveHealth.lastReason(dir));
+        data.put("cleared", cleared);
         data.put("highRisk", !reasons.isEmpty());
         data.put("reasons", reasons);
         if (!logs.isEmpty()) {
@@ -781,6 +798,24 @@ public class ApiRouter {
             data.put("message", "数据正常");
         }
         return json(ok(data));
+    }
+
+    /**
+     * 设置页「知道了」：把还没恢复的写入失败标成已恢复（BUG-060）。
+     *
+     * <p>为什么需要这个入口：{@link ArchiveHealth#markHealthy} 只管「写成功过一次」，
+     * 但玩家可能早就卸了那个出问题的功能（比如再没打过连连看），
+     * 那份存档的失败标记就永远挂着，设置页就一直报「分数可能丢失」。
+     * 给他一个能自己关掉的办法，比让他删 App 数据讲道理。
+     *
+     * <p>只改状态不删历史：客服回查「那天到底丢没丢分」还看得见。
+     *
+     * @return 同 {@link #securityStatus()}，前端直接拿去重绘
+     */
+    private Result ackWriteErrors() {
+        int cleared = ArchiveHealth.ackAll(context.getFilesDir());
+        // 直接回一份新状态，前端拿到就重绘；cleared 顺带回给排查用
+        return securityStatus(cleared);
     }
 
     /**

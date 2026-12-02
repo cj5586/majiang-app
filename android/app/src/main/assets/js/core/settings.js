@@ -460,6 +460,7 @@ async function refreshSecurityStatus() {
     if (!group || !hint) {
         return;
     }
+    var ackBtn = $('btnAckWriteFail');
     try {
         var data = await api('/api/security/status');
         if (data && (data.tampered || data.highRisk || data.writeFailed)) {
@@ -468,8 +469,19 @@ async function refreshSecurityStatus() {
         } else {
             hide(group);
         }
+        // 「知道了」只跟「写失败」有关：篡改、设备风险这两样不能点一下就闭嘴
+        if (ackBtn) {
+            if (data && data.writeFailed) {
+                show(ackBtn);
+            } else {
+                hide(ackBtn);
+            }
+        }
     } catch (e) {
         hide(group);
+        if (ackBtn) {
+            hide(ackBtn);
+        }
     }
 }
 
@@ -484,6 +496,19 @@ function initSettings() {
     $('btnOpenSettings').addEventListener('click', openSettingsPanel);
     // 标记：直接绑定已成功，main.js 的委托兜底就不用再插手
     window.__settingsBound = true;
+    // 「知道了」：把存档写失败的提示关掉。服务端只把状态标成已恢复，历史记录留着给客服回查
+    var ackWriteFail = $('btnAckWriteFail');
+    if (ackWriteFail) {
+        ackWriteFail.addEventListener('click', async function () {
+            try {
+                await api('/api/security/write-errors/ack', {body: {}});
+            } catch (e) {
+                // 接口不通就保持原样：宁可多提示一次，也不能让提示假装已经消失了
+                return;
+            }
+            refreshSecurityStatus();
+        });
+    }
     $('btnCloseSettingsMask').addEventListener('click', function () {
         hide($('settingsModal'));
     });

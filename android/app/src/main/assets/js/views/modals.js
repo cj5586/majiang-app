@@ -80,6 +80,7 @@ var VIEW_MODALS = `
             <section class="set-group hidden" id="securityGroup">
                 <h3>数据安全</h3>
                 <p class="hint" id="securityHint"></p>
+                <button class="btn ghost hidden" id="btnAckWriteFail" type="button">知道了，不再提示</button>
             </section>
 
             <section class="set-group">

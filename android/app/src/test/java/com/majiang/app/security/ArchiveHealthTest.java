@@ -65,6 +65,68 @@ public class ArchiveHealthTest {
     }
 
     /**
+     * BUG-060：之后真写成功了，提示必须自己灭掉，但失败历史不能被抹掉
+     */
+    @Test
+    public void successClearsUnrecoveredFailure() throws Exception {
+        SecureJsonFile broken = new SecureJsonFile(file(), new BrokenSigner(), null);
+        assertFalse(broken.save("{\"老王\":20}"));
+        broken.noteSaveFailure("分数账本写入失败，本局分数可能丢失");
+        assertTrue(ArchiveHealth.hasFailure(folder.getRoot()));
+
+        // 换了能签的通道、同一份存档写成功：不靠玩家删文件，提示该自己消失
+        SecureJsonFile healthy = new SecureJsonFile(file(), new HmacSigner("k"));
+        assertTrue(healthy.save("{\"老王\":20}"));
+
+        assertFalse(ArchiveHealth.hasFailure(folder.getRoot()));
+        assertTrue(ArchiveHealth.outstandingFailures(folder.getRoot()).isEmpty());
+        // 历史留两行：一条失败、一条已恢复，客服回查「哪次丢过、什么时候好的」都看得见
+        assertEquals(2, ArchiveHealth.read(folder.getRoot()).size());
+        assertTrue(ArchiveHealth.read(folder.getRoot()).get(0).contains("FAIL"));
+        assertTrue(ArchiveHealth.read(folder.getRoot()).get(1).contains("OK"));
+    }
+
+    /**
+     * BUG-058 刚上线时的两段格式没有状态位：升级上来必须还认得出「没恢复」
+     */
+    @Test
+    public void legacyLineWithoutStateStillReports() throws Exception {
+        java.nio.file.Files.write(
+                new File(folder.getRoot(), "archive-errors.log").toPath(),
+                "2026-12-03 00:30:00|scores.json 分数账本写入失败\n"
+                        .getBytes("UTF-8"));
+        assertTrue(ArchiveHealth.hasFailure(folder.getRoot()));
+        assertTrue(ArchiveHealth.lastReason(folder.getRoot())
+                .contains("scores.json 分数账本写入失败"));
+    }
+
+    /**
+     * 设置页点了「知道了」：不再提示，但历史留着；再点一次不重复记账
+     */
+    @Test
+    public void ackAllStopsPromptingButKeepsHistory() throws Exception {
+        SecureJsonFile store = new SecureJsonFile(file(), new BrokenSigner(), null);
+        store.noteSaveFailure("分数账本写入失败，本局分数可能丢失");
+
+        assertEquals(1, ArchiveHealth.ackAll(folder.getRoot()));
+        assertFalse(ArchiveHealth.hasFailure(folder.getRoot()));
+        assertEquals(2, ArchiveHealth.read(folder.getRoot()).size());
+        // 已经恢复了，再点一次不该往日志里再堆一行
+        assertEquals(0, ArchiveHealth.ackAll(folder.getRoot()));
+    }
+
+    /**
+     * 一直写得好好的玩家，日志里不能因为每局都存一次就堆满 OK 行
+     */
+    @Test
+    public void healthySaveDoesNotSpamLog() throws Exception {
+        SecureJsonFile healthy = new SecureJsonFile(file(), new HmacSigner("k"));
+        assertTrue(healthy.save("{\"老王\":20}"));
+        assertTrue(healthy.save("{\"老王\":30}"));
+        assertTrue(ArchiveHealth.read(folder.getRoot()).isEmpty());
+    }
+
+    /**
      * 永远签不出来、也永远验不过：模拟 Keystore 坏掉
      */
     private static final class BrokenSigner implements ArchiveSigner {

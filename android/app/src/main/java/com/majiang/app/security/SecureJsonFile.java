@@ -175,7 +175,12 @@ public class SecureJsonFile {
         String text = payload == null ? "{}" : payload;
         if (text.equals(lastSaved)) {
             // 内容没变：主文件还在就不用重写，被删了才补一份回去
-            return file.exists() || write(file, text);
+            boolean kept = file.exists() || write(file, text);
+            if (kept) {
+                // BUG-060：写成功就把「这份存档没存进去」的标记消掉，别让提示只亮不灭
+                ArchiveHealth.markHealthy(file.getParentFile(), file.getName());
+            }
+            return kept;
         }
         if (file.exists() && readVerified(file) != null) {
             copy(file, bak);
@@ -195,6 +200,8 @@ public class SecureJsonFile {
             copy(file, bak);
         }
         lastSaved = text;
+        // BUG-060：重试成功（瞬时故障已过去）也要把未恢复的失败标记清掉
+        ArchiveHealth.markHealthy(file.getParentFile(), file.getName());
         return true;
     }
 

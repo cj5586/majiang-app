@@ -694,8 +694,9 @@ js/core/util.js 的 POLL_MS 从 380ms → 700ms。
 | 2.0.105 | BUG-053 明文三证据 / BUG-054 副露文档 / BUG-055 版本索引 |
 | 2.0.106 | BUG-057 存档签名改用 Keystore 不可导出 EC 私钥 |
 | 2.0.107 | BUG-058 写失败独立留痕 + 设置页提示 / BUG-059 ECDSA 路径回归用例 |
+| 2.0.108 | BUG-060 写失败提示可自愈 + 「知道了」入口 |
 
-**当前基线**：`2.0.107`（versionCode 2000107），包含上述全部已修复项；资源串 `?v=20261203z`。
+**当前基线**：`2.0.108`（versionCode 2000108），包含上述全部已修复项；资源串 `?v=20261203z1`。
 
 ## 二十七、2.0.106 BUG-057：存档签名密钥改为 Keystore 不可导出私钥
 
@@ -793,3 +794,56 @@ Keystore 被清（恢复出厂后首次、密钥损坏）、TEE 异常、磁盘�
 - R3-26 说的「legacy 验过即写入 `__migrated__:true`，此后跳过 legacy 分支」仍未做：
   那会把 legacy 通道彻底关死，风险是没迁移完的老存档直接丢分，需要产品确认
   「允许多长的迁移窗口」，不是纯技术改动。
+
+## 二十九、2.0.108 BUG-060：写失败提示只亮不灭
+
+### 原因
+
+058 只修了一半：`ArchiveHealth` 有 `noteFailure`（写）、有 `read/lastTime/lastReason/hasFailure`（读），
+但**没有任何「写成功了」的入口**——日志只会在追加时从头部截断到 20 条。
+而 `ApiRouter.securityStatus()` 只要这个文件非空就 `writeFailed:true`，`settings.js` 据此每次开设置页都弹一组
+「存档写入失败…请检查存储空间」。
+
+于是出现最糟的那种信号退化：一次**瞬时**失败（磁盘临时满、`rename` 被占用，重试后其实已经写成功）
+之后，玩家此后每一局、每次进设置页都被告知「分数可能丢失」，而实际写入早就正常。
+假警报把真信号淹掉，客服还会照着这句话反复受理。
+058 自测里「删掉记录重开面板提示才消失」恰好证明了这个坑：只有手工删文件能消掉。
+
+### 改法
+
+| 文件 | 改动 |
+| --- | --- |
+| `security/ArchiveHealth.java` | 记录行升级为三段 `时间\|状态\|文件名 原因`，状态位 `FAIL` / `OK`；判断「还有没有没恢复的失败」改成**看每个文件最后一行**的状态，历史行全留；新增 `markHealthy(dir,fileName)`、`ackAll(dir)`、`outstandingFailures(dir)`；`KEEP` 20 → 40（恢复也要占一行）；兼容 058 的两段老格式（按 `FAIL` 读） |
+| `security/SecureJsonFile.java` | `save()` 两条成功返回路径都调 `ArchiveHealth.markHealthy(...)`，写成功即自动摘掉未恢复标记 |
+| `server/ApiRouter.java` | `securityStatus()` 改用 `outstandingFailures()`（不再「文件非空就算失败」），数据里多回一个 `cleared`；新增 `POST /api/security/write-errors/ack` → `ackWriteErrors()` |
+| `assets/js/views/modals.js` | 「数据安全」组里加 `#btnAckWriteFail`（文案「知道了，不再提示」） |
+| `assets/js/core/settings.js` | `refreshSecurityStatus()` 只在 `data.writeFailed` 时显示这个按钮（篡改、设备风险不能点一下闭嘴）；点击走 ack 接口后重绘 |
+
+**为什么不删记录，只加状态位**：删了客服再来问「我那天到底丢没丢分」就查不到。
+现在日志里是「几号几点失败 → 几号几点恢复」两行，回查和举证都还在。
+**为什么不每存一次就写一行 OK**：只在「这份存档当前还有未恢复失败」时才落 `OK`，
+一直正常的玩家日志文件根本不会生成（`markHealthy` 先判文件在不在就返回）。
+
+### 验证
+
+1. 单测 39 条全绿（`ArchiveHealthTest` 从 3 条加到 7 条）：
+   失败后写成功 → `hasFailure` 变 false、但日志里 `FAIL`+`OK` 两行都在；
+   058 的两段老格式仍被认成未恢复；`ackAll` 后不再报、再点一次不重复记账；
+   一直写得好的存档两次保存不会往日志里堆 `OK` 行。
+2. 装机（2.0.108，AVD `Medium_Phone`）：
+   注入一条 058 老格式失败行 → `/api/security/status` 返回
+   `writeFailed:true` / `lastWriteFailAt` 正确 → 设置页显示「存档写入失败：… wallet.json 钱包记录写入失败，本局充值可能未到账」
+   且「知道了，不再提示」按钮出现（截图 `w108b.png`）；
+   点按钮 → 提示回落成「设备环境异常（运行在模拟器里）」（模拟器本身命中环境风险）、按钮隐藏；
+   直接打 ack 接口返回 `cleared:1`、`writeFailed:false`，日志尾部多一行 `…|OK|wallet.json`；
+   `scores.json` 未被破坏（仍为 `{"青岛老王头12":20}`，sig 未变）。
+
+### 记一笔
+
+日志里的时间是**设备时区**：模拟器跑在 UTC，所以记录比本地慢 8 小时。
+真机（CST）不会差；排查时先确认设备时区再对时间线。
+
+### 还没做的
+
+- 058 遗留的「ArchUnit / lint 断言生产代码禁用 String 构造」仍未做（离线拉不到新依赖）。
+- R3-26 的「legacy 验过即关闭通道」仍等产品给迁移窗口口径。
