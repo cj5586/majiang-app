@@ -8,6 +8,7 @@ import com.majiang.app.security.SecureJsonFile;
 
 import java.io.File;
 import java.lang.reflect.Type;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -34,6 +35,8 @@ public class ScoreArchive {
     private static final String FILE_NAME = "scores.json";
     /** 老版本昵称上限 5 字：旧账本里的键只有前 5 字，读账时回退一次（BUG-052） */
     private static final int LEGACY_NAME_MAX = 5;
+    /** 账本最多留多少条（BUG-044）：本机玩家数远小于这个值，超出按最早写入顺序淘汰 */
+    private static final int MAX_ENTRIES = 500;
     /**
      * 带签名的存档：主文件 + 上一版快照（.bak）都归它管
      */
@@ -217,6 +220,7 @@ public class ScoreArchive {
                 Integer prev = scores.get(key);
                 scores.put(key, (prev == null ? 0 : prev) + e.getValue());
             }
+            prune();
         } catch (Exception e) {
             // 解析不出来就保留内存里那份
         }
@@ -224,6 +228,22 @@ public class ScoreArchive {
 
     /** 整份覆盖写；内容没变时 SecureJsonFile 会自己跳过 */
     private void flush() {
+        prune();
         store.save(gson.toJson(scores));
+    }
+
+    /**
+     * 账本条数上限（BUG-044）：超了按 LinkedHashMap 的插入顺序删最早的键。
+     * 本机账本按昵称聚合，正常玩家数远小于上限。
+     */
+    private void prune() {
+        if (scores.size() <= MAX_ENTRIES) {
+            return;
+        }
+        Iterator<Map.Entry<String, Integer>> it = scores.entrySet().iterator();
+        while (scores.size() > MAX_ENTRIES && it.hasNext()) {
+            it.next();
+            it.remove();
+        }
     }
 }

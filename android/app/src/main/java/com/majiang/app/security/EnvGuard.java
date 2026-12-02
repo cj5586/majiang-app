@@ -46,7 +46,13 @@ public final class EnvGuard {
 
     private static volatile EnvGuard instance;
 
+    /** 体检结果的有效期：运行中被临时挂上 frida / 后装 Magisk，10 分钟内也要能重检出来 */
+    private static final long CACHE_TTL_MS = 10L * 60 * 1000;
+
     private List<String> cachedReasons;
+
+    /** 上次真正做体检的时间戳（毫秒） */
+    private long cachedAt;
 
     private EnvGuard() {
     }
@@ -75,21 +81,24 @@ public final class EnvGuard {
      * @return 命中的原因，没风险就是空列表
      */
     public synchronized List<String> reasons() {
-        List<String> out = new ArrayList<>();
-        if (cachedReasons != null) {
-            out.addAll(cachedReasons);
-        } else {
+        // BUG-031：以前一辈子只体检一次，开局后注入的框架永远看不到。
+        // 现在缓存只保留 10 分钟，超时就重扫一遍 /proc/self/maps 与 su 路径。
+        long now = System.currentTimeMillis();
+        if (cachedReasons == null || now - cachedAt > CACHE_TTL_MS) {
+            List<String> fresh = new ArrayList<>();
             if (isRooted()) {
-                out.add("设备已 root");
+                fresh.add("设备已 root");
             }
             if (isHooked()) {
-                out.add("检测到注入框架");
+                fresh.add("检测到注入框架");
             }
             if (isEmulator()) {
-                out.add("运行在模拟器里");
+                fresh.add("运行在模拟器里");
             }
-            cachedReasons = new ArrayList<>(out);
+            cachedReasons = fresh;
+            cachedAt = now;
         }
+        List<String> out = new ArrayList<>(cachedReasons);
         // 调试器是实时状态，不缓存：连着调试器玩一局就该当场判风险
         if (isDebuggerAttached()) {
             out.add("调试器已连接");

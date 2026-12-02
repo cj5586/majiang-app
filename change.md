@@ -625,3 +625,23 @@ js/core/util.js 的 POLL_MS 从 380ms → 700ms。
 | 验证 | `assembleDebug` 通过、模拟器装机成功；DevTools 读 `inputName.maxLength=8`，写入「青岛老王头12」后 `change` 事件不再截成 5 字；首页显示 v2.0.100 |
 
 **版本**：`versionName 2.0.100` / `versionCode 2000100` / `APP_VERSION 2.0.100`；资源串 `?v=20261202w → x`。
+
+## 二十五、2.0.102 待优化批次一：BUG-031 环境重检 + BUG-044 账本上限
+
+### BUG-031 环境检测结果只算一次
+
+| 项 | 内容 |
+| --- | --- |
+| 原因 | `EnvGuard.reasons()` 只有一个 `cachedReasons` 字段，没有时间戳，进程活多久就只体检一次；开服后临时挂 frida / 后装 Magisk 永远发现不了 |
+| 解决 | 新增 `CACHE_TTL_MS = 10 分钟` 与 `cachedAt`，超时重扫 su 路径与 `/proc/self/maps`；调试器判定仍每次实时 |
+| 影响面 | 每个进程最多每 10 分钟扫一次 maps，开销可忽略；`/security/status` 与连连看 report 自动受益 |
+
+### BUG-044 积分账本无条数上限
+
+| 项 | 内容 |
+| --- | --- |
+| 原因 | `wallet.json` / `scores.json` 只增不删，历史昵称一直累积 |
+| 解决 | `WalletStore` 与 `ScoreArchive` 各加 `MAX_ENTRIES = 500` 与 `prune()`，`apply()` 读盘后、`flush()` 写盘前修剪，超出按插入顺序淘汰最早的键 |
+| 影响面 | 本机账本按昵称聚合，正常玩家数远小于 500 条；淘汰只会命中很久没出现过的旧名字 |
+
+**版本**：`versionName 2.0.102` / `versionCode 2000102` / `APP_VERSION 2.0.102`；资源串 `?v=20261202x → y`。构建 `assembleDebug` 通过，模拟器装机 Success。

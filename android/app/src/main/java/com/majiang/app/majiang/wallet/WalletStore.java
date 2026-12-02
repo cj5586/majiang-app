@@ -9,6 +9,7 @@ import com.majiang.app.security.SecureJsonFile;
 
 import java.io.File;
 import java.lang.reflect.Type;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -47,6 +48,9 @@ public class WalletStore {
     private static final String FALLBACK_NAME = "玩家";
     /** 开局分：跟开桌时的默认分一致，没记过账的名字按它显示 */
     public static final int OPENING_SCORE = 20;
+
+    /** 账本最多留多少条（BUG-044）：本机玩家数远小于这个值，超出就按最早写入的顺序淘汰 */
+    private static final int MAX_ENTRIES = 500;
 
     private final SecureJsonFile store;
     private final Gson gson = new Gson();
@@ -266,6 +270,7 @@ public class WalletStore {
                     balances.put(e.getKey(), e.getValue());
                 }
             }
+            prune();
         } catch (Exception e) {
             // 解析不出来就保留内存里那份
         }
@@ -273,6 +278,22 @@ public class WalletStore {
 
     /** 写存档：整份覆盖写，几分钟一次，没必要搞临时文件（签名文件自己会走 tmp + rename） */
     private void flush() {
+        prune();
         store.save(gson.toJson(balances));
+    }
+
+    /**
+     * 账本条数上限（BUG-044）：超了按 LinkedHashMap 的插入顺序删最早的键。
+     * 本机账本按昵称聚合，正常玩家数远小于上限，淘汰只会命中很久没出现过的旧名字。
+     */
+    private void prune() {
+        if (balances.size() <= MAX_ENTRIES) {
+            return;
+        }
+        Iterator<Map.Entry<String, Integer>> it = balances.entrySet().iterator();
+        while (balances.size() > MAX_ENTRIES && it.hasNext()) {
+            it.next();
+            it.remove();
+        }
     }
 }
