@@ -169,20 +169,12 @@ public class SecureJsonFile {
         if (text == null || text.trim().isEmpty()) {
             return null;
         }
-        try {
-            JsonObject obj = JsonParser.parseString(text).getAsJsonObject();
-            if (obj.has("sig") && obj.has("data")) {
-                String data = obj.get("data").getAsString();
-                String sig = obj.get("sig").getAsString();
-                return sig.equalsIgnoreCase(sign(data)) ? data : null;
-            }
-        } catch (Exception e) {
-            // 不是信封：可能是老版本的明文存档，交给下面判断
+        // 结构性判断：是信封就只认签名，签不对直接判篡改——绝不能因为它「解析失败」就退回明文重签
+        if (looksLikeEnvelope(text)) {
+            return readEnvelope(text);
         }
-        // BUG-003 / BUG-047：明文只放行一次，读到就立刻重写成签名信封。
-        // 以前是「标记文件不存在就放行」，而标记本身不受签名保护，删掉就能刷分；
-        // 现在改为签名迁移锁：锁在 = 这份存档早就是信封格式，再出现明文一律当改分。
-        // 老设备第一次升级上来时锁不存在，这一份明文会被读出来并立刻重签，分不丢。
+        // BUG-053：明文只放行一次。以前只看迁移锁那一个文件，删掉锁就能让明文重新过校验；
+        // 现在「锁 / 升级标记 / 上一版备份」任意一处证明这份存档写过信封，明文一律当改分。
         if (migrationLocked()) {
             return null;
         }
@@ -191,6 +183,43 @@ public class SecureJsonFile {
             return text;
         }
         return null;
+    }
+
+    /**
+     * 这段文本是不是信封结构（有 sig + data 两个字段，不看签名对不对）
+     */
+    private boolean looksLikeEnvelope(String text) {
+        try {
+            JsonObject obj = JsonParser.parseString(text).getAsJsonObject();
+            return obj.has("sig") && obj.has("data");
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
+     * 只认信封：签名对得上返回里面的 payload，否则 null
+     */
+    private String readEnvelope(String text) {
+        try {
+            JsonObject obj = JsonParser.parseString(text).getAsJsonObject();
+            if (obj.has("sig") && obj.has("data")) {
+                String data = obj.get("data").getAsString();
+                String sig = obj.get("sig").getAsString();
+                return sig.equalsIgnoreCase(sign(data)) ? data : null;
+            }
+        } catch (Exception e) {
+            return null;
+        }
+        return null;
+    }
+
+    /**
+     * 读文件并只按信封校验（不碰明文分支，避免递归）
+     */
+    private String readEnvelope(File src) {
+        String text = readText(src);
+        return text == null ? null : readEnvelope(text);
     }
 
     /**
@@ -264,10 +293,12 @@ public class SecureJsonFile {
 
     private boolean migrationLocked() {
         File lock = migrationLock();
-        if (!lock.exists()) {
-            return false;
+        // 锁本身按信封校验（直接读，不再 new SecureJsonFile，免得锁被改成明文时递归）
+        if (lock.exists() && readEnvelope(lock) != null) {
+            return true;
         }
-        return new SecureJsonFile(lock, key).load() != null;
+        // 备份是合法信封、或升级标记在，都说明这份存档早就写过信封格式
+        return markerExists() || readEnvelope(bak) != null;
     }
 
     private void lockMigration() {
