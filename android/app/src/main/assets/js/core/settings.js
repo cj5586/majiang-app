@@ -487,6 +487,14 @@ function initSettings() {
     $('btnCloseSettingsMask').addEventListener('click', function () {
         hide($('settingsModal'));
     });
+    // 右上角的 × 跟「保存」走同一条路：改完直接点叉也是存下来再关，
+    // 免得有人点叉以为存了、结果设置没落地
+    var closeX = $('btnCloseSettings');
+    if (closeX) {
+        closeX.addEventListener('click', function () {
+            $('btnSaveSettings').click();
+        });
+    }
     $('btnSaveSettings').addEventListener('click', function () {
         var s = settingsFromForm();
         s.__v = SETTINGS_VERSION;

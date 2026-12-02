@@ -1868,3 +1868,329 @@
     width: 100% !important;
 }
 
+/* =======================================================================
+   v2.31  设置：tab 再加高、左列收窄把空档让给右栏、底部大按钮、右上角 ×
+          房间：头像和昵称放大（看清谁进来了、踢谁）
+   ======================================================================= */
+
+/* ---------- 设置左列：只占自己该占的宽度，右侧内容区整体放大 ---------- */
+#settingsModal .st-grid {
+    display: flex !important;
+    gap: 1.1vw !important;
+    padding-bottom: 6.6vh !important;
+}
+#settingsModal .st-side {
+    flex: 0 0 8.2vw !important;
+    width: 8.2vw !important;
+    min-width: 0 !important;
+}
+#settingsModal .st-panels {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+}
+#settingsModal #setTabs .set-tab,
+#settingsModal .st-side #setTabs .set-tab {
+    padding: 4.1vh 0 !important;
+    font-size: 2.2vh !important;
+    line-height: 1.1 !important;
+    letter-spacing: .06em !important;
+}
+#settingsModal #setTabs .set-tab + .set-tab {
+    margin-top: .55vh !important;
+}
+
+/* ---------- 底部：恢复默认 / 保存 各占一边，做到能点的大小 ---------- */
+#settingsModal .st-foot {
+    position: absolute !important;
+    left: 2.2vw !important;
+    right: 2.2vw !important;
+    top: auto !important;
+    bottom: 1.1vh !important;
+    height: 6.4vh !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    z-index: 6 !important;
+}
+#settingsModal .st-foot > span {
+    display: none !important;
+}
+#settingsModal .st-foot > div {
+    display: flex !important;
+    width: 100% !important;
+    justify-content: space-between !important;
+    gap: 2vw !important;
+}
+#settingsModal .st-foot .btn {
+    min-width: 17vw !important;
+    height: 6.4vh !important;
+    padding: 0 2vw !important;
+    font-size: 2.15vh !important;
+    border-radius: 1.3vh !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+/* ---------- 右上角 ×：独立站位，不跟「保存」抢位置 ---------- */
+#settingsModal .st-x {
+    position: absolute !important;
+    right: 2vw !important;
+    top: 1.2vh !important;
+    width: 5vh !important;
+    height: 5vh !important;
+    border-radius: 50% !important;
+    border: 1px solid rgba(214, 178, 106, .38) !important;
+    background: rgba(8, 26, 21, .82) !important;
+    color: #d7c089 !important;
+    font-size: 2.3vh !important;
+    line-height: 1 !important;
+    display: grid !important;
+    place-items: center !important;
+    z-index: 9 !important;
+    cursor: pointer !important;
+}
+
+/* ---------- 所有弹窗的右上角关闭：抬高一层、给足点按尺寸 ---------- */
+#walletModal .wl-close,
+#historyModal .hs-close,
+#rulesModal .icon-btn.close,
+#changelogModal .icon-btn.close,
+#replayModal .icon-btn.close,
+#shareModal .icon-btn.close,
+#resultModal .res-close,
+#game .icon-btn.close {
+    z-index: 20 !important;
+    min-width: 4.6vh !important;
+    min-height: 4.6vh !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+/* ---------- 房间等待：头像、昵称放大，一眼看清谁在座 ---------- */
+#lobby .seat .avatar {
+    width: 9.8vh !important;
+    height: 9.8vh !important;
+    min-width: 9.8vh !important;
+    font-size: 3.4vh !important;
+}
+#lobby .seat .avatar .avatar-emoji {
+    font-size: 4.4vh !important;
+}
+#lobby .seat .seat-name {
+    font-size: 2.75vh !important;
+    font-weight: 800 !important;
+}
+#lobby .seat .seat-sub {
+    font-size: 1.75vh !important;
+    gap: .8vw !important;
+}
+#lobby .seat .seat-vip {
+    font-size: 1.5vh !important;
+    padding: .2vh .8vw !important;
+}
+#lobby .seat .seat-score {
+    font-size: 2vh !important;
+}
+#lobby .seat .kick-btn {
+    font-size: 1.6vh !important;
+    padding: .8vh 1.6vw !important;
+    min-height: 4.4vh !important;
+}
+
+/* ---------- 首页连连看的四张牌：2×2 摆整齐，不再互相压 ---------- */
+#home .link-art {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 100% !important;
+    height: 100% !important;
+}
+#home .link-art .quad {
+    position: relative !important;
+    top: auto !important;
+    left: auto !important;
+    transform: rotate(-8deg) !important;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    justify-content: center !important;
+    align-content: center !important;
+    width: 13.6vh !important;
+    gap: .8vh !important;
+    z-index: 2 !important;
+}
+#home .link-art .quad .tile {
+    position: relative !important;
+    width: 6.3vh !important;
+    height: 8.5vh !important;
+    min-width: 6.3vh !important;
+    margin: 0 !important;
+    flex: 0 0 auto !important;
+}
+#home .link-art .quad .tile .face {
+    width: 100% !important;
+    height: 100% !important;
+}
+
+
+/* =======================================================================
+   v2.32  首页连连看四张牌：绝对定位钉成 2×2 错落，彻底不受其它规则干扰
+   ======================================================================= */
+#home .link-art {
+    position: relative !important;
+    width: 100% !important;
+    height: 100% !important;
+    display: block !important;
+    overflow: visible !important;
+}
+#home .link-art .quad {
+    position: absolute !important;
+    left: 50% !important;
+    top: 50% !important;
+    width: 13.2vh !important;
+    height: 17vh !important;
+    margin: -8.5vh 0 0 -6.6vh !important;
+    transform: rotate(-8deg) !important;
+    display: block !important;
+    z-index: 2 !important;
+}
+#home .link-art .quad .tile {
+    position: absolute !important;
+    width: 6.1vh !important;
+    height: 8.3vh !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    margin: 0 !important;
+    transform: none !important;
+    flex: none !important;
+}
+#home .link-art .quad .tile:nth-child(1) { left: 0 !important; top: 0 !important; }
+#home .link-art .quad .tile:nth-child(2) { right: 0 !important; top: 1.2vh !important; }
+#home .link-art .quad .tile:nth-child(3) { left: 0 !important; bottom: 0 !important; }
+#home .link-art .quad .tile:nth-child(4) { right: 0 !important; bottom: 1.2vh !important; }
+#home .link-art .quad .tile .face {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: contain !important;
+}
+
+/* =======================================================================
+   v2.33  连看牌收紧成紧凑 2×2（原来四张散得太开，像飞出去了）
+   ======================================================================= */
+#home .link-art .quad {
+    width: 12.2vh !important;
+    height: 16.6vh !important;
+    margin: -8.3vh 0 0 -6.1vh !important;
+}
+#home .link-art .quad .tile {
+    width: 5.75vh !important;
+    height: 7.85vh !important;
+}
+#home .link-art .quad .tile:nth-child(2) { top: .7vh !important; }
+#home .link-art .quad .tile:nth-child(4) { bottom: .7vh !important; }
+
+/* =======================================================================
+   v2.34  设置：tab 改成「按可用高度自动均分」，永远不压到底部按钮；
+          底部两个按钮加高、右上 × 加大
+   ======================================================================= */
+#settingsModal .st-side {
+    padding-bottom: 7.2vh !important;
+}
+#settingsModal #setTabs {
+    display: flex !important;
+    flex-direction: column !important;
+    height: 100% !important;
+    gap: 0 !important;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+}
+#settingsModal #setTabs .set-tab,
+#settingsModal .st-side #setTabs .set-tab {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    height: auto !important;
+    padding: 0 .6vw !important;
+    margin: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-size: 2.2vh !important;
+}
+#settingsModal #setTabs .set-tab + .set-tab {
+    margin-top: .55vh !important;
+}
+#settingsModal .st-foot {
+    height: 8vh !important;
+}
+#settingsModal .st-foot .btn {
+    height: 8vh !important;
+    min-width: 20vw !important;
+    font-size: 2.3vh !important;
+}
+#settingsModal .st-x {
+    width: 7.4vh !important;
+    height: 7.4vh !important;
+    font-size: 3.2vh !important;
+    border-radius: 50% !important;
+}
+
+/* 连看牌再放大一档，和卡片艺术区的比例更接近原型 */
+#home .link-art .quad {
+    width: 13.4vh !important;
+    height: 18.2vh !important;
+    margin: -9.1vh 0 0 -6.7vh !important;
+}
+#home .link-art .quad .tile {
+    width: 6.4vh !important;
+    height: 8.7vh !important;
+}
+
+/* =======================================================================
+   v2.35  连看牌换独立命名（lk-*），不再被 .quad/.tile 的历史规则拉扯
+   ======================================================================= */
+#home .link-art {
+    position: relative !important;
+    width: 100% !important;
+    height: 100% !important;
+    display: block !important;
+    overflow: visible !important;
+}
+#home .link-art .lk-quad {
+    position: absolute !important;
+    left: 50% !important;
+    top: 50% !important;
+    width: 62px !important;
+    height: 84px !important;
+    margin: -42px 0 0 -31px !important;
+    transform: rotate(-8deg) !important;
+    display: block !important;
+    z-index: 2 !important;
+}
+#home .link-art .lk-quad .lk-card {
+    position: absolute !important;
+    display: block !important;
+    width: 29px !important;
+    height: 40px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border-radius: 4px !important;
+    overflow: hidden !important;
+    background: linear-gradient(180deg, #fffdf4, #efe6cf) !important;
+    box-shadow: 0 3px 6px rgba(0, 0, 0, .45) !important;
+    border: 1px solid rgba(150, 128, 84, .45) !important;
+    box-sizing: border-box !important;
+}
+#home .link-art .lk-quad .lk-card img {
+    width: 100% !important;
+    height: 100% !important;
+    display: block !important;
+    object-fit: contain !important;
+}
+#home .link-art .lk-quad .lk-card:nth-child(1) { left: 0 !important; top: 0 !important; }
+#home .link-art .lk-quad .lk-card:nth-child(2) { left: 33px !important; top: 4px !important; }
+#home .link-art .lk-quad .lk-card:nth-child(3) { left: 2px !important; top: 43px !important; }
+#home .link-art .lk-quad .lk-card:nth-child(4) { left: 33px !important; top: 47px !important; }

@@ -6,6 +6,7 @@ var VIEW_MODALS = `
 <div class="modal hidden" id="settingsModal">
     <div class="modal-mask" id="btnCloseSettingsMask"></div>
     <div class="modal-card st-card">
+        <button class="st-x" id="btnCloseSettings" type="button" aria-label="关闭设置">&#10005;</button>
         <header class="st-head">
             <h2>设 置</h2>
             <p>手感、声音、牌桌 —— 改完立刻生效，不用重开</p>

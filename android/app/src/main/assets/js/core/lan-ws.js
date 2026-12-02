@@ -40,9 +40,9 @@ var LanWs = (function () {
     /** 最近一次收到房主任何消息的时间（看门狗用） */
     var lastRecvAt = 0;
     /** 保活间隔：15s。小于 emulator NAT 的 ~25s 空闲回收时间 */
-    var PING_INTERVAL_MS = 15000;
+    var PING_INTERVAL_MS = 12000;
     /** 超过 45s 一个包都没收到 → 认为连接已被中间层静默掐断，强制重连 */
-    var WATCHDOG_MS = 45000;
+    var WATCHDOG_MS = 70000;
     /** 本次连接建立的时间（判断是不是“连上就断”的抖动） */
     var openedAt = 0;
     /** 连续「连上不到 3s 就断」的次数 */
@@ -70,6 +70,39 @@ var LanWs = (function () {
         shortFailures = 0;
         startKeepAlive();
         tryOpen();
+        // 锁屏 / 切到后台时浏览器的定时器会被节流，保活 ping 停掉，
+        // 服务端 60s 收不到帧就把连接关掉，回前台第一眼就是"掉线重连"。
+        // 回前台立刻补一次重连（指数退避也重置），别干等定时器排队。
+        if (!bindVisibilityHook()) {
+            /* 老引擎没有 visibilitychange，靠定时器兜底即可 */
+        }
+    }
+
+    var visibilityHooked = false;
+
+    function bindVisibilityHook() {
+        if (visibilityHooked || typeof document === 'undefined' || !document.addEventListener) {
+            return visibilityHooked;
+        }
+        visibilityHooked = true;
+        document.addEventListener('visibilitychange', function () {
+            if (document.hidden) {
+                return;
+            }
+            if (!shouldReconnect || isOpen() || !wsUrl) {
+                return;
+            }
+            console.log('[LanWs] 回到前台，立刻重连');
+            if (reconnectTimer) {
+                clearTimeout(reconnectTimer);
+                reconnectTimer = null;
+            }
+            backoff = 1000;
+            shortFailures = 0;
+            startKeepAlive();
+            tryOpen();
+        });
+        return true;
     }
 
     /**
@@ -115,6 +148,10 @@ var LanWs = (function () {
                 console.log('[LanWs] 已连接 ' + wsUrl);
                 openedAt = Date.now();
                 lastRecvAt = Date.now();
+                // 只要这次是真连上并稳住了，之前的抖动计数就清零：
+                // 不然一整天攒够 5 次偶发断线，会误判成"链路一直抖"而永久停掉推送
+                shortFailures = 0;
+                backoff = 1000;
                 // 连上后自动重发 bind（如果之前发过）
                 if (bindRoomId && bindToken) {
                     sendBind();
@@ -137,9 +174,9 @@ var LanWs = (function () {
                     return;
                 }
                 // 模拟器互连链路上 WS 可能反复「连上就断」，重连只会一直刷。
-                // 连上不到 3s 就断算一次抖动；连续 5 次就放弃 WS，
-                // 反正客户端每 1s 还在轮询 /state，状态照样实时更新。
-                if (openedAt && Date.now() - openedAt < 3000) {
+                // 连上不到 5s 就断算一次抖动（原来卡 3s，链路稍慢就误判成抖动）；
+                // 连续 5 次才放弃 WS，反正客户端每 1s 还在轮询 /state，状态照样实时更新。
+                if (openedAt && Date.now() - openedAt < 5000) {
                     shortFailures++;
                 } else {
                     shortFailures = 0;
@@ -147,6 +184,11 @@ var LanWs = (function () {
                 if (shortFailures >= MAX_SHORT_FAILURES) {
                     shouldReconnect = false;
                     stopKeepAlive();
+                    // 推送停了就别再让轮询降频兜底：不然推送没了、轮询又是 4s 一次，
+                    // 界面看着就是"卡住不动 / 掉线了"
+                    if (typeof S !== 'undefined') {
+                        S.soloPush = false;
+                    }
                     console.warn('[LanWs] 连接持续抖动，停止 WS，改用状态轮询');
                 }
                 scheduleReconnect();
@@ -342,3 +384,4 @@ var LanWs = (function () {
         set onEvent(cb) { onEventCallback = cb; }
     };
 })();
+

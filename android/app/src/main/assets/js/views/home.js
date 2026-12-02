@@ -83,11 +83,11 @@ var VIEW_HOME = `
         <article class="mode" id="modeLink">
             <i class="card-glow"></i>
             <div class="art">
-                <div class="link-art"><div class="quad" id="linkQuad">
-                        <div class="tile"><img class="face" src="images/tiles/0.png?v=2" alt="" draggable="false"></div>
-                        <div class="tile"><img class="face" src="images/tiles/9.png?v=2" alt="" draggable="false"></div>
-                        <div class="tile"><img class="face" src="images/tiles/18.png?v=2" alt="" draggable="false"></div>
-                        <div class="tile"><img class="face" src="images/tiles/30.png?v=2" alt="" draggable="false"></div>
+                <div class="link-art"><div class="lk-quad" id="linkQuad">
+                        <span class="lk-card"><img src="images/tiles/0.png?v=2" alt="" draggable="false"></span>
+                        <span class="lk-card"><img src="images/tiles/9.png?v=2" alt="" draggable="false"></span>
+                        <span class="lk-card"><img src="images/tiles/18.png?v=2" alt="" draggable="false"></span>
+                        <span class="lk-card"><img src="images/tiles/30.png?v=2" alt="" draggable="false"></span>
                     </div></div>
             </div>
             <h3>歇一会儿 · 连连看</h3>
