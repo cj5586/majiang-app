@@ -17,6 +17,8 @@ var WALLET_BONUS_TIERS = [
 ];
 /** 正在下单：防连点，免得一次点击生成好几张订单 */
 var walletBusy = false;
+/** 当前选中的充值金额（元）：用模块变量替代已删除的 input#walletYuan */
+var walletYuanVal = 1;
 /** 选中的支付渠道：wechat / alipay */
 var walletChannel = 'wechat';
 /** 正在等付款的订单号，付完靠它轮询到账 */
@@ -151,11 +153,7 @@ function renderWalletBalance(balance) {
  * @returns {number} 金额
  */
 function walletYuan() {
-    var raw = parseFloat(($('walletYuan').value || '').trim());
-    if (!isFinite(raw) || raw < 1) {
-        return 1;
-    }
-    return Math.min(Math.floor(raw), WALLET_MAX_YUAN);
+    return Math.max(1, Math.min(Math.floor(walletYuanVal || 1), WALLET_MAX_YUAN));
 }
 
 /**
@@ -176,21 +174,23 @@ function walletPointsFor(yuan) {
 }
 
 /** 把每档按钮上的「多少分 / 多送多少」按档位表重填一遍，避免手写数字和算法对不上 */
+/** 金额档位：动态生成 pick 按钮（模板只留空容器） */
+var WALLET_PICK_YUAN = [1, 6, 30, 68, 198];
 function renderWalletPicks() {
-    var picks = document.querySelectorAll('#walletPicks .wallet-pick');
-    for (var i = 0; i < picks.length; i++) {
-        var yuan = parseInt(picks[i].getAttribute('data-yuan'), 10);
+    var box = $('walletPicks');
+    if (!box) return;
+    var html = '';
+    for (var i = 0; i < WALLET_PICK_YUAN.length; i++) {
+        var yuan = WALLET_PICK_YUAN[i];
         var base = yuan * WALLET_RATE;
         var points = walletPointsFor(yuan);
-        var span = picks[i].querySelector('span');
-        var badge = picks[i].querySelector('em');
-        if (span) {
-            span.textContent = points + ' 分';
-        }
-        if (badge) {
-            badge.textContent = points > base ? '多送 ' + (points - base) : '';
-        }
+        var bonus = points > base ? '多送 ' + (points - base) : '';
+        html += '<button type="button" data-yuan="' + yuan + '">'
+            + '<b>' + yuan + ' 元</b><span>' + points + ' 分</span>'
+            + (bonus ? '<em>' + bonus + '</em>' : '')
+            + '</button>';
     }
+    box.innerHTML = html;
 }
 
 /** 「去支付」按钮上的文案：把金额和到账分亮在按钮上，按下前一眼看清付多少得多少 */
@@ -204,12 +204,13 @@ function renderWalletTiers() {
     if (!box) {
         return;
     }
-    var html = '<div class="wallet-tier-t">赠 送 梯 度</div>';
+    var html = '';
     for (var i = WALLET_BONUS_TIERS.length - 1; i >= 0; i--) {
         var t = WALLET_BONUS_TIERS[i];
-        html += '<div class="wallet-tier-row"><span>满 ' + t.min + ' 元</span>'
-            + '<i class="wlb"><u style="width:' + Math.min(100, Math.round(t.min / 198 * 100)) + '%"></u></i>'
-            + '<b>×' + t.mult.toFixed(1) + '</b></div>';
+        var current = walletYuanVal >= t.min;
+        html += '<div class="wl-tier-item' + (current ? ' current' : '') + '">'
+            + '<b>满 ' + t.min + ' 元</b><u>×' + t.mult.toFixed(1) + '</u>'
+            + '</div>';
     }
     box.innerHTML = html;
 }
@@ -220,18 +221,24 @@ function syncWalletPreview() {
     $('walletPoints').textContent = walletPointsFor(yuan);
     var payBtn = $('btnWalletPay');
     if (payBtn && !walletBusy) {
-        payBtn.textContent = walletPayLabel(yuan);
+        payBtn.innerHTML = '<span>立即支付 ¥' + yuan + '</span>'
+            + '<em>到账 <b>' + walletPointsFor(yuan) + '</b> 分 · 1 元 = 20 分</em>';
     }
-    var picks = document.querySelectorAll('#walletPicks .wallet-pick');
+    // 余额后面的「≈ ¥X」提示
+    var yuanHint = $('walletYuanHint');
+    if (yuanHint) {
+        yuanHint.textContent = Math.floor(walletBalance() / WALLET_RATE);
+    }
+    var picks = document.querySelectorAll('#walletPicks button');
     for (var i = 0; i < picks.length; i++) {
         picks[i].classList.toggle('active', parseInt(picks[i].getAttribute('data-yuan'), 10) === yuan);
     }
+    renderWalletTiers();
 }
 
 /** 打开充值弹窗：先把余额读出来，再默认选中 1 元那一档 */
 function openWallet() {
-    $('walletMsg').textContent = '';
-    $('walletYuan').value = '1';
+    walletYuanVal = 1;
     walletPendingOrder = null;
     stopOrderPoll();
     syncWalletPreview();
@@ -366,23 +373,20 @@ function bindWallet() {
     $('btnCloseWalletMask').addEventListener('click', closeWallet);
     $('btnWalletCancel').addEventListener('click', closeWallet);
     $('btnWalletPay').addEventListener('click', submitRecharge);
-    $('walletYuan').addEventListener('input', syncWalletPreview);
-    $('walletYuan').addEventListener('change', syncWalletPreview);
-    var picks = document.querySelectorAll('#walletPicks .wallet-pick');
+    var picks = document.querySelectorAll('#walletPicks button');
     for (var i = 0; i < picks.length; i++) {
         picks[i].addEventListener('click', function () {
-            $('walletYuan').value = this.getAttribute('data-yuan');
+            walletYuanVal = parseInt(this.getAttribute('data-yuan'), 10) || 1;
             syncWalletPreview();
         });
     }
-    var channels = document.querySelectorAll('#walletChannels .wallet-channel');
+    var channels = document.querySelectorAll('#walletModal .wl-ch .wl-cht');
     for (var j = 0; j < channels.length; j++) {
         channels[j].addEventListener('click', function () {
             walletChannel = this.getAttribute('data-channel');
             for (var k = 0; k < channels.length; k++) {
                 channels[k].classList.toggle('active', channels[k] === this);
             }
-            $('walletMsg').textContent = '';
         });
     }
 }

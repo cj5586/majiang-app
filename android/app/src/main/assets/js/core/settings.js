@@ -361,9 +361,15 @@ function switchSettingsTab(name) {
     // 切 tab 时把昵称存了：用户改完名字切去看规则，回来时已经生效，不用专门点完成
     saveProfile();
     settingsTab = name;
+    // 旧 .set-tab（隐藏的）
     var tabs = document.querySelectorAll('#setTabs .set-tab');
     for (var i = 0; i < tabs.length; i++) {
         tabs[i].classList.toggle('active', tabs[i].getAttribute('data-tab') === name);
+    }
+    // 原型 .st-tabs button
+    var stTabs = document.querySelectorAll('#settingsModal .st-tabs button');
+    for (var s = 0; s < stTabs.length; s++) {
+        stTabs[s].classList.toggle('on', stTabs[s].getAttribute('data-tab') === name);
     }
     var panels = document.querySelectorAll('#settingsModal .set-panel');
     for (var j = 0; j < panels.length; j++) {
@@ -373,9 +379,15 @@ function switchSettingsTab(name) {
 
 /** 给设置弹窗顶部那排 tab 挂上点击 */
 function bindSettingsTabs() {
+    var allTabs = [];
+    // 旧 .set-tab
     var tabs = document.querySelectorAll('#setTabs .set-tab');
-    for (var i = 0; i < tabs.length; i++) {
-        tabs[i].addEventListener('click', function () {
+    for (var i = 0; i < tabs.length; i++) allTabs.push(tabs[i]);
+    // 原型 .st-tabs button
+    var stTabs = document.querySelectorAll('#settingsModal .st-tabs button');
+    for (var s = 0; s < stTabs.length; s++) allTabs.push(stTabs[s]);
+    for (var t = 0; t < allTabs.length; t++) {
+        allTabs[t].addEventListener('click', function () {
             switchSettingsTab(this.getAttribute('data-tab'));
         });
     }

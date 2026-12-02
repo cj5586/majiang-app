@@ -5,122 +5,88 @@ var VIEW_HOME = `
 <main id="home">
     <div class="home-bg"></div>
 
-    <header class="brand-bar">
+    <header class="home-top">
         <div class="brand">
             <div class="seal">雀</div>
-            <div class="brand-text">
+            <div>
                 <h1>青岛麻将</h1>
-                <span class="brand-sub">栈桥夜色 · 一桌四人 · 混牌翻番</span>
+                <div class="sub">栈桥夜色 · 一桌四人 · 混牌翻番</div>
             </div>
         </div>
-        <div class="brand-actions">
-            <button class="player-chip" id="btnOpenProfile" type="button" title="我的档案">
-                <span class="avatar-face chip-face" id="homeAvatar">&#127492;</span>
-                <span class="chip-name" id="homePlayerName">玩家</span>
-                <span class="chip-score-wrap">
-                    <b class="chip-score" id="homeBalance">--</b>
-                    <span class="chip-score-unit">分</span>
-                </span>
+        <div class="home-actions">
+            <div class="user">
+                <span class="ava" id="homeAvatar">&#127492;</span>
+                <span class="nm" id="homePlayerName">玩家</span>
+                <span class="pt"><b id="homeBalance">0</b><small>分</small></span>
+            </div>
+            <button class="ibtn" id="btnOpenWallet" title="充值">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.5" y="6" width="19" height="13" rx="2.5"/><path d="M2.5 10.5h19"/><circle cx="17" cy="14.8" r="1.4" fill="currentColor" stroke="none"/></svg>
             </button>
-            <button class="icon-btn" id="btnOpenWallet" title="充值（充多送多，最高翻倍）">
-                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-                    <path fill="currentColor"
-                          d="M4 6.5A2.5 2.5 0 0 1 6.5 4H18a2 2 0 0 1 2 2v1H6.5a.5.5 0 0 0 0 1H20a2 2 0 0 1 2 2v7.5A2.5 2.5 0 0 1 19.5 20h-13A2.5 2.5 0 0 1 4 17.5v-11zm3.2 8.2h3.4v1.6H7.2v-1.6zm5.1-2.6h4.5v1.6h-4.5v-1.6zm0 5.2h4.5v1.6h-4.5v-1.6z"/>
-                </svg>
-                <span>充值</span>
+            <button class="ibtn" id="btnOpenHistory" title="战绩">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5.4l3.4 2"/></svg>
             </button>
-            <button class="icon-btn" id="btnOpenHistory" title="最近战绩">
-                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-                    <path fill="currentColor"
-                          d="M12 3a9 9 0 1 0 9 9h-2a7 7 0 1 1-7-7v2l3.5-3L12 1v2zm-1 4v6l5 3 .9-1.6-3.9-2.3V7h-2z"/>
-                </svg>
-                <span>战绩</span>
-            </button>
-            <button class="icon-btn" id="btnOpenSettings" title="设置">
-                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-                    <path fill="currentColor"
-                          d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm0 6a2 2 0 1 1 0-4 2 2 0 0 1 0 4z"/>
-                    <path fill="currentColor"
-                          d="M19.4 13a7.9 7.9 0 0 0 0-2l2-1.6-2-3.4-2.4 1a8 8 0 0 0-1.7-1l-.4-2.5h-4l-.4 2.5a8 8 0 0 0-1.7 1l-2.4-1-2 3.4L4.6 11a7.9 7.9 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a8 8 0 0 0 1.7 1l.4 2.5h4l.4-2.5a8 8 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6z"/>
-                </svg>
-                <span>设置</span>
+            <button class="ibtn" id="btnOpenSettings" title="设置">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 13a7.9 7.9 0 0 0 0-2l2-1.6-2-3.4-2.4 1a8 8 0 0 0-1.7-1l-.4-2.5h-4l-.4 2.5a8 8 0 0 0-1.7 1l-2.4-1-2 3.4L4.6 11a7.9 7.9 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a8 8 0 0 0 1.7 1l.4 2.5h4l.4-2.5a8 8 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6z"/></svg>
             </button>
         </div>
     </header>
 
-    <!-- 牌匾下面这行规则由 JS 按当前设置生成：开着的才写，关掉的不提 -->
-    <p class="brand-rules" id="homeRules"></p>
+    <div class="home-rules" id="homeRules">
+        <span class="lbl">本桌规则</span>
+    </div>
 
-    <section class="home-main">
-        <div class="mode-cards">
-            <div class="mode-card active mode-solo" id="modeSingle" role="button" tabindex="0">
-                <!-- 「推荐」角标挂在卡片上（art 区只有一枚小图标，锚上去会叠在一起） -->
+    <div class="home-grid">
+        <article class="mode hero" id="modeSingle" role="button" tabindex="0">
+            <i class="card-glow"></i>
+            <div class="art">
                 <span class="tag-rec">推荐</span>
-                <span class="mode-art art-single" aria-hidden="true">
-                    <!-- 静态麻将牌图标压在卡片照片底图上：mp4 动图已按改版撤掉，
-                         静态图零解码开销，老机器首页也不再常驻两条视频解码 -->
-                    <span class="mode-tile"></span>
-                </span>
-                <!-- 改版后单机卡右下角站一位招手的角色：图取自 UI 原型的 AI 插画，
-                     纯装饰不接事件，缺图时只是少个人影，卡片照常能用 -->
-                <span class="hero-figure" aria-hidden="true">
-                    <img src="images/ui/hero-call.png" alt=""/>
-                </span>
-                <span class="mode-title">来来，三缺一了</span>
-                <span class="mode-desc">与三位电脑同桌，随时开局，无需等人</span>
-                <button class="btn gold mode-btn" id="btnSingleStart" type="button">开始单机对局</button>
-            </div>
-
-            <div class="mode-card mode-online" id="modeOnline">
-                <span class="mode-art art-online" aria-hidden="true">
-                    <!-- 底牌静态图标（mp4 动图已撤，背景照片保留在 ::before 上） -->
-                    <span class="mode-tile"></span>
-                </span>
-                <span class="mode-title">快快，就等你了</span>
-                <span class="mode-desc">和好友同桌，房间号一键开局</span>
-                <div class="mode-online-btns">
-                    <button class="btn gold mode-btn" id="btnLanHost" type="button">
-                        <svg viewBox="0 0 24 24" aria-hidden="true">
-                            <path fill="currentColor" d="M12 3 2 10.2h2.6V21h5.1v-6.2h4.6V21h5.1V10.2H22L12 3z"/>
-                        </svg>创建房间
-                    </button>
-                    <button class="btn gold mode-btn" id="btnLanJoin" type="button">
-                        <svg viewBox="0 0 24 24" aria-hidden="true">
-                            <path fill="currentColor" d="M10.5 3a7.5 7.5 0 1 0 4.6 13.4l4.2 4.2 1.5-1.5-4.2-4.2A7.5 7.5 0 0 0 10.5 3zm0 2a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11z"/>
-                        </svg>搜索加入
-                    </button>
-                    <button class="btn gold mode-btn" id="btnBtBattle" type="button"
-                            title="蓝牙一对一（无需 WiFi）">
-                        <svg viewBox="0 0 24 24" aria-hidden="true">
-                            <path fill="currentColor" d="M10 2h1l5.7 5.7-4.3 4.3 4.3 4.3L11 22h-1v-7.6l-4.6 4.6L4 17.6 9.6 12 4 6.4l1.4-1.4L10 9.6V2zm2 3.8v3.8l1.9-1.9L12 5.8zm1.9 10.5L12 18.2v-3.8l1.9 1.9z"/>
-                        </svg>蓝牙对战
-                    </button>
+                <!-- 原型是动态风扇，我们用 CSS 旋转替代，避免动画循环卡老机 -->
+                <div class="fan" id="homeFan">
+                    <i></i><i></i><i></i><i></i>
                 </div>
             </div>
-
-            <!-- 局间休息：麻将牌连连看。玩家在等朋友凑桌、打完一局歇口气时进来消两句 -->
-            <div class="mode-card mode-link" id="modeLink">
-                <span class="mode-art art-link" aria-hidden="true">
-                    <span class="link-art-tiles"><i>筒</i><i>条</i><i>万</i><i class="red">中</i></span>
-                </span>
-                <div class="mode-link-text">
-                    <span class="mode-title">歇一会儿 · 麻将连连看</span>
-                    <span class="mode-desc">23×6 麻将牌，不限时慢慢消；消光 +2 分，每天 3 局计分</span>
-                </div>
-                <button class="btn gold mode-btn" id="btnLinkGame" type="button">来一局</button>
+            <div class="hero-call" aria-hidden="true">
+                <i class="hc-glow"></i>
+                <img alt="" src="images/ui/hero-call.png"/>
+                <span class="hc-dot d1"></span><span class="hc-dot d2"></span><span class="hc-dot d3"></span>
             </div>
-        </div>
+            <h3>来来，三缺一了</h3>
+            <p>与三位电脑同桌，随时开局，无需等人。<br>难度随时可调，输赢只算自己的分。</p>
+            <div class="push">
+                <button class="btn gold big" id="btnSingleStart" type="button" style="width:100%">开始单机对局</button>
+            </div>
+        </article>
 
-        <div class="msg" id="homeMsg"></div>
-    </section>
+        <article class="mode" id="modeOnline">
+            <i class="card-glow"></i>
+            <div class="art">
+                <div class="net-art">
+                    <span class="n ok" id="netMe">我<i>北</i></span><span class="link"></span>
+                    <span class="n ok" id="netFriend">张<i>东</i></span><span class="link"></span>
+                    <span class="n">?</span><span class="link"></span>
+                    <span class="n">?</span>
+                </div>
+            </div>
+            <h3>快快，就等你了</h3>
+            <p>和好友同桌，同一 WiFi 建房间，<br>房号一报，四个人坐齐就开。</p>
+            <div class="push" style="display:flex;gap:8px">
+                <button class="btn gold small" id="btnLanHost" type="button" style="flex:1">创建房间</button>
+                <button class="btn ghost small" id="btnLanJoin" type="button" style="flex:1">搜索加入</button>
+                <button class="btn ghost small" id="btnBtBattle" type="button" style="flex:1">蓝牙对战</button>
+            </div>
+        </article>
 
-    <!-- 首页氛围光点：纯装饰，不接事件 -->
-    <div class="home-sparks" aria-hidden="true">
-        <i style="--x:8%;--y:24%;--s:.46s"></i>
-        <i style="--x:92%;--y:32%;--s:1.3s"></i>
-        <i style="--x:16%;--y:78%;--s:2.1s"></i>
-        <i style="--x:84%;--y:72%;--s:.8s"></i>
-        <i style="--x:50%;--y:90%;--s:2.7s"></i>
+        <article class="mode" id="modeLink">
+            <i class="card-glow"></i>
+            <div class="art">
+                <div class="link-art"><div class="quad" id="linkQuad"><i>筒</i><i>条</i><i>万</i><i class="red">中</i></div></div>
+            </div>
+            <h3>歇一会儿 · 连连看</h3>
+            <p>6 行 × 23 列 · 138 张牌，同牌成对连线消光，不限时。<br>每局 +2 分，每天前三局计分。</p>
+            <div class="push">
+                <button class="btn ghost big" id="btnLinkGame" type="button" style="width:100%">来一局</button>
+            </div>
+        </article>
     </div>
 
     <!-- 版本号挪到首页右下角：装完机一眼就能对上是哪一版 -->

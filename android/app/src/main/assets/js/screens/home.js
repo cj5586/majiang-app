@@ -374,16 +374,21 @@ function homeRulesText() {
 function refreshHomeRules() {
     var rules = $('homeRules');
     if (rules) {
-        // 改版样式：左边「本桌规则」小标签 + 右边一排金色 chip（开着的规则才上墙）
         var items = homeRulesText().split('·').map(function (s) {
             return s.trim();
         }).filter(function (s) {
             return !!s;
         });
+        // 原型：左侧「本桌规则」标签 + 一排金色 chip（rulesSummary 只返回开着的规则，全是 .gold）
         var html = '<span class="lbl">本桌规则</span>';
         for (var i = 0; i < items.length; i++) {
-            html += '<span class="chip">' + escapeHtml(items[i]) + '</span>';
+            html += '<span class="chip gold">' + escapeHtml(items[i]) + '</span>';
         }
+        // 电脑难度和出牌秒数也追加展示（这俩不在 rulesSummary 里）
+        var s = loadSettings();
+        var levelTxt = ({ easy: '初级', mid: '中级', hard: '高级' })[s.aiLevel] || '中级';
+        html += '<span class="chip">出牌 ' + (s.turnSeconds || 15) + ' 秒</span>';
+        html += '<span class="chip">电脑 · ' + levelTxt + '</span>';
         rules.innerHTML = html;
     }
     var ver = $('homeVersion');

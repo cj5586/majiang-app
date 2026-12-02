@@ -5,24 +5,49 @@ var VIEW_MODALS = `
 <!-- ============================ 设置弹窗 ============================ -->
 <div class="modal hidden" id="settingsModal">
     <div class="modal-mask" id="btnCloseSettingsMask"></div>
-    <div class="modal-card settings-card">
-        <header class="modal-head settings-head">
-            <button class="btn ghost settings-reset" id="btnResetSettings">恢复默认</button>
-            <h2>设置<small class="settings-sub">手感、声音、牌桌 —— 改完立刻生效，不用重开</small></h2>
-            <button class="btn gold settings-done" id="btnSaveSettings">完成</button>
+    <div class="modal-card st-card">
+        <header class="st-head">
+            <h2>设 置</h2>
+            <p>手感、声音、牌桌 —— 改完立刻生效，不用重开</p>
+            <div class="st-tabs">
+                <button class="on" data-tab="player"><span>玩家</span></button>
+                <button data-tab="rules"><span>规则</span></button>
+                <button data-tab="sound"><span>声音</span></button>
+                <button data-tab="theme"><span>配色</span></button>
+                <button data-tab="desk"><span>桌面</span></button>
+                <button data-tab="face"><span>牌面</span></button>
+            </div>
         </header>
 
-        <!-- 设置项多，改成纵向 tab：左边竖排，点哪个右边只显示哪一组 -->
-        <nav class="set-tabs" id="setTabs">
-            <button class="set-tab active" type="button" data-tab="player">玩家</button>
-            <button class="set-tab" type="button" data-tab="rules">规则</button>
-            <button class="set-tab" type="button" data-tab="sound">声音</button>
-            <button class="set-tab" type="button" data-tab="theme">配色</button>
-            <button class="set-tab" type="button" data-tab="desk">桌面</button>
-            <button class="set-tab" type="button" data-tab="face">牌面</button>
-        </nav>
+        <div class="st-grid">
+            <!-- 原型左侧个人卡（st-prof）：头像 + 昵称 + VIP + 积分 + 总局 + 胜率 -->
+            <aside class="st-card st-prof">
+                <div class="st-ava" id="profileAvatar">&#127492;</div>
+                <div class="st-name" id="stProfName">玩家<i id="stProfLoc">-</i></div>
+                <div class="st-title" id="stProfTitle">称号 · 初来乍到</div>
+                <div class="st-vip"><b id="profileVip">VIP0</b><span id="stVipHint">白丁</span></div>
+                <div class="st-stats">
+                    <div><b id="stStatScore">0</b><span>积分</span></div>
+                    <div><b id="stStatHands">0</b><span>总局</span></div>
+                    <div><b id="stStatWin">0%</b><span>胜率</span></div>
+                </div>
+                <button class="st-mini" id="btnPickAvatar">换头像</button>
+                <button class="st-mini ghost" id="btnEditName">改昵称</button>
+            </aside>
 
-        <div class="modal-body">
+            <div class="st-panels">
+                <!-- 原有的 tab 面板（player/rules/sound/theme/desk/face）全部保留，
+                     只是挪到 st-grid 右侧列；set-tabs 和 set-tab 由 JS 绑定控制切换 -->
+                <nav class="set-tabs hidden" id="setTabs">
+                    <button class="set-tab active" type="button" data-tab="player">玩家</button>
+                    <button class="set-tab" type="button" data-tab="rules">规则</button>
+                    <button class="set-tab" type="button" data-tab="sound">声音</button>
+                    <button class="set-tab" type="button" data-tab="theme">配色</button>
+                    <button class="set-tab" type="button" data-tab="desk">桌面</button>
+                    <button class="set-tab" type="button" data-tab="face">牌面</button>
+                </nav>
+
+                <div class="modal-body">
             <div class="set-panel" data-tab="player">
             <section class="set-group">
                 <h3>玩家</h3>
@@ -300,61 +325,67 @@ var VIEW_MODALS = `
 
             </div><!-- /panel face -->
         </div>
+        </div><!-- /st-grid -->
+        <footer class="st-foot">
+            <span>改设置不会影响正在进行的牌局</span>
+            <div>
+                <button class="btn ghost" id="btnResetSettings">恢复默认</button>
+                <button class="btn gold" id="btnSaveSettings">保存</button>
+            </div>
+        </footer>
     </div>
 </div>
 
 <!-- ============================ 充值弹窗 ============================ -->
 <div class="modal hidden" id="walletModal">
     <div class="modal-mask" id="btnCloseWalletMask"></div>
-    <div class="modal-card wallet-card">
-        <header class="modal-head wallet-head">
-            <button class="btn ghost wallet-cancel" id="btnWalletCancel">取消</button>
-            <h2>充值</h2>
-            <button class="btn gold wallet-pay" id="btnWalletPay">去支付</button>
-        </header>
-
-        <div class="modal-body">
-            <div class="wallet-balance">
-                <span class="wallet-balance-label">当前分数</span>
-                <b class="wallet-balance-value" id="walletBalance">--</b>
-                <span class="wallet-balance-unit">分</span>
-                <span class="wallet-rate-inline">1 元 = <b>20</b> 分，充得多送得多，198 元封顶翻倍</span>
-            </div>
-
-            <div class="wallet-picks" id="walletPicks">
-                <!-- 分数和「多送 X」都由 wallet.js 按同一张档位表填，改档位只改那一处 -->
-                <button class="wallet-pick" type="button" data-yuan="1"><b>1 元</b><span>20 分</span><em></em></button>
-                <button class="wallet-pick" type="button" data-yuan="6"><b>6 元</b><span>-- 分</span><em></em></button>
-                <button class="wallet-pick" type="button" data-yuan="30"><b>30 元</b><span>-- 分</span><em></em></button>
-                <button class="wallet-pick" type="button" data-yuan="68"><b>68 元</b><span>-- 分</span><em></em></button>
-                <button class="wallet-pick" type="button" data-yuan="198"><b>198 元</b><span>-- 分</span><em></em></button>
-            </div>
-
-            <div class="wallet-custom">
-                <div class="field">
-                    <label>自定义金额（元）</label>
-                    <input id="walletYuan" type="number" min="1" max="10000" step="1" value="1"/>
+    <div class="modal-card wl-card">
+        <div class="wl">
+            <div class="wl-top">
+                <div class="wl-balence">
+                    <span>钱包余额</span>
+                    <b id="walletBalance">--</b><em>分</em>
+                    <i>≈ ¥<span id="walletYuanHint">0</span> · 1 元 = 20 分</i>
                 </div>
-                <div class="wallet-preview">到账 <b id="walletPoints">20</b> 分</div>
+                <div class="wl-hint"><i></i>充值得积分，积分只用来打牌，不可提现</div>
             </div>
 
-            <div class="wallet-channels" id="walletChannels">
-                <button class="wallet-channel active" type="button" data-channel="wechat">
-                    <span class="wallet-channel-ico wechat">微</span>
-                    <b>微信支付</b>
-                </button>
-                <button class="wallet-channel" type="button" data-channel="alipay">
-                    <span class="wallet-channel-ico alipay">支</span>
-                    <b>支付宝</b>
-                </button>
+            <div class="wl-main">
+                <div class="wl-left">
+                    <div class="wl-label">选 金 额</div>
+                    <div class="wl-picks" id="walletPicks"></div>
+
+                    <div class="wl-label">付 款 方 式</div>
+                    <div class="wl-ch">
+                        <div class="wl-cht active" data-channel="wechat"><i>微</i><b>微信支付</b><u></u></div>
+                        <div class="wl-cht" data-channel="alipay"><i>支</i><b>支付宝</b><u></u></div>
+                    </div>
+
+                    <button class="wl-pay" id="btnWalletPay" type="button">
+                        <span>立即支付 ¥1</span>
+                        <em>到账 <b id="walletPoints">20</b> 分 · 1 元 = 20 分</em>
+                    </button>
+                    <div class="wl-note">下单后 3 秒内自动到账；没到账点这里查单</div>
+
+                    <div class="wl-faq">
+                        <div><b>到 账</b><span>支付成功 3 秒内入账<br>超时点查单，不会重复扣款</span></div>
+                        <div><b>规 则</b><span>1 元 = 20 分，单笔上限 10000 元<br>积分只抵对局底分，不可提现</span></div>
+                        <div><b>客 服</b><span>对账问题 10:00–24:00 在线<br>报房号 + 订单号更快定位</span></div>
+                    </div>
+                </div>
+
+                <div class="wl-right">
+                    <div class="wl-label">最 近 流 水</div>
+                    <div class="wl-list" id="walletFlow">
+                        <div class="wl-flow-empty">暂无充值记录（本机不存充值流水，展示最近对局输赢）</div>
+                    </div>
+                    <div class="wl-tip">积分按昵称记账，换名字不会带走积分</div>
+                    <div class="wl-tier" id="walletTiers"></div>
+                </div>
             </div>
-
-            <!-- 赠送梯度：wallet.js 按档位表现算，改档位只改 WALLET_BONUS_TIERS 一处 -->
-            <div class="wallet-tiers" id="walletTiers"></div>
-
-            <p class="hint">付款到账之后才加分，没到账不会加分；付完等页面提示「已到账」再离开。积分只用来打牌，不可提现。</p>
-            <div class="msg" id="walletMsg"></div>
         </div>
+        <button class="wl-close ibtn" id="btnWalletCancel" title="关闭">✕</button>
+        <div id="walletMsg" style="display:none"></div>
     </div>
 </div>
 
@@ -397,15 +428,46 @@ var VIEW_MODALS = `
 <!-- 纯本机数据：只记打完的牌局，不调服务端，卸载即清空 -->
 <div class="modal hidden" id="historyModal">
     <div class="modal-mask" id="btnCloseHistoryMask"></div>
-    <div class="modal-card rules-card history-card">
-        <header class="modal-head">
-            <h2>最近战绩<small class="hs-count" id="historyCount"></small></h2>
-            <div class="rules-head-actions">
-                <button class="btn ghost history-share" id="btnShareHistory" type="button">生成战绩图</button>
-                <button class="icon-btn close" id="btnCloseHistory" title="关闭">✕</button>
+    <div class="modal-card hs-card">
+        <div class="hs">
+            <div class="hs-head">
+                <h2>最 近 战 绩</h2>
+                <p>纯本机数据 · 打完自动记一手 · 不调服务端</p>
+                <div class="hs-filter">
+                    <button class="u" data-filter="all">全部 <b id="hsCountAll">0</b></button>
+                    <button data-filter="win">胜 <b id="hsCountWin">0</b></button>
+                    <button data-filter="lose">负 <b id="hsCountLose">0</b></button>
+                    <button data-filter="huang">荒庄 <b id="hsCountHuang">0</b></button>
+                </div>
             </div>
-        </header>
-        <div class="modal-body rules-body history-body" id="historyBody"></div>
+
+            <div class="hs-stats">
+                <div class="hs-stat"><span>总局</span><b id="hsStatTotal">0</b></div>
+                <div class="hs-stat"><span>胜率</span><b id="hsStatWinRate">0%</b></div>
+                <div class="hs-stat"><span>均赢</span><b id="hsStatAvg">0</b></div>
+                <div class="hs-stat"><span>最高番</span><b id="hsStatMax">0</b></div>
+            </div>
+
+            <div class="hs-body">
+                <div class="hs-list" id="historyBody"></div>
+                <div class="hs-detail">
+                    <div class="hs-dhead">
+                        <b id="hsDetailTitle">选一手看详情</b>
+                        <span id="hsDetailHint">点击左侧任意一条战绩行</span>
+                    </div>
+                    <div class="hs-chart" id="hsChart">
+                        <svg viewBox="0 0 240 80" preserveAspectRatio="none"><path id="hsChartPath" d="" stroke="#d4af37" stroke-width="1.5" fill="none"/></svg>
+                    </div>
+                    <div class="hs-fans" id="hsFans"></div>
+                    <div class="hs-btns">
+                        <button class="btn ghost" id="btnShareHistory" type="button">生成战绩图</button>
+                        <button class="btn gold" id="btnReplayFromHistory" type="button">看结算</button>
+                    </div>
+                </div>
+            </div>
+            <div class="hs-count hidden" id="historyCount"></div>
+        </div>
+        <button class="hs-close ibtn" id="btnCloseHistory" title="关闭">✕</button>
     </div>
 </div>
 
