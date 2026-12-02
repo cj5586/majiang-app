@@ -41,16 +41,37 @@ public final class HandAnalyzer {
      * @return 胡牌结果；不能胡时 {@code win=false} 并带原因
      */
     public static WinInfo evaluate(WinContext ctx) {
-        GameSettings st = ctx.getSettings() == null ? new GameSettings() : ctx.getSettings();
         int hun = ctx.getHunCount();
-        // 四混满贯：手里攥着四张混牌当场胡，不按牌型拆、不看平度8、也不管花牌扭没扭
+        // 四混满贯：手里攥着四张混牌当场胡，张数不够也胡，不看平度8、不管花牌扭没扭。
+        // 但牌面同时能拆成正经牌型时，四混满贯的 20 分要与该牌型叠加计分
+        // （口径来源：2026-12-02 用户确认「四混满贯允许与其他番型叠加」）。
         if (hun >= FOUR_HUN) {
+            WinInfo shape = evaluateShapes(ctx);
+            if (shape.isWin()) {
+                shape.addType("四混满贯(20)");
+                shape.setBase(shape.getBase() + 20);
+                shape.setScore(shape.getBase() * shape.getMultiplier());
+                return shape;
+            }
+            // 牌型不成立（张数不够 / 拆不上面子）：仍是四混满贯单独 20 分当场胡
             Candidate cand = new Candidate();
             cand.types.add("四混满贯(20)");
             cand.points += 20;
             cand.structural = true;
             return finish(cand, ctx);
         }
+        return evaluateShapes(ctx);
+    }
+
+    /**
+     * 纯牌型判定与计分（不含四混满贯的叠加与兜底），由 {@link #evaluate(WinContext)} 调用。
+     *
+     * @param ctx 判定上下文
+     * @return 胡牌结果；不能胡时 {@code win=false} 并带原因
+     */
+    private static WinInfo evaluateShapes(WinContext ctx) {
+        GameSettings st = ctx.getSettings() == null ? new GameSettings() : ctx.getSettings();
+        int hun = ctx.getHunCount();
         int meldCount = ctx.getMelds().size();
         int needMelds = 4 - meldCount;
         // 花牌不计入手牌张数：普通牌 14-3n 张；若两张花牌作将，则普通牌 12-3n 张
