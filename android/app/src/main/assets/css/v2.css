@@ -3525,3 +3525,69 @@ html.legacy #game.t2 .t2-act button { font-size: 17px !important; }
     box-shadow: 0 1px 3px rgba(0, 0, 0, .35) !important;
 }
 #overlay .res .panel .reveal-row.dealer .rv-who { font-weight: 700 !important; }
+
+/* ==========================================================================
+   v2.49 · 手牌抓牌不再摊开：从左边依次排，不再两端对齐
+   原来 .t2-hand 用 space-between 把牌「两端对齐」铺满整行：13 张时刚好，
+   抓牌阶段只有 4 张、8 张，就被推到整行两头 —— 一张在三万、一张在白板，
+   中间空一大片，还说不出哪张跟哪张是一伙的。
+   改成 flex-start：抓来的牌永远从左边按序往里填，每张位置只由排位决定，
+   不随张数跳动；牌宽本来就由 fitHandSize 按 14 个槽位固定算好，不会缩。
+   ========================================================================== */
+#game.t2 .t2-hand {
+    justify-content: flex-start !important;
+    gap: 2px !important;
+    align-items: flex-end !important;
+    padding-left: 0 !important;
+}
+
+/* ==========================================================================
+   v2.50 · 牌桌字号再提一档：还是横屏 vh 的老问题
+   这些字全是 1.4~2.5vh，落在 411 高的视口上就是 6~10px，改 px 重给一档。
+   ========================================================================== */
+#game.t2 .t2-round > b#infoHand { font-size: 14px !important; }
+#game.t2 .t2-round .t2-round-info { font-size: 12.5px !important; }
+#game.t2 .t2-hun-chip { font-size: 12.5px !important; }
+#game.t2 .t2-me-capsule { font-size: 13px !important; }
+#game.t2 .t2-me-capsule .t2-ava { font-size: 15px !important; }
+#game.t2 .t2-cap-name { font-size: 14px !important; line-height: 1.2 !important; }
+#game.t2 .t2-cap-title { font-size: 11px !important; }
+#game.t2 .t2-cap-vip { font-size: 10px !important; }
+#game.t2 .t2-cap-wind,
+#game.t2 .t2-cap-role { font-size: 11px !important; }
+#game.t2 .t2-cap-score { font-size: 15px !important; }
+#game.t2 .t2-cap-unit { font-size: 10px !important; }
+#game.t2 .t2-cap-ting,
+#game.t2 .t2-cap-ting2 { font-size: 11.5px !important; }
+#game.t2 .t2-center-turn,
+#game.t2 #centerTurn { font-size: 13px !important; }
+#game.t2 #turnClock { font-size: 12px !important; }
+#game.t2 .t2-melds .tag,
+#game.t2 .meld .tag { font-size: 11px !important; }
+
+/* ==========================================================================
+   v2.51 · 首页三卡的标题/说明别贴着卡片左边
+   v2.39 把 margin 压成 0 让文案单行，顺手把左右 10px 也压没了，
+   标题和说明就顶到卡片边框上。补回左右内边距，上下仍按 vh。
+   ========================================================================== */
+#home .mode h3 { margin: 1.5vh 10px 0 !important; }
+#home .mode p { margin: .45vh 10px 0 !important; }
+
+/* ==========================================================================
+   v2.52 · 摇骰：四家轮着摇的时候整张卡不要再长高
+   骰子是「摇到谁才塞进去」，空行和放了 32px 骰子的行差十几 px，
+   每摇一家卡片就长一块、再重新居中。行高与骰子位按固定尺寸留好。
+   ========================================================================== */
+#diceLayer .dice-row {
+    height: 46px !important;
+    min-height: 46px !important;
+    box-sizing: border-box !important;
+}
+#diceLayer .dice-row .dice-pair-mini {
+    min-width: 71px !important;
+    min-height: 32px !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+#diceLayer .dice-pair { min-height: 64px !important; align-items: center !important; }
+#diceLayer #dealerNote { min-height: 44px !important; }
