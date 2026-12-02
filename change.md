@@ -573,3 +573,16 @@ js/core/util.js 的 POLL_MS 从 380ms → 700ms。
 | 验证 | `assembleDebug` 通过，模拟器装机 Success |
 
 **版本**：`versionName 2.0.96` / `versionCode 2000096` / `APP_VERSION 2.0.96`；资源串 `?v=20261202s → t`。
+
+## 二十一、2.0.97 BUG-012 平度8 连带屏蔽听牌提示确认为预期
+
+**用户口径（2026-12-02）**：平度 8 应当连带屏蔽听牌提示。
+
+| 项 | 内容 |
+| --- | --- |
+| 原因 | 文档写「平度8 只卡胡牌，不影响吃碰杠和扣听」，但 `tingTiles` 复用的是 `evaluate`（带平度8），开平度8 时听牌条数从 1 变 0、扣听按钮跟着消失，文档与实现两套说法 |
+| 解决 | 代码不改：`Game.tingDiscardIds` / `tingHints` / `canTingOnDiscard` 继续把 `settings`（含 `pingDu8`）传给 `HandAnalyzer.tingTiles`，听牌与扣听天然受平度8 过滤；只改 `assets/RULES.md` 平度8 条目，写明「听牌提示与扣听一并按平度8 过滤，不达标的听牌不显示、扣听按钮不出现；不影响吃碰杠」 |
+| 影响面 | 无代码行为变化；规则说明与实现一致 |
+| 验证 | `assembleDebug` 通过，模拟器装机 Success |
+
+**版本**：`versionName 2.0.97` / `versionCode 2000097` / `APP_VERSION 2.0.97`；资源串 `?v=20261202t → u`。
