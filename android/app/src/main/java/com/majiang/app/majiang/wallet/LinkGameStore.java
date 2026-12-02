@@ -61,6 +61,7 @@ public class LinkGameStore {
      * @param file 存档文件，可以还不存在
      * @param key  存档签名密钥
      */
+    @Deprecated
     public LinkGameStore(File file, String key) {
         this.store = new SecureJsonFile(file, key);
         load();
@@ -247,7 +248,10 @@ public class LinkGameStore {
         Data data = new Data();
         data.date = date;
         data.plays = plays;
-        store.save(gson.toJson(data));
+        // BUG-058：次数写不进去要留痕
+        if (!store.save(gson.toJson(data))) {
+            store.noteSaveFailure("连连看次数写入失败，耗掉的次数可能回退");
+        }
     }
 
     /**

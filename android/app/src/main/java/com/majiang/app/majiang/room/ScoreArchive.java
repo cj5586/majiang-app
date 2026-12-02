@@ -50,6 +50,7 @@ public class ScoreArchive {
      * @param dir 应用私有目录（context.getFilesDir()）
      * @param key 存档签名密钥（{@code Integrity.key(context)}）
      */
+    @Deprecated
     public ScoreArchive(File dir, String key) {
         this.store = new SecureJsonFile(new File(dir, FILE_NAME), key);
         load();
@@ -242,7 +243,10 @@ public class ScoreArchive {
     /** 整份覆盖写；内容没变时 SecureJsonFile 会自己跳过 */
     private void flush() {
         prune();
-        store.save(gson.toJson(scores));
+        // BUG-058：写不进去必须留痕，不能静默丢分
+        if (!store.save(gson.toJson(scores))) {
+            store.noteSaveFailure("对局分数写入失败，本局分数可能丢失");
+        }
     }
 
     /**

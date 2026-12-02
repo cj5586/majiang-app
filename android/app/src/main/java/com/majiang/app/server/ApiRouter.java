@@ -19,6 +19,7 @@ import com.majiang.app.majiang.wallet.OrderStore;
 import com.majiang.app.majiang.wallet.PayConfig;
 import com.majiang.app.majiang.wallet.PayOrder;
 import com.majiang.app.majiang.wallet.WalletStore;
+import com.majiang.app.security.ArchiveHealth;
 import com.majiang.app.security.EnvGuard;
 import com.majiang.app.security.TamperLog;
 
@@ -751,20 +752,29 @@ public class ApiRouter {
      *
      * <p>设置页拿这个提示玩家「数据异常」或「计分奖励已关闭」。
      *
-     * @return {tampered,lastTamperAt,tamperCount,highRisk,reasons,message}
+     * @return {tampered,lastTamperAt,tamperCount,writeFailed,lastWriteFailAt,writeFailNote,highRisk,reasons,message}
      */
     private Result securityStatus() {
         File dir = context.getFilesDir();
         List<String> logs = TamperLog.read(dir);
+        // BUG-058：存档没写进去（Keystore 异常、磁盘满）以前是静默的，玩家只会觉得「分丢了」。
+        // 走独立通道读出来，跟「被改过」分开提示——两者处理方式完全不同
+        List<String> writeErrors = ArchiveHealth.read(dir);
         List<String> reasons = EnvGuard.get(context).reasons();
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("tampered", !logs.isEmpty());
         data.put("lastTamperAt", logs.isEmpty() ? "" : TamperLog.lastTime(dir));
         data.put("tamperCount", logs.size());
+        data.put("writeFailed", !writeErrors.isEmpty());
+        data.put("lastWriteFailAt", writeErrors.isEmpty() ? "" : ArchiveHealth.lastTime(dir));
+        data.put("writeFailNote", writeErrors.isEmpty() ? "" : ArchiveHealth.lastReason(dir));
         data.put("highRisk", !reasons.isEmpty());
         data.put("reasons", reasons);
         if (!logs.isEmpty()) {
             data.put("message", "数据异常：" + TamperLog.lastTime(dir) + " 检测到存档被改动，已回滚到上一次正常值");
+        } else if (!writeErrors.isEmpty()) {
+            data.put("message", "存档写入失败：" + ArchiveHealth.lastTime(dir) + " "
+                    + ArchiveHealth.lastReason(dir) + "；请检查存储空间，或重启后再打一局确认分数");
         } else if (!reasons.isEmpty()) {
             data.put("message", "设备环境异常（" + joinReasons(reasons) + "），计分奖励已关闭");
         } else {

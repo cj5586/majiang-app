@@ -176,6 +176,9 @@ public class OrderStore {
     /** 整份覆盖写：一次也就几 KB，没必要搞临时文件（签名文件自己会走 tmp + rename） */
     private void flush() {
         List<PayOrder> list = new ArrayList<>(orders.values());
-        store.save(gson.toJson(list));
+        // BUG-058：订单写不进去要留痕，否则充完值重启就「没这单」
+        if (!store.save(gson.toJson(list))) {
+            store.noteSaveFailure("充值订单写入失败，订单可能丢失");
+        }
     }
 }

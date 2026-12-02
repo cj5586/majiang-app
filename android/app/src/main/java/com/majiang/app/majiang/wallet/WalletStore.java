@@ -279,7 +279,10 @@ public class WalletStore {
     /** 写存档：整份覆盖写，几分钟一次，没必要搞临时文件（签名文件自己会走 tmp + rename） */
     private void flush() {
         prune();
-        store.save(gson.toJson(balances));
+        // BUG-058：写不进去必须留痕，不能静默丢分
+        if (!store.save(gson.toJson(balances))) {
+            store.noteSaveFailure("分数账本写入失败，本局分数可能丢失");
+        }
     }
 
     /**

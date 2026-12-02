@@ -462,7 +462,7 @@ async function refreshSecurityStatus() {
     }
     try {
         var data = await api('/api/security/status');
-        if (data && (data.tampered || data.highRisk)) {
+        if (data && (data.tampered || data.highRisk || data.writeFailed)) {
             hint.textContent = data.message || '数据异常';
             show(group);
         } else {

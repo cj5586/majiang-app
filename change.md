@@ -692,8 +692,10 @@ js/core/util.js 的 POLL_MS 从 380ms → 700ms。
 | 2.0.101 | （未发布，跳号） |
 | 2.0.102 | BUG-031 环境重检 + BUG-044 账本上限 |
 | 2.0.105 | BUG-053 明文三证据 / BUG-054 副露文档 / BUG-055 版本索引 |
+| 2.0.106 | BUG-057 存档签名改用 Keystore 不可导出 EC 私钥 |
+| 2.0.107 | BUG-058 写失败独立留痕 + 设置页提示 / BUG-059 ECDSA 路径回归用例 |
 
-**当前基线**：`2.0.105`（versionCode 2000105），包含上述全部已修复项；资源串 `?v=20261202z`。
+**当前基线**：`2.0.107`（versionCode 2000107），包含上述全部已修复项；资源串 `?v=20261203z`。
 
 ## 二十七、2.0.106 BUG-057：存档签名密钥改为 Keystore 不可导出私钥
 
@@ -731,3 +733,63 @@ js/core/util.js 的 POLL_MS 从 380ms → 700ms。
 报告里的建议③（单局分差上限、账本总额与对局记录互校）没有做——那是行为层一致性校验，
 阈值要产品给口径（多大的分差算异常），不适合我这边拍。已记在 Excel 备注里建议单独立项。
 
+
+## 二十八、2.0.107 BUG-058 / BUG-059：写失败要留痕、ECDSA 那条路要有用例
+
+这两条都是 057 那一刀带出来的，一起处理。
+
+### BUG-058：签名失败时存档静默不落盘
+
+**原因（报告属实）**。`SecureJsonFile.write()` 在 `sign()` 返回 null 时 `return false`，
+`save()` 把 false 往上抛，但 `WalletStore.flush()`、`OrderStore.flush()`、
+`LinkGameStore.flush()`、`ScoreArchive.flush()` 四处全是裸调 `store.save(...)`，返回值没人看。
+Keystore 被清（恢复出厂后首次、密钥损坏）、TEE 异常、磁盘写满时，
+分数 / 订单 / 连连看次数就静默不落盘：界面照常变化，重启回到上一版，
+玩家只会以为「分丢了」，客服连个痕迹也查不到。
+
+**改法**：
+
+| 文件 | 改动 |
+| --- | --- |
+| `security/ArchiveHealth.java`（新） | 独立的写入失败通道，落 `archive-errors.log`（一行「时间\|文件名 原因」，留 20 条），另带一个内存回调给 UI |
+| `security/SecureJsonFile.java` | `save()` 写失败先原样重试一次，仍失败才返回 false；新增 `noteSaveFailure(reason)` 供调用点记账；老明文升级写盘失败也记一笔 |
+| `WalletStore` / `OrderStore` / `LinkGameStore` / `ScoreArchive` | 四处 `flush()` 改成判返回值，失败时按各自业务话术记账（「本局分数可能丢失」等） |
+| `server/ApiRouter.java` | `/api/security/status` 增 `writeFailed` / `lastWriteFailAt` / `writeFailNote`，并把写失败拼进 `message` |
+| `assets/js/core/settings.js` | 设置页「数据安全」组的显示条件加上 `data.writeFailed`（后端已经给好文案，前端只改一个判断） |
+
+**为什么另开一份记录**：`TamperLog` 的意思是「有人动过存档」，客服按作弊流程审；
+写失败是我们自己没存下来，混进去会误判玩家。所以 `archive-errors.log` 与 `security.log` 分开。
+
+**验证**：
+1. 单测 `ArchiveHealthTest`：签名器恒返回 null → `save` 返回 false 且一个字节都不落盘；
+   记账后能从 `ArchiveHealth` 读出、同一失败不重复、且**不会**写进 `TamperLog`；
+2. 装机（2.0.107）：往 `files/archive-errors.log` 放一条写失败记录 →
+   `/api/security/status` 返回 `writeFailed:true` 与完整文案 →
+   设置页「数据安全」组显示「存档写入失败：… 请检查存储空间，或重启后再打一局确认分数」；
+   删掉记录重开面板，提示消失（模拟器本身命中环境风险，回落成「设备环境异常」的提示）。
+
+### BUG-059：HMAC 与 ECDSA 两套语义并存，单测只覆盖旧路径
+
+**原因（报告属实）**。`SecureJsonFile(File, String)` 这条构造还在，
+`LinkGameStore(File, String)`、`ScoreArchive(File, String)` 也留着，
+现有 4 个测试类全走它 → 写出来的是 64 位 HMAC 信封；
+而线上进程读到 HMAC 信封会经 legacy 分支认下，
+所以「单测全绿」证明不了 Keystore 那条路可用。057 的 legacy 漏洞就是这么漏过去的。
+
+**改法**：
+- 三条旧构造全部标 `@Deprecated`，javadoc 写明「只产出 HMAC、线上不用、新代码不要再碰」；
+- 新增 `src/test/.../SecureJsonFileEcdsaTest.java`：在 JVM 里用 `secp256r1` + `SHA256withECDSA`
+  的测试签名器（语义与 `KeystoreSigner` 一致，只是密钥在内存里）跑四条：
+  ① EC 往返；② 只改 data 保留 sig → 判篡改并回滚；③ 旧密钥签的存档被认一次后重签成 EC、
+  旧密钥从此验不过；④ HMAC 那套定长语义认不出 EC 签名（两套不能互认的证据）。
+
+**验证**：`testDebugUnitTest` 35 条用例全绿（新增 4 条 EC + 3 条写失败），`assembleDebug` 通过。
+
+### 还没做的
+
+- 报告 BUG-059 建议里的「ArchUnit / lint 断言生产代码禁止 String 构造」没做：
+  加 ArchUnit 要引新依赖（当前离线环境拉不到），改成 `@Deprecated` + 注释约束；
+  要做严格静态检查，得联网加依赖后单独一项。
+- R3-26 说的「legacy 验过即写入 `__migrated__:true`，此后跳过 legacy 分支」仍未做：
+  那会把 legacy 通道彻底关死，风险是没迁移完的老存档直接丢分，需要产品确认
+  「允许多长的迁移窗口」，不是纯技术改动。

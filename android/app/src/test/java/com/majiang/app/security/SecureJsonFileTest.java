@@ -100,11 +100,14 @@ public class SecureJsonFileTest {
         SecureJsonFile store = new SecureJsonFile(file(), KEY);
         assertEquals("{\"老王\":30}", store.load());
         assertFalse(store.isTampered());
-        // 升级后文件已经是信封格式，直接改成别的分数会被拦下
+        // 升级后文件已经是信封格式，再改回明文会被拦下。
+        // BUG-053 之后明文通道由「锁 / 标记 / 备份」三证据共同关闭，这份存档没有 .bak 落点，
+        // 所以契约是「拒收 + 判篡改 + 按无存档处理」，不能再退回旧值
         write(file(), "{\"老王\":99999}");
         SecureJsonFile again = new SecureJsonFile(file(), KEY);
-        assertEquals("{\"老王\":30}", again.load());
+        assertNull(again.load());
         assertTrue(again.isTampered());
+        assertTrue(TamperLog.read(folder.getRoot()).size() > 0);
     }
 
     /**

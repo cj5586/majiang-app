@@ -75,7 +75,11 @@ public class SecureJsonFile {
      *
      * @param file 存档文件，可以还不存在
      * @param key  签名密钥；空串也能跑，只是没防护意义
+     * @deprecated BUG-059：这条构造只会产出 HMAC 签名，线上根本不用它。
+     *     生产代码应该显式传 {@link ArchiveSigner}（Android 上是 Keystore 私钥），
+     *     否则「单测全绿」和「线上真能验」是两件事。新代码不要再用，JVM 夹具除外。
      */
+    @Deprecated
     public SecureJsonFile(File file, String key) {
         this(file, new HmacSigner(key), null);
     }
@@ -176,7 +180,13 @@ public class SecureJsonFile {
         if (file.exists() && readVerified(file) != null) {
             copy(file, bak);
         }
-        if (!write(file, text)) {
+        // BUG-058：写失败必须留痕。签名不可用 / rename 被占用 / 磁盘满都走这条；
+        // 先原样重试一次（这类失败大多是瞬时的），仍然不行就把 false 交回去，由调用点记一笔
+        boolean ok = write(file, text);
+        if (!ok) {
+            ok = write(file, text);
+        }
+        if (!ok) {
             return false;
         }
         // 头一次写存档时没有「上一版」可备份：直接把这一版复制一份，
@@ -186,6 +196,18 @@ public class SecureJsonFile {
         }
         lastSaved = text;
         return true;
+    }
+
+    /**
+     * save 返回 false 时调一次，把「这份存档没写进去」记到独立错误通道（BUG-058）。
+     *
+     * <p>为什么让调用点显式调，而不是 save 内部自己记：调用点知道业务后果
+     * （是分数丢了、订单丢了还是次数丢了），写进记录里的原因才有人看得懂。
+     *
+     * @param reason 业务原因，例如「分数账本写入失败，本局分数可能丢失」
+     */
+    public void noteSaveFailure(String reason) {
+        ArchiveHealth.noteFailure(file.getParentFile(), file.getName(), reason);
     }
 
     /**
@@ -223,6 +245,9 @@ public class SecureJsonFile {
             lockMigration();
             return new Verified(text, false);
         }
+        // 老明文存档升级时写不进去：调用方会按「没有存档」处理，等于整份数据丢失，
+        // 必须留下痕迹（BUG-058）
+        noteSaveFailure("老存档升级写盘失败，本次启动按无存档处理");
         return null;
     }
 
