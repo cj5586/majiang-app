@@ -1329,7 +1329,7 @@ body[data-theme="sea"] #home .home-bg {
     border-radius: 13px;
     transition: transform .14s, border-color .14s;
 }
-#walletModal .wallet-pick.sel, #walletModal .wallet-pick.on {
+#walletModal .wallet-pick.active {
     border-color: rgba(220,185,120,.65);
     background: linear-gradient(180deg, rgba(220,185,120,.20), rgba(220,185,120,.06));
     box-shadow: 0 10px 24px rgba(0,0,0,.35), inset 0 0 0 1px rgba(220,185,120,.3);
@@ -1337,23 +1337,23 @@ body[data-theme="sea"] #home .home-bg {
 #walletModal .wallet-channel {
     background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.08); border-radius: 12px;
 }
-#walletModal .wallet-channel.on { border-color: rgba(220,185,120,.45); background: rgba(220,185,120,.08); }
+#walletModal .wallet-channel.active { border-color: rgba(220,185,120,.45); background: rgba(220,185,120,.08); }
 #walletModal #btnWalletPay {
     background: linear-gradient(180deg, #f0d6a2, #c9a269); color: #1a2a21;
     box-shadow: 0 12px 28px rgba(200,160,90,.32), inset 0 1px 0 rgba(255,255,255,.5);
     border: none;
 }
-/* 战绩 */
-#historyModal .h-row {
+/* 战绩（行结构是 .history-row，JS 每次打开重画） */
+#historyModal .history-row {
     background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.06); border-radius: 10px;
 }
-#historyModal .h-row .delta.up { color: #87d3a3; }
-#historyModal .h-row .delta.down { color: #e0917c; }
+#historyModal .history-row .history-mine b { color: #87d3a3; }
+#historyModal .history-row .history-mine b.down { color: #e0917c; }
 /* 设置：tab 与分组卡片 */
 #settingsModal .set-tabs {
     background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.07); border-radius: 12px;
 }
-#settingsModal .set-tab.on {
+#settingsModal .set-tab.active {
     background: linear-gradient(160deg, #f3d9a5, #c8994f); color: #2d1c08;
     border-color: transparent; box-shadow: 0 6px 18px rgba(200,165,110,.35);
 }
@@ -1361,7 +1361,285 @@ body[data-theme="sea"] #home .home-bg {
     background: rgba(255,255,255,.025); border: 1px solid rgba(255,255,255,.06); border-radius: 14px;
 }
 #settingsModal .set-group h3 { color: var(--gold-hi); letter-spacing: .14em; }
-#settingsModal .skin-card.sel {
+#settingsModal .skin-card.active {
     border-color: rgba(220,185,120,.6);
     box-shadow: 0 0 0 2px rgba(220,185,120,.4), 0 10px 22px rgba(0,0,0,.4);
+}
+
+/* =========================================================================
+   §13 首页精修 —— 品牌副标题 / 规则 chip 行 / 模式卡（照片底图保留，mp4 已撤）
+   ========================================================================= */
+/* 品牌区：标题下面一行小字副标题（栈桥夜色 · 一桌四人 · 混牌翻番） */
+#home .brand-text h1 { line-height: 1.15; }
+#home .brand-sub {
+    display: block;
+    margin-top: 3px;
+    font-size: 10px;
+    letter-spacing: .3em;
+    color: #7f938b;
+    white-space: nowrap;
+}
+/* 规则行：左标签 + 一排金色 chip（对齐原型的 .home-rules） */
+#home .brand-rules {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: nowrap;
+    overflow: hidden;
+}
+#home .brand-rules .lbl {
+    flex: none;
+    font-size: 10px;
+    letter-spacing: .3em;
+    color: #7f938b;
+    padding-right: 10px;
+    border-right: 1px solid rgba(255, 255, 255, .1);
+}
+#home .brand-rules .chip {
+    flex: none;
+    font-size: 11px;
+    letter-spacing: .06em;
+    color: #ffe2a8;
+    background: rgba(220, 185, 120, .1);
+    border: 1px solid rgba(220, 185, 120, .3);
+    border-radius: 999px;
+    padding: 3px 11px;
+    white-space: nowrap;
+}
+/* 模式卡：照片底图保留（::before），右上角「推荐」角标对齐原型 .tag-rec */
+#home .mode-card .tag-rec {
+    position: absolute;
+    right: 10px;
+    top: 8px;
+    z-index: 2;
+    font-size: 9.5px;
+    letter-spacing: .18em;
+    color: #2d1c08;
+    background: linear-gradient(160deg, #f3d9a5, #c8994f);
+    border-radius: 4px 8px 8px 0;
+    padding: 2px 8px;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, .35);
+}
+
+/* =========================================================================
+   §14 牌桌深度换皮 —— 对齐原型 .t2 观感（只动视觉，不动 fitRiver/fitHand 测量）
+   ========================================================================= */
+/* 顶栏 pill → t2-hud 胶囊 */
+#game .topbar .pill {
+    background: rgba(5, 17, 14, .78);
+    border: 1px solid rgba(220, 185, 120, .22);
+    border-radius: 999px;
+    padding: 4px 12px;
+    font-size: 11px;
+    letter-spacing: .04em;
+    color: #93a89d;
+    box-shadow: 0 6px 14px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+#game .topbar .pill b { color: #f3e5c3; font-family: var(--serif); letter-spacing: .06em; }
+#game .topbar .btn.ghost.small {
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .05);
+    border-color: rgba(255, 255, 255, .13);
+    color: #c2d2c8;
+    min-height: 26px;
+    padding: 2px 12px;
+}
+/* 对手座位 → t2-seat 板牌：暗色玻璃卡 + 金边，轮到谁谁亮 */
+#game .opp {
+    background: linear-gradient(180deg, rgba(10, 28, 24, .82), rgba(4, 14, 12, .92));
+    border: 1px solid rgba(220, 185, 120, .2);
+    border-radius: 14px;
+    padding: 6px 10px;
+    box-shadow: 0 10px 22px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+#game .opp.active {
+    border-color: rgba(240, 205, 130, .7);
+    box-shadow: 0 0 0 1px rgba(240, 205, 130, .45), 0 0 22px rgba(220, 185, 120, .22),
+        0 10px 22px rgba(0, 0, 0, .35);
+}
+#game .opp .opp-head .wind {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    background: linear-gradient(160deg, #c0392b, #8e2a20);
+    color: #f4eedc;
+    font-family: var(--serif);
+    font-size: 12px;
+    padding: 0 4px;
+}
+#game .opp .opp-head .wind.dealer { box-shadow: 0 0 0 1px rgba(240, 205, 130, .55); }
+#game .opp .score { color: #ffd98a; font-weight: 700; font-variant-numeric: tabular-nums; }
+#game .opp .back-row .back {
+    border-radius: 4px;
+    border: 1px solid rgba(220, 185, 120, .18);
+    box-shadow: 0 2px 5px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .1);
+}
+/* 牌海 → 嵌进桌面的沉槽：内阴影 + 鎏金细框 */
+#game .pool {
+    border: 1px solid rgba(220, 185, 120, .16);
+    border-radius: 16px;
+    box-shadow: inset 0 0 44px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .05);
+    background: radial-gradient(62% 56% at 50% 46%, rgba(0, 0, 0, .24), rgba(0, 0, 0, .46));
+}
+#game .pool .turn-text { font-family: var(--serif); letter-spacing: .08em; }
+#game .pool .turn-clock {
+    border-color: rgba(220, 185, 120, .4);
+    color: #ffe2a8;
+    background: rgba(220, 185, 120, .08);
+}
+/* 出牌按钮 → t2-actbtn 胶囊：吃碰杠过深色玻璃，胡金色 */
+#game .actions .act {
+    border-radius: 999px;
+    background: linear-gradient(180deg, rgba(16, 40, 34, .92), rgba(6, 18, 15, .95));
+    border: 1px solid rgba(220, 185, 120, .32);
+    color: #f3e5c3;
+    font-family: var(--serif);
+    letter-spacing: .12em;
+    text-shadow: 0 1px 0 rgba(0, 0, 0, .5);
+    box-shadow: 0 8px 18px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .08);
+}
+#game .actions .act:active { transform: translateY(1px); }
+#game .actions .act.hu {
+    background: linear-gradient(180deg, #f6d59a, #c9933f);
+    border-color: rgba(255, 235, 190, .6);
+    color: #3a2400;
+    text-shadow: none;
+}
+/* 我的信息条已换皮（§11），这里补：手牌下的木托杆（hand-rack 观感） */
+#game .my-hand::after {
+    content: '';
+    display: block;
+    height: 7px;
+    margin-top: -4px;
+    border-radius: 4px;
+    background: linear-gradient(180deg, #5a3d22, #3a2716 70%, #241708);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 220, 160, .18);
+}
+
+/* =========================================================================
+   §15 房间等待补充 —— 座位卡上的分数（§8 的后续）
+   ========================================================================= */
+.lb-grid .seat .who { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.lb-grid .seat .seat-score {
+    margin-left: auto;
+    font-size: 14px;
+    font-weight: 700;
+    color: #ffd98a;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: .02em;
+}
+.lb-grid .seat .seat-score i {
+    font-style: normal;
+    font-size: 9px;
+    color: #9f8a5c;
+    margin-left: 2px;
+}
+.lb-grid .seat .seat-score.broke { color: #e0917c; }
+
+/* =========================================================================
+   §16 结算滚动加固 —— 四家亮牌一屏放不下时内部滚动（手机上真的能滑）
+   ========================================================================= */
+.res .panel { max-height: calc(100vh - 26px); }
+.res .reveal-list {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    min-height: 0;
+}
+#overlay { touch-action: pan-y; }
+
+/* =========================================================================
+   §17 弹窗补全 —— 战绩统计条 / 充值梯度 / 标题副行（结构在 views 里同步更新）
+   ========================================================================= */
+/* 战绩顶部统计卡（对齐原型 .hs-stats） */
+#historyModal .history-stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 10px;
+}
+#historyModal .hs-stat {
+    background: rgba(255, 255, 255, .03);
+    border: 1px solid rgba(255, 255, 255, .07);
+    border-radius: 12px;
+    padding: 8px 10px;
+    text-align: center;
+}
+#historyModal .hs-stat b {
+    display: block;
+    font-family: var(--serif);
+    font-size: 18px;
+    color: #f6eddb;
+    font-variant-numeric: tabular-nums;
+}
+#historyModal .hs-stat span { font-size: 9.5px; letter-spacing: .12em; color: #7f938b; }
+#historyModal .hs-stat i { display: block; font-style: normal; font-size: 9px; color: #5f7168; margin-top: 2px; }
+#historyModal .hs-stat.gold b { color: #ffe2a8; }
+#historyModal .hs-stat.loss b { color: #e0917c; }
+#historyModal .hs-count {
+    display: block;
+    font-size: 10px;
+    letter-spacing: .2em;
+    color: #7f938b;
+    font-weight: 400;
+    margin-top: 2px;
+}
+/* 充值：赠送梯度（对齐原型 .wl-tier）+ 渠道单选圆点 */
+#walletModal .wallet-tiers { margin-top: 10px; }
+#walletModal .wallet-tier-t {
+    font-size: 10px;
+    letter-spacing: .3em;
+    color: var(--gold-hi);
+    margin-bottom: 6px;
+}
+#walletModal .wallet-tier-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 10.5px;
+    color: #a9bcb1;
+    padding: 3px 0;
+}
+#walletModal .wallet-tier-row span { flex: none; width: 64px; }
+#walletModal .wallet-tier-row .wlb {
+    flex: 1;
+    height: 5px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, .07);
+    overflow: hidden;
+}
+#walletModal .wallet-tier-row .wlb u {
+    display: block;
+    height: 100%;
+    background: linear-gradient(90deg, #c8994f, #f3d9a5);
+}
+#walletModal .wallet-tier-row b { flex: none; color: #ffe2a8; font-variant-numeric: tabular-nums; }
+#walletModal .wallet-channel { position: relative; }
+#walletModal .wallet-channel::after {
+    content: '';
+    position: absolute;
+    right: 14px;
+    top: 50%;
+    width: 14px;
+    height: 14px;
+    transform: translateY(-50%);
+    border-radius: 50%;
+    border: 1.5px solid rgba(255, 255, 255, .25);
+    background: transparent;
+}
+#walletModal .wallet-channel.active::after {
+    border-color: #f0d6a2;
+    background: radial-gradient(circle, #f0d6a2 0 4px, transparent 4.5px);
+}
+/* 设置标题副行 */
+#settingsModal .settings-sub {
+    display: block;
+    font-size: 9.5px;
+    letter-spacing: .18em;
+    color: #7f938b;
+    font-weight: 400;
+    margin-top: 3px;
 }

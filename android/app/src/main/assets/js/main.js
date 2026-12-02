@@ -2,7 +2,7 @@
 'use strict';
 
 /* 版本号：每改一次就往上加一格，首页右下角显示，装完机一眼认出是不是新包 */
-var APP_VERSION = '1.4.43';
+var APP_VERSION = '1.4.44';
 
 /**
  * 初始化分步容错：某个模块在个别机型上抛错时，不能把后面的绑定一起带崩。
@@ -45,7 +45,6 @@ function init() {    // 内核太老的机器停在说明页，别再往破版�
     safeInit('initChat', initChat);
     safeInit('prepareFaces', prepareFaces);
     safeInit('showScreen', function () { showScreen('home'); });
-    safeInit('bootModeVideos', bootModeVideos);
     safeInit('initVersionDebug', initVersionDebug);
     safeInit('bindClickFallback', bindClickFallback);
     // 如果上次是蓝牙加入者，杀进程后重启自动恢复
@@ -185,47 +184,6 @@ function initVersionDebug() {
             taps = 0;
             open();
         }
-    });
-}
-
-/**
- * 首页两张模式卡的 mp4 图标：VideoKit 统一负责老内核起播、循环和切屏挂起。 * 视频默认 opacity:0，底下压着静态麻将牌；确认真出帧后才挂 is-playing。
- * 8 秒仍播不起来就删掉 video，任何机型都不会留下原生播放按钮。
- */
-function bootModeVideos() {
-    var vids = document.querySelectorAll('#home video.mode-gif');
-    Array.prototype.forEach.call(vids, function (v) {
-        // 根据父元素 class 判断源：mode-solo → images/mode-solo.mp4，mode-online → images/mode-online.mp4
-        var card = v.closest('.mode-card');
-        var src = card && card.classList.contains('mode-online')
-            ? 'images/mode-online.mp4' : 'images/mode-solo.mp4';
-
-        // 暂停只负责收回画面；续播、看门狗和切屏挂起全部由 VideoKit 统一处理
-        v.addEventListener('pause', function () {
-            if (v.parentNode) {
-                v.parentNode.classList.remove('is-playing');
-            }
-        });
-        VideoKit.play(v, {
-            src: src,
-            loop: true,
-            group: 'home',
-            giveUpAfterMs: 8000,
-            onPlaying: function () {
-                // 首帧真的渲染后才露出视频，静态牌在此之前一直垫着
-                if (v.parentNode) {
-                    v.parentNode.classList.add('is-playing');
-                }
-            },
-            onGiveUp: function () {
-                // 删掉节点才能保证原生播放按钮不再冒出来，只留下静态麻将牌
-                VideoKit.release(v);
-                if (v.parentNode) {
-                    v.parentNode.classList.remove('is-playing');
-                    v.parentNode.removeChild(v);
-                }
-            }
-        });
     });
 }
 

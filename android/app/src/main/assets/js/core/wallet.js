@@ -193,10 +193,35 @@ function renderWalletPicks() {
     }
 }
 
+/** 「去支付」按钮上的文案：把金额和到账分亮在按钮上，按下前一眼看清付多少得多少 */
+function walletPayLabel(yuan) {
+    return '立即支付 ¥' + yuan + ' · 到账 ' + walletPointsFor(yuan) + ' 分';
+}
+
+/** 把「赠送梯度」一行行画出来：满多少元 × 几倍，数字全部来自档位表 */
+function renderWalletTiers() {
+    var box = $('walletTiers');
+    if (!box) {
+        return;
+    }
+    var html = '<div class="wallet-tier-t">赠 送 梯 度</div>';
+    for (var i = WALLET_BONUS_TIERS.length - 1; i >= 0; i--) {
+        var t = WALLET_BONUS_TIERS[i];
+        html += '<div class="wallet-tier-row"><span>满 ' + t.min + ' 元</span>'
+            + '<i class="wlb"><u style="width:' + Math.min(100, Math.round(t.min / 198 * 100)) + '%"></u></i>'
+            + '<b>×' + t.mult.toFixed(1) + '</b></div>';
+    }
+    box.innerHTML = html;
+}
+
 /** 金额变了就把「到账多少分」跟着算一遍，让人一眼看清充多送多 */
 function syncWalletPreview() {
     var yuan = walletYuan();
     $('walletPoints').textContent = walletPointsFor(yuan);
+    var payBtn = $('btnWalletPay');
+    if (payBtn && !walletBusy) {
+        payBtn.textContent = walletPayLabel(yuan);
+    }
     var picks = document.querySelectorAll('#walletPicks .wallet-pick');
     for (var i = 0; i < picks.length; i++) {
         picks[i].classList.toggle('active', parseInt(picks[i].getAttribute('data-yuan'), 10) === yuan);
@@ -278,7 +303,7 @@ async function submitRecharge() {
     } finally {
         walletBusy = false;
         btn.disabled = false;
-        btn.textContent = '去支付';
+        btn.textContent = walletPayLabel(walletYuan());
     }
 }
 
@@ -336,6 +361,7 @@ async function checkPendingOrder() {
  */
 function bindWallet() {
     renderWalletPicks();
+    renderWalletTiers();
     $('btnOpenWallet').addEventListener('click', openWallet);
     $('btnCloseWalletMask').addEventListener('click', closeWallet);
     $('btnWalletCancel').addEventListener('click', closeWallet);

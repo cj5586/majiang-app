@@ -23,7 +23,9 @@ function renderLobby(view) {
                 + (p.ai ? '<span class="tag">电脑</span>' : '')
                 + (p.isMe ? '<span class="tag">我</span>' : '')
                 + (p.isMe && view.isOwner ? '<span class="tag">房主</span>' : '')
-                // 电脑入座就算准备好，只给真人挂准备状态
+                // 每个人带多少分直接亮在座位卡上：谁见底了要借分，凑桌时一眼看清
+                + (p.totalScore != null ? '<span class="seat-score' + (p.totalScore <= 0 ? ' broke' : '')
+                    + '">' + p.totalScore + '<i>分</i></span>' : '')
                 + (!p.ai ? '<span class="tag state' + (p.ready ? ' ready' : '') + '">'
                     + (p.ready ? '已准备' : '未准备') + '</span>' : '')
                 + '</div>';

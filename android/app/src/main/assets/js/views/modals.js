@@ -8,7 +8,7 @@ var VIEW_MODALS = `
     <div class="modal-card settings-card">
         <header class="modal-head settings-head">
             <button class="btn ghost settings-reset" id="btnResetSettings">恢复默认</button>
-            <h2>设置</h2>
+            <h2>设置<small class="settings-sub">手感、声音、牌桌 —— 改完立刻生效，不用重开</small></h2>
             <button class="btn gold settings-done" id="btnSaveSettings">完成</button>
         </header>
 
@@ -349,7 +349,10 @@ var VIEW_MODALS = `
                 </button>
             </div>
 
-            <p class="hint">付款到账之后才加分，没到账不会加分；付完等页面提示「已到账」再离开。</p>
+            <!-- 赠送梯度：wallet.js 按档位表现算，改档位只改 WALLET_BONUS_TIERS 一处 -->
+            <div class="wallet-tiers" id="walletTiers"></div>
+
+            <p class="hint">付款到账之后才加分，没到账不会加分；付完等页面提示「已到账」再离开。积分只用来打牌，不可提现。</p>
             <div class="msg" id="walletMsg"></div>
         </div>
     </div>
@@ -396,7 +399,7 @@ var VIEW_MODALS = `
     <div class="modal-mask" id="btnCloseHistoryMask"></div>
     <div class="modal-card rules-card history-card">
         <header class="modal-head">
-            <h2>最近战绩</h2>
+            <h2>最近战绩<small class="hs-count" id="historyCount"></small></h2>
             <div class="rules-head-actions">
                 <button class="btn ghost history-share" id="btnShareHistory" type="button">生成战绩图</button>
                 <button class="icon-btn close" id="btnCloseHistory" title="关闭">✕</button>

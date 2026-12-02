@@ -10,6 +10,7 @@ var VIEW_HOME = `
             <div class="seal">雀</div>
             <div class="brand-text">
                 <h1>青岛麻将</h1>
+                <span class="brand-sub">栈桥夜色 · 一桌四人 · 混牌翻番</span>
             </div>
         </div>
         <div class="brand-actions">
@@ -53,19 +54,12 @@ var VIEW_HOME = `
     <section class="home-main">
         <div class="mode-cards">
             <div class="mode-card active mode-solo" id="modeSingle" role="button" tabindex="0">
+                <!-- 「推荐」角标挂在卡片上（art 区只有一枚小图标，锚上去会叠在一起） -->
+                <span class="tag-rec">推荐</span>
                 <span class="mode-art art-single" aria-hidden="true">
-                    <!-- 底牌：视频没真正播起来时露出来的静态图标，任何机型都不会开天窗 -->
+                    <!-- 静态麻将牌图标压在卡片照片底图上：mp4 动图已按改版撤掉，
+                         静态图零解码开销，老机器首页也不再常驻两条视频解码 -->
                     <span class="mode-tile"></span>
-                    <!-- 单机：循环播放的动图图标（mp4，静音自动循环）。
-                         视频在有画面之前是隐藏的，避免国产 ROM 把原生播放按钮盖在上面；
-                         x5-* 是腾讯 X5 内核参数。
-                         src 不在 HTML 里写，由 bootModeVideos() 统一赋值 — 某些内核对
-                         <source> 标签支持不好，video.src = '...' 更可靠 -->
-                    <video class="mode-gif" autoplay loop muted playsinline webkit-playsinline
-                           x5-playsinline x5-video-player-type="h5-page" x5-video-player-fullscreen="false"
-                           poster="images/blank.png"
-                           preload="auto" disablepictureinpicture>
-                    </video>
                 </span>
                 <!-- 改版后单机卡右下角站一位招手的角色：图取自 UI 原型的 AI 插画，
                      纯装饰不接事件，缺图时只是少个人影，卡片照常能用 -->
@@ -79,13 +73,8 @@ var VIEW_HOME = `
 
             <div class="mode-card mode-online" id="modeOnline">
                 <span class="mode-art art-online" aria-hidden="true">
-                    <!-- 底牌 + 循环播放的动图图标（mp4，静音自动循环） -->
+                    <!-- 底牌静态图标（mp4 动图已撤，背景照片保留在 ::before 上） -->
                     <span class="mode-tile"></span>
-                    <video class="mode-gif" autoplay loop muted playsinline webkit-playsinline
-                           x5-playsinline x5-video-player-type="h5-page" x5-video-player-fullscreen="false"
-                           poster="images/blank.png"
-                           preload="auto" disablepictureinpicture>
-                    </video>
                 </span>
                 <span class="mode-title">快快，就等你了</span>
                 <span class="mode-desc">和好友同桌，房间号一键开局</span>

@@ -163,7 +163,29 @@ async function openHistory() {
         body.innerHTML = '<p class="history-empty">还没有打完的牌局。打完一局，这里就能回看输赢。</p>';
     } else {
         historyList = list;
-        var html = '<p class="history-tip">点一条记录，可以回放这一手的牌谱</p>';
+        // 顶上一排统计卡：总手数 / 手胜率 / 最高连胜 / 净积分，全部由本机记录现算
+        var n = list.length;
+        var wins = 0, net = 0, streak = 0, bestStreak = 0;
+        for (var s = 0; s < n; s++) {
+            var d = list[s].myDelta || 0;
+            if (d > 0) {
+                wins++;
+                streak++;
+                if (streak > bestStreak) {
+                    bestStreak = streak;
+                }
+            } else {
+                streak = 0;
+            }
+            net += d;
+        }
+        var html = '<div class="history-stats">'
+            + '<div class="hs-stat"><b>' + n + '</b><span>总手数</span></div>'
+            + '<div class="hs-stat"><b>' + (n ? Math.round(wins * 100 / n) : 0) + '%</b><span>手胜率</span><i>' + wins + ' / ' + n + ' 手</i></div>'
+            + '<div class="hs-stat"><b>' + bestStreak + '</b><span>最高连胜</span></div>'
+            + '<div class="hs-stat' + (net >= 0 ? ' gold' : ' loss') + '"><b>' + (net >= 0 ? '+' : '') + net + '</b><span>净积分</span></div>'
+            + '</div>';
+        html += '<p class="history-tip">点一条记录，可以回放这一手的牌谱</p>';
         list.forEach(function (h, idx) {
             var who = historyWhoText(h);
             var delta = h.myDelta || 0;
@@ -180,6 +202,10 @@ async function openHistory() {
                 + '</div>';
         });
         body.innerHTML = html;
+    }
+    var count = $('historyCount');
+    if (count) {
+        count.textContent = list.length ? ('最近 ' + list.length + ' 手') : '';
     }
     show($('historyModal'));
     body.scrollTop = 0;

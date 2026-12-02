@@ -374,7 +374,17 @@ function homeRulesText() {
 function refreshHomeRules() {
     var rules = $('homeRules');
     if (rules) {
-        rules.textContent = homeRulesText();
+        // 改版样式：左边「本桌规则」小标签 + 右边一排金色 chip（开着的规则才上墙）
+        var items = homeRulesText().split('·').map(function (s) {
+            return s.trim();
+        }).filter(function (s) {
+            return !!s;
+        });
+        var html = '<span class="lbl">本桌规则</span>';
+        for (var i = 0; i < items.length; i++) {
+            html += '<span class="chip">' + escapeHtml(items[i]) + '</span>';
+        }
+        rules.innerHTML = html;
     }
     var ver = $('homeVersion');
     if (ver) {
