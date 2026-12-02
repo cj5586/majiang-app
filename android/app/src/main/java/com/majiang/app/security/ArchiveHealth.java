@@ -32,7 +32,7 @@ import java.util.Map;
  * 重试后其实写成功了）之后，玩家此后每一局、每次进设置页都被告知「分数可能丢失」，
  * 真信号被假警报淹掉，客服还会照着这句反复受理。
  *
- * <p>所以记录带状态位，一行「时间|状态|文件名 原因」：
+ * <p>所以记录带状态位，一行「时间|状态|文件名|原因」：
  * <ul>
  *   <li>{@code FAIL} —— 这次没写进去；</li>
  *   <li>{@code OK} —— 这个文件后来写成功了（{@link #markHealthy}）或玩家点了「知道了」
@@ -41,8 +41,13 @@ import java.util.Map;
  * 判断「现在还有没有没恢复的失败」不看是不是有 FAIL 行，而是看<b>每个文件最后一行</b>的状态：
  * 成功一次就算恢复，但历史行全部留着，客服回查「哪几天丢过、什么时候好的」照样有据。
  *
- * <p>老格式（BUG-058 刚上线时的两段行「时间|文件名 原因」）没有状态位，一律按 FAIL 读，
- * 升级上来不会丢信号。
+ * <p>BUG-061：060 那版的行格式是「时间|状态|文件名 原因」，文件名和原因用一个空格隔开，
+ * 读的时候按「第一个空格」切文件名。文件名本身带空格（如 {@code my score.json}）就切错，
+ * 键只剩半截、和 {@link #markHealthy} 传进来的全名对不上，自愈永远不生效——
+ * 060 治的症状会原样复发。所以文件名单独占一段，不再用空格当分隔符。
+ *
+ * <p>老格式（BUG-058 的两段行「时间|文件名 原因」、BUG-060 的三段行「时间|状态|文件名 原因」）
+ * 都没有独立文件名段，一律按 FAIL 读、仍按第一个空格取键，升级上来不会丢信号。
  *
  * <p>只留最近 {@link #KEEP} 条。不依赖 Android，JVM 单测可直跑。
  *
@@ -125,7 +130,7 @@ public final class ArchiveHealth {
                 if (last != null && last.fail && last.body.equals(body)) {
                     return;
                 }
-                lines.add(now() + "|" + STATE_FAIL + "|" + body);
+                lines.add(line(STATE_FAIL, name, why));
                 trim(lines);
                 writeLines(dir, lines);
             } catch (Exception e) {
@@ -184,7 +189,7 @@ public final class ArchiveHealth {
             List<String> lines = readLines(dir);
             Map<String, Entry> outstanding = outstandingByFile(lines);
             for (Map.Entry<String, Entry> e : outstanding.entrySet()) {
-                lines.add(now() + "|" + STATE_OK + "|" + e.getKey());
+                lines.add(line(STATE_OK, e.getKey(), ""));
             }
             if (!outstanding.isEmpty()) {
                 trim(lines);
@@ -316,7 +321,7 @@ public final class ArchiveHealth {
                 // 没有未恢复的失败：不写 OK 行，免得每局存一次盘就在日志里堆一行噪声
                 return;
             }
-            lines.add(now() + "|" + STATE_OK + "|" + name);
+            lines.add(line(STATE_OK, name, ""));
             trim(lines);
             writeLines(dir, lines);
         } catch (Exception e) {
@@ -335,14 +340,31 @@ public final class ArchiveHealth {
     }
 
     /**
-     * 拆一行记录：{@code 时间|FAIL|文件名 原因} / {@code 时间|OK|文件名}。
+     * 拼一行记录：{@code 时间|状态|文件名|原因}（BUG-061）。
      *
-     * <p>老格式只有两段（{@code 时间|文件名 原因}），按失败读——那时候能写进来的只有失败。
+     * <p>文件名单独占一段，不再靠空格分隔——060 那版用空格切，文件名自带空格就切歪了。
+     * 原因为空（OK 行）时末尾留一个空段，段数始终是四段。
+     */
+    private static String line(String state, String name, String reason) {
+        return now() + "|" + state + "|" + (name == null ? "" : name.trim())
+                + "|" + (reason == null ? "" : reason);
+    }
+
+    /**
+     * 拆一行记录。
+     *
+     * <p>新格式四段（{@code 时间|FAIL|文件名|原因}）：第三段就是文件名，原样当键，
+     * 文件名里有空格也不影响。
+     *
+     * <p>老格式（三段 {@code 时间|FAIL|文件名 原因}、两段 {@code 时间|文件名 原因}）
+     * 文件名和原因糊在一起，只能按第一个空格猜；猜不准也没别的办法，这些行只用于展示，
+     * 「还有没有没恢复的失败」由按新格式写出的行负责。
      */
     private static Entry parse(String line) {
         int a = line.indexOf('|');
         if (a < 0) {
-            return new Entry("", true, line.trim(), line, keyOf(line.trim()));
+            String legacy = line.trim();
+            return new Entry("", true, legacy, line, keyOfLegacy(legacy));
         }
         String time = line.substring(0, a).trim();
         String rest = line.substring(a + 1);
@@ -350,18 +372,28 @@ public final class ArchiveHealth {
         if (b > 0) {
             String state = rest.substring(0, b).trim();
             if (STATE_FAIL.equalsIgnoreCase(state) || STATE_OK.equalsIgnoreCase(state)) {
-                String body = rest.substring(b + 1).trim();
-                return new Entry(time, STATE_FAIL.equalsIgnoreCase(state), body, line, keyOf(body));
+                boolean fail = STATE_FAIL.equalsIgnoreCase(state);
+                String payload = rest.substring(b + 1);
+                int c = payload.indexOf('|');
+                if (c >= 0) {
+                    String name = payload.substring(0, c).trim();
+                    String reason = payload.substring(c + 1).trim();
+                    String body = name.isEmpty() || reason.isEmpty()
+                            ? name + reason : name + " " + reason;
+                    return new Entry(time, fail, body, line, name);
+                }
+                String legacy = payload.trim();
+                return new Entry(time, fail, legacy, line, keyOfLegacy(legacy));
             }
         }
-        String body = rest.trim();
-        return new Entry(time, true, body, line, keyOf(body));
+        String legacy = rest.trim();
+        return new Entry(time, true, legacy, line, keyOfLegacy(legacy));
     }
 
     /**
-     * 从「文件名 原因」里取文件名：第一个空格之前那段
+     * 老格式里从「文件名 原因」取文件名：第一个空格之前那段
      */
-    private static String keyOf(String body) {
+    private static String keyOfLegacy(String body) {
         int cut = body.indexOf(' ');
         return cut > 0 ? body.substring(0, cut) : body;
     }

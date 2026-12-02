@@ -695,8 +695,9 @@ js/core/util.js 的 POLL_MS 从 380ms → 700ms。
 | 2.0.106 | BUG-057 存档签名改用 Keystore 不可导出 EC 私钥 |
 | 2.0.107 | BUG-058 写失败独立留痕 + 设置页提示 / BUG-059 ECDSA 路径回归用例 |
 | 2.0.108 | BUG-060 写失败提示可自愈 + 「知道了」入口 |
+| 2.0.109 | BUG-061 记录行文件名独立成段（含空格名可自愈） |
 
-**当前基线**：`2.0.108`（versionCode 2000108），包含上述全部已修复项；资源串 `?v=20261203z1`。
+**当前基线**：`2.0.109`（versionCode 2000109），包含上述全部已修复项；资源串 `?v=20261203z2`。
 
 ## 二十七、2.0.106 BUG-057：存档签名密钥改为 Keystore 不可导出私钥
 
@@ -847,3 +848,53 @@ Keystore 被清（恢复出厂后首次、密钥损坏）、TEE 异常、磁盘�
 
 - 058 遗留的「ArchUnit / lint 断言生产代码禁用 String 构造」仍未做（离线拉不到新依赖）。
 - R3-26 的「legacy 验过即关闭通道」仍等产品给迁移窗口口径。
+
+## 三十、2.0.109 BUG-061：记录行的文件名独立成段（含空格名才可能自愈）
+
+| 项 | 内容 |
+| --- | --- |
+| 缺陷 | `ArchiveHealth` 用「第一个空格」切文件名，文件名含空格时自愈永远不生效 |
+| 报出 | 第 8 轮（2026-12-03 01:21），P3，测试用探针 `ProbeHab` 场景 10 复现 |
+| 结论 | 已修复（2.0.109） |
+
+### 原因
+
+060 那版把文件名和原因拼成一段 `文件名 原因`，读的时候 `keyOf` 取第一个空格之前当文件键，
+而 `markHealthy` 拿的是调用点传进来的完整文件名，两边按同一把键比对。
+文件名里只要有空格（例如 `my score.json`），`FAIL` 行解析出来的键只有 `my`，
+`markHealthy("my score.json")` 永远比不中 → `lastEntryFor` 返回 null → 直接 return，
+一行 `OK` 都不写。结果就是 060 治的症状原样复发：这份存档此后每次写成功都不自愈，
+设置页一直报「存档写入失败…分数可能丢失」，只有玩家点「知道了」能消。
+
+当前四份存档名（`scores.json` / `wallet.json` / `orders.json` / `link-game.json`）都不含空格，
+所以是潜在缺陷、线上未触发；但 `ArchiveHealth` 是通用 public 工具，将来加一份带空格的
+存档名就会踩上。测试的判断成立，不是误报。
+
+### 改法
+
+| 文件 | 改动 |
+| --- | --- |
+| `security/ArchiveHealth.java` | 记录行改四段 `时间\|状态\|文件名\|原因`，文件名单独占一段，不再用空格当分隔符；新增私有 `line(state,name,reason)` 统一拼行（`noteFailure` / `markHealthy` / `ackAll` 三处都走它）；`parse()` 优先按四段解（第二段是状态位、第三段原样当文件名、第四段是原因），三段 / 两段老格式仍按第一个空格取键（私有方法重命名为 `keyOfLegacy`），升级不丢信号 |
+| `src/test/.../ArchiveHealthTest.java` | 新增 `fileNameWithSpaceStillRecovers`（`my score.json` 失败→写成功，`hasFailure` 必须转 false、日志留 `FAIL`+`OK` 两行）、`legacyThreeSegmentLineStillReports`（060 的三段行仍认得出没恢复） |
+
+**为什么不做 URL / Base64 编码文件名**：四段本身就没有歧义，多一层编码反而让人工看日志时读不懂
+「哪份存档没写进去」，客服排查更费劲。文件名里带 `|` 的概率比带空格低得多，先不处理。
+
+**为什么不顺手把老行的键改对**：老行里文件名和原因已经糊在一段，除非猜，信息已经丢了——
+那些行只用于展示，恢复由新写出的四段行负责，不值得为它加启发式猜测。
+
+### 验证
+
+1. 单测 41 条全绿（`ArchiveHealthTest` 7 → 9 条）。
+2. 装机（2.0.109，AVD `Medium_Phone`）：
+   日志末尾注入一条四段失败行 `2026-12-03 02:00:00|FAIL|my score.json|分数账本写入失败…` →
+   `/api/security/status` 返回 `writeFailed:true`、`lastWriteFailAt=2026-12-03 02:00:00`、
+   `writeFailNote="my score.json 分数账本写入失败，本局分数可能丢失"`（**文件名完整，不再被空格截断**）；
+   打 `POST /api/security/write-errors/ack` → `cleared:1`、`writeFailed:false`，
+   日志尾部多一行 `…|OK|my score.json|`（四段格式，末尾空原因段）。
+   验证完把注入的两行撤掉，恢复成原四行；`scores.json` 内容未变（仍是 `{"青岛老王头12":20}`，
+   sig 因 ECDSA 随机 k 与上轮不同，属正常）。
+
+### 还没做的
+
+- 以后的新存档名如果真要带空格或 `|`，还得回来给文件名段做转义（当前四份都不带）。

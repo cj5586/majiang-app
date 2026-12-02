@@ -127,6 +127,44 @@ public class ArchiveHealthTest {
     }
 
     /**
+     * BUG-061：文件名自带空格时，自愈也必须生效
+     *
+     * <p>060 那版把「文件名 原因」用一个空格拼在一段里、读的时候按第一个空格切，
+     * 文件名含空格就只切到前半截，和 markHealthy 传进来的全名对不上，一行 OK 都不写，
+     * 于是「存档写入失败」又变成只亮不灭。文件名必须单独占一段。
+     */
+    @Test
+    public void fileNameWithSpaceStillRecovers() throws Exception {
+        File spaced = new File(folder.getRoot(), "my score.json");
+        SecureJsonFile broken = new SecureJsonFile(spaced, new BrokenSigner(), null);
+        assertFalse(broken.save("{\"老王\":20}"));
+        broken.noteSaveFailure("分数账本写入失败，本局分数可能丢失");
+        assertTrue(ArchiveHealth.hasFailure(folder.getRoot()));
+        assertTrue(ArchiveHealth.lastReason(folder.getRoot())
+                .contains("my score.json 分数账本写入失败，本局分数可能丢失"));
+
+        SecureJsonFile healthy = new SecureJsonFile(spaced, new HmacSigner("k"));
+        assertTrue(healthy.save("{\"老王\":20}"));
+
+        assertFalse(ArchiveHealth.hasFailure(folder.getRoot()));
+        assertEquals(2, ArchiveHealth.read(folder.getRoot()).size());
+        assertTrue(ArchiveHealth.read(folder.getRoot()).get(1).contains("OK|my score.json"));
+    }
+
+    /**
+     * BUG-060 那版的三段行（文件名和原因糊在一段）升级上来也要认得出「没恢复」
+     */
+    @Test
+    public void legacyThreeSegmentLineStillReports() throws Exception {
+        java.nio.file.Files.write(
+                new File(folder.getRoot(), "archive-errors.log").toPath(),
+                "2026-12-03 09:47:00|FAIL|wallet.json 钱包记录写入失败\n".getBytes("UTF-8"));
+        assertTrue(ArchiveHealth.hasFailure(folder.getRoot()));
+        assertTrue(ArchiveHealth.lastReason(folder.getRoot())
+                .contains("wallet.json 钱包记录写入失败"));
+    }
+
+    /**
      * 永远签不出来、也永远验不过：模拟 Keystore 坏掉
      */
     private static final class BrokenSigner implements ArchiveSigner {
