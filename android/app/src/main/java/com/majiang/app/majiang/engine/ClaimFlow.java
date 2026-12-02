@@ -102,7 +102,13 @@ class ClaimFlow {
         if (combos.isEmpty()) {
             return;
         }
-        int[] combo = combos.get(Math.min(chiIndex, combos.size() - 1));
+        // BUG-018：组合号越界以前被 clamp 成最后一个，玩家点的是 A 却吃成 B。
+        // 组合号是前端按自己拿到的那份清单点出来的，对不上说明状态已过期，宁可不吃。
+        if (chiIndex < 0 || chiIndex >= combos.size()) {
+            g.log(p.getName() + " 吃牌组合号无效：" + chiIndex + "/" + combos.size());
+            return;
+        }
+        int[] combo = combos.get(chiIndex);
         int hun = g.hunExcludeCode();
         List<TileItem> taken = new ArrayList<>();
         for (int c : combo) {

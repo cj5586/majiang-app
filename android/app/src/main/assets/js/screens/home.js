@@ -381,6 +381,9 @@ function bindHome() {
 
     $('btnNextHand').addEventListener('click', async function () {
         this.disabled = true;
+        // BUG-024：以前点完一点反馈都没有，玩家以为没点上就连点；先给个「准备中」的样子
+        var oldNextText = this.textContent;
+        this.textContent = '准备中…';
         try {
             await api('/api/rooms/' + S.roomId + '/next', {body: {token: S.token}});
             hide($('overlay'));
@@ -394,6 +397,7 @@ function bindHome() {
             }
         } finally {
             this.disabled = false;
+            this.textContent = oldNextText;
         }
     });
 }

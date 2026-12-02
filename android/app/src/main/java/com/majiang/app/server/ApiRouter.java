@@ -67,6 +67,9 @@ public class ApiRouter {
     private static final String ORDER_TIME = "yyyyMMddHHmmss";
     /** 单笔下限（元） */
     private static final int MIN_YUAN = 1;
+
+    /** 充值只认这四个档（前端 wallet 弹窗就这四颗按钮，BUG-033/034） */
+    private static final int[] PAY_TIERS = {6, 30, 68, 198};
     /** 单笔上限（元），防手滑 */
     private static final int MAX_YUAN = 10000;
 
@@ -358,12 +361,6 @@ public class ApiRouter {
             }
             if (p.length == 5 && "orders".equals(p[3])) {
                 return queryPayOrder(p[4], first(query, "playerName"));
-            }
-            if (p.length == 6 && "orders".equals(p[3]) && "confirm".equals(p[5])) {
-                if (!"POST".equals(method)) {
-                    return json(fail("请用 POST 确认到账"));
-                }
-                return confirmPayOrder(p[4], body);
             }
         }
 
@@ -713,10 +710,20 @@ public class ApiRouter {
         // 当天次数也不扣，免得「环境问题」白白吃掉玩家的三次机会
         List<String> risk = EnvGuard.get(context).reasons();
         int awarded = 0;
+        // BUG-026：以前只数「今天第几局」，脚本连调三次 /link/report 就把奖励领完了。
+        // 先加一道最低门槛：一局至少消 20 对、至少打满 45 秒，凑不出这个量就不算次数。
+        int ms = req.durationMs == null ? 0 : (int) Math.min(Integer.MAX_VALUE, req.durationMs);
+        String reject = null;
         if (risk.isEmpty()) {
-            awarded = linkStore.report(name);
-            if (awarded > 0) {
-                walletStore.recharge(name, awarded);
+            if (pairs < 20) {
+                reject = "消对数不足 20 对，这局不算次数";
+            } else if (ms < 45000) {
+                reject = "这局不到 45 秒，不算次数";
+            } else {
+                awarded = linkStore.report(name);
+                if (awarded > 0) {
+                    walletStore.recharge(name, awarded);
+                }
             }
         }
         Map<String, Object> data = new LinkedHashMap<>();
@@ -731,6 +738,8 @@ public class ApiRouter {
         data.put("risk", !risk.isEmpty());
         data.put("message", !risk.isEmpty()
                 ? "当前设备环境存在风险（" + joinReasons(risk) + "），本局不计分，次数也不扣"
+                : reject != null
+                ? reject
                 : awarded > 0
                 ? "本局 +" + awarded + " 分已到账"
                 : "今天 " + LinkGameStore.DAILY_LIMIT + " 局计分已经打满，这局不加分");
@@ -804,11 +813,30 @@ public class ApiRouter {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("enabled", PayConfig.ENABLED);
         data.put("channels", channels);
-        data.put("adminConfirm", PayConfig.adminConfirmReady());
+        // BUG-004：人工确认到账的入口已下线，口令不可能再编进 APK
+        data.put("adminConfirm", false);
         data.put("rate", POINTS_PER_YUAN);
         data.put("minYuan", MIN_YUAN);
         data.put("maxYuan", MAX_YUAN);
+        // BUG-034：档位表由服务端下发给前端，别两边各写一份
+        data.put("tiers", tiersJson());
         return json(ok(data));
+    }
+
+    /**
+     * 充值档位表：{yuan, points} 列表，前端照它画按钮（BUG-034）。
+     *
+     * @return 四个固定档
+     */
+    private List<Map<String, Object>> tiersJson() {
+        List<Map<String, Object>> list = new ArrayList<>();
+        for (int t : PAY_TIERS) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("yuan", t);
+            m.put("points", pointsFor(t));
+            list.add(m);
+        }
+        return list;
     }
 
     /**
@@ -849,6 +877,18 @@ public class ApiRouter {
         }
         if (yuan > MAX_YUAN) {
             throw new ApiException("单笔最多 " + MAX_YUAN + " 元");
+        }
+        // BUG-033：金额以前只卡上下限，7 元、13 元这种都能下单，
+        // 赠点按档次算，等于能用零钱凑出高档的赠送比例。只收固定档。
+        boolean tier = false;
+        for (int t : PAY_TIERS) {
+            if (t == yuan) {
+                tier = true;
+                break;
+            }
+        }
+        if (!tier) {
+            throw new ApiException("充值档位只有 6 / 30 / 68 / 198 元");
         }
         String name = WalletStore.cleanName(req.playerName);
 
@@ -910,27 +950,6 @@ public class ApiRouter {
      * @param body    {key} 管理员口令
      * @return {orderNo, status, points, balance}
      */
-    private Result confirmPayOrder(String orderNo, String body) {
-        if (!PayConfig.adminConfirmReady()) {
-            throw new ApiException("管理员确认入口没开：请先在 PayConfig 里设置 ADMIN_KEY");
-        }
-        PayConfirmRequest req = parse(body, PayConfirmRequest.class);
-        if (req == null || req.key == null || !req.key.equals(PayConfig.ADMIN_KEY)) {
-            throw new ApiException("确认口令不对");
-        }
-        PayOrder paid = orderStore.markPaid(orderNo, "manual");
-        if (paid == null) {
-            throw new ApiException("这一单不存在，或者已经到过账了");
-        }
-        int balance = settleOrder(paid);
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("orderNo", paid.orderNo);
-        data.put("status", paid.status);
-        data.put("points", paid.points);
-        data.put("balance", balance);
-        return json(ok(data));
-    }
-
     /**
      * 到账加分：牌局里加在座位上，不在牌局里加进钱包，两条路只走一条。
      *
@@ -1181,8 +1200,8 @@ public class ApiRouter {
         if (name == null || name.trim().isEmpty()) {
             return fallback;
         }
-        String n = name.trim();
-        return n.length() > 12 ? n.substring(0, 12) : n;
+        // 跟钱包、账本同一套规则（最多 5 个字符）；三处各写一份就会把同一个人记成两本账
+        return WalletStore.cleanName(name);
     }
 
     private static String first(Map<String, List<String>> query, String key) {

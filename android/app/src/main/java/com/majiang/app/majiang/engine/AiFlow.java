@@ -63,6 +63,11 @@ class AiFlow {
         } else if (g.phase == Phase.TURN) {
             GamePlayer p = g.players.get(g.currentSeat);
             if (p.getHand().isEmpty()) {
+                // BUG-017：手里一张牌都没有（数据异常或极端副露）时无人可出，
+                // 以前这里直接 return，deadline 已过、phase 还停在 TURN，整桌永远等下去。
+                // 没有可出的牌就直接荒庄收摊，别把牌桌吊死。
+                g.log(p.getName() + " 手里已无牌，本局荒庄");
+                g.settleFlow.settleDraw();
                 return;
             }
             // 2.0.0 修 BUG-016：随机池先剔花牌。doDiscard 遇到花牌直接 return，
@@ -73,9 +78,14 @@ class AiFlow {
                     pool.add(c);
                 }
             }
-            TileItem t = pool.isEmpty()
-                    ? p.getHand().get(0)
-                    : pool.get(g.random.nextInt(pool.size()));
+            if (pool.isEmpty()) {
+                // BUG-050：整手只剩花牌（数据异常）时以前退回打一张花，doDiscard 直接 return、
+                // 又不会重排超时，牌局照样卡死。没有能打的牌就荒庄收摊。
+                g.log(p.getName() + " 手里只剩花牌，本局荒庄");
+                g.settleFlow.settleDraw();
+                return;
+            }
+            TileItem t = pool.get(g.random.nextInt(pool.size()));
             g.log(p.getName() + " 操作超时");
             g.turnFlow.doDiscard(g.currentSeat, t, true);
         } else if (g.pending != null) {

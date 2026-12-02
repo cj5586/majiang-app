@@ -38,6 +38,8 @@ class NiuFlow {
      * 同时扭两张收三家共 6 分（原来乘了张数，两张花每家要付 4 分，跟规矩对不上）。
      */
     void doNiuHua(GamePlayer p) {
+        // BUG-023：进方法先记下这回合原本剩多少秒，补完牌再还回去
+        long oldDeadline = g.deadline;
         int n = p.getFlowers().size();
         if (n == 0) {
             return;
@@ -107,6 +109,11 @@ class NiuFlow {
         g.phase = Phase.TURN;
         g.turnToken++;
         g.aiFlow.scheduleTimeout();
+        // BUG-023：扭花只是本回合里的一个动作，不该把出牌倒计时重新灌满；
+        // 原倒计时还在就按原的走，没了才用新算出来的。
+        if (oldDeadline > 0 && oldDeadline < g.deadline) {
+            g.deadline = oldDeadline;
+        }
         g.aiFlow.maybeTriggerAi();
     }
 

@@ -135,8 +135,10 @@ public class WalletStore {
      * 改名：把旧昵称名下的余额挪到新昵称上。
      *
      * <p>钱包按昵称认人，玩家在设置里把「玩家」改成「老王」之后如果不同步挪账，
-     * 他首页上的分就退回开局分 20 —— 看着像分丢了。新昵称上本来有余额时取大的那个，
-     * 宁可多给，也不能把玩家原有的分冲掉。
+     * 他首页上的分就退回开局分 20 —— 看着像分丢了。
+     *
+     * <p>新昵称上本来有余额时<b>相加</b>，跟 {@code ScoreArchive.rename} 一致：
+     * 以前这里取大的那个，两本账对同一个改名给出不同结果，总分不守恒。
      *
      * @param rawFrom 旧昵称
      * @param rawTo   新昵称
@@ -154,9 +156,8 @@ public class WalletStore {
             return balanceOf(to);
         }
         Integer target = balances.get(to);
-        if (target == null || old > target) {
-            balances.put(to, old);
-        }
+        int kept = target == null ? 0 : target;
+        balances.put(to, kept + (old == null ? 0 : old));
         flush();
         return balanceOf(to);
     }

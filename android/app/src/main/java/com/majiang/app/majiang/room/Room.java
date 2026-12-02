@@ -47,6 +47,15 @@ public class Room {
     private final GamePlayer[] seats = new GamePlayer[4];
     /** 每个座位当前有效的广告票：看完广告才拿它换分，前端跳过广告直接调接口也换不到 */
     private final String[] loanTickets = new String[4];
+
+    /** 本局每家已经借过几次分（开局清零） */
+    private final int[] loanUsed = new int[4];
+
+    /** 每家上一条聊天的时间，用来限速（BUG-039） */
+    private final long[] chatAt = new long[4];
+
+    /** BUG-029：一局最多借一次，别让人靠反复看广告把分数刷成负数黑洞 */
+    private static final int MAX_LOAN_PER_HAND = 1;
     private final long[] loanTicketAt = new long[4];
     private final long[] loanTicketReadyAt = new long[4];
     private final boolean singlePlayer;
@@ -465,6 +474,16 @@ public class Room {
         if (msg.length() > 60) {
             msg = msg.substring(0, 60);
         }
+        // BUG-039：聊天以前不限速，一条长文本连发能把牌桌状态轮询挤掉；
+        // 每人一秒一条，够喊「碰」了。
+        int chatSeat = p.getSeat();
+        long chatNow = System.currentTimeMillis();
+        if (chatSeat >= 0 && chatSeat < chatAt.length && chatNow - chatAt[chatSeat] < 1000L) {
+            return "别刷屏，一秒只能发一条";
+        }
+        if (chatSeat >= 0 && chatSeat < chatAt.length) {
+            chatAt[chatSeat] = chatNow;
+        }
         chatSeq++;
         java.util.Map<String, Object> item = new java.util.LinkedHashMap<>();
         item.put("seq", chatSeq);
@@ -592,8 +611,9 @@ public class Room {
                 continue;
             }
             if (p.isAi()) {
-                p.setTotalScore(p.getTotalScore() + settings.getLoanScore());
-                lastEvent = p.getName() + " 借分 " + settings.getLoanScore();
+                // BUG-029：电脑没有钱包，以前这里每次自动补 loanScore，等于永远输不光；
+                // 现在不给它借，带负分继续陪打，结算照实记账。
+                continue;
             } else if (p.getToken().equals(token)) {
                 return "你的分数已见底，看一段广告借 " + settings.getLoanScore() + " 分再开局";
             } else {
@@ -609,6 +629,7 @@ public class Room {
         Collections.addAll(list, seats);
         handNo++;
         handSeq++;
+        java.util.Arrays.fill(loanUsed, 0);
         // 只有开局 / 换新桌时才摇骰定庄；庄家连庄、下家坐庄都直接沿用座位
         if (diceDecide) {
             for (int i = 0; i < 4; i++) {
@@ -616,11 +637,16 @@ public class Room {
                 diceB[i] = diceRandom.nextInt(6) + 1;
                 dealerRolled[i] = false;
             }
+            // BUG-019：点数相同时以前是「谁先比到谁坐庄」（等于按座位号定），
+            // 规矩是平点比单颗大的那颗，两颗都一样再比座位顺序。
             int best = -1;
+            int bestHigh = -1;
             for (int i = 0; i < 4; i++) {
                 int total = diceA[i] + diceB[i];
-                if (total > best) {
+                int high = Math.max(diceA[i], diceB[i]);
+                if (total > best || (total == best && high > bestHigh)) {
                     best = total;
+                    bestHigh = high;
                     dealerSeat = i;
                 }
             }
@@ -932,14 +958,15 @@ public class Room {
         if (!singlePlayer && !isOwner(token)) {
             return "只有房主可以开始下一局";
         }
-        // 分数见底：电脑自动借分，真人需要点「借分」继续
+        // 分数见底：电脑不借分（BUG-029），真人需要点「借分」继续
         for (GamePlayer p : seats) {
             if (p == null || p.getTotalScore() > 0) {
                 continue;
             }
             if (p.isAi()) {
-                p.setTotalScore(p.getTotalScore() + settings.getLoanScore());
-                lastEvent = p.getName() + " 借分 " + settings.getLoanScore();
+                // BUG-029：电脑没有钱包，以前这里每次自动补 loanScore，等于永远输不光；
+                // 现在不给它借，带负分继续陪打，结算照实记账。
+                continue;
             } else if (p.getToken().equals(token)) {
                 return "你的分数已见底，请先借分或结束牌局";
             } else {
@@ -1068,6 +1095,9 @@ public class Room {
         if (seat < 0 || seat >= seats.length) {
             return new LoanAdTicket(null, 0, "座位异常，请重新进桌");
         }
+        if (loanUsed[seat] >= MAX_LOAN_PER_HAND) {
+            return new LoanAdTicket(null, 0, "本局已经借过分了，下局再来");
+        }
         long now = System.currentTimeMillis();
         String ticket = java.util.UUID.randomUUID().toString();
         loanTickets[seat] = ticket;
@@ -1103,6 +1133,7 @@ public class Room {
             return "广告已失效，请重新观看";
         }
         loanTickets[seat] = null;
+        loanUsed[seat]++;
         p.setTotalScore(p.getTotalScore() + settings.getLoanScore());
         lastEvent = p.getName() + " 借分 " + settings.getLoanScore();
         touch();
@@ -1167,6 +1198,11 @@ public class Room {
         GamePlayer p = findByToken(token);
         if (p == null) {
             return "不在这局游戏中";
+        }
+        // BUG-002：电脑座位的 token 是固定串（ai-1/ai-2/ai-3），谁都能猜到。
+        // 电脑只由本地 AI 驱动，不接受客户端代为出牌。
+        if (p.isAi()) {
+            return "电脑座位不能代操作";
         }
         if (game == null || status != Status.PLAYING) {
             return "游戏未开始";

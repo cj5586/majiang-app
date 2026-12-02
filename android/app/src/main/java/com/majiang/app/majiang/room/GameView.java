@@ -125,7 +125,11 @@ public final class GameView {
             }
             pv.put("empty", false);
             pv.put("name", p.getName());
-            pv.put("token", p.getToken());
+            // BUG-001：token 是写操作的凭据，只发给本人。
+            // 四家全量下发等于把别人座位的「方向盘」也递了出去。
+            if (p.getSeat() == me.getSeat()) {
+                pv.put("token", p.getToken());
+            }
             pv.put("ai", p.isAi());
             pv.put("disconnected", p.isDisconnected());
             pv.put("isMe", p.getSeat() == me.getSeat());

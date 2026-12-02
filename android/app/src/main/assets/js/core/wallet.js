@@ -180,7 +180,9 @@ function walletPointsFor(yuan) {
 
 /** 把每档按钮上的「多少分 / 多送多少」按档位表重填一遍，避免手写数字和算法对不上 */
 /** 金额档位：动态生成 pick 按钮（模板只留空容器） */
-var WALLET_PICK_YUAN = [1, 6, 30, 68, 198];
+// BUG-034：档位跟后端 PAY_TIERS 对齐（6/30/68/198），别一边五档一边四档；
+// 以前这里带 1 元档，服务端按 6 元起算赠送，下单直接被打回
+var WALLET_PICK_YUAN = [6, 30, 68, 198];
 function renderWalletPicks() {
     var box = $('walletPicks');
     if (!box) return;

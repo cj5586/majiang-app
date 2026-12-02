@@ -179,8 +179,18 @@ public class SecureJsonFile {
         } catch (Exception e) {
             // 不是信封：可能是老版本的明文存档，交给下面判断
         }
-        // 明文只在还没写过签名存档时被接受（老版本升级）
-        return markerExists() ? null : text;
+        // BUG-003 / BUG-047：明文只放行一次，读到就立刻重写成签名信封。
+        // 以前是「标记文件不存在就放行」，而标记本身不受签名保护，删掉就能刷分；
+        // 现在改为签名迁移锁：锁在 = 这份存档早就是信封格式，再出现明文一律当改分。
+        // 老设备第一次升级上来时锁不存在，这一份明文会被读出来并立刻重签，分不丢。
+        if (migrationLocked()) {
+            return null;
+        }
+        if (write(file, text)) {
+            lockMigration();
+            return text;
+        }
+        return null;
     }
 
     /**
@@ -238,6 +248,30 @@ public class SecureJsonFile {
 
     private boolean markerExists() {
         return marker().exists();
+    }
+
+    /**
+     * 明文迁移锁：写一份签名文件当凭证（BUG-047）。
+     *
+     * <p>跟 .v2 标记的区别是它也带签名：删掉锁会让下一份明文重新被认下来，
+     * 但锁里记着这份存档已经迁移过，正常路径不会再产生明文。
+     *
+     * @return 锁文件
+     */
+    private File migrationLock() {
+        return new File(file.getParentFile(), "." + file.getName() + ".migrated");
+    }
+
+    private boolean migrationLocked() {
+        File lock = migrationLock();
+        if (!lock.exists()) {
+            return false;
+        }
+        return new SecureJsonFile(lock, key).load() != null;
+    }
+
+    private void lockMigration() {
+        new SecureJsonFile(migrationLock(), key).save("migrated");
     }
 
     /**

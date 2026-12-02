@@ -262,7 +262,9 @@ public class Game {
 
     public Game(GameSettings settings, List<GamePlayer> playerList, Random random,
                 ScheduledExecutorService scheduler, long aiDelayMs, Object sharedLock) {
-        this.settings = settings;
+        // BUG-020：以前直接持有房间那份 settings 的引用，局内 setHunCode 会写回房间配置，
+        // 下一局开局前房间读到的还是上一局的混牌。这里拿一份自己的副本，局内怎么改都不外溢。
+        this.settings = settings == null ? new GameSettings() : settings.copy();
         this.players.addAll(playerList);
         this.random = random == null ? new Random() : random;
         this.scheduler = scheduler;
@@ -844,8 +846,11 @@ public class Game {
                 continue;
             }
             counts[t.getCode()]--;
-            List<Integer> waits = HandAnalyzer.tingTiles(
+            List<Integer> raw = HandAnalyzer.tingTiles(
                     counts, p.getFlowers().size(), p.getMelds(), 0, settings);
+            // BUG-022：混牌能顶多个位，同一张听牌会被多条路径算出来，
+            // 不去重前端就列成「5条 5条」。按编码去重，保持顺序。
+            List<Integer> waits = new ArrayList<>(new java.util.LinkedHashSet<>(raw));
             if (waits.isEmpty()) {
                 continue;
             }

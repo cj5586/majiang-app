@@ -228,6 +228,9 @@ class SettleFlow {
             if (extra != null) {
                 hand.add(extra);
             }
+            // BUG-021：没扭出去的花牌不在 hand 里（在 getFlowers），花牌作将的那两张
+            // 在结算页就整张消失。亮牌阶段把花牌一并列出来，谁家的花都看得见。
+            hand.addAll(p.getFlowers());
             g.revealHands.put(p.getSeat(), hand);
         }
         int[] alreadyIn = res.getFlushDeltas();

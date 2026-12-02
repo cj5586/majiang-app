@@ -80,7 +80,11 @@ public class LinkGameStore {
      * 服务器当前日期（本地时区），次数按这个分天
      */
     static String today() {
-        return new SimpleDateFormat("yyyy-MM-dd", Locale.CHINA).format(new Date());
+        // BUG-032：以前用手机本地时区，把系统时区改到 UTC-12 就能重刷每日次数；
+        // 统一按北京时间算一天，跟牌局账本一个口径。
+        SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd", Locale.CHINA);
+        f.setTimeZone(java.util.TimeZone.getTimeZone("Asia/Shanghai"));
+        return f.format(new Date());
     }
 
     /**

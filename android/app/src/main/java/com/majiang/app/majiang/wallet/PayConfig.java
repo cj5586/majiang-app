@@ -24,9 +24,6 @@ public final class PayConfig {
     /** 线上支付总开关：false 时不允许任何自动到账 */
     public static final boolean ENABLED = false;
 
-    /** 管理员确认到账的口令，留空表示关掉这个入口；要开就改成一段只有你知道的字符串 */
-    public static final String ADMIN_KEY = "";
-
     /** 微信开放平台 AppID，接 SDK 时填 */
     public static final String WECHAT_APP_ID = "";
 
@@ -53,15 +50,6 @@ public final class PayConfig {
             return !ALIPAY_APP_ID.trim().isEmpty();
         }
         return false;
-    }
-
-    /**
-     * 管理员确认到账的口令开了没有。
-     *
-     * @return 配了口令返回 true
-     */
-    public static boolean adminConfirmReady() {
-        return ADMIN_KEY != null && !ADMIN_KEY.trim().isEmpty();
     }
 
     /** 工具类，不实例化 */

@@ -2,6 +2,8 @@ package com.majiang.app.majiang.room;
 
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
+
+import com.majiang.app.majiang.wallet.WalletStore;
 import com.majiang.app.security.SecureJsonFile;
 
 import java.io.File;
@@ -30,11 +32,6 @@ public class ScoreArchive {
 
     /** 存档文件名，放在 filesDir 下 */
     private static final String FILE_NAME = "scores.json";
-    /** 昵称上限，跟开桌、钱包用同一套清洗规则（12 字） */
-    private static final int NAME_MAX = 12;
-    /** 昵称兜底 */
-    private static final String FALLBACK_NAME = "玩家";
-
     /**
      * 带签名的存档：主文件 + 上一版快照（.bak）都归它管
      */
@@ -53,20 +50,16 @@ public class ScoreArchive {
     }
 
     /**
-     * 昵称清洗：去空白、截到 12 字、空名字给兜底名。
+     * 昵称清洗：直接走 {@code WalletStore.cleanName}（去空白、最多 5 个字符、空名字给兜底名）。
      *
-     * <p>必须跟 {@code WalletStore.cleanName} 同一套规则，
-     * 否则同一个人会在账本和钱包里记成两个名字。
+     * <p>以前这里是 12 字、钱包是 5 字，6 个字以上的昵称在两边记成两个名字，
+     * 分数就被劈成两本账（BUG-027）。统一成一份，谁也别各写各的。
      *
      * @param raw 玩家输入的名字
      * @return 记账用的名字
      */
     public static String cleanName(String raw) {
-        String name = raw == null ? "" : raw.trim();
-        if (name.isEmpty()) {
-            return FALLBACK_NAME;
-        }
-        return name.length() > NAME_MAX ? name.substring(0, NAME_MAX) : name;
+        return WalletStore.cleanName(raw);
     }
 
     /**
@@ -180,9 +173,13 @@ public class ScoreArchive {
             }
             scores.clear();
             for (Map.Entry<String, Integer> e : saved.entrySet()) {
-                if (e.getKey() != null && e.getValue() != null) {
-                    scores.put(e.getKey(), e.getValue());
+                if (e.getKey() == null || e.getValue() == null) {
+                    continue;
                 }
+                // 老账本里 6~12 字的名字折到 5 字，跟钱包对齐；重名的两笔相加，不丢分
+                String key = cleanName(e.getKey());
+                Integer prev = scores.get(key);
+                scores.put(key, (prev == null ? 0 : prev) + e.getValue());
             }
         } catch (Exception e) {
             // 解析不出来就保留内存里那份
