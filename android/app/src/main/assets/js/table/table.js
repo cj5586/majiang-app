@@ -9,6 +9,39 @@ var ACT_LABEL = {
     NIU_MORE: '再扭'
 };
 
+/**
+ * 牌桌左侧浮着的「混」：直接摆出混牌这张牌（不是写个「混」字），
+ * 牌面自己轻轻浮一下，一眼就知道这局哪张是混。牌没变就不重画。
+ */
+function renderHunThumb(view) {
+    var box = $('hunFloatBox');
+    var chip = $('hunChip');
+    if (chip) {
+        chip.style.display = 'none';
+    }
+    if (!box) {
+        return;
+    }
+    var code = view.hunCode == null ? -1 : view.hunCode;
+    var has = !!view.hunEnabled && code >= 0;
+    var key = has ? ('c' + code) : 'none';
+    if (box.__key === key) {
+        return;
+    }
+    box.__key = key;
+    if (!has) {
+        box.innerHTML = '';
+        box.classList.add('hidden');
+        return;
+    }
+    box.classList.remove('hidden');
+    // 用真正的牌（白牌底 + 牌面）拼出来，纯贴图没有牌身，缩到桌面尺寸会只剩几条杠
+    box.innerHTML = '<span class="hun-thumb">'
+        + tileHTML(code, { size: 'mini' })
+        + '<i class="hun-badge">混</i>'
+        + '</span>';
+}
+
 function playerBySeat(view, seat) {
     var list = view.players || [];
     for (var i = 0; i < list.length; i++) {
@@ -549,6 +582,7 @@ function renderGame(view) {
     setText($('infoRound'), (view.roundWind || '东') + '风圈');
     setText($('infoWall'), view.wallCount || 0);
     setText($('infoHun'), view.hunName || '无');
+    renderHunThumb(view);
     setText($('infoEvent'), view.lastEvent || '');
     var dealer = playerBySeat(view, view.dealerSeat) || {};
     setText($('infoDealer'), (dealer.name || '-') + (dealer.wind ? '·' + dealer.wind : ''));
@@ -591,7 +625,13 @@ function renderGame(view) {
     if (meWindEl) {
         meWindEl.classList.toggle('dealer', iAmDealer);
     }
-    $('meDealer').classList.toggle('hidden', !iAmDealer);
+    // t2 版信息条没有独立的「庄」徽章节点（风位角标已经标了庄/闲），
+    // 这里必须判空：以前直接 .classList 一炸，renderGame 整段中断，
+    // 手牌、牌河、操作钮全都不画，看着就像「牌桌断了」
+    var meDealerEl = $('meDealer');
+    if (meDealerEl) {
+        meDealerEl.classList.toggle('hidden', !iAmDealer);
+    }
     setText($('meRole'), iAmDealer ? '庄' : '闲');
     // 我的副露：副露牌横着倒在手牌左侧（以前漏了这一步，碰杠完看不到自己副露）
     var myMeldsEl = $('myMelds');

@@ -290,3 +290,28 @@ js/core/util.js 的 POLL_MS 从 380ms → 700ms。
 - 战绩：注入 5 手样例后，筛选「胜」→ 2 条、总局 2、胜率 100%、默认选中第 42 手并高亮，详情/走势/番型都有内容；「看结算」有响应。
 - 房间等待：包间底图铺满，四张座位卡（头像/称号/VIP/准备光环）压在图上仍清楚。
 - 设置：恢复默认左上、保存右上；切「规则」「牌面」两个 tab 右侧内容都正常展示。
+---
+
+## 十一、2.0.45：设置 tab 加高加窄 + 牌桌「断开又连上」修根因 + 混牌改成浮着的牌（2026-12-02，本轮 4 条）
+
+| # | 用户诉求 | 根因 / 做法 |
+| --- | --- | --- |
+| 1a | 设置左侧 tab「太细」、手容易误触 | 早前几段 v2.css 用 `padding:.38~.62vh ... !important` 把高度压死了，后写的 `padding:2.5vh` 被 `!important` 档回去，tab 实测只有 **63×17 CSS**。新段 `v2.30` 用同等权重 `!important` 覆盖成 `padding:3.5vh 0`、字号 `2.05vh`、`margin-top:.7vh`，实测 tab 约 **63×36 CSS**（真机 173×99px），点区翻了倍；宽度仍是 `7.6vw`（比原来窄），右侧内容区因此更宽 |
+| 1b | tab「透明、有背景看不清」 | `v2.25` 已把 tab 换深墨绿渐变实底 + 金边 + 内阴影、选中改金色渐变深字；本轮在牌桌底图上复核，6 个 tab 全部不透背景、选中项一眼可辨 |
+| 1c | 「剩下空间给右侧设置选项」 | `v2.30` 把「昵称 / 称号」两格改成 `display:flex` + `flex:1 1 0`，各占一半并铺满放宽后的内容区（原来昵称框只到 1060px、称号框到 1795px，宽窄不一） |
+| 2a | 牌桌「总是断开又连上」 | 真根因**不是网络**：`js/table/table.js` 里 `$('meDealer').classList.toggle(...)` 引用了一个 t2 模板里根本不存在的节点，抛 `TypeError` 把 `renderGame()` 从这一行起整段打断——手牌、牌河、操作钮全不画，界面停在半截，而轮询照旧，观感就是「断了又连上」。改成判空后 `render()` 不再报错，手牌 13–14 张完整渲染 |
+| 2b | 偶发「网络断了 / 已重新连上」弹条太吵 | `nav.js` 的 `pollOnce` 失败分支加 `S.pollFail` 防抖：单次抖动只静默重试（重试间隔 1500→900ms），**连续 2 次**失败才 `S.netDown=true` 并提示；恢复时按 `downFor` 判断，**超过 8 秒**才提示「已重新连上」，短抖动静默 |
+| 2c | 「继续下一局」跳回首页 | 用 DevTools 埋 `window.__leave` / `window.__toasts` 记录离开原因与提示文案；本轮实测点 `btnNextHand` 后 `S.roomId`/`S.token` 均在、`phase=DEAL`、无离开记录，未复现，判定为上一版 `renderGame` 抛错连带的结果，保留钩子待后续观察 |
+| 3a | 混牌只显示「混」字 | `views/table.js` 把 `#hunChip` 换成独立浮层 `<div class="hun-float-box" id="hunFloatBox">`，放在 `#game` 直下、不再挤在读秒行里 |
+| 3b | 混牌要「浮动展示个牌」 | `renderHunThumb(view)` 用 `tileHTML(code,{size:'mini'})` 拼一张**完整麻将牌**（白牌身+牌面），左上角压一枚金色「混」角标，整块 `animation:mjHunFloat` 上下浮 1.1vh；尺寸固定 54×68px，位置 `left:46px/top:116px`，落在牌桌左侧空白处 |
+| 3c | 之前怎么调都被裁成「牌面中段」 | 追踪到裁剪链 `hunThumb→hunChip→pool-head(13px 高)→pool(overflow:hidden)`，`pool` 的 `overflow:hidden` 是元凶；改成独立浮层后彻底绕开，牌身上下都不再被切 |
+
+**顺带**：`#hunChip` 在 JS 里直接 `display:none`（模板保留，兼容旧视图）；混牌只在 `hunEnabled && hunCode>=0` 时显示，换局换混牌会自动重画（`box.__key` 去重）。
+
+**版本**：`versionName 2.0.45` / `versionCode 2000045`（累计 41 + 本轮 4）/ `APP_VERSION 2.0.45`。
+
+**验证**：
+- 真机 40a77941：设置页 6 个 tab 变高变窄不透背景、右侧昵称/称号等宽铺满；牌桌开一局手牌 14 张、牌河正常、轮询 `okAgo=1s / pollFail=0`、整局打完无一次 `netDown`、无 `__leave` 记录；点「继续下一局」留在牌桌进入第二局（`phase=DEAL`）。
+- 模拟器 Medium_Phone（1080×2400 横屏，CSS 视口 914×411）：装同包复核，设置 tab 高度/底/边一致，牌桌混牌浮标（六萬 + 金「混」）完整显示在左侧，手牌 14 张正常渲染。
+
+**测试环境**：真机拔掉后改用 Android Studio AVD `Medium_Phone`（`emulator -avd Medium_Phone`，`adb -s emulator-5554`），WebView DevTools 端口走 `9223`（脚本 `wv2.ps1`）；局域网房局在模拟器上仍走进程内 `127.0.0.1:8889`，可正常开房。

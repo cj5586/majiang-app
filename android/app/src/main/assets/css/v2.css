@@ -1641,3 +1641,230 @@
 #settingsModal .st-panels .modal-body {
     padding-bottom: 1.4vh !important;
 }
+
+/* =======================================================================
+   v2.25  设置左 tab 变高变窄 + 不透明底；牌桌混牌直接摆牌面
+   ======================================================================= */
+#settingsModal .st-side {
+    width: 7.6vw !important;
+    flex: 0 0 7.6vw !important;
+    align-items: center !important;
+}
+#settingsModal #setTabs {
+    width: 7.6vw !important;
+    align-items: center !important;
+    gap: .9vh !important;
+}
+#settingsModal #setTabs .set-tab {
+    width: 7.6vw !important;
+    min-width: 0 !important;
+    padding: 2.5vh 0 !important;
+    font-size: 2.05vh !important;
+    line-height: 1 !important;
+    letter-spacing: .06em !important;
+    border-radius: 1.1vh !important;
+    background: linear-gradient(180deg, rgba(10,34,28,.96), rgba(5,20,17,.96)) !important;
+    border: 1px solid rgba(214,178,106,.28) !important;
+    color: #c9d8d1 !important;
+    box-shadow: 0 .3vh .8vh rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06) !important;
+}
+#settingsModal #setTabs .set-tab.active {
+    background: linear-gradient(135deg, #e7c766, #b8941f) !important;
+    color: #122019 !important;
+    font-weight: 800 !important;
+    border-color: rgba(255,235,180,.7) !important;
+    box-shadow: 0 0 1.4vh rgba(212,175,55,.5) !important;
+}
+
+/* ---- 牌桌·混牌：牌面浮在牌河上方 ---- */
+#game.t2 .t2-hun-chip {
+    padding: .35vh 1vw .35vh .35vw !important;
+    gap: .6vw !important;
+}
+#game.t2 .t2-hun-chip b { font-size: 2.05vh !important; }
+#game.t2 .hun-thumb {
+    position: relative;
+    display: inline-block;
+    width: 5.4vh;
+    height: 7.7vh;
+}
+#game.t2 .hun-thumb img.hun-face {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+    filter: drop-shadow(0 .6vh 1vh rgba(0, 0, 0, .55));
+    animation: mjHunFloat 2.8s ease-in-out infinite;
+}
+#game.t2 .hun-thumb .hun-badge {
+    position: absolute;
+    left: -.4vw;
+    top: -.7vh;
+    font-style: normal;
+    font-size: 1.3vh;
+    line-height: 1;
+    padding: .18vh .3vw;
+    border-radius: .45vh;
+    background: linear-gradient(135deg, #e7c766, #b8941f);
+    color: #16261f;
+    font-weight: 800;
+    box-shadow: 0 .25vh .6vh rgba(0, 0, 0, .45);
+}
+@keyframes mjHunFloat {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-1.1vh); }
+}
+
+/* =======================================================================
+   v2.26  混牌只摆牌面（不再重复写牌名），角标标「混」
+   ======================================================================= */
+#game.t2 .t2-hun-chip {
+    padding: .3vh .6vw .3vh .35vw !important;
+    gap: 0 !important;
+}
+#game.t2 .t2-hun-chip b { display: none !important; }
+
+/* =======================================================================
+   v2.27  混牌浮标：一张能看清的牌（去掉胶囊底，允许溢出牌河提示行）
+   ======================================================================= */
+#game.t2 .pool-head {
+    overflow: visible !important;
+}
+#game.t2 .t2-hun-chip {
+    height: auto !important;
+    padding: 0 !important;
+    background: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    margin-right: 1.2vw !important;
+}
+#game.t2 .hun-thumb {
+    width: 9vh;
+    height: 12.8vh;
+    vertical-align: middle;
+}
+#game.t2 .hun-thumb img.hun-face {
+    filter: drop-shadow(0 .7vh 1.2vh rgba(0, 0, 0, .6));
+}
+#game.t2 .hun-thumb .hun-badge {
+    left: -.5vw;
+    top: -.8vh;
+    font-size: 1.5vh;
+    padding: .22vh .38vw;
+}
+/* =======================================================================
+   v2.28  混牌浮标改成牌桌左侧的独立浮层（牌面完整、不被牌河裁切）
+   ======================================================================= */
+#game.t2 .t2-hun-chip {
+    display: none !important;
+}
+#game.t2 .hun-float-box {
+    position: absolute;
+    left: 1.6vw;
+    top: 23vh;
+    z-index: 12;
+    pointer-events: none;
+}
+#game.t2 .hun-float-box .hun-thumb {
+    position: relative;
+    display: block;
+    width: 10vh;
+    height: 14.2vh;
+}
+#game.t2 .hun-float-box .hun-face {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+    filter: drop-shadow(0 .7vh 1.2vh rgba(0, 0, 0, .6));
+    animation: mjHunFloat 2.8s ease-in-out infinite;
+}
+#game.t2 .hun-float-box .hun-badge {
+    position: absolute;
+    left: -.7vw;
+    top: -1.1vh;
+    font-style: normal;
+    font-size: 1.8vh;
+    line-height: 1;
+    padding: .3vh .5vw;
+    border-radius: .6vh;
+    background: linear-gradient(135deg, #e7c766, #b8941f);
+    color: #16261f;
+    font-weight: 800;
+    box-shadow: 0 .3vh .8vh rgba(0, 0, 0, .45);
+}
+
+/* =======================================================================
+   v2.29  混牌浮标定稿：桌面左侧浮一张完整的牌（白牌身 + 牌面 + 金「混」角标）
+   ======================================================================= */
+#game.t2 .hun-float-box {
+    left: 46px;
+    top: 116px;
+}
+#game.t2 .hun-float-box .hun-thumb {
+    position: relative;
+    display: block;
+    width: 54px;
+    height: 68px;
+    animation: mjHunFloat 2.8s ease-in-out infinite;
+}
+#game.t2 .hun-float-box .hun-thumb .tile {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 54px !important;
+    height: 68px !important;
+    margin: 0 !important;
+    border-radius: 9px !important;
+    box-shadow: 0 6px 14px rgba(0, 0, 0, .5) !important;
+}
+#game.t2 .hun-float-box .hun-thumb .tile .face,
+#game.t2 .hun-float-box .hun-thumb .tile .face img {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: contain;
+}
+#game.t2 .hun-float-box .hun-badge {
+    position: absolute;
+    left: -7px;
+    top: -9px;
+    font-style: normal;
+    font-size: 15px;
+    line-height: 1;
+    padding: 3px 6px;
+    border-radius: 6px;
+    background: linear-gradient(135deg, #e7c766, #b8941f);
+    color: #16261f;
+    font-weight: 800;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, .45);
+    z-index: 2;
+}
+
+/* =======================================================================
+   v2.30  设置左侧 tab：真正加高（早前段落用 !important 压住了 padding）+ 右侧输入等宽
+   ======================================================================= */
+#settingsModal #setTabs .set-tab,
+#settingsModal .st-side #setTabs .set-tab {
+    padding: 3.5vh 0 !important;
+    font-size: 2.05vh !important;
+    line-height: 1.1 !important;
+}
+#settingsModal #setTabs .set-tab + .set-tab {
+    margin-top: .7vh !important;
+}
+/* 昵称 / 称号 两格各占一半，把放宽后的内容区用满 */
+#settingsModal .name-row {
+    display: flex !important;
+    gap: 1.2vw !important;
+    align-items: stretch;
+}
+#settingsModal .name-row .name-field,
+#settingsModal .name-row .title-pick {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    width: auto !important;
+}
+#settingsModal .name-row .name-input {
+    width: 100% !important;
+}
+

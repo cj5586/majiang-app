@@ -57,7 +57,7 @@ var VIEW_TABLE = `
             <div class="t2-river-edge"></div>
             <div class="pool t2-river-pool" id="pool">
                 <div class="pool-head">
-                    <span class="t2-hun-chip" id="hunChip"><em>混</em><b id="infoHun">无</b></span>
+                    <span class="t2-hun-chip" id="hunChip"><span class="hun-thumb" id="hunThumb"></span><b id="infoHun">无</b></span>
                     <span class="t2-turn" id="centerTurn">准备中</span>
                     <span class="t2-turn-clock hidden" id="turnClock"><b id="clockNum">0</b>s</span>
                 </div>
@@ -74,6 +74,9 @@ var VIEW_TABLE = `
                 <div class="wall-row" id="wallBottom"></div>
             </div>
         </div>
+
+        <!-- 混牌浮标：独立浮层，浮在牌桌左侧空白处（不挤牌河提示行，也不会被 pool 裁掉） -->
+        <div class="hun-float-box" id="hunFloatBox"></div>
 
         <!-- 操作条 + 胡牌大按钮（原型：胡在正中） -->
         <div class="t2-actions center-dock" id="centerDock">

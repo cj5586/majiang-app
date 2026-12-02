@@ -265,9 +265,15 @@ async function pollOnce() {
             return;
         }
         if (S.netDown) {
+            // 恢复时别每次都喊：抖一下（不到 8 秒）静默续上，断得久了才给一句交代
+            var downFor = Date.now() - (S.netDownSince || S.pollOkAt || Date.now());
             S.netDown = false;
-            toast('已重新连上，牌局继续');
+            S.netDownSince = 0;
+            if (downFor > 8000) {
+                toast('已重新连上，牌局继续');
+            }
         }
+        S.pollFail = 0;
         S.view = view;
         // 调试面板用：轮询次数与最后一次成功时间，用来判断推送失效后兜底有没有在工作
         S.pollCount = (S.pollCount || 0) + 1;
@@ -301,11 +307,16 @@ async function pollOnce() {
         if (!$('home').classList.contains('hidden')) {
             $('homeMsg').textContent = e.message;
         }
-        if (!S.netDown) {
+        // 单次抖动不弹窗、不报「断开」：连续两次拉不到才提示一次，
+        // 否则界面上就是「断开—重连」来回闪，其实牌一直在走
+        S.pollFail = (S.pollFail || 0) + 1;
+        S.pollErr = e.message;
+        if (S.pollFail >= 2 && !S.netDown) {
             S.netDown = true;
+            S.netDownSince = Date.now();
             toast('网络断了，正在重连…', true);
         }
-        delay = 1500;
+        delay = 900;
     }
     // 后台待着时不排下一轮：回前台 appResume 会立刻补一次
     S.pollBusy = false;
