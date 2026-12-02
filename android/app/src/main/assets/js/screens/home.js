@@ -8,34 +8,6 @@ function bindHome() {
     refreshHomeRules();
     bindCompatDiag();
 
-    // 首页底部四个文字入口：跟顶栏图标走同一批弹窗
-    var footRules = $('btnFootRules');
-    if (footRules) {
-        footRules.addEventListener('click', function () {
-            openRules();
-        });
-    }
-    var footHistory = $('btnFootHistory');
-    if (footHistory) {
-        footHistory.addEventListener('click', function () {
-            openHistory();
-        });
-    }
-    var footSkin = $('btnFootSkin');
-    if (footSkin) {
-        footSkin.addEventListener('click', function () {
-            openSettingsPanel();
-            switchSettingsTab('theme');
-        });
-    }
-    var footVoice = $('btnFootVoice');
-    if (footVoice) {
-        footVoice.addEventListener('click', function () {
-            openSettingsPanel();
-            switchSettingsTab('sound');
-        });
-    }
-
     $('btnSingleStart').addEventListener('click', async function () {
         var name = ($('inputName').value || '').trim().slice(0, 5) || '玩家';
         $('inputName').value = name;

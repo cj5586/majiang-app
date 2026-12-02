@@ -1,30 +1,42 @@
-/* 青岛麻将 · 视图：结算面板 */
+/* 青岛麻将 · 视图：结算面板（改版对齐 UI 原型：.res / .panel / .reveal-list） */
 'use strict';
 
 var VIEW_RESULT = `
 <!-- ============================ 结算 ============================ -->
 <div class="overlay hidden" id="overlay">
-    <div class="result">
-        <!-- 顶部一行：返回在左、继续在右，标题和「谁胡了什么」挤在中间一行，
-             把纵向空间全留给四家的牌 -->
-        <div class="result-top">
-            <button class="btn ghost small" id="btnResultExit">‹ 返回</button>
-            <div class="result-head">
-                <h2 id="resultTitle">本局结束</h2>
-                <span class="summary" id="resultSummary"></span>
-            </div>
-            <button class="btn gold small hidden" id="btnLoan">看广告借 20 分</button>
-            <button class="btn gold small" id="btnNextHand">继续</button>
-        </div>
-        <div class="result-body">
+    <div class="res">
+        <div class="felt"></div>
+        <div class="panel">
+            <header class="ph">
+                <div class="ph-main">
+                    <div class="lab" id="resultLab">本局结束</div>
+                    <h2 id="resultTitle">本局结束</h2>
+                    <p class="summary" id="resultSummary"></p>
+                </div>
+                <button class="ibtn res-close" id="btnResultExit" type="button" title="关闭">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                </button>
+            </header>
+
+            <div class="rv-head"><span>四 家 亮 牌</span><i>手牌立着 · 副露倒放 · 赢家整行点亮</i></div>
+
+            <div class="reveal-list" id="resultHands"></div>
+
             <p class="result-hint hidden" id="resultHint"></p>
-            <div class="reveal-hands" id="resultHands"></div>
+
+            <footer class="pf">
+                <div class="pf-loan">
+                    <button class="btn gold hidden" id="btnLoan">看广告借分</button>
+                </div>
+                <div class="pf-btns">
+                    <button class="btn gold" id="btnNextHand">继续下一局</button>
+                </div>
+            </footer>
         </div>
     </div>
 </div>
 
 <!-- ============================ 胡牌 AI 大片 ============================ -->
-<!-- 盖在牌桌上方、结算下方（z-index 94）：视频放完或点了跳过，才弹结算面板 -->
 <div class="win-fx hidden" id="winFx" aria-hidden="true">
     <video id="winFxVideo" class="win-fx-video" muted playsinline webkit-playsinline preload="none"
            poster="images/blank-16x9.png"></video>
@@ -33,7 +45,6 @@ var VIEW_RESULT = `
 </div>
 
 <!-- ============================ 看广告借分 ============================ -->
-<!-- 盖在结算面板上面：30 秒里只有倒计时，走完才长出关闭按钮，点了才加分 -->
 <div class="overlay ad-mask hidden" id="adMask">
     <div class="ad-box">
         <div class="ad-top">

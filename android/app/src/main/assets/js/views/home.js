@@ -125,17 +125,6 @@ var VIEW_HOME = `
         <div class="msg" id="homeMsg"></div>
     </section>
 
-    <!-- 首页底部快捷入口：跟顶栏图标是同一批弹窗，只是给不想找图标的人留一条路 -->
-    <footer class="home-foot">
-        <div class="home-foot-links">
-            <button type="button" id="btnFootRules">规则</button>
-            <button type="button" id="btnFootHistory">最近战绩</button>
-            <button type="button" id="btnFootSkin">皮肤</button>
-            <button type="button" id="btnFootVoice">语音包</button>
-        </div>
-        <span></span>
-    </footer>
-
     <!-- 首页氛围光点：纯装饰，不接事件 -->
     <div class="home-sparks" aria-hidden="true">
         <i style="--x:8%;--y:24%;--s:.46s"></i>

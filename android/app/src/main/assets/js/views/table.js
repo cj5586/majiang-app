@@ -4,6 +4,10 @@
 var VIEW_TABLE = `
 <!-- ============================ 牌桌 ============================ -->
 <main id="game" class="hidden">
+    <!-- 改版装饰层：海水青桌面渐变 + 鎏金扫光（纯视觉，不参与布局/测量） -->
+    <div class="t2-bg" aria-hidden="true"></div>
+    <div class="t2-glow" aria-hidden="true"></div>
+    <div class="desk-shine" aria-hidden="true"></div>
     <div class="topbar">
         <!-- 房间 / 桌号 / 局名 / 圈风合成一个 pill：矮屏上给小字让出宽度，字号才敢回到 12px -->
         <span class="pill">房间 <b id="infoRoom">-</b> · 第 <b id="infoTable">1</b> 桌
