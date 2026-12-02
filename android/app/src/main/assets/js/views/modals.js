@@ -63,7 +63,7 @@ var VIEW_MODALS = `
                 <div class="set-row set-row-inline name-row">
                     <label class="name-field">
                         <span class="name-field-label">昵称</span>
-                        <input id="inputName" class="name-input" type="text" maxlength="5" disabled placeholder="未命名"/>
+                        <input id="inputName" class="name-input" type="text" maxlength="8" disabled placeholder="未命名"/>
                     </label>
                     <button class="title-pick" id="btnPickTitle" type="button" title="换称号">
                         <span class="title-pick-label">称号</span>

@@ -612,3 +612,16 @@ js/core/util.js 的 POLL_MS 从 380ms → 700ms。
 | 验证 | `assembleDebug` 通过，模拟器装机 Success |
 
 **版本**：`versionName 2.0.99` / `versionCode 2000099` / `APP_VERSION 2.0.99`；资源串 `?v=20261202v → w`。
+
+## 二十四、2.0.100 BUG-052 昵称窗口 5 字放宽到 8 字
+
+**用户口径（2026-12-02）**：放宽到 8 字。
+
+| 项 | 内容 |
+| --- | --- |
+| 原因 | BUG-027 把三处昵称清洗统一到 `WalletStore.cleanName`（截 5 字）后，「青岛老王头1」「青岛老王头2」都变成「青岛老王头」，改名相加导致两人共用一本账 |
+| 解决 | `WalletStore.NAME_MAX` 5→8；新增 `LEGACY_NAME_MAX=5` 只用于兼容。`WalletStore.balance/take/recharge/rename` 与 `ScoreArchive.restore/peek/put/rename` 都加 `pullLegacy`：新昵称查不到账时把旧存档「前 5 字」那条整条搬过来并删旧键，只发生一次，避免升级后退回开局分。前端 7 处 `slice(0,5)` 改 `slice(0,8)`（home.js×4、bt.js×2、profile.js×1），开桌弹窗 `maxlength` 5→8 |
+| 副作用 | 两个 8 字昵称若前 5 字相同，旧存档里那条混账会整条归第一个查到的人；旧账本身已混无法拆，属一次性历史数据问题，新账不再混 |
+| 验证 | `assembleDebug` 通过、模拟器装机成功；DevTools 读 `inputName.maxLength=8`，写入「青岛老王头12」后 `change` 事件不再截成 5 字；首页显示 v2.0.100 |
+
+**版本**：`versionName 2.0.100` / `versionCode 2000100` / `APP_VERSION 2.0.100`；资源串 `?v=20261202w → x`。

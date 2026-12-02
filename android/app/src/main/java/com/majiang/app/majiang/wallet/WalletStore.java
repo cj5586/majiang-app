@@ -39,8 +39,10 @@ public class WalletStore {
 
     /** 存档文件名，放在 filesDir 下 */
     private static final String FILE_NAME = "wallet.json";
-    /** 昵称上限，跟开桌时的清洗规则一致（最多 5 个汉字 / 字符） */
-    private static final int NAME_MAX = 5;
+    /** 昵称上限，跟开桌时的清洗规则一致（最多 8 个汉字 / 字符，BUG-052 从 5 字放宽） */
+    private static final int NAME_MAX = 8;
+    /** 老版本 5 字上限：旧账本里只存了前 5 字，读账时按它回退一次 */
+    private static final int LEGACY_NAME_MAX = 5;
     /** 昵称兜底，跟开桌时一致，免得账记在空名字上 */
     private static final String FALLBACK_NAME = "玩家";
     /** 开局分：跟开桌时的默认分一致，没记过账的名字按它显示 */
@@ -89,7 +91,11 @@ public class WalletStore {
      */
     public synchronized int balance(String rawName) {
         syncFromDisk();
-        Integer v = balances.get(cleanName(rawName));
+        String name = cleanName(rawName);
+        Integer v = balances.get(name);
+        if (v == null) {
+            v = pullLegacy(name);
+        }
         return v == null ? 0 : Math.max(0, v);
     }
 
@@ -103,6 +109,8 @@ public class WalletStore {
     public synchronized int recharge(String rawName, int points) {
         syncFromDisk();
         String name = cleanName(rawName);
+        // 老 5 字账先搬到新名字上，再累加，免得同一个人记成两本
+        pullLegacy(name);
         int next = balanceOf(name) + Math.max(0, points);
         balances.put(name, next);
         flush();
@@ -148,6 +156,8 @@ public class WalletStore {
         syncFromDisk();
         String from = cleanName(rawFrom);
         String to = cleanName(rawTo);
+        pullLegacy(from);
+        pullLegacy(to);
         if (from.equals(to)) {
             return balanceOf(to);
         }
@@ -174,6 +184,10 @@ public class WalletStore {
         syncFromDisk();
         String name = cleanName(rawName);
         Integer v = balances.remove(name);
+        if (v == null) {
+            v = pullLegacy(name);
+            balances.remove(name);
+        }
         if (v == null || v <= 0) {
             return 0;
         }
@@ -184,6 +198,28 @@ public class WalletStore {
     /**
      * 不清盘直接查余额（内部用，调用方已经 sync 过）
      */
+    /**
+     * 老账本兼容：BUG-052 把昵称上限从 5 字放宽到 8 字，旧存档里的键只保留前 5 字。
+     * 新昵称查不到账时，把「前 5 字」那条旧账整体搬到新名字上（搬完删旧键，只发生一次），
+     * 免得老玩家一升级就退回开局分。
+     *
+     * @param name 已清洗过的新昵称
+     * @return 搬过来的余额；没有旧账给 null
+     */
+    private Integer pullLegacy(String name) {
+        if (name.length() <= LEGACY_NAME_MAX) {
+            return null;
+        }
+        String legacy = name.substring(0, LEGACY_NAME_MAX);
+        Integer v = balances.remove(legacy);
+        if (v == null) {
+            return null;
+        }
+        balances.put(name, v);
+        flush();
+        return v;
+    }
+
     private int balanceOf(String name) {
         Integer v = balances.get(name);
         return v == null ? 0 : Math.max(0, v);

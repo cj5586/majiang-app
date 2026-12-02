@@ -1200,7 +1200,7 @@ public class ApiRouter {
         if (name == null || name.trim().isEmpty()) {
             return fallback;
         }
-        // 跟钱包、账本同一套规则（最多 5 个字符）；三处各写一份就会把同一个人记成两本账
+        // 跟钱包、账本同一套规则（最多 8 个字符，BUG-052 从 5 字放宽）；三处各写一份就会把同一个人记成两本账
         return WalletStore.cleanName(name);
     }
 

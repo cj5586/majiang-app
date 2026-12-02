@@ -632,7 +632,7 @@ function initProfile() {
         });
         nameInput.addEventListener('change', function () {
             var v = (nameInput.value || '').trim();
-            nameInput.value = v.slice(0, 5);
+            nameInput.value = v.slice(0, 8);
             loadPlayerProfile(true);
         });
     }

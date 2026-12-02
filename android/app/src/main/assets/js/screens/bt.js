@@ -77,7 +77,7 @@ async function btHostFlow() {
     $('btHostBtn').disabled = true;
     $('btHint').textContent = '正在开蓝牙房间...';
     try {
-        var name = ($('inputName').value || '').trim().slice(0, 5) || '玩家';
+        var name = ($('inputName').value || '').trim().slice(0, 8) || '玩家';
         $('inputName').value = name;
         saveProfile();
         // 房主自己走本机服务
@@ -190,7 +190,7 @@ async function btConnectAndJoin(address, name) {
             throw new Error('房主还没创建蓝牙房间，请让房主先点「我当房主」');
         }
         // 默认名字加设备后缀，保证两台手机默认名不一样（"玩家A"/"玩家B"）
-        var rawName = ($('inputName').value || '').trim().slice(0, 5);
+        var rawName = ($('inputName').value || '').trim().slice(0, 8);
         if (!rawName || rawName === '玩家') {
             rawName = '玩家' + (name ? name.charAt(0) : '');
         }

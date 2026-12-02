@@ -32,6 +32,8 @@ public class ScoreArchive {
 
     /** 存档文件名，放在 filesDir 下 */
     private static final String FILE_NAME = "scores.json";
+    /** 老版本昵称上限 5 字：旧账本里的键只有前 5 字，读账时回退一次（BUG-052） */
+    private static final int LEGACY_NAME_MAX = 5;
     /**
      * 带签名的存档：主文件 + 上一版快照（.bak）都归它管
      */
@@ -50,7 +52,7 @@ public class ScoreArchive {
     }
 
     /**
-     * 昵称清洗：直接走 {@code WalletStore.cleanName}（去空白、最多 5 个字符、空名字给兜底名）。
+     * 昵称清洗：直接走 {@code WalletStore.cleanName}（去空白、最多 8 个字符、空名字给兜底名）。
      *
      * <p>以前这里是 12 字、钱包是 5 字，6 个字以上的昵称在两边记成两个名字，
      * 分数就被劈成两本账（BUG-027）。统一成一份，谁也别各写各的。
@@ -75,7 +77,11 @@ public class ScoreArchive {
      */
     public synchronized int restore(String rawName, int fallback) {
         syncFromDisk();
-        Integer v = scores.get(cleanName(rawName));
+        String name = cleanName(rawName);
+        Integer v = scores.get(name);
+        if (v == null) {
+            v = pullLegacy(name);
+        }
         return v == null ? fallback : Math.max(0, v);
     }
 
@@ -87,7 +93,11 @@ public class ScoreArchive {
      */
     public synchronized int peek(String rawName) {
         syncFromDisk();
-        Integer v = scores.get(cleanName(rawName));
+        String name = cleanName(rawName);
+        Integer v = scores.get(name);
+        if (v == null) {
+            v = pullLegacy(name);
+        }
         return v == null ? -1 : v;
     }
 
@@ -99,7 +109,10 @@ public class ScoreArchive {
      */
     public synchronized void put(String rawName, int score) {
         syncFromDisk();
-        scores.put(cleanName(rawName), score);
+        String name = cleanName(rawName);
+        // 老 5 字账先并到新名字上，避免同一人留两本
+        pullLegacy(name);
+        scores.put(name, score);
         flush();
     }
 
@@ -119,6 +132,8 @@ public class ScoreArchive {
         syncFromDisk();
         String from = cleanName(rawFrom);
         String to = cleanName(rawTo);
+        pullLegacy(from);
+        pullLegacy(to);
         if (from.equals(to)) {
             return;
         }
@@ -139,6 +154,27 @@ public class ScoreArchive {
      */
     public synchronized boolean tampered() {
         return store.isTampered();
+    }
+
+    /**
+     * 老账本兼容：旧存档里的昵称只保留前 5 字，新昵称（6~8 字）查不到账时，
+     * 把前 5 字那条旧账整条搬过来并删掉旧键，只发生一次，避免老玩家升级后退回开局分。
+     *
+     * @param name 已清洗过的新昵称
+     * @return 搬过来的分数；没有旧账给 null
+     */
+    private Integer pullLegacy(String name) {
+        if (name.length() <= LEGACY_NAME_MAX) {
+            return null;
+        }
+        String legacy = name.substring(0, LEGACY_NAME_MAX);
+        Integer v = scores.remove(legacy);
+        if (v == null) {
+            return null;
+        }
+        scores.put(name, v);
+        flush();
+        return v;
     }
 
     /** 首次装载：读存档、校验签名，签名不对自动回滚到上一版 */

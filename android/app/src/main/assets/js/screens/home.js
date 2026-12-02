@@ -10,7 +10,7 @@ function bindHome() {
     bindCompatDiag();
 
     $('btnSingleStart').addEventListener('click', async function () {
-        var name = ($('inputName').value || '').trim().slice(0, 5) || '玩家';
+        var name = ($('inputName').value || '').trim().slice(0, 8) || '玩家';
         $('inputName').value = name;
         saveProfile();
         this.disabled = true;
@@ -58,7 +58,7 @@ function bindHome() {
                 toast('当前不是 Android 端，LAN 启动不可用', true);
                 return;
             }
-            var name = ($('inputName').value || '').trim().slice(0, 5) || '玩家';
+            var name = ($('inputName').value || '').trim().slice(0, 8) || '玩家';
             $('inputName').value = name;
             saveProfile();
             var oldText = this.textContent;
@@ -121,7 +121,7 @@ function bindHome() {
                 throw new Error('连上了房主，但对方还没创建房间');
             }
             var target = rooms[0];
-            var name = ($('inputName').value || '').trim().slice(0, 5) || '玩家';
+            var name = ($('inputName').value || '').trim().slice(0, 8) || '玩家';
             $('inputName').value = name;
             saveProfile();
             var joinData = await api('/api/rooms/join', {
@@ -186,7 +186,7 @@ function bindHome() {
                 var target = rooms[0];
                 var ip = target.ip;
                 apiBase = 'http://' + ip + ':' + (target.port || 8888);
-                var name = ($('inputName').value || '').trim().slice(0, 5) || '玩家';
+                var name = ($('inputName').value || '').trim().slice(0, 8) || '玩家';
                 $('inputName').value = name;
                 saveProfile();
                 $('homeMsg').textContent = '连接 ' + ip + ' 中...';
