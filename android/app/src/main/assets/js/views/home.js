@@ -14,20 +14,20 @@ var VIEW_HOME = `
             </div>
         </div>
         <div class="home-actions">
-            <div class="user">
-                <span class="ava" id="homeAvatar">&#127492;</span>
+            <div class="user" id="btnOpenProfile" role="button" tabindex="0">
+                <span class="ava" id="homeAvatar">爸</span>
                 <span class="nm" id="homePlayerName">玩家</span>
                 <span class="pt"><b id="homeBalance">0</b><small>分</small></span>
             </div>
-            <button class="ibtn" id="btnOpenWallet" title="充值">
+            <button class="ibtn" id="btnOpenWallet" title="支付">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.5" y="6" width="19" height="13" rx="2.5"/><path d="M2.5 10.5h19"/><circle cx="17" cy="14.8" r="1.4" fill="currentColor" stroke="none"/></svg>
-            </button>
+            <em>支付</em></button>
             <button class="ibtn" id="btnOpenHistory" title="战绩">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5.4l3.4 2"/></svg>
-            </button>
+            <em>战绩</em></button>
             <button class="ibtn" id="btnOpenSettings" title="设置">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 13a7.9 7.9 0 0 0 0-2l2-1.6-2-3.4-2.4 1a8 8 0 0 0-1.7-1l-.4-2.5h-4l-.4 2.5a8 8 0 0 0-1.7 1l-2.4-1-2 3.4L4.6 11a7.9 7.9 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a8 8 0 0 0 1.7 1l.4 2.5h4l.4-2.5a8 8 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6z"/></svg>
-            </button>
+            <em>设置</em></button>
         </div>
     </header>
 
@@ -42,7 +42,11 @@ var VIEW_HOME = `
                 <span class="tag-rec">推荐</span>
                 <!-- 原型是动态风扇，我们用 CSS 旋转替代，避免动画循环卡老机 -->
                 <div class="fan" id="homeFan">
-                    <i></i><i></i><i></i><i></i>
+                    <div class="tile"><img class="face" src="images/tiles/19.png?v=2" alt="" draggable="false"></div>
+                    <div class="tile"><img class="face" src="images/tiles/20.png?v=2" alt="" draggable="false"></div>
+                    <div class="tile"><img class="face" src="images/tiles/21.png?v=2" alt="" draggable="false"></div>
+                    <div class="tile"><img class="face" src="images/tiles/22.png?v=2" alt="" draggable="false"></div>
+                    <div class="tile"><img class="face" src="images/tiles/23.png?v=2" alt="" draggable="false"></div>
                 </div>
             </div>
             <div class="hero-call" aria-hidden="true">
@@ -51,7 +55,7 @@ var VIEW_HOME = `
                 <span class="hc-dot d1"></span><span class="hc-dot d2"></span><span class="hc-dot d3"></span>
             </div>
             <h3>来来，三缺一了</h3>
-            <p>与三位电脑同桌，随时开局，无需等人。<br>难度随时可调，输赢只算自己的分。</p>
+            <p>三位电脑同桌，随时开局</p>
             <div class="push">
                 <button class="btn gold big" id="btnSingleStart" type="button" style="width:100%">开始单机对局</button>
             </div>
@@ -68,7 +72,7 @@ var VIEW_HOME = `
                 </div>
             </div>
             <h3>快快，就等你了</h3>
-            <p>和好友同桌，同一 WiFi 建房间，<br>房号一报，四个人坐齐就开。</p>
+            <p>和好友同桌，同一 WiFi 建房间，蓝牙对战</p>
             <div class="push" style="display:flex;gap:8px">
                 <button class="btn gold small" id="btnLanHost" type="button" style="flex:1">创建房间</button>
                 <button class="btn ghost small" id="btnLanJoin" type="button" style="flex:1">搜索加入</button>
@@ -79,15 +83,24 @@ var VIEW_HOME = `
         <article class="mode" id="modeLink">
             <i class="card-glow"></i>
             <div class="art">
-                <div class="link-art"><div class="quad" id="linkQuad"><i>筒</i><i>条</i><i>万</i><i class="red">中</i></div></div>
+                <div class="link-art"><div class="quad" id="linkQuad">
+                        <div class="tile"><img class="face" src="images/tiles/0.png?v=2" alt="" draggable="false"></div>
+                        <div class="tile"><img class="face" src="images/tiles/9.png?v=2" alt="" draggable="false"></div>
+                        <div class="tile"><img class="face" src="images/tiles/18.png?v=2" alt="" draggable="false"></div>
+                        <div class="tile"><img class="face" src="images/tiles/30.png?v=2" alt="" draggable="false"></div>
+                    </div></div>
             </div>
             <h3>歇一会儿 · 连连看</h3>
-            <p>6 行 × 23 列 · 138 张牌，同牌成对连线消光，不限时。<br>每局 +2 分，每天前三局计分。</p>
+            <p>138 张牌，相同对连消光，有奖励</p>
             <div class="push">
                 <button class="btn ghost big" id="btnLinkGame" type="button" style="width:100%">来一局</button>
             </div>
         </article>
     </div>
+
+    <!-- 开局/建房失败的提示位：代码里一直在往 #homeMsg 写字，2.0.0 补回这个元素，否则一赋值就抛错、按钮点不动 -->
+    <p class="home-msg" id="homeMsg"></p>
+
 
     <!-- 版本号挪到首页右下角：装完机一眼就能对上是哪一版 -->
     <span class="home-ver" id="homeVersion">v1.0.0</span>

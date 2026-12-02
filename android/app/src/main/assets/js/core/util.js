@@ -2,7 +2,7 @@
 'use strict';
 
 /* 轮询要跟得上电脑每一步（摸牌、出牌之间后端各停 0.6~0.7 秒） */
-var POLL_MS = 380;
+var POLL_MS = 700;
 
 var S = {
     token: null,

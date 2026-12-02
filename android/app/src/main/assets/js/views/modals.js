@@ -9,95 +9,80 @@ var VIEW_MODALS = `
         <header class="st-head">
             <h2>设 置</h2>
             <p>手感、声音、牌桌 —— 改完立刻生效，不用重开</p>
-            <div class="st-tabs">
-                <button class="on" data-tab="player"><span>玩家</span></button>
-                <button data-tab="rules"><span>规则</span></button>
-                <button data-tab="sound"><span>声音</span></button>
-                <button data-tab="theme"><span>配色</span></button>
-                <button data-tab="desk"><span>桌面</span></button>
-                <button data-tab="face"><span>牌面</span></button>
-            </div>
         </header>
 
         <div class="st-grid">
-            <!-- 原型左侧个人卡（st-prof）：头像 + 昵称 + VIP + 积分 + 总局 + 胜率 -->
-            <aside class="st-card st-prof">
-                <div class="st-ava" id="profileAvatar">&#127492;</div>
-                <div class="st-name" id="stProfName">玩家<i id="stProfLoc">-</i></div>
-                <div class="st-title" id="stProfTitle">称号 · 初来乍到</div>
-                <div class="st-vip"><b id="profileVip">VIP0</b><span id="stVipHint">白丁</span></div>
-                <div class="st-stats">
-                    <div><b id="stStatScore">0</b><span>积分</span></div>
-                    <div><b id="stStatHands">0</b><span>总局</span></div>
-                    <div><b id="stStatWin">0%</b><span>胜率</span></div>
-                </div>
-                <button class="st-mini" id="btnPickAvatar">换头像</button>
-                <button class="st-mini ghost" id="btnEditName">改昵称</button>
+            <!-- 左侧整列：个人卡 + 竖向 tab -->
+            <aside class="st-side">
+            <!-- 竖向 tab：改成左侧一列，点哪项右边换哪块 -->
+            <nav class="set-tabs" id="setTabs">
+                <button class="set-tab active" type="button" data-tab="player">玩家</button>
+                <button class="set-tab" type="button" data-tab="rules">规则</button>
+                <button class="set-tab" type="button" data-tab="sound">声音</button>
+                <button class="set-tab" type="button" data-tab="theme">配色</button>
+                <button class="set-tab" type="button" data-tab="desk">桌面</button>
+                <button class="set-tab" type="button" data-tab="face">牌面</button>
+            </nav>
+
+
             </aside>
 
             <div class="st-panels">
                 <!-- 原有的 tab 面板（player/rules/sound/theme/desk/face）全部保留，
                      只是挪到 st-grid 右侧列；set-tabs 和 set-tab 由 JS 绑定控制切换 -->
-                <nav class="set-tabs hidden" id="setTabs">
-                    <button class="set-tab active" type="button" data-tab="player">玩家</button>
-                    <button class="set-tab" type="button" data-tab="rules">规则</button>
-                    <button class="set-tab" type="button" data-tab="sound">声音</button>
-                    <button class="set-tab" type="button" data-tab="theme">配色</button>
-                    <button class="set-tab" type="button" data-tab="desk">桌面</button>
-                    <button class="set-tab" type="button" data-tab="face">牌面</button>
-                </nav>
 
                 <div class="modal-body">
             <div class="set-panel" data-tab="player">
+            <!-- 个人卡：照原型的排法，头像 / 名字 / 称号 / VIP / 三统计 / 两个按钮 -->
+            <aside class="st-card pcard">
+                <div class="pcard-ava" id="profileAvatar">&#127492;</div>
+                <div class="pcard-info">
+                    <div class="pcard-name" id="stProfName">玩家<i id="stProfLoc">-</i></div>
+                    <div class="pcard-title" id="stProfTitle">称号 · 初来乍到</div>
+                    <div class="pcard-vip">
+                        <b id="profileVip">VIP0</b>
+                        <span class="pcard-identity" id="profileIdentity">白丁</span>
+                        <span class="pcard-hint" id="stVipHint">再充 100 元升 VIP1</span>
+                    </div>
+                </div>
+                <div class="pcard-stats">
+                    <div><b id="stStatScore">0</b><span>积分</span></div>
+                    <div><b id="stStatHands">0</b><span>总局</span></div>
+                    <div><b id="stStatWin">0%</b><span>胜率</span></div>
+                </div>
+                <div class="pcard-btns">
+                    <button class="st-mini" id="btnPickAvatar" type="button">换头像</button>
+                    <button class="st-mini ghost" id="btnEditName" type="button">改昵称</button>
+                </div>
+                <div class="pcard-points" id="profilePoints">积分 0</div>
+            </aside>
+
             <section class="set-group">
-                <h3>玩家</h3>
-                <!-- 一行三列：头像带提示 1 / 昵称输入组 1 / 称号选择 1 -->
+                <h3>昵称与称号</h3>
                 <div class="set-row set-row-inline name-row">
-                    <button class="avatar-pick" id="btnPickAvatar" type="button" title="点击更换头像">
-                        <span class="avatar-face" id="profileAvatar">&#127492;</span>
-                        <span class="avatar-caption">点头像换</span>
-                    </button>
                     <label class="name-field">
                         <span class="name-field-label">昵称</span>
                         <input id="inputName" class="name-input" type="text" maxlength="5" disabled placeholder="未命名"/>
-                        <button class="name-edit-btn" id="btnEditName" type="button" title="修改昵称">✎</button>
                     </label>
                     <button class="title-pick" id="btnPickTitle" type="button" title="换称号">
                         <span class="title-pick-label">称号</span>
                         <span class="title-pick-val" id="profileTitle">初来乍到</span>
-                        <span class="title-pick-caret">▾</span>
+                        <span class="title-pick-caret">&#9662;</span>
                     </button>
                 </div>
                 <div class="avatar-grid hidden" id="avatarGrid"></div>
                 <div class="title-list hidden" id="titleList"></div>
                 <p class="hint" id="nameHint">点头像换图片，点称号换荣誉称号。昵称点小铅笔才能改。</p>
+                <p class="hint hidden" id="profileHint">VIP 按累计充值升级；身份随积分成长。</p>
             </section>
 
-            <!-- 我的档案：只留 VIP、身份、积分，昵称和称号已经挪到上面一行了 -->
-            <section class="set-group">
-                <h3>我的档案</h3>
-                <div class="profile-head">
-                    <div class="profile-meta">
-                        <div class="profile-line">
-                            <span class="tag-vip" id="profileVip">VIP0</span>
-                            <span class="tag-identity" id="profileIdentity">白丁</span>
-                        </div>
-                        <div class="profile-points" id="profilePoints">积分 0</div>
-                    </div>
-                </div>
-                <p class="hint" id="profileHint">VIP 按累计充值升级；身份随积分成长。</p>
-            </section>
-
-            <!-- 数据安全：存档被改过 / 设备环境有风险（root、调试器、注入框架）时才露出来 -->
             <section class="set-group hidden" id="securityGroup">
                 <h3>数据安全</h3>
                 <p class="hint" id="securityHint"></p>
             </section>
 
-            <!-- 首页顶栏只留「充值 + 分数」和设置：规则、日志收进设置里，想看的自然会进来找 -->
             <section class="set-group">
                 <h3>帮助</h3>
-                <p class="hint">规则看游戏内的规则说明，更新日志记着每一次改动。</p>
                 <div class="set-help">
                     <button class="btn ghost" id="btnOpenRules" type="button">游戏规则</button>
                     <button class="btn ghost" id="btnOpenChangelog" type="button">更新日志</button>
@@ -334,7 +319,8 @@ var VIEW_MODALS = `
             </div>
         </footer>
     </div>
-</div>
+    </div><!-- /modal-card -->
+</div><!-- /settingsModal -->
 
 <!-- ============================ 充值弹窗 ============================ -->
 <div class="modal hidden" id="walletModal">

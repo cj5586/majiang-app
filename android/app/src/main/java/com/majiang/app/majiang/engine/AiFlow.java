@@ -65,7 +65,17 @@ class AiFlow {
             if (p.getHand().isEmpty()) {
                 return;
             }
-            TileItem t = p.getHand().get(g.random.nextInt(p.getHand().size()));
+            // 2.0.0 修 BUG-016：随机池先剔花牌。doDiscard 遇到花牌直接 return，
+            // 而超时不会再排一次，deadline 已过、phase 仍是 TURN，牌局就卡在这一家。
+            List<TileItem> pool = new ArrayList<TileItem>();
+            for (TileItem c : p.getHand()) {
+                if (!com.majiang.app.majiang.rule.Tile.isFlower(c.getCode())) {
+                    pool.add(c);
+                }
+            }
+            TileItem t = pool.isEmpty()
+                    ? p.getHand().get(0)
+                    : pool.get(g.random.nextInt(pool.size()));
             g.log(p.getName() + " 操作超时");
             g.turnFlow.doDiscard(g.currentSeat, t, true);
         } else if (g.pending != null) {

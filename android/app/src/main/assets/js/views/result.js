@@ -8,17 +8,16 @@ var VIEW_RESULT = `
         <div class="felt"></div>
         <div class="panel">
             <header class="ph">
-                <div class="ph-main">
-                    <div class="lab" id="resultLab">本局结束</div>
-                    <h2 id="resultTitle">本局结束</h2>
-                    <p class="summary" id="resultSummary"></p>
+                <div class="ph-main ph-line">
+                    <span class="lab" id="resultLab">本局结束</span>
+                    <b id="resultTitle">本局结束</b>
+                    <span class="summary" id="resultSummary"></span>
                 </div>
+                <button class="btn gold res-next" id="btnNextHand" type="button">继续下一局</button>
                 <button class="ibtn res-close" id="btnResultExit" type="button" title="关闭">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 6l12 12M18 6L6 18"/></svg>
                 </button>
             </header>
-
-            <div class="rv-head"><span>四 家 亮 牌</span><i>手牌立着 · 副露倒放 · 赢家整行点亮</i></div>
 
             <div class="reveal-list" id="resultHands"></div>
 
@@ -28,9 +27,7 @@ var VIEW_RESULT = `
                 <div class="pf-loan">
                     <button class="btn gold hidden" id="btnLoan">看广告借分</button>
                 </div>
-                <div class="pf-btns">
-                    <button class="btn gold" id="btnNextHand">继续下一局</button>
-                </div>
+
             </footer>
         </div>
     </div>

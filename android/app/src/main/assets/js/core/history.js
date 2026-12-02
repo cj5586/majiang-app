@@ -156,45 +156,134 @@ function historyTime(t) {
 async function openHistory() {
     // 入口在设置里时，先把设置收起来，别两个弹窗叠在一起
     hide($('settingsModal'));
-    var body = $('historyBody');
-    body.innerHTML = '<p class="history-empty">战绩加载中…</p>';
+    $('historyBody').innerHTML = '<p class="history-empty">战绩加载中…</p>';
     var list = await loadHistory();
+    historyList = list || [];
+    renderHistoryPanel(0);
+    show($('historyModal'));
+    $('historyBody').scrollTop = 0;
+}
+
+/* 当前筛选：全部 / 胜 / 负 / 荒庄 */
+var HIST_FILTER = 'all';
+/* 当前选中的那一手（-1 表示还没选） */
+var HIST_ROW = -1;
+
+/** 这一手的归类：赢、输、荒庄 */
+function histKind(h) {
+    if (!h) { return 'huang'; }
+    if (h.huang || h.draw || h.kind === 'huang') { return 'huang'; }
+    var d = h.myDelta || 0;
+    if (d > 0) { return 'win'; }
+    if (d < 0) { return 'lose'; }
+    return 'huang';
+}
+
+function histFiltered() {
+    var all = historyList || [];
+    if (HIST_FILTER === 'all') { return all; }
+    return all.filter(function (h) { return histKind(h) === HIST_FILTER; });
+}
+
+/** 把筛选后的牌局算成四张统计 */
+function histSummary(list) {
+    var n = list.length, wins = 0, net = 0, best = 0, cur = 0, maxFan = 0;
+    for (var i = 0; i < n; i++) {
+        var h = list[i], d = h.myDelta || 0;
+        if (d > 0) { wins++; cur++; if (cur > best) { best = cur; } } else { cur = 0; }
+        net += d;
+        var f = h.fan || h.maxFan || 0;
+        if (f > maxFan) { maxFan = f; }
+    }
+    return {
+        n: n, wins: wins, net: net, best: best, maxFan: maxFan,
+        rate: n ? Math.round(wins * 100 / n) : 0,
+        avg: n ? Math.round(net / n) : 0
+    };
+}
+
+/** 选中某一条：行高亮 + 右侧详情跟着变 */
+function selectHistRow(list, idx) {
+    var rows = document.querySelectorAll('#historyBody .history-row');
+    for (var i = 0; i < rows.length; i++) {
+        if (i === idx) { rows[i].classList.add('on'); } else { rows[i].classList.remove('on'); }
+    }
+    HIST_ROW = idx;
+    var h = list[idx];
+    var title = $('hsDetailTitle'), hint = $('hsDetailHint'), fans = $('hsFans'), bar = $('hsChartPath');
+    if (!h) {
+        if (title) { title.textContent = '这一手没有记录'; }
+        if (hint) { hint.textContent = '换个筛选条件试试'; }
+        if (fans) { fans.innerHTML = ''; }
+        if (bar) { bar.setAttribute('d', ''); }
+        return;
+    }
+    if (title) {
+        title.textContent = (h.handNo ? '第 ' + h.handNo + ' 手 · ' : '')
+            + historyWhoText(h) + ' · 我 ' + fmtScore(h.myDelta || 0);
+    }
+    if (hint) {
+        hint.textContent = historyTime(h.t) + ' · 这一手总分 ' + (h.myScore || 0);
+    }
+    var kind = histKind(h);
+    var tags = [];
+    if (h.fan) { tags.push('最高番 ' + h.fan); }
+    if (h.huTypeName) { tags.push(h.huTypeName); }
+    tags.push(kind === 'win' ? '本手赢' : (kind === 'lose' ? '本手输' : '荒庄'));
+    if (fans) {
+        fans.innerHTML = tags.map(function (t) { return '<span class="hf-chip">' + escapeHtml(t) + '</span>'; }).join('');
+    }
+    // 走势线：把筛选后的净积分累计画出来，看一眼就知道最近输赢
+    if (bar) {
+        var list2 = list, acc = 0, pts = [];
+        for (var k = 0; k < list2.length; k++) { acc += (list2[k].myDelta || 0); pts.push(acc); }
+        var maxV = 1, minV = -1;
+        pts.forEach(function (v) { if (v > maxV) { maxV = v; } if (v < minV) { minV = v; } });
+        var d = pts.map(function (v, k) {
+            var x = pts.length > 1 ? (k * 240 / (pts.length - 1)) : 0;
+            var y = 78 - ((v - minV) / (maxV - minV)) * 72;
+            return (k ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1);
+        }).join(' ');
+        bar.setAttribute('d', d);
+    }
+}
+
+/** 重画整个战绩面板（筛选、统计、列表、详情都在这里） */
+function renderHistoryPanel(selectIdx) {
+    var all = historyList || [];
+    var list = histFiltered();
+    var sum = histSummary(list);
+
+    function put(id, v) { var e = $(id); if (e) { e.textContent = v; } }
+    var allSum = histSummary(all);
+    var winN = 0, loseN = 0, huangN = 0;
+    all.forEach(function (h) {
+        var k = histKind(h);
+        if (k === 'win') { winN++; } else if (k === 'lose') { loseN++; } else { huangN++; }
+    });
+    put('hsCountAll', all.length);
+    put('hsCountWin', winN);
+    put('hsCountLose', loseN);
+    put('hsCountHuang', huangN);
+    put('hsStatTotal', sum.n);
+    put('hsStatWinRate', sum.rate + '%');
+    put('hsStatAvg', (sum.avg >= 0 ? '+' : '') + sum.avg);
+    put('hsStatMax', sum.maxFan || 0);
+
+    var body = $('historyBody');
     if (!list.length) {
-        body.innerHTML = '<p class="history-empty">还没有打完的牌局。打完一局，这里就能回看输赢。</p>';
+        body.innerHTML = '<p class="history-empty">' + (all.length
+            ? '这个筛选下没有牌局，换个条件看看。'
+            : '还没有打完的牌局。打完一局，这里就能回看输赢。') + '</p>';
+        selectHistRow([], -1);
     } else {
-        historyList = list;
-        // 顶上一排统计卡：总手数 / 手胜率 / 最高连胜 / 净积分，全部由本机记录现算
-        var n = list.length;
-        var wins = 0, net = 0, streak = 0, bestStreak = 0;
-        for (var s = 0; s < n; s++) {
-            var d = list[s].myDelta || 0;
-            if (d > 0) {
-                wins++;
-                streak++;
-                if (streak > bestStreak) {
-                    bestStreak = streak;
-                }
-            } else {
-                streak = 0;
-            }
-            net += d;
-        }
-        var html = '<div class="history-stats">'
-            + '<div class="hs-stat"><b>' + n + '</b><span>总手数</span></div>'
-            + '<div class="hs-stat"><b>' + (n ? Math.round(wins * 100 / n) : 0) + '%</b><span>手胜率</span><i>' + wins + ' / ' + n + ' 手</i></div>'
-            + '<div class="hs-stat"><b>' + bestStreak + '</b><span>最高连胜</span></div>'
-            + '<div class="hs-stat' + (net >= 0 ? ' gold' : ' loss') + '"><b>' + (net >= 0 ? '+' : '') + net + '</b><span>净积分</span></div>'
-            + '</div>';
-        html += '<p class="history-tip">点一条记录，可以回放这一手的牌谱</p>';
+        var html = '';
         list.forEach(function (h, idx) {
-            var who = historyWhoText(h);
             var delta = h.myDelta || 0;
-            // 一行顺序：第几手 → 谁胡的/胡的谁的什么牌型或自摸 → 我这局 → 总分 → 时间
-            html += '<div class="history-row'
-                + ((h.steps && h.steps.length) || (h.logs && h.logs.length) ? ' has-replay' : '') + '"'
-                + ' data-idx="' + idx + '">'
+            var kind = histKind(h);
+            html += '<div class="history-row ' + kind + '" data-idx="' + idx + '">'
                 + (h.handNo ? '<span class="history-hand">第 ' + h.handNo + ' 手</span>' : '')
-                + '<span class="history-who">' + escapeHtml(who) + '</span>'
+                + '<span class="history-who">' + escapeHtml(historyWhoText(h)) + '</span>'
                 + '<span class="history-mine">我 <b class="' + (delta < 0 ? 'down' : '') + '">'
                 + fmtScore(delta) + '</b></span>'
                 + '<span class="history-total">总 ' + (h.myScore || 0) + '</span>'
@@ -202,13 +291,54 @@ async function openHistory() {
                 + '</div>';
         });
         body.innerHTML = html;
+        var want = (selectIdx == null || selectIdx >= list.length) ? 0 : selectIdx;
+        selectHistRow(list, want);
+        body.scrollTop = 0;
     }
     var count = $('historyCount');
-    if (count) {
-        count.textContent = list.length ? ('最近 ' + list.length + ' 手') : '';
+    if (count) { count.textContent = all.length ? ('最近 ' + all.length + ' 手') : ''; }
+    bindHistControls();
+}
+
+/** 筛选按钮与「看结算」只绑一次 */
+function bindHistControls() {
+    var filter = document.querySelector('#historyModal .hs-filter');
+    if (filter && !filter.dataset.bound) {
+        filter.dataset.bound = '1';
+        filter.addEventListener('click', function (e) {
+            var btn = e.target.closest('button[data-filter]');
+            if (!btn) { return; }
+            HIST_FILTER = btn.getAttribute('data-filter');
+            var btns = filter.querySelectorAll('button');
+            for (var i = 0; i < btns.length; i++) {
+                btns[i].classList.toggle('u', btns[i] === btn);
+            }
+            renderHistoryPanel(0);
+        });
     }
-    show($('historyModal'));
-    body.scrollTop = 0;
+    var body = $('historyBody');
+    if (body && !body.dataset.bound) {
+        body.dataset.bound = '1';
+        body.addEventListener('click', function (e) {
+            var row = e.target.closest('.history-row');
+            if (!row) { return; }
+            selectHistRow(histFiltered(), parseInt(row.getAttribute('data-idx'), 10));
+        });
+    }
+    var sumBtn = $('btnReplayFromHistory');
+    if (sumBtn && !sumBtn.dataset.bound) {
+        sumBtn.dataset.bound = '1';
+        sumBtn.addEventListener('click', function () {
+            var list = histFiltered();
+            var h = list[HIST_ROW];
+            if (!h) { toast('先点左边一条战绩'); return; }
+            if (typeof openHandReplay === 'function') {
+                openHandReplay(h);
+            } else {
+                toast('这一手没有存档的牌谱');
+            }
+        });
+    }
 }
 
 /* ------------------------------------------------------------------ */
@@ -481,18 +611,6 @@ function initHistory() {
     });
     $('btnSendShare').addEventListener('click', function () {
         sendShareCard('shareImage');
-    });
-    // 战绩列表整块委托：行是动态生成的，逐行绑事件会随重绘漏绑
-    $('historyBody').addEventListener('click', function (e) {
-        var row = e.target;
-        while (row && row !== this && !(row.classList && row.classList.contains('history-row'))) {
-            row = row.parentNode;
-        }
-        if (!row || row === this) {
-            return;
-        }
-        var idx = parseInt(row.getAttribute('data-idx'), 10);
-        openHandReplay(historyList[idx]);
     });
     $('btnCloseReplay').addEventListener('click', closeReplay);
     $('btnCloseReplayMask').addEventListener('click', closeReplay);

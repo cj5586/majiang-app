@@ -68,11 +68,13 @@ class ResponseFlow {
         if (isHun || Tile.isFlower(code) || p.isTingLocked()) {
             return opts;
         }
-        if (p.countCode(code) >= 3 && p.getHand().size() % 3 == 1) {
+        // 2.0.0 修 BUG-015：杠/碰都要先看副露数。四副露（手把一）时再碰/杠会把手牌打到 0 张，
+        // enterClaimTurn 无牌可打、超时分支空手牌直接 return，整局就卡死在这家。
+        if (p.countCode(code) >= 3 && p.getHand().size() % 3 == 1 && p.getMelds().size() < 4) {
             opts.add(Action.Type.GANG);
         }
         // 能胡就别再给碰 / 吃：省得先点了碰、吃完才发现还得再点一次胡
-        if (!canHu && p.countCode(code) >= 2) {
+        if (!canHu && p.countCode(code) >= 2 && p.getHand().size() % 3 == 1 && p.getMelds().size() < 4) {
             opts.add(Action.Type.PENG);
         }
         if (!canHu && g.settings.isAllowChi() && !g.noChiOnDiscard && p.getSeat() == (discardSeat + 1) % 4

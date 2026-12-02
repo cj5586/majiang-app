@@ -135,6 +135,11 @@ async function renameWallet(from, to) {
  *
  * @param {number} balance 分数
  */
+function walletBalance() {
+    var v = readStore(WALLET_CACHE_KEY);
+    return typeof v === 'number' ? v : 0;
+}
+
 function renderWalletBalance(balance) {
     var home = $('homeBalance');
     if (home) {

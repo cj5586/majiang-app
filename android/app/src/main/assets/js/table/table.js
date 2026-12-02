@@ -65,40 +65,82 @@ function freshMeldIndex(view, seat, len) {
     return view.__meldFresh[seat];
 }
 
+/** 三侧座位带里，座位卡 / 副露 / 牌背三件各挂在哪（id 一一对应，见 views/table.js） */
+var OPP_PARTS = {
+    oppTop: ['oppTopMelds', 'oppTopBacks'],
+    oppLeft: ['meldLeft', 'oppLeftBacks'],
+    oppRight: ['meldRight', 'oppRightBacks']
+};
+
+/**
+ * 画一家对手。原型把「座位卡 / 副露 / 牌背」摆成三件并列，
+ * 所以一次调用写三处：el（座位卡）、melds 容器、backs 容器。
+ */
 function renderOpp(el, p, view, active) {
+    if (!el) {
+        return;
+    }
+    var parts = OPP_PARTS[el.id] || [];
+    var meldBox = parts[0] ? $(parts[0]) : null;
+    var backBox = parts[1] ? $(parts[1]) : null;
     if (!p || p.empty) {
         if (el.__html !== '') {
             el.innerHTML = '';
             el.__html = '';
         }
+        if (meldBox) {
+            meldBox.innerHTML = '';
+            meldBox.__html = '';
+            meldBox.classList.add('hidden');
+        }
+        if (backBox) {
+            backBox.innerHTML = '';
+            backBox.__html = '';
+            backBox.classList.add('hidden');
+        }
         return;
     }
-    var backs = '';
-    var n = p.handCount || 0;
-    // 手牌从 13 变 14 张就是刚摸了一张：让最后那张闪一下，对手摸牌也看得见
-    var grew = n > (el.__handCount || 0);
-    for (var i = 0; i < n; i++) {
-        backs += '<i class="back' + (grew && i === n - 1 ? ' drawn' : '') + '"></i>';
+    if (meldBox) {
+        meldBox.classList.remove('hidden');
     }
-    el.__handCount = n;
-    // 庄家和风位是两件事：风位固定，庄家在轮转，所以庄家单独标一个「庄」
+    if (backBox) {
+        backBox.classList.remove('hidden');
+    }
+
+    // 庄家和风位是两件事：风位固定、庄家在轮转，所以风位做角标、庄家写副行
     var isDealer = p.seat === view.dealerSeat;
-    var html = '<div class="opp' + (active ? ' active' : '') + '">'
-        + '<div class="opp-head"><span class="wind' + (isDealer ? ' dealer' : '') + '">'
-        + escapeHtml(p.wind || '') + '</span>'
-        + '<span class="opp-name">' + escapeHtml(p.name) + '</span>'
-        + (isDealer ? '<span class="tag dealer">庄</span>' : '')
-        + '<span class="score' + (balanceOf(p) <= 0 ? ' zero' : '') + '">' + balanceOf(p)
-        + '</span></div>'
-        + '<div class="back-row">' + backs + '</div>'
-        + '<div class="melds">' + meldsHTML(p.melds, 'tiny', p.seat,
-            freshMeldIndex(view, p.seat, (p.melds || []).length)) + '</div>'
-        + flowersHTML(p, 'tiny')
+    var html = '<div class="t2-seat' + (active ? ' acting' : '') + '">'
+        + '<span class="t2-wind">' + escapeHtml(p.wind || '') + '</span>'
+        + '<span class="t2-ava">' + escapeHtml((p.name || '?').slice(0, 1)) + '</span>'
+        + '<div class="t2-seat-txt"><b>' + escapeHtml(p.name) + '</b>'
+        + '<span class="sub">' + (isDealer ? '庄' : '闲') + '</span></div>'
+        + '<span class="t2-score">' + balanceOf(p) + '<em>分</em></span>'
         + '</div>';
-    // 内容没变就不重画：老机器上每 380ms 换掉三家的牌背和副露，光排版就够卡的
     if (el.__html !== html) {
         el.innerHTML = html;
         el.__html = html;
+    }
+
+    var melds = meldsHTML(p.melds, 'tiny', p.seat,
+        freshMeldIndex(view, p.seat, (p.melds || []).length)) + flowersHTML(p, 'tiny');
+    if (meldBox && meldBox.__html !== melds) {
+        meldBox.innerHTML = melds;
+        meldBox.__html = melds;
+    }
+
+    // 手牌从 13 变 14 张就是刚摸了一张：让最后那张闪一下，对手摸牌也看得见
+    var n = p.handCount || 0;
+    var grew = n > (backBox ? (backBox.__handCount || 0) : 0);
+    var backs = '';
+    for (var i = 0; i < n; i++) {
+        backs += '<i class="bk' + (grew && i === n - 1 ? ' drawn' : '') + '"></i>';
+    }
+    if (backBox) {
+        backBox.__handCount = n;
+        if (backBox.__html !== backs) {
+            backBox.innerHTML = backs;
+            backBox.__html = backs;
+        }
     }
 }
 
@@ -192,7 +234,7 @@ function fitRiver(el, count) {
     // CSS 里给这一屏定的基准牌宽：手机横屏一般 22px
     var base = parseFloat(cs.getPropertyValue('--river-w')) || 22;
     var best = 12;
-    for (var w = Math.min(base, 26); w >= 12; w--) {
+    for (var w = Math.min(base, 34); w >= 12; w--) {
         var perRow = Math.max(1, Math.floor((availW + gap) / (w + gap)));
         var rows = Math.ceil(count / perRow);
         var needH = rows * Math.ceil(w * 1.42) + (rows - 1) * gap;
@@ -530,20 +572,54 @@ function renderGame(view) {
 
     var me = playerBySeat(view, meSeat) || {};
     setText($('meName'), me.name || '我');
+    var meAvaEl = $('meAva');
+    if (meAvaEl) {
+        if (typeof avatarHTML === 'function' && typeof PROFILE !== 'undefined' && PROFILE.data && PROFILE.data.avatar) {
+            meAvaEl.innerHTML = avatarHTML(PROFILE.data.avatar);
+        } else {
+            setText(meAvaEl, (me.name || '我').slice(0, 1));
+        }
+    }
+    if (typeof PROFILE !== 'undefined' && PROFILE.data) {
+        setText($('meTitle'), PROFILE.data.title || '');
+        setText($('meVip'), 'VIP' + (PROFILE.data.vip || 1));
+    }
     setText($('meWind'), me.wind || '');
     // 风位徽章跟着庄家换金底，手牌区也能直接看出自己是不是庄
     var iAmDealer = me.seat === view.dealerSeat;
-    $('meWind').classList.toggle('dealer', iAmDealer);
+    var meWindEl = $('meWind');
+    if (meWindEl) {
+        meWindEl.classList.toggle('dealer', iAmDealer);
+    }
     $('meDealer').classList.toggle('hidden', !iAmDealer);
-    setText($('meScore'), String(balanceOf(me)));
-    $('meScore').className = 'score' + (balanceOf(me) <= 0 ? ' zero' : '');
+    setText($('meRole'), iAmDealer ? '庄' : '闲');
+    // 我的副露：副露牌横着倒在手牌左侧（以前漏了这一步，碰杠完看不到自己副露）
+    var myMeldsEl = $('myMelds');
+    if (myMeldsEl) {
+        var myMeldsHTML = (typeof meldsHTML === 'function' && me.melds && me.melds.length) ? meldsHTML(me.melds, 'small') : '';
+        if (myMeldsEl.innerHTML !== myMeldsHTML) {
+            myMeldsEl.innerHTML = myMeldsHTML;
+        }
+        myMeldsEl.classList.toggle('hidden', !myMeldsHTML);
+    }
+    var myBal = balanceOf(me);
+    setText($('meScore'), String(myBal));
+    // 只加「见底」的红字，别把原型信息条的样式类冲掉
+    $('meScore').className = 't2-cap-score t2-myscore' + (myBal <= 0 ? ' zero' : '');
     var delta = me.score || 0;
     setText($('meDelta'), delta === 0 ? '' : '本局 ' + fmtScore(delta));
-    $('meDelta').className = 'score-delta ' + (delta >= 0 ? 'up' : 'down');
+    $('meDelta').className = 'score-delta t2-mydelta ' + (delta >= 0 ? 'up' : 'down');
     $('meTing').innerHTML = me.ting ? '<span class="tag">已扣听</span>' : '';
     // 胡不了的原因：牌型已配齐、却被平度 8 张 / 258 将卡住时，服务端会给一句话
     setText($('meHint'), view.winHint || '');
-    renderMeldSides(view);
+    // 牌墙进度条（原型 HUD 里那根，136 张为满）
+    var wallBar = $('wallBar');
+    if (wallBar) {
+        var leftTiles = view.wallCount || 0;
+        var pct = Math.max(0, Math.min(100, Math.round(leftTiles / 136 * 100)));
+        wallBar.style.width = pct + '%';
+    }
+
 
     renderHunPile(view);
     renderWalls(view);

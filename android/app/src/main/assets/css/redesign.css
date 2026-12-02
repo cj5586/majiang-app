@@ -2478,3 +2478,4 @@ body[data-theme="sea"] #home .home-bg {
 /* 隐藏旧 class 残留（避免冲突） */
 #game.t2 .desk-shine { display: none; }
 #game.t2 .table-shell > .table { display: none; }
+

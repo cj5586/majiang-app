@@ -1,4 +1,4 @@
-/* 青岛麻将 · 我的手牌：排序、手牌渲染、操作按钮、大胡按钮、日志抽屉 */
+﻿/* 青岛麻将 · 我的手牌：排序、手牌渲染、操作按钮、大胡按钮、日志抽屉 */
 'use strict';
 
 /** 花色分组：0 万 / 1 条 / 2 筒 / 3 字牌（东南西北中发白） */
@@ -88,8 +88,9 @@ function fitHandSize(box) {
         return;
     }
     var w = (avail - gap * gapCount - HAND_DRAWN_GAP) / HAND_FIT_SLOTS;
-    // 牌高最多占屏幕三成；牌再少也不放到夸张的大
-    w = Math.min(w, (window.innerHeight || 0) * 0.3 / 1.42, 100);
+    // 2.0.0：牌高上限从「屏幕三成 / 100px」放到「屏幕 34% / 150px」，
+    // 13 张手牌在手机横屏上能铺满整屏宽，老人隔远也认得出牌面。
+    w = Math.min(w, (window.innerHeight || 0) * 0.34 / 1.42, 150);
     w = Math.max(w, 30);
     w = Math.floor(w * 10) / 10;
     if (w === handFitW) {
@@ -97,6 +98,7 @@ function fitHandSize(box) {
     }
     handFitW = w;
     box.style.setProperty('--hand-w', w + 'px');
+    box.style.setProperty('--w', w + 'px');
 
     if (box.__baseH == null) {
         var h0 = box.getBoundingClientRect().height;

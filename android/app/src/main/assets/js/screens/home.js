@@ -6,6 +6,7 @@ function bindHome() {
     bindWallet();
     refreshWallet(true);
     refreshHomeRules();
+    bindHomeFoot();
     bindCompatDiag();
 
     $('btnSingleStart').addEventListener('click', async function () {
@@ -379,17 +380,27 @@ function refreshHomeRules() {
         }).filter(function (s) {
             return !!s;
         });
-        // 原型：左侧「本桌规则」标签 + 一排金色 chip（rulesSummary 只返回开着的规则，全是 .gold）
-        var html = '<span class="lbl">本桌规则</span>';
-        for (var i = 0; i < items.length; i++) {
-            html += '<span class="chip gold">' + escapeHtml(items[i]) + '</span>';
-        }
-        // 电脑难度和出牌秒数也追加展示（这俩不在 rulesSummary 里）
+        // 原型：开着的是金色 chip、关着的是灰色 chip，一眼看出这桌怎么打
         var s = loadSettings();
+        var defs = [
+            {on: !!s.hunEnabled, t: '混牌'},
+            {on: !!s.kouTing, t: '扣听'},
+            {on: !!s.require258, t: '2-5-8作将'},
+            {on: !!s.pingDu8, t: '平度8张'}
+        ];
+        var html = '<span class="lbl">本桌规则</span>';
+        for (var d = 0; d < defs.length; d++) {
+            html += '<span class="chip ' + (defs[d].on ? 'gold' : 'off') + '">'
+                + defs[d].t + '·' + (defs[d].on ? '开' : '关') + '</span>';
+        }
         var levelTxt = ({ easy: '初级', mid: '中级', hard: '高级' })[s.aiLevel] || '中级';
-        html += '<span class="chip">出牌 ' + (s.turnSeconds || 15) + ' 秒</span>';
-        html += '<span class="chip">电脑 · ' + levelTxt + '</span>';
+        html += '<span class="chip on-plain">出牌 ' + (s.turnSeconds || 15) + ' 秒</span>';
+        html += '<span class="chip on-plain">电脑 · ' + levelTxt + '</span>';
         rules.innerHTML = html;
+    }
+    // 每次刷新规则顺便把底栏入口重新绑一遍（模板重绘后事件不会丢）
+    if (typeof bindHomeFoot === 'function') {
+        bindHomeFoot();
     }
     var ver = $('homeVersion');
     if (ver) {
@@ -674,3 +685,34 @@ function stopRewardedAd() {
 /* 房间与轮询                                                          */
 /* ------------------------------------------------------------------ */
 
+/** 首页底栏四个文字入口：直接转发到已有按钮，不新增逻辑 */
+function bindHomeFoot() {
+    var k = {
+        rules: 'btnOpenRules',
+        history: 'btnOpenHistory',
+        skin: 'btnOpenSettings',
+        voice: 'btnOpenSettings'
+    };
+    document.querySelectorAll('#home .home-foot .ft').forEach(function (btn) {
+        // 用 onclick 覆盖式绑定，refreshHomeRules 每次刷新都会调它也不会重复绑定
+        btn.onclick = function () {
+            var target = $(k[this.getAttribute('data-foot')]);
+            if (target) {
+                target.click();
+            }
+        };
+    });
+    // 整张「单机」卡片都能点：以前只有按钮能点，插画一块压着按钮就点不动了
+    var hero = $('modeSingle');
+    if (hero) {
+        hero.onclick = function (e) {
+            if (e && e.target && e.target.id === 'btnSingleStart') {
+                return;
+            }
+            var btn = $('btnSingleStart');
+            if (btn) {
+                btn.click();
+            }
+        };
+    }
+}

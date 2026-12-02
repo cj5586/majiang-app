@@ -1,6 +1,38 @@
 /* 青岛麻将 · 房间等待：座位列表与房主操作 */
 'use strict';
 
+/* 座位卡头像：我自己用真头像，电脑按名字取一只动物，其他真人用姓氏兜底 */
+var SEAT_FACES = ['\uD83D\uDC31', '\uD83D\uDC36', '\uD83D\uDC3C', '\uD83E\uDD8A', '\uD83D\uDC30', '\uD83D\uDC2F', '\uD83E\uDD81', '\uD83D\uDC35'];
+function seatHash(name) {
+    var h = 0;
+    for (var i = 0; i < (name || '').length; i++) { h = (h + (name || '').charCodeAt(i) * (i + 7)) % 997; }
+    return h;
+}
+function seatAvatarHTML(p) {
+    if (p.isMe && typeof avatarHTML === 'function') {
+        return '<div class="avatar avatar-me">' + avatarHTML((PROFILE.data && PROFILE.data.avatar) || 'a1') + '</div>';
+    }
+    if (p.ai) {
+        return '<div class="avatar avatar-ai">' + '<span class="avatar-emoji">'
+            + SEAT_FACES[seatHash(p.name) % SEAT_FACES.length] + '</span></div>';
+    }
+    return '<div class="avatar avatar-letter">' + escapeHtml((p.name || '?').slice(0, 1)) + '</div>';
+}
+function seatTitle(p) {
+    if (p.isMe && typeof currentTitle === 'function') { return '称号 · ' + currentTitle(); }
+    if (p.title) { return '称号 · ' + p.title; }
+    var AI_TITLES = ['老牌友', '栈桥老客', '摸牌快手', '海底捞月', '一筒先生', '牌桌常客'];
+    return '称号 · ' + (p.ai ? AI_TITLES[seatHash(p.name) % AI_TITLES.length] : '牌友');
+}
+function seatVip(p) {
+    if (p.isMe) {
+        var myVip = (PROFILE.data && PROFILE.data.vip) || 0;
+        return 'VIP' + myVip;
+    }
+    if (p.vip != null) { return 'VIP' + p.vip; }
+    return 'VIP' + (p.ai ? (seatHash(p.name) % 4) : 0);
+}
+
 function renderLobby(view) {
     $('lobbyCode').textContent = view.roomId;
     $('lobbyName').textContent = view.roomName || ('房间 ' + view.roomId);
@@ -18,8 +50,10 @@ function renderLobby(view) {
             html += '<div class="seat empty"><div class="avatar">空</div>'
                 + '<div class="who">等待牌友…</div></div>';
         } else {
-            html += '<div class="seat"><div class="avatar">' + escapeHtml((p.name || '?').slice(0, 1)) + '</div>'
-                + '<div class="who">' + escapeHtml(p.name)
+            html += '<div class="seat">' + seatAvatarHTML(p)
+                + '<div class="who"><span class="seat-name">' + escapeHtml(p.name) + '</span>'
+                + '<span class="seat-sub">' + escapeHtml(seatTitle(p)) + '<i class="seat-vip">' + escapeHtml(seatVip(p)) + '</i></span>'
+                + '<span class="seat-tags">'
                 + (p.ai ? '<span class="tag">电脑</span>' : '')
                 + (p.isMe ? '<span class="tag">我</span>' : '')
                 + (p.isMe && view.isOwner ? '<span class="tag">房主</span>' : '')
