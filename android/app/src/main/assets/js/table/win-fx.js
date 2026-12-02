@@ -210,6 +210,12 @@ function pickTopWin(winners) {
  * 视频播放期间会反复进来，签名相同就不会重复起播，只是继续挡住结算。
  */
 function winFxGate(view) {
+    // 老内核直接跳过胡牌大片：这段是 6 秒 1080p MP4 + 喜庆音乐，
+    // 老人机既解不动也放不响，强行播就是「胡了之后卡住六秒」。
+    // 返回 false 等于没播过，结算面板立刻出。
+    if (window.__legacyFx) {
+        return false;
+    }
     var r = view.result || {};
     var winners = r.winners || [];
     if (r.drawGame || !winners.length) {

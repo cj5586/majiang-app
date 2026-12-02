@@ -2194,3 +2194,1113 @@
 #home .link-art .lk-quad .lk-card:nth-child(2) { left: 33px !important; top: 4px !important; }
 #home .link-art .lk-quad .lk-card:nth-child(3) { left: 2px !important; top: 43px !important; }
 #home .link-art .lk-quad .lk-card:nth-child(4) { left: 33px !important; top: 47px !important; }
+
+
+/* ==========================================================================
+   v2.36 · 老花眼字号
+   老人看牌：整页横屏只有 411 CSS 高，主程序又把页面缩到 70%，
+   原来 8~12px 的字到了屏幕上只剩 6 个视觉 px - 20 物理 px，是真的看不清。
+   这里把全站字号统一抬一档：越小的抬得越多，17px 以上的标题基本不动，
+   行高同比跟上，避免字被行高裁掉。不动任何容器尺寸与排版。
+   ========================================================================== */
+html .btn { font-size: 15.0px !important }
+html .btn.small { font-size: 12.5px !important }
+html .btn.big { font-size: 16.5px !important }
+html .icon-btn { font-size: 15.0px !important }
+html .icon-btn.close { font-size: 15.0px !important }
+html input[type="text"], input[type="number"], select { font-size: 15.0px !important }
+html .field > label { font-size: 13.5px !important }
+html .hint { font-size: 13.5px !important }
+html .msg { font-size: 15.0px !important }
+html .tag { font-size: 12.5px !important }
+html .seal { font-size: 29.4px !important }
+html .brand-text p { font-size: 13.5px !important }
+html .brand-rules { font-size: 12.5px !important }
+html .home-ver { font-size: 12.5px !important }
+html .mode-title { font-size: 17.9px !important }
+html .mode-desc { font-size: 12.5px !important }
+html .mode-online-btns .mode-btn { font-size: 13.5px !important }
+html .mode-form input { font-size: 15.0px !important }
+html .mode-form .btn { font-size: 15.0px !important }
+html .mode-mask b { font-size: 17.9px !important }
+html .mode-mask em { font-size: 13.5px !important }
+html .wallet-entry-score { font-size: 15.0px !important }
+html .wallet-entry-unit { font-size: 12.5px !important }
+html .player-chip { font-size: 13.5px !important }
+html .chip-face { font-size: 16.5px !important }
+html .chip-score { font-size: 15.0px !important }
+html .chip-score-unit { font-size: 12.5px !important }
+html .home-title { font-size: 31.5px !important }
+html .modal-head h2 { font-size: 23.1px !important }
+html .set-tab { font-size: 15.0px !important }
+html .set-group h3 { font-size: 12.5px !important }
+html .player-now { font-size: 15.0px !important }
+html .player-now b { font-size: 16.5px !important }
+html .set-inline-label { font-size: 15.0px !important }
+html .set-inline-unit { font-size: 15.0px !important }
+html .pill-switch span { font-size: 13.5px !important }
+html .ai-voice b { font-size: 15.0px !important }
+html .ai-voice span { font-size: 12.5px !important }
+html .skin-card { font-size: 13.5px !important }
+html .skin-reset { font-size: 12.5px !important }
+html .thumb-tag { font-size: 12.0px !important }
+html .rules-src { font-size: 12.5px !important }
+html .rules-body { font-size: 15.0px !important }
+html .rules-loading { font-size: 15.0px !important }
+html .rules-body h1 { font-size: 25.2px !important }
+html .rules-body h2 { font-size: 21.0px !important }
+html .rules-body h4, .rules-body h5, .rules-body h6 { font-size: 15.0px !important }
+html .rules-body code { font-size: 13.5px !important }
+html .rules-body table { font-size: 13.5px !important }
+html .wallet-balance-label { font-size: 13.5px !important }
+html .wallet-balance-value { font-size: 23.1px !important }
+html .wallet-balance-unit { font-size: 13.5px !important }
+html .wallet-rate-inline { font-size: 13.5px !important }
+html .wallet-pick b { font-size: 15.0px !important }
+html .wallet-pick span { font-size: 12.5px !important }
+html .wallet-pick em { font-size: 12.5px !important }
+html .wallet-preview { font-size: 15.0px !important }
+html .wallet-preview b { font-size: 17.9px !important }
+html .wallet-channel b { font-size: 15.0px !important }
+html .wallet-channel-ico { font-size: 13.5px !important; line-height: 24.8px !important }
+html .wallet-card .field > label { font-size: 13.5px !important }
+html .set-radio-row label { font-size: 13.5px !important }
+html .history-tip { font-size: 13.5px !important }
+html .replay-meta { font-size: 13.5px !important }
+html .rs-name { font-size: 13.5px !important }
+html .rs-name em { font-size: 12.5px !important }
+html .rs-tile.empty { font-size: 12.5px !important; line-height: 30.4px !important }
+html .rs-split { font-size: 12.5px !important }
+html .rs-act b { font-size: 12.5px !important }
+html .replay-step { font-size: 15.0px !important }
+html .replay-count { font-size: 13.5px !important }
+html .history-row { font-size: 13.5px !important }
+html .history-hand { font-size: 12.5px !important }
+html .history-empty { font-size: 15.0px !important }
+html .history-share { font-size: 13.5px !important }
+html .prompt-input { font-size: 15.0px !important }
+html .confirm-text { font-size: 15.0px !important }
+html .name-row .avatar-face { font-size: 18.9px !important; line-height: 37.8px !important }
+html .name-row .avatar-caption { font-size: 12.5px !important }
+html .name-field-label { font-size: 12.5px !important }
+html .name-row .name-input { font-size: 13.5px !important }
+html .name-edit-btn { font-size: 12.5px !important; line-height: 22.7px !important }
+html .title-pick { font-size: 13.5px !important }
+html .title-pick-label { font-size: 12.5px !important }
+html .title-pick-caret { font-size: 12.5px !important }
+html .avatar-face { font-size: 33.6px !important }
+html .avatar-tip { font-size: 12.5px !important }
+html .profile-line { font-size: 15.0px !important }
+html .profile-line b { font-size: 15.0px !important }
+html .tag-vip { font-size: 12.5px !important }
+html .tag-identity { font-size: 12.5px !important }
+html .profile-points { font-size: 12.5px !important }
+html .avatar-cell { font-size: 23.1px !important }
+html .avatar-upload-ico { font-size: 16.5px !important }
+html .avatar-upload-txt { font-size: 12.5px !important }
+html .avatar-crop-head { font-size: 15.0px !important }
+html .avatar-crop-hint { font-size: 12.5px !important }
+html .title-info b { font-size: 13.5px !important }
+html .title-info span { font-size: 12.5px !important }
+html .title-lock { font-size: 12.5px !important }
+html .bt-device-tip, .bt-empty { font-size: 13.5px !important }
+html .bt-device b { font-size: 15.0px !important }
+html .bt-device span { font-size: 12.5px !important }
+html .tutorial-step { font-size: 12.5px !important }
+html .tutorial-title { font-size: 17.9px !important }
+html .tutorial-text { font-size: 15.0px !important }
+html .code-label { font-size: 13.5px !important }
+html .room-code { font-size: 37.8px !important }
+html .seat .avatar { font-size: 16.5px !important }
+html .seat .who { font-size: 15.0px !important }
+html .seat .kick-btn { font-size: 12.5px !important }
+html .lobby-rules { font-size: 12.5px !important }
+html .topbar { font-size: 12.5px !important }
+html .hu-big .hu-char { font-size: 58.8px !important }
+html .hu-big .hu-sub { font-size: 13.5px !important }
+html .center-dock .act { font-size: 16.5px !important }
+html .side-wind { font-size: 12.5px !important; line-height: 20.5px !important }
+html .side-rel { font-size: 12.5px !important }
+html .side-name { font-size: 12.5px !important }
+html .side-head .side-score { font-size: 12.5px !important; line-height: 19.0px !important }
+html .side-mark { font-size: 12.5px !important; line-height: 20.0px !important }
+html .meld-side .meld .tag { font-size: 12.0px !important; line-height: 16.0px !important }
+html .wind { font-size: 13.5px !important }
+html .opp-name { font-size: 13.5px !important }
+html .score { font-size: 13.5px !important }
+html .my-hand .tile.in-hand-flower::before { font-size: 12.0px !important; line-height: 16.0px !important }
+html .dealer-say em { font-size: 12.5px !important }
+html .dealer-say b { font-size: 22.1px !important }
+html .dealer-say span { font-size: 13.5px !important }
+html .turn-clock { font-size: 16.5px !important; line-height: 19.8px !important }
+html .act-who { font-size: 15.0px !important }
+html .act-video-cap b { font-size: 22.1px !important }
+html .act-video-cap em { font-size: 16.5px !important }
+html .topbar .btn.icon-only { font-size: 15.0px !important }
+html .pause-box .pause-icon { font-size: 50.4px !important }
+html .pause-box h2 { font-size: 23.1px !important }
+html .pause-box p { font-size: 15.0px !important }
+html .pause-box .btn { font-size: 16.5px !important }
+html .act-fx b { font-size: 44.1px !important }
+html .act-fx em { font-size: 23.1px !important }
+html .pool-head { font-size: 13.5px !important }
+html .turn-text { font-size: 15.0px !important }
+html .last-line { font-size: 12.5px !important }
+html .hun-flag { font-size: 12.0px !important }
+html .hun-note b { font-size: 13.5px !important }
+html .hun-note i { font-size: 12.5px !important }
+html .rv-who { font-size: 12.0px !important }
+html .tile.drawn-slot::before { font-size: 12.0px !important; line-height: 14.7px !important }
+html .tile.can-ting::after { font-size: 12.5px !important }
+html .me-head { font-size: 13.5px !important }
+html .win-hint { font-size: 15.0px !important }
+html .hun-float .hun-flag { font-size: 12.0px !important }
+html .hun-float .hun-note b { font-size: 12.5px !important }
+html .hun-float .hun-note i { font-size: 12.0px !important }
+html .act { font-size: 16.5px !important }
+html .log-head h3 { font-size: 15.0px !important }
+html .logs { font-size: 13.5px !important }
+html .result-top .btn { font-size: 13.5px !important }
+html .result h2 { font-size: 18.9px !important }
+html .result .summary { font-size: 12.5px !important }
+html .result .deltas { font-size: 13.5px !important }
+html .delta .left { font-size: 13.5px !important }
+html .broke-tag { font-size: 12.5px !important }
+html .reveal-row .rv-delta { font-size: 12.5px !important }
+html .reveal-row .rv-delta .left { font-size: 12.5px !important }
+html .reveal-row .rv-who { font-size: 12.5px !important }
+html .reveal-row .rv-flowers .rv-tag { font-size: 12.5px !important }
+html .result-hint { font-size: 12.5px !important }
+html .score-delta { font-size: 12.5px !important }
+html .win-fx-caption { font-size: 13.5px !important }
+html .win-fx-skip { font-size: 13.5px !important }
+html .chat-msg { font-size: 13.5px !important }
+html .chat-msg b { font-size: 12.5px !important }
+html .chat-empty { font-size: 13.5px !important }
+html .chat-chip { font-size: 12.5px !important }
+html .chat-input-row input { font-size: 13.5px !important }
+html .chat-bubble-float { font-size: 15.0px !important }
+html .chat-bubble-float b { font-size: 12.5px !important }
+html .reveal-row .rv-hand .tile .num,     .reveal-row .rv-melds .tile .num { font-size: 12.5px !important }
+html .reveal-row .rv-flowers .tile .num { font-size: 12.5px !important }
+html .dice-block h3 { font-size: 18.9px !important }
+html .dice-row .dice-who { font-size: 15.0px !important }
+html .dice-row .dice-total { font-size: 15.0px !important }
+html .dice-row.win .dice-who::after { font-size: 12.5px !important }
+html .dice-note { font-size: 15.0px !important }
+html .dice-rhyme em { font-size: 12.5px !important }
+html .dice-rhyme b { font-size: 21.0px !important }
+html .dice-rhyme span { font-size: 13.5px !important }
+html .dice-rhyme span.plain { font-size: 15.0px !important }
+html .link-back { font-size: 15.0px !important }
+html .link-big-stat { font-size: 15.0px !important }
+html .link-big-stat b { font-size: 18.9px !important }
+html .link-tool { font-size: 15.0px !important }
+html .link-tip { font-size: 15.0px !important }
+html .link-end-box h3 { font-size: 23.1px !important }
+html .link-end-stats { font-size: 16.5px !important }
+html .link-end-reward { font-size: 16.5px !important }
+html #home .mode-card .mode-title { font-size: 17.9px !important }
+html #home .mode-card .mode-desc { font-size: 13.5px !important }
+html #home .mode-online-btns .mode-btn { font-size: 13.5px !important }
+html .topbar .btn.small { font-size: 12.5px !important }
+html .me-head .win-hint { font-size: 13.5px !important }
+html #settingsModal .modal-head h2 { font-size: 18.9px !important }
+html #settingsModal .set-tab { font-size: 12.5px !important }
+html #settingsModal .hint { font-size: 12.5px !important }
+html #settingsModal .skin-card { font-size: 13.5px !important }
+html #settingsModal .thumb-tag { font-size: 12.0px !important }
+html #lobby .seat .avatar { font-size: 13.5px !important }
+html #lobby .seat .who { font-size: 13.5px !important }
+html #lobby .room-code { font-size: 23.1px !important }
+html .topbar .pill { font-size: 13.5px !important }
+html .seat-name { font-size: 16.5px !important }
+html .home-foot-links button { font-size: 12.5px !important }
+html .me-head .opp-name { font-size: 13.5px !important }
+html .modal-head h2, .settings-head h2 { font-size: 21.0px !important }
+html .lb-top .seal { font-size: 24.2px !important }
+html .lb-title h1 { font-size: 21.0px !important }
+html .lb-title p { font-size: 12.5px !important }
+html .room-card .lab { font-size: 12.5px !important }
+html .room-card .room-code-big { font-size: 44.1px !important }
+html .room-card .room-rules { font-size: 12.5px !important }
+html .lb-foot .hint { font-size: 12.5px !important }
+html .res .ph .lab { font-size: 12.5px !important }
+html .res .ph h2 { font-size: 27.3px !important }
+html .res .ph .summary { font-size: 13.5px !important }
+html .res .rv-head span { font-size: 12.5px !important }
+html .res .rv-head i { font-size: 12.0px !important }
+html .res .reveal-row .rv-who { font-size: 13.5px !important }
+html .res .reveal-row .rv-delta .up { font-size: 16.5px !important }
+html .res .reveal-row .rv-delta .down { font-size: 16.5px !important }
+html .res .reveal-row .rv-delta .left { font-size: 12.5px !important }
+html .res .reveal-row .broke-tag { font-size: 12.0px !important }
+html .res .result-hint { font-size: 12.5px !important }
+html .lk-title h2 { font-size: 23.1px !important }
+html .lk-title p { font-size: 12.5px !important }
+html .lk-stat span { font-size: 12.0px !important }
+html .lk-stat b { font-size: 21.0px !important }
+html .lk-tip { font-size: 12.5px !important }
+html .lk-end-card h3 { font-size: 23.1px !important }
+html .lk-end-card #linkEndStats { font-size: 15.0px !important }
+html .lk-end-reward { font-size: 16.5px !important }
+html #home .brand-sub { font-size: 12.5px !important }
+html #home .brand-rules .lbl { font-size: 12.5px !important }
+html #home .brand-rules .chip { font-size: 12.5px !important }
+html #home .mode-card .tag-rec { font-size: 12.0px !important }
+html #game .topbar .pill { font-size: 12.5px !important }
+html #game .opp .opp-head .wind { font-size: 13.5px !important }
+html .lb-grid .seat .seat-score { font-size: 15.0px !important }
+html .lb-grid .seat .seat-score i { font-size: 12.0px !important }
+html #historyModal .hs-stat b { font-size: 17.9px !important }
+html #historyModal .hs-stat span { font-size: 12.0px !important }
+html #historyModal .hs-stat i { font-size: 12.0px !important }
+html #historyModal .hs-count { font-size: 12.5px !important }
+html #walletModal .wallet-tier-t { font-size: 12.5px !important }
+html #walletModal .wallet-tier-row { font-size: 12.5px !important }
+html #settingsModal .settings-sub { font-size: 12.0px !important }
+html #home .home-top .brand .seal { font-size: 15.0px !important }
+html #home .home-top .brand h1 { font-size: 17.9px !important }
+html #home .home-top .brand h1 .sub { font-size: 12.0px !important }
+html #home .home-actions .user .ava { font-size: 15.0px !important }
+html #home .home-actions .user .nm { font-size: 12.5px !important }
+html #home .home-actions .user .pt { font-size: 12.5px !important }
+html #home .home-actions .user .pt b { font-size: 15.0px !important }
+html #home .home-actions .user .pt small { font-size: 12.0px !important }
+html #home .home-rules .lbl { font-size: 12.0px !important }
+html #home .home-rules .chip { font-size: 12.0px !important }
+html #home .mode.hero .tag-rec { font-size: 12.0px !important }
+html #home .mode .net-art .n { font-size: 13.5px !important }
+html #home .mode .quad > i { font-size: 12.0px !important }
+html #home .mode h3 { font-size: 15.0px !important }
+html #home .mode p { font-size: 12.0px !important }
+html #home .mode .push .btn { font-size: 12.5px !important }
+html #settingsModal .st-head h2 { font-size: 18.9px !important }
+html #settingsModal .st-head p { font-size: 12.0px !important }
+html #settingsModal .st-tabs button { font-size: 12.5px !important }
+html #settingsModal .st-prof .st-ava { font-size: 29.4px !important }
+html #settingsModal .st-prof .st-name { font-size: 13.5px !important }
+html #settingsModal .st-prof .st-name i { font-size: 12.0px !important }
+html #settingsModal .st-prof .st-title { font-size: 12.0px !important }
+html #settingsModal .st-prof .st-vip b { font-size: 12.5px !important }
+html #settingsModal .st-prof .st-vip span { font-size: 12.0px !important }
+html #settingsModal .st-prof .st-stats b { font-size: 13.5px !important }
+html #settingsModal .st-prof .st-stats span { font-size: 12.0px !important }
+html #settingsModal .st-prof .st-mini { font-size: 12.0px !important }
+html #settingsModal .st-foot span { font-size: 12.0px !important }
+html #walletModal .wl-balence span { font-size: 12.0px !important }
+html #walletModal .wl-balence b { font-size: 31.5px !important }
+html #walletModal .wl-balence em { font-size: 12.5px !important }
+html #walletModal .wl-balence i { font-size: 12.0px !important }
+html #walletModal .wl-hint { font-size: 12.0px !important }
+html #walletModal .wl-label { font-size: 12.0px !important }
+html #walletModal .wl-picks button b { font-size: 13.5px !important }
+html #walletModal .wl-picks button span { font-size: 12.0px !important }
+html #walletModal .wl-picks button em { font-size: 12.0px !important }
+html #walletModal .wl-ch .wl-cht i { font-size: 13.5px !important }
+html #walletModal .wl-ch .wl-cht b { font-size: 12.5px !important }
+html #walletModal .wl-pay span { font-size: 15.0px !important }
+html #walletModal .wl-pay em { font-size: 12.0px !important }
+html #walletModal .wl-note { font-size: 12.0px !important }
+html #walletModal .wl-faq div { font-size: 12.0px !important }
+html #walletModal .wl-faq b { font-size: 12.0px !important }
+html #walletModal .wl-list .wl-flow-empty { font-size: 12.0px !important }
+html #walletModal .wl-list .wl-flow-row { font-size: 12.0px !important }
+html #walletModal .wl-list .wl-flow-row .ff-date { font-size: 12.0px !important }
+html #walletModal .wl-tier .wl-tier-item { font-size: 12.0px !important }
+html #walletModal .wl-tier .wl-tier-item b { font-size: 12.5px !important }
+html #walletModal .wl-tier .wl-tier-item u { font-size: 12.0px !important }
+html #walletModal .wl-tip { font-size: 12.0px !important }
+html #historyModal .hs-head h2 { font-size: 17.9px !important }
+html #historyModal .hs-head p { font-size: 12.0px !important }
+html #historyModal .hs-filter button { font-size: 12.0px !important }
+html #historyModal .hs-filter button b { font-size: 12.0px !important }
+html #historyModal .hs-list .history-row .r-wind { font-size: 12.0px !important }
+html #historyModal .hs-list .history-row .r-title { font-size: 12.5px !important }
+html #historyModal .hs-list .history-row .r-sub { font-size: 12.0px !important }
+html #historyModal .hs-list .history-row .r-delta { font-size: 13.5px !important }
+html #historyModal .hs-dhead b { font-size: 12.5px !important }
+html #historyModal .hs-dhead span { font-size: 12.0px !important }
+html #historyModal .hs-fans .hf-chip { font-size: 12.0px !important }
+html #historyModal .hs-btns .btn { font-size: 12.0px !important }
+html .overlay .res .panel .ph .lab { font-size: 12.0px !important }
+html .overlay .res .panel .ph h2 { font-size: 23.1px !important }
+html .overlay .res .panel .ph .summary { font-size: 12.0px !important }
+html .overlay .res .panel .rv-head { font-size: 12.0px !important }
+html .overlay .res .panel .rv-head i { font-size: 12.0px !important }
+html .overlay .res .panel .reveal-row .rv-who { font-size: 12.5px !important }
+html .overlay .res .panel .reveal-row .rv-hand .tile { font-size: 15.0px !important }
+html .overlay .res .panel .reveal-row .rv-flowers .rv-tag { font-size: 12.0px !important }
+html .overlay .res .panel .reveal-row .rv-delta { font-size: 15.0px !important }
+html .overlay .res .panel .reveal-row .rv-delta .left { font-size: 12.0px !important }
+html .overlay .res .panel .reveal-row .broke-tag { font-size: 12.0px !important }
+html .overlay .res .panel .result-hint { font-size: 12.0px !important }
+html #game.t2 .t2-hud.topbar .pill { font-size: 13.5px !important }
+html #game.t2 .t2-hud.topbar .btn.ghost.small { font-size: 12.5px !important }
+html #game.t2 .t2-river-pool .t2-turn { font-size: 12.5px !important }
+html #game.t2 .t2-river-pool .t2-turn-clock { font-size: 12.5px !important }
+html #game.t2 .t2-river-pool .t2-turn-clock b { font-size: 13.5px !important }
+html #game.t2 .t2-bottom.me-area .t2-mybar.me-head { font-size: 13.5px !important }
+html #game.t2 .t2-bottom.me-area .t2-mybar.me-head .t2-wind { font-size: 13.5px !important }
+html #home .mode .net-art .n i { font-size: 12.0px !important; line-height: 21.3px !important }
+html #home .mode.hero p { font-size: 12.5px !important }
+html #home .home-msg { font-size: 13.5px !important }
+html #game.t2 .t2-bottom.me-area .t2-mybar.me-head .t2-myname { font-size: 15.0px !important }
+html #game.t2 .t2-bottom.me-area .t2-mybar.me-head .t2-myscore { font-size: 16.5px !important }
+html #game.t2 .log-drawer .log-head .icon-btn.close, #game.t2 .chat-drawer .log-head .icon-btn.close { font-size: 18.9px !important }
+html #overlay .res .panel .reveal-row .rv-who { font-size: 15.0px !important }
+html #overlay .res .panel .reveal-row .rv-hand .tile { font-size: 15.0px !important }
+html #game.t2 .hun-float-box .hun-badge { font-size: 16.5px !important }
+
+/* ==========================================================================
+   v2.37 · 老内核兜底（WebView 77 / Chrome 77）
+   老手机的内核只有 Chrome 77：flex 的 gap（84+）、clamp()（79+）、inset（87+）
+   全都不认。声明被整条丢掉的表现不是"报错"，而是间距直掉、定位跑到左上角，
+   看着就像排版散架。这里只给 html.legacy 生效，新机器一行都不受影响。
+   ========================================================================== */
+
+/* ---- 1. clamp()/min()/max() 静态化（取中间值）---- */
+html.legacy     #home { padding: 26px 4vw 30px !important }
+html.legacy .brand-text h1 { font-size: 3.4vw !important }
+html.legacy .home-ver { right: 3vw !important }
+html.legacy .home-main::before { width: 92vw !important }
+html.legacy .avatar-crop-card { width: 92vw !important }
+html.legacy .center-dock { max-width: 94% !important }
+html.legacy .center-dock .actions { max-width: 100% !important }
+html.legacy .act-fx b { font-size: 4.6vw !important }
+html.legacy .act-fx em { font-size: 2.4vw !important }
+html.legacy .act-video { width: 40vw !important }
+html.legacy     .tile { --w: 4.4vw !important }
+html.legacy .tile.small { --w: 2.9vw !important }
+html.legacy .tile.tiny { --w: 2.4vw !important }
+html.legacy .result { max-width: 96vw !important }
+html.legacy .reveal-row .rv-hand .tile { --w: 9vh !important }
+html.legacy .reveal-row .rv-melds .tile { --w: 8.4vh !important }
+html.legacy .reveal-row .rv-flowers .tile { --w: 7.8vh !important }
+html.legacy .win-fx-video { width: 92% !important }
+html.legacy .win-fx-caption { bottom: 4vh !important }
+html.legacy .win-fx-skip { right: 2.4vw !important; bottom: 2.4vh !important }
+html.legacy #settingsModal .modal-card { max-width: 96vw !important }
+html.legacy .reveal-row .rv-hand .tile { --w: 6.4vh !important }
+html.legacy .reveal-row .rv-melds .tile { --w: 6vh !important }
+html.legacy .reveal-row .rv-flowers .tile { --w: 5.6vh !important }
+html.legacy .brand-text h1 { font-size: 3.2vw !important }
+html.legacy #game.t2 .t2-actions.center-dock .hu-big.t2-hu { width: 15vw !important; height: 15vw !important }
+html.legacy #game.t2 .log-drawer, #game.t2 .chat-drawer { width: 54vw !important }
+html.legacy #overlay .res .panel { width: 96vw !important }
+html.legacy #game.t2 .t2-round b { font-size: 1.6vh !important }
+html.legacy #game.t2 .t2-round span { font-size: 1.08vh !important }
+html.legacy #game.t2 .t2-hun { font-size: 1.08vh !important }
+html.legacy #game.t2 .t2-hun b { font-size: 1.5vh !important }
+html.legacy #game.t2 .t2-wall { font-size: 1.08vh !important }
+html.legacy #game.t2 .t2-wall .t2-bar { width: 6vw !important }
+html.legacy #game.t2 .t2-wall b { font-size: 1.7vh !important }
+html.legacy #game.t2 .t2-ib { width: 3.3vh !important; height: 3.3vh !important; border-radius: 1vh !important; font-size: 1.45vh !important }
+html.legacy #game.t2 .t2-seat .t2-wind { width: 2vh !important; height: 2vh !important; font-size: 1.15vh !important }
+html.legacy #game.t2 .t2-seat .t2-ava { width: 3.1vh !important; height: 3.1vh !important; font-size: 1.5vh !important }
+html.legacy #game.t2 .t2-seat-txt b { font-size: 1.32vh !important }
+html.legacy #game.t2 .t2-seat-txt .sub { font-size: .98vh !important }
+html.legacy #game.t2 .t2-seat .t2-score { font-size: 1.32vh !important }
+html.legacy #game.t2 .t2-seat .t2-score em { font-size: .98vh !important }
+html.legacy #game.t2 .t2-backs .bk { width: 1.5vh !important; height: 2.15vh !important }
+html.legacy #game.t2 .t2-backs.v .bk { height: 1.75vh !important }
+html.legacy #game.t2 .t2-melds .meld .tile { --w: 1.95vh !important !important }
+html.legacy #game.t2 .t2-melds .meld .tag { font-size: .85vh !important }
+html.legacy #game.t2 #centerLast { font-size: 1.2vh !important }
+html.legacy #game.t2 .t2-act .act { min-width: 6.2vh !important; height: 6.2vh !important; font-size: 1.55vh !important }
+html.legacy #game.t2 .t2-act .act .tag { font-size: 1vh !important }
+html.legacy #game.t2 .t2-hu { width: 9.4vh !important; height: 9.4vh !important }
+html.legacy #game.t2 .t2-hu .hu-char { font-size: 3vh !important }
+html.legacy #game.t2 .t2-hu .hu-sub { font-size: 1vh !important }
+html.legacy #game.t2 .t2-mybar .t2-ava { width: 3.2vh !important; height: 3.2vh !important; font-size: 1.55vh !important }
+html.legacy #game.t2 .t2-mybar-name { font-size: 1.65vh !important }
+html.legacy #game.t2 .t2-mybar-sub { font-size: .98vh !important }
+html.legacy #game.t2 .t2-mybar-score, #game.t2 .t2-myscore { font-size: 2.2vh !important }
+html.legacy #game.t2 .t2-mybar-unit { font-size: 1.08vh !important }
+html.legacy #game.t2 .t2-mydelta { font-size: 1.08vh !important }
+html.legacy #game.t2 .t2-mybar-tip { font-size: 1.22vh !important }
+html.legacy #game.t2 .t2-hint { font-size: 1.08vh !important }
+html.legacy #game.t2 .t2-mybar-hint { font-size: .95vh !important }
+html.legacy #game.t2 .t2-mymelds .meld .tile { --w: 2.55vh !important !important }
+
+/* ---- 2. inset 简写展开 ---- */
+html.legacy .wally.pin::before { top: auto !important; right: auto !important; bottom: auto !important; left: auto !important }
+html.legacy .lb-bg { top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important }
+html.legacy .lb-bg::after { top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important }
+html.legacy .res { top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important }
+html.legacy .res .felt { top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important }
+html.legacy .lk-bg { top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important }
+html.legacy .lk-bg::after { top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important }
+html.legacy .lk-end { top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important }
+html.legacy .t2-bg { top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important }
+html.legacy .t2-bg::after { top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important }
+html.legacy #home .mode .art::before { top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important }
+html.legacy #home .mode.hero .hero-call .hc-glow { top: -6px !important; right: -6px !important; bottom: -6px !important; left: -6px !important }
+html.legacy #home .mode .net-art::before { top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important }
+html.legacy .overlay .res { top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important }
+html.legacy .overlay .res .felt { top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important }
+html.legacy #game.t2 .t2-bg { top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important }
+html.legacy #game.t2 .t2-glow { top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important }
+html.legacy #game.t2::before { top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important }
+html.legacy #game.t2 .t2-main { top: 32px !important; right: 0 !important; bottom: 60px !important; left: 0 !important }
+html.legacy #game.t2 .t2-river .t2-river-edge { top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important }
+html.legacy #game.t2 .t2-main { top: 30px !important; right: 0 !important; bottom: 286px !important; left: 0 !important }
+html.legacy #game.t2 .log-mask, #game.t2 .chat-mask { top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important }
+html.legacy #game.t2 .pause-mask { top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important }
+html.legacy #game.t2 .t2-main { top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important }
+html.legacy #game.t2 .t2-backs .bk::after { top: 3px !important; right: 3px !important; bottom: 3px !important; left: 3px !important }
+html.legacy #game.t2 .t2-river { top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important }
+html.legacy #game.t2 #pool { top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important }
+html.legacy #diceLayer #btnRollDice:not(.hidden)::after { top: -6px !important; right: -6px !important; bottom: -6px !important; left: -6px !important }
+html.legacy #home .seal::after { top: -40% !important; right: -60% !important; bottom: -40% !important; left: -60% !important }
+html.legacy #home .seal::after, #lobby .seal::after, .ad-logo::after { top: -40% !important; right: -60% !important; bottom: -40% !important; left: -60% !important }
+
+/* ---- 3. flex gap 用相邻兄弟 margin 还原 ---- */
+html.legacy .icon-btn > * + * { margin-left: 7px !important }
+html.legacy .field > * + * { margin-top: 7px !important }
+html.legacy .row > * + * { margin-left: 12px !important }
+html.legacy .brand > * + * { margin-left: 14px !important }
+html.legacy .mode-card > * + * { margin-top: 6px !important }
+html.legacy .brand-actions > * + * { margin-left: 10px !important }
+html.legacy .player-chip > * + * { margin-left: 7px !important }
+html.legacy .set-row-inline > * + * { margin-left: 10px !important }
+html.legacy .set-row > * + * { margin-left: 12px !important }
+html.legacy .pill-switch > * + * { margin-left: 8px !important }
+html.legacy .skin-card > * + * { margin-top: 8px !important }
+html.legacy .modal-foot > * + * { margin-left: 12px !important }
+html.legacy .rules-head-actions > * + * { margin-left: 12px !important }
+html.legacy .wallet-balance > * + * { margin-left: 8px !important }
+html.legacy .wallet-custom > * + * { margin-left: 12px !important }
+html.legacy .wallet-channel > * + * { margin-left: 8px !important }
+html.legacy .set-radio-row > * + * { margin-left: 8px !important }
+html.legacy .set-radio-row label > * + * { margin-left: 4px !important }
+html.legacy .set-help > * + * { margin-left: 10px !important }
+html.legacy .replay-seat > * + * { margin-left: 5px !important }
+html.legacy .replay-foot > * + * { margin-left: 8px !important }
+html.legacy .history-row > * + * { margin-left: 8px !important }
+html.legacy .profile-head > * + * { margin-left: 6px !important }
+html.legacy .name-row > * + * { margin-left: 4px !important }
+html.legacy .name-field > * + * { margin-left: 4px !important }
+html.legacy .title-pick > * + * { margin-left: 4px !important }
+html.legacy .profile-meta > * + * { margin-top: 5px !important }
+html.legacy .profile-line > * + * { margin-left: 6px !important }
+html.legacy .avatar-crop-card > * + * { margin-top: 10px !important }
+html.legacy .avatar-crop-actions > * + * { margin-left: 10px !important }
+html.legacy .title-row > * + * { margin-left: 8px !important }
+html.legacy .code-row > * + * { margin-left: 16px !important }
+html.legacy .seat > * + * { margin-left: 12px !important }
+html.legacy .topbar > * + * { margin-left: 8px !important }
+html.legacy .center-dock > * + * { margin-top: 12px !important }
+html.legacy .center-dock .actions > * + * { margin-left: 10px !important }
+html.legacy .opp > * + * { margin-top: 4px !important }
+html.legacy .opp-head > * + * { margin-left: 6px !important }
+html.legacy .act-band > * + * { margin-left: 12px !important }
+html.legacy .pause-box > * + * { margin-top: 10px !important }
+html.legacy .pool > * + * { margin-top: 7px !important }
+html.legacy .pool-head > * + * { margin-left: 10px !important }
+html.legacy .pool-core > * + * { margin-left: 6px !important }
+html.legacy .pool-core-mid > * + * { margin-top: 4px !important }
+html.legacy .pool-mid > * + * { margin-left: 6px !important }
+html.legacy .pool-center > * + * { margin-top: 4px !important }
+html.legacy .me-area > * + * { margin-top: 6px !important }
+html.legacy .me-head > * + * { margin-left: 8px !important }
+html.legacy .hand-top > * + * { margin-left: 10px !important }
+html.legacy .hun-float > * + * { margin-left: 6px !important }
+html.legacy .melds > * + * { margin-left: 8px !important }
+html.legacy .actions > * + * { margin-left: 9px !important }
+html.legacy .result > * + * { margin-top: 8px !important }
+html.legacy .result-body > * + * { margin-top: 8px !important }
+html.legacy .result-top > * + * { margin-left: 8px !important }
+html.legacy .result-head > * + * { margin-left: 10px !important }
+html.legacy .delta .who > * + * { margin-left: 6px !important }
+html.legacy .reveal-row > * + * { margin-left: 4px !important }
+html.legacy .chat-list > * + * { margin-top: 8px !important }
+html.legacy .chat-quick > * + * { margin-left: 6px !important }
+html.legacy .chat-input-row > * + * { margin-left: 8px !important }
+html.legacy .dice-card > * + * { margin-top: 4px !important }
+html.legacy .brand-actions > * + * { margin-left: 10px !important }
+html.legacy .topbar > * + * { margin-left: 5px !important }
+html.legacy .lb-top > * + * { margin-left: 14px !important }
+html.legacy .res .ph > * + * { margin-left: 16px !important }
+html.legacy .res .reveal-row > * + * { margin-left: 10px !important }
+html.legacy .lk-frame > * + * { margin-top: 8px !important }
+html.legacy .lk-head > * + * { margin-left: 18px !important }
+html.legacy .lk-stats > * + * { margin-left: 18px !important }
+html.legacy #home .brand-rules > * + * { margin-left: 8px !important }
+html.legacy .lb-grid .seat .who > * + * { margin-left: 6px !important }
+html.legacy #walletModal .wallet-tier-row > * + * { margin-left: 10px !important }
+html.legacy #home .home-top > * + * { margin-left: 10px !important }
+html.legacy #home .home-top .brand > * + * { margin-left: 6px !important }
+html.legacy #home .home-actions > * + * { margin-left: 8px !important }
+html.legacy #home .home-actions .user > * + * { margin-left: 6px !important }
+html.legacy #home .home-rules > * + * { margin-left: 5px !important }
+html.legacy #home .home-grid > * + * { margin-left: 10px !important }
+html.legacy #settingsModal .st-grid > * + * { margin-left: 12px !important }
+html.legacy #settingsModal .st-foot > * + * { margin-left: 10px !important }
+html.legacy #settingsModal .st-foot div > * + * { margin-left: 6px !important }
+html.legacy #walletModal .wl > * + * { margin-top: 12px !important }
+html.legacy #walletModal .wl-main > * + * { margin-left: 14px !important }
+html.legacy #walletModal .wl-faq > * + * { margin-top: 5px !important }
+html.legacy #historyModal .hs > * + * { margin-top: 10px !important }
+html.legacy #historyModal .hs-filter > * + * { margin-left: 4px !important }
+html.legacy #historyModal .hs-stats > * + * { margin-left: 8px !important }
+html.legacy #historyModal .hs-body > * + * { margin-left: 12px !important }
+html.legacy #historyModal .hs-detail > * + * { margin-top: 8px !important }
+html.legacy .overlay .res .panel .reveal-list > * + * { margin-left: 10px !important }
+html.legacy .overlay .res .panel .reveal-row > * + * { margin-top: 5px !important }
+html.legacy .overlay .res .panel .pf > * + * { margin-left: 10px !important }
+html.legacy .overlay .res .panel .pf .pf-btns > * + * { margin-left: 8px !important }
+html.legacy #game.t2 .t2-hud.topbar > * + * { margin-left: 5px !important }
+html.legacy #game.t2 .t2-bottom.me-area .t2-mybar.me-head > * + * { margin-left: 6px !important }
+html.legacy #game.t2 .meld-side > * + * { margin-top: 5px !important }
+html.legacy #overlay .res .panel .reveal-list > * + * { margin-top: 6px !important }
+html.legacy #overlay .res .panel .reveal-row > * + * { margin-left: 10px !important }
+html.legacy #game.t2 .t2-hud > * + * { margin-left: 1vw !important }
+html.legacy #game.t2 .t2-top > * + * { margin-left: 1.4vw !important }
+html.legacy #game.t2 .t2-left > * + * { margin-top: .9vh !important }
+html.legacy #game.t2 .t2-right > * + * { margin-top: .9vh !important }
+html.legacy #game.t2 .t2-hun > * + * { margin-left: .5vw !important }
+html.legacy #game.t2 .t2-tools > * + * { margin-left: .45vw !important }
+html.legacy #game.t2 .t2-left > * + * { margin-top: .8vh !important }
+html.legacy #game.t2 .t2-right > * + * { margin-top: .8vh !important }
+html.legacy #game.t2 .t2-seat > * + * { margin-left: .6vw !important }
+html.legacy #game.t2 .t2-backs > * + * { margin-left: .18vw !important }
+html.legacy #game.t2 .t2-melds > * + * { margin-left: .5vw !important }
+html.legacy #game.t2 #pool .pool-head > * + * { margin-left: 1vw !important }
+html.legacy #game.t2 .t2-actions.center-dock > * + * { margin-left: 1vw !important }
+html.legacy #game.t2 .t2-act > * + * { margin-left: .8vw !important }
+html.legacy #game.t2 .t2-bottom.me-area > * + * { margin-top: .5vh !important }
+html.legacy #game.t2 .t2-mymelds > * + * { margin-left: .5vw !important }
+html.legacy #game.t2 #myHand > * + * { margin-left: .35vw !important }
+html.legacy #game.t2 #myHand > * + * { margin-left: 4px !important }
+html.legacy #game.t2 .t2-bottom.me-area > * + * { margin-left: 1.2vw !important }
+html.legacy #game.t2 .t2-mybar.me-head > * + * { margin-top: .6vh !important }
+html.legacy #game.t2 .t2-me-top > * + * { margin-left: .7vw !important }
+html.legacy #game.t2 .t2-hud > * + * { margin-left: 2vw !important }
+html.legacy #game.t2 .t2-round > * + * { margin-left: .7vw !important }
+html.legacy #game.t2 .pool-head > * + * { margin-left: .6vw !important }
+html.legacy #game.t2 .t2-hand > * + * { margin-left: .12vw !important }
+html.legacy #game.t2 .t2-me-capsule > * + * { margin-left: .7vw !important }
+html.legacy #home .home-rules > * + * { margin-left: .6vw !important }
+html.legacy #home .home-foot > * + * { margin-left: 2.4vw !important }
+html.legacy #settingsModal .st-grid > * + * { margin-left: 1.6vw !important }
+html.legacy #settingsModal .st-side > * + * { margin-top: 1vh !important }
+html.legacy #settingsModal #setTabs > * + * { margin-top: .55vh !important }
+html.legacy #game.t2 .t2-act > * + * { margin-left: .7vw !important }
+html.legacy #overlay .res .panel .ph > * + * { margin-left: 1.2vw !important }
+html.legacy #overlay .res .panel .ph-line > * + * { margin-left: .9vw !important }
+html.legacy #settingsModal .st-side > * + * { margin-top: .7vh !important }
+html.legacy #home .home-actions .ibtn > * + * { margin-top: .2vh !important }
+html.legacy #settingsModal .st-foot > div > * + * { margin-left: 1vw !important }
+html.legacy #settingsModal .pcard-stats > * + * { margin-left: 2.4vw !important }
+html.legacy #settingsModal .pcard-stats div > * + * { margin-left: .4vw !important }
+html.legacy #settingsModal .pcard-btns > * + * { margin-left: 1vw !important }
+html.legacy #lobby .seat > * + * { margin-left: 1vw !important }
+html.legacy #lobby .seat .who > * + * { margin-top: .2vh !important }
+html.legacy #lobby .seat .seat-sub > * + * { margin-left: .6vw !important }
+html.legacy #settingsModal .set-help > * + * { margin-left: .7vw !important }
+html.legacy #historyModal .hs-filter > * + * { margin-left: .35vw !important }
+html.legacy #walletModal .wl-top > * + * { margin-left: 2vw !important }
+html.legacy #walletModal .wl-balence > * + * { margin-left: .8vw !important }
+html.legacy #settingsModal .name-row > * + * { margin-left: 1.2vw !important }
+html.legacy #settingsModal .st-grid > * + * { margin-left: 1.1vw !important }
+html.legacy #settingsModal .st-foot > div > * + * { margin-left: 2vw !important }
+html.legacy #home .link-art .quad > * + * { margin-left: .8vh !important }
+
+/* ---- 4. 老内核：特效全关（动画、过渡、滤镜、视频浮层）---- */
+html.legacy *,
+html.legacy *::before,
+html.legacy *::after {
+    animation: none !important;
+    transition: none !important;
+    -webkit-filter: none !important;
+    filter: none !important;
+    will-change: auto !important;
+}
+/* 视频类特效层双保险：JS 那边已经早退，这里再挡一层，绝不让老机去解码 1080p */
+html.legacy .act-video,
+html.legacy .win-fx,
+html.legacy .winFx,
+html.legacy #winFx,
+html.legacy #winFxVideo,
+html.legacy .firework,
+html.legacy .shake {
+    display: none !important;
+}
+/* 杠的震桌、骰子呼吸、金光扫过全靠动画，停了之后给个静态可见态，
+   不要留下一个半透明的空壳 */
+html.legacy .act-rays { opacity: 0 !important; }
+html.legacy .dice-block .dice-face { transform:
+    none !important; }
+
+/* ==========================================================================
+   v2.38 · 正文再抬一档（非牌桌页面）
+   牌桌页在 411 CSS 高的紧凑布局里已经贴边，再放大就会把牌河挤出去；
+   首页、设置、战绩、钱包、房间、结算这些页面空间宽裕，正文统一按下一档走。
+   ========================================================================== */
+html .home-ver { font-size: 14.0px !important }
+html .mode-title { font-size: 17.9px !important }
+html .mode-desc { font-size: 14.0px !important }
+html .mode-online-btns .mode-btn { font-size: 14.5px !important }
+html .mode-form input { font-size: 15.5px !important }
+html .mode-form .btn { font-size: 15.5px !important }
+html .mode-mask b { font-size: 17.9px !important }
+html .mode-mask em { font-size: 14.5px !important }
+html .player-chip { font-size: 14.5px !important }
+html .chip-face { font-size: 16.5px !important }
+html .chip-score { font-size: 16.5px !important }
+html .chip-score-unit { font-size: 14.0px !important }
+html .modal-head h2 { font-size: 23.1px !important }
+html .set-tab { font-size: 15.5px !important }
+html .set-group h3 { font-size: 14.0px !important }
+html .set-inline-label { font-size: 15.5px !important }
+html .set-inline-unit { font-size: 15.5px !important }
+html .skin-card { font-size: 14.5px !important }
+html .skin-reset { font-size: 14.0px !important }
+html .set-radio-row label { font-size: 14.5px !important }
+html .history-tip { font-size: 14.5px !important }
+html .history-row { font-size: 14.5px !important }
+html .history-hand { font-size: 14.0px !important }
+html .history-empty { font-size: 15.5px !important }
+html .history-share { font-size: 14.5px !important }
+html .name-row .avatar-face { font-size: 18.9px !important; line-height: 37.8px !important }
+html .name-row .avatar-caption { font-size: 14.0px !important }
+html .name-field-label { font-size: 14.0px !important }
+html .name-row .name-input { font-size: 14.5px !important }
+html .name-edit-btn { font-size: 14.0px !important; line-height: 25.5px !important }
+html .title-pick { font-size: 14.5px !important }
+html .title-pick-label { font-size: 14.0px !important }
+html .title-pick-caret { font-size: 14.0px !important }
+html .avatar-tip { font-size: 14.0px !important }
+html .profile-line { font-size: 15.5px !important }
+html .profile-line b { font-size: 16.5px !important }
+html .profile-points { font-size: 14.0px !important }
+html .avatar-cell { font-size: 23.1px !important }
+html .avatar-upload-ico { font-size: 18.0px !important }
+html .avatar-upload-txt { font-size: 14.0px !important }
+html .avatar-crop-head { font-size: 16.5px !important }
+html .avatar-crop-hint { font-size: 14.0px !important }
+html .title-info b { font-size: 14.5px !important }
+html .title-info span { font-size: 14.0px !important }
+html .title-lock { font-size: 14.0px !important }
+html .seat .avatar { font-size: 16.5px !important }
+html .seat .who { font-size: 16.5px !important }
+html .seat .kick-btn { font-size: 14.0px !important }
+html .rv-who { font-size: 13.0px !important }
+html .result-top .btn { font-size: 14.5px !important }
+html .result h2 { font-size: 18.9px !important }
+html .result .summary { font-size: 14.0px !important }
+html .result .deltas { font-size: 14.5px !important }
+html .delta .left { font-size: 14.5px !important }
+html .reveal-row .rv-delta { font-size: 14.0px !important }
+html .reveal-row .rv-delta .left { font-size: 14.0px !important }
+html .reveal-row .rv-who { font-size: 14.0px !important }
+html .reveal-row .rv-flowers .rv-tag { font-size: 14.0px !important }
+html .result-hint { font-size: 14.0px !important }
+html .chat-msg { font-size: 14.5px !important }
+html .chat-msg b { font-size: 14.0px !important }
+html .chat-empty { font-size: 14.5px !important }
+html .chat-chip { font-size: 14.0px !important }
+html .chat-input-row input { font-size: 14.5px !important }
+html .chat-bubble-float { font-size: 15.5px !important }
+html .chat-bubble-float b { font-size: 14.0px !important }
+html .link-back { font-size: 15.5px !important }
+html .link-big-stat { font-size: 15.5px !important }
+html .link-big-stat b { font-size: 18.9px !important }
+html .link-tool { font-size: 15.5px !important }
+html .link-tip { font-size: 15.5px !important }
+html .link-end-box h3 { font-size: 23.1px !important }
+html .link-end-stats { font-size: 16.5px !important }
+html .link-end-reward { font-size: 18.0px !important }
+html #home .mode-card .mode-title { font-size: 17.9px !important }
+html #home .mode-card .mode-desc { font-size: 14.5px !important }
+html #home .mode-online-btns .mode-btn { font-size: 14.5px !important }
+html #settingsModal .modal-head h2 { font-size: 18.9px !important }
+html #settingsModal .set-tab { font-size: 14.0px !important }
+html #settingsModal .hint { font-size: 14.0px !important }
+html #settingsModal .skin-card { font-size: 14.5px !important }
+html #settingsModal .thumb-tag { font-size: 13.0px !important }
+html #lobby .seat .avatar { font-size: 14.5px !important }
+html #lobby .seat .who { font-size: 14.5px !important }
+html #lobby .room-code { font-size: 23.1px !important }
+html .seat-name { font-size: 18.0px !important }
+html .home-foot-links button { font-size: 14.0px !important }
+html .modal-head h2, .settings-head h2 { font-size: 21.0px !important }
+html .lb-top .seal { font-size: 24.2px !important }
+html .lb-title h1 { font-size: 21.0px !important }
+html .lb-title p { font-size: 14.0px !important }
+html .lb-foot .hint { font-size: 14.0px !important }
+html .res .ph .lab { font-size: 14.0px !important }
+html .res .ph h2 { font-size: 27.3px !important }
+html .res .ph .summary { font-size: 14.5px !important }
+html .res .rv-head span { font-size: 14.0px !important }
+html .res .rv-head i { font-size: 13.0px !important }
+html .res .reveal-row .rv-who { font-size: 14.5px !important }
+html .res .reveal-row .rv-delta .up { font-size: 16.5px !important }
+html .res .reveal-row .rv-delta .down { font-size: 16.5px !important }
+html .res .reveal-row .rv-delta .left { font-size: 14.0px !important }
+html .res .reveal-row .broke-tag { font-size: 13.0px !important }
+html .res .result-hint { font-size: 14.0px !important }
+html .lk-title h2 { font-size: 23.1px !important }
+html .lk-title p { font-size: 14.0px !important }
+html .lk-stat span { font-size: 13.0px !important }
+html .lk-stat b { font-size: 21.0px !important }
+html .lk-tip { font-size: 14.0px !important }
+html .lk-end-card h3 { font-size: 23.1px !important }
+html .lk-end-card #linkEndStats { font-size: 16.5px !important }
+html .lk-end-reward { font-size: 16.5px !important }
+html #home .brand-sub { font-size: 14.0px !important }
+html #home .brand-rules .lbl { font-size: 14.0px !important }
+html #home .brand-rules .chip { font-size: 14.0px !important }
+html #home .mode-card .tag-rec { font-size: 13.0px !important }
+html .lb-grid .seat .seat-score { font-size: 16.5px !important }
+html .lb-grid .seat .seat-score i { font-size: 13.0px !important }
+html #historyModal .hs-stat b { font-size: 17.9px !important }
+html #historyModal .hs-stat span { font-size: 13.0px !important }
+html #historyModal .hs-stat i { font-size: 13.0px !important }
+html #historyModal .hs-count { font-size: 14.0px !important }
+html #settingsModal .settings-sub { font-size: 13.0px !important }
+html #home .home-top .brand .seal { font-size: 16.5px !important }
+html #home .home-top .brand h1 { font-size: 17.9px !important }
+html #home .home-top .brand h1 .sub { font-size: 13.0px !important }
+html #home .home-actions .user .ava { font-size: 16.5px !important }
+html #home .home-actions .user .nm { font-size: 14.0px !important }
+html #home .home-actions .user .pt { font-size: 14.0px !important }
+html #home .home-actions .user .pt b { font-size: 15.5px !important }
+html #home .home-actions .user .pt small { font-size: 13.0px !important }
+html #home .home-rules .lbl { font-size: 13.0px !important }
+html #home .home-rules .chip { font-size: 13.0px !important }
+html #home .mode.hero .tag-rec { font-size: 13.0px !important }
+html #home .mode .net-art .n { font-size: 14.5px !important }
+html #home .mode .quad > i { font-size: 13.0px !important }
+html #home .mode h3 { font-size: 15.5px !important }
+html #home .mode p { font-size: 13.0px !important }
+html #home .mode .push .btn { font-size: 14.0px !important }
+html #settingsModal .st-head h2 { font-size: 18.9px !important }
+html #settingsModal .st-head p { font-size: 13.0px !important }
+html #settingsModal .st-tabs button { font-size: 14.0px !important }
+html #settingsModal .st-prof .st-ava { font-size: 29.4px !important }
+html #settingsModal .st-prof .st-name { font-size: 14.5px !important }
+html #settingsModal .st-prof .st-name i { font-size: 13.0px !important }
+html #settingsModal .st-prof .st-title { font-size: 13.0px !important }
+html #settingsModal .st-prof .st-vip b { font-size: 14.0px !important }
+html #settingsModal .st-prof .st-vip span { font-size: 13.0px !important }
+html #settingsModal .st-prof .st-stats b { font-size: 14.5px !important }
+html #settingsModal .st-prof .st-stats span { font-size: 13.0px !important }
+html #settingsModal .st-prof .st-mini { font-size: 13.0px !important }
+html #settingsModal .st-foot span { font-size: 13.0px !important }
+html #walletModal .wl-balence span { font-size: 13.0px !important }
+html #walletModal .wl-balence em { font-size: 14.0px !important }
+html #walletModal .wl-balence i { font-size: 13.0px !important }
+html #walletModal .wl-hint { font-size: 13.0px !important }
+html #walletModal .wl-label { font-size: 13.0px !important }
+html #walletModal .wl-picks button b { font-size: 14.5px !important }
+html #walletModal .wl-picks button span { font-size: 13.0px !important }
+html #walletModal .wl-picks button em { font-size: 13.0px !important }
+html #walletModal .wl-ch .wl-cht i { font-size: 14.5px !important }
+html #walletModal .wl-ch .wl-cht b { font-size: 14.0px !important }
+html #walletModal .wl-pay span { font-size: 15.5px !important }
+html #walletModal .wl-pay em { font-size: 13.0px !important }
+html #walletModal .wl-note { font-size: 13.0px !important }
+html #walletModal .wl-faq div { font-size: 13.0px !important }
+html #walletModal .wl-faq b { font-size: 13.0px !important }
+html #walletModal .wl-list .wl-flow-empty { font-size: 13.0px !important }
+html #walletModal .wl-list .wl-flow-row { font-size: 13.0px !important }
+html #walletModal .wl-list .wl-flow-row .ff-date { font-size: 13.0px !important }
+html #walletModal .wl-tier .wl-tier-item { font-size: 13.0px !important }
+html #walletModal .wl-tier .wl-tier-item b { font-size: 14.0px !important }
+html #walletModal .wl-tier .wl-tier-item u { font-size: 13.0px !important }
+html #walletModal .wl-tip { font-size: 13.0px !important }
+html #historyModal .hs-head h2 { font-size: 17.9px !important }
+html #historyModal .hs-head p { font-size: 13.0px !important }
+html #historyModal .hs-filter button { font-size: 13.0px !important }
+html #historyModal .hs-filter button b { font-size: 13.0px !important }
+html #historyModal .hs-list .history-row .r-wind { font-size: 13.0px !important }
+html #historyModal .hs-list .history-row .r-title { font-size: 14.0px !important }
+html #historyModal .hs-list .history-row .r-sub { font-size: 13.0px !important }
+html #historyModal .hs-list .history-row .r-delta { font-size: 14.5px !important }
+html #historyModal .hs-dhead b { font-size: 14.0px !important }
+html #historyModal .hs-dhead span { font-size: 13.0px !important }
+html #historyModal .hs-fans .hf-chip { font-size: 13.0px !important }
+html #historyModal .hs-btns .btn { font-size: 13.0px !important }
+html .overlay .res .panel .ph .lab { font-size: 13.0px !important }
+html .overlay .res .panel .ph h2 { font-size: 23.1px !important }
+html .overlay .res .panel .ph .summary { font-size: 13.0px !important }
+html .overlay .res .panel .rv-head { font-size: 13.0px !important }
+html .overlay .res .panel .rv-head i { font-size: 13.0px !important }
+html .overlay .res .panel .reveal-row .rv-who { font-size: 14.0px !important }
+html .overlay .res .panel .reveal-row .rv-flowers .rv-tag { font-size: 13.0px !important }
+html .overlay .res .panel .reveal-row .rv-delta { font-size: 15.5px !important }
+html .overlay .res .panel .reveal-row .rv-delta .left { font-size: 13.0px !important }
+html .overlay .res .panel .reveal-row .broke-tag { font-size: 13.0px !important }
+html .overlay .res .panel .result-hint { font-size: 13.0px !important }
+html #home .mode .net-art .n i { font-size: 13.0px !important; line-height: 23.1px !important }
+html #home .mode.hero p { font-size: 14.0px !important }
+html #home .home-msg { font-size: 14.5px !important }
+html #overlay .res .panel .reveal-row .rv-who { font-size: 15.5px !important }
+html html .home-ver { font-size: 14.5px !important }
+html html .mode-title { font-size: 18.8px !important }
+html html .mode-desc { font-size: 14.5px !important }
+html html .mode-online-btns .mode-btn { font-size: 15.5px !important }
+html html .mode-form input { font-size: 16.5px !important }
+html html .mode-form .btn { font-size: 16.5px !important }
+html html .mode-mask b { font-size: 18.8px !important }
+html html .mode-mask em { font-size: 15.5px !important }
+html html .player-chip { font-size: 15.5px !important }
+html html .chip-face { font-size: 18.0px !important }
+html html .chip-score { font-size: 16.5px !important }
+html html .chip-score-unit { font-size: 14.5px !important }
+html html .modal-head h2 { font-size: 24.3px !important }
+html html .set-tab { font-size: 16.5px !important }
+html html .set-group h3 { font-size: 14.5px !important }
+html html .set-inline-label { font-size: 16.5px !important }
+html html .set-inline-unit { font-size: 16.5px !important }
+html html .skin-card { font-size: 15.5px !important }
+html html .skin-reset { font-size: 14.5px !important }
+html html .set-radio-row label { font-size: 15.5px !important }
+html html .history-tip { font-size: 15.5px !important }
+html html .history-row { font-size: 15.5px !important }
+html html .history-hand { font-size: 14.5px !important }
+html html .history-empty { font-size: 16.5px !important }
+html html .history-share { font-size: 15.5px !important }
+html html .name-row .avatar-face { font-size: 19.8px !important; line-height: 39.6px !important }
+html html .name-row .avatar-caption { font-size: 14.5px !important }
+html html .name-field-label { font-size: 14.5px !important }
+html html .name-row .name-input { font-size: 15.5px !important }
+html html .name-edit-btn { font-size: 14.5px !important; line-height: 26.3px !important }
+html html .title-pick { font-size: 15.5px !important }
+html html .title-pick-label { font-size: 14.5px !important }
+html html .title-pick-caret { font-size: 14.5px !important }
+html html .avatar-tip { font-size: 14.5px !important }
+html html .profile-line { font-size: 16.5px !important }
+html html .profile-line b { font-size: 16.5px !important }
+html html .profile-points { font-size: 14.5px !important }
+html html .avatar-cell { font-size: 24.3px !important }
+html html .avatar-upload-ico { font-size: 18.0px !important }
+html html .avatar-upload-txt { font-size: 14.5px !important }
+html html .avatar-crop-head { font-size: 16.5px !important }
+html html .avatar-crop-hint { font-size: 14.5px !important }
+html html .title-info b { font-size: 15.5px !important }
+html html .title-info span { font-size: 14.5px !important }
+html html .title-lock { font-size: 14.5px !important }
+html html .seat .avatar { font-size: 18.0px !important }
+html html .seat .who { font-size: 16.5px !important }
+html html .seat .kick-btn { font-size: 14.5px !important }
+html html .rv-who { font-size: 14.5px !important }
+html html .result-top .btn { font-size: 15.5px !important }
+html html .result h2 { font-size: 19.8px !important }
+html html .result .summary { font-size: 14.5px !important }
+html html .result .deltas { font-size: 15.5px !important }
+html html .delta .left { font-size: 15.5px !important }
+html html .reveal-row .rv-delta { font-size: 14.5px !important }
+html html .reveal-row .rv-delta .left { font-size: 14.5px !important }
+html html .reveal-row .rv-who { font-size: 14.5px !important }
+html html .reveal-row .rv-flowers .rv-tag { font-size: 14.5px !important }
+html html .result-hint { font-size: 14.5px !important }
+html html .chat-msg { font-size: 15.5px !important }
+html html .chat-msg b { font-size: 14.5px !important }
+html html .chat-empty { font-size: 15.5px !important }
+html html .chat-chip { font-size: 14.5px !important }
+html html .chat-input-row input { font-size: 15.5px !important }
+html html .chat-bubble-float { font-size: 16.5px !important }
+html html .chat-bubble-float b { font-size: 14.5px !important }
+html html .link-back { font-size: 16.5px !important }
+html html .link-big-stat { font-size: 16.5px !important }
+html html .link-big-stat b { font-size: 19.8px !important }
+html html .link-tool { font-size: 16.5px !important }
+html html .link-tip { font-size: 16.5px !important }
+html html .link-end-box h3 { font-size: 24.3px !important }
+html html .link-end-stats { font-size: 18.0px !important }
+html html .link-end-reward { font-size: 18.0px !important }
+html html #home .mode-card .mode-title { font-size: 18.8px !important }
+html html #home .mode-card .mode-desc { font-size: 15.5px !important }
+html html #home .mode-online-btns .mode-btn { font-size: 15.5px !important }
+html html #settingsModal .modal-head h2 { font-size: 19.8px !important }
+html html #settingsModal .set-tab { font-size: 14.5px !important }
+html html #settingsModal .hint { font-size: 14.5px !important }
+html html #settingsModal .skin-card { font-size: 15.5px !important }
+html html #settingsModal .thumb-tag { font-size: 14.5px !important }
+html html #lobby .seat .avatar { font-size: 15.5px !important }
+html html #lobby .seat .who { font-size: 15.5px !important }
+html html #lobby .room-code { font-size: 24.3px !important }
+html html .seat-name { font-size: 18.0px !important }
+html html .home-foot-links button { font-size: 14.5px !important }
+html html .modal-head h2, .settings-head h2 { font-size: 22.1px !important }
+html html .lb-top .seal { font-size: 25.4px !important }
+html html .lb-title h1 { font-size: 22.1px !important }
+html html .lb-title p { font-size: 14.5px !important }
+html html .lb-foot .hint { font-size: 14.5px !important }
+html html .res .ph .lab { font-size: 14.5px !important }
+html html .res .ph h2 { font-size: 28.7px !important }
+html html .res .ph .summary { font-size: 15.5px !important }
+html html .res .rv-head span { font-size: 14.5px !important }
+html html .res .rv-head i { font-size: 14.5px !important }
+html html .res .reveal-row .rv-who { font-size: 15.5px !important }
+html html .res .reveal-row .rv-delta .up { font-size: 18.0px !important }
+html html .res .reveal-row .rv-delta .down { font-size: 18.0px !important }
+html html .res .reveal-row .rv-delta .left { font-size: 14.5px !important }
+html html .res .reveal-row .broke-tag { font-size: 14.5px !important }
+html html .res .result-hint { font-size: 14.5px !important }
+html html .lk-title h2 { font-size: 24.3px !important }
+html html .lk-title p { font-size: 14.5px !important }
+html html .lk-stat span { font-size: 14.5px !important }
+html html .lk-stat b { font-size: 22.1px !important }
+html html .lk-tip { font-size: 14.5px !important }
+html html .lk-end-card h3 { font-size: 24.3px !important }
+html html .lk-end-card #linkEndStats { font-size: 16.5px !important }
+html html .lk-end-reward { font-size: 18.0px !important }
+html html #home .brand-sub { font-size: 14.5px !important }
+html html #home .brand-rules .lbl { font-size: 14.5px !important }
+html html #home .brand-rules .chip { font-size: 14.5px !important }
+html html #home .mode-card .tag-rec { font-size: 14.5px !important }
+html html .lb-grid .seat .seat-score { font-size: 16.5px !important }
+html html .lb-grid .seat .seat-score i { font-size: 14.5px !important }
+html html #historyModal .hs-stat b { font-size: 18.8px !important }
+html html #historyModal .hs-stat span { font-size: 14.5px !important }
+html html #historyModal .hs-stat i { font-size: 14.5px !important }
+html html #historyModal .hs-count { font-size: 14.5px !important }
+html html #settingsModal .settings-sub { font-size: 14.5px !important }
+html html #home .home-top .brand .seal { font-size: 16.5px !important }
+html html #home .home-top .brand h1 { font-size: 18.8px !important }
+html html #home .home-top .brand h1 .sub { font-size: 14.5px !important }
+html html #home .home-actions .user .ava { font-size: 16.5px !important }
+html html #home .home-actions .user .nm { font-size: 14.5px !important }
+html html #home .home-actions .user .pt { font-size: 14.5px !important }
+html html #home .home-actions .user .pt b { font-size: 16.5px !important }
+html html #home .home-actions .user .pt small { font-size: 14.5px !important }
+html html #home .home-rules .lbl { font-size: 14.5px !important }
+html html #home .home-rules .chip { font-size: 14.5px !important }
+html html #home .mode.hero .tag-rec { font-size: 14.5px !important }
+html html #home .mode .net-art .n { font-size: 15.5px !important }
+html html #home .mode .quad > i { font-size: 14.5px !important }
+html html #home .mode h3 { font-size: 16.5px !important }
+html html #home .mode p { font-size: 14.5px !important }
+html html #home .mode .push .btn { font-size: 14.5px !important }
+html html #settingsModal .st-head h2 { font-size: 19.8px !important }
+html html #settingsModal .st-head p { font-size: 14.5px !important }
+html html #settingsModal .st-tabs button { font-size: 14.5px !important }
+html html #settingsModal .st-prof .st-ava { font-size: 30.9px !important }
+html html #settingsModal .st-prof .st-name { font-size: 15.5px !important }
+html html #settingsModal .st-prof .st-name i { font-size: 14.5px !important }
+html html #settingsModal .st-prof .st-title { font-size: 14.5px !important }
+html html #settingsModal .st-prof .st-vip b { font-size: 14.5px !important }
+html html #settingsModal .st-prof .st-vip span { font-size: 14.5px !important }
+html html #settingsModal .st-prof .st-stats b { font-size: 15.5px !important }
+html html #settingsModal .st-prof .st-stats span { font-size: 14.5px !important }
+html html #settingsModal .st-prof .st-mini { font-size: 14.5px !important }
+html html #settingsModal .st-foot span { font-size: 14.5px !important }
+html html #walletModal .wl-balence span { font-size: 14.5px !important }
+html html #walletModal .wl-balence em { font-size: 14.5px !important }
+html html #walletModal .wl-balence i { font-size: 14.5px !important }
+html html #walletModal .wl-hint { font-size: 14.5px !important }
+html html #walletModal .wl-label { font-size: 14.5px !important }
+html html #walletModal .wl-picks button b { font-size: 15.5px !important }
+html html #walletModal .wl-picks button span { font-size: 14.5px !important }
+html html #walletModal .wl-picks button em { font-size: 14.5px !important }
+html html #walletModal .wl-ch .wl-cht i { font-size: 15.5px !important }
+html html #walletModal .wl-ch .wl-cht b { font-size: 14.5px !important }
+html html #walletModal .wl-pay span { font-size: 16.5px !important }
+html html #walletModal .wl-pay em { font-size: 14.5px !important }
+html html #walletModal .wl-note { font-size: 14.5px !important }
+html html #walletModal .wl-faq div { font-size: 14.5px !important }
+html html #walletModal .wl-faq b { font-size: 14.5px !important }
+html html #walletModal .wl-list .wl-flow-empty { font-size: 14.5px !important }
+html html #walletModal .wl-list .wl-flow-row { font-size: 14.5px !important }
+html html #walletModal .wl-list .wl-flow-row .ff-date { font-size: 14.5px !important }
+html html #walletModal .wl-tier .wl-tier-item { font-size: 14.5px !important }
+html html #walletModal .wl-tier .wl-tier-item b { font-size: 14.5px !important }
+html html #walletModal .wl-tier .wl-tier-item u { font-size: 14.5px !important }
+html html #walletModal .wl-tip { font-size: 14.5px !important }
+html html #historyModal .hs-head h2 { font-size: 18.8px !important }
+html html #historyModal .hs-head p { font-size: 14.5px !important }
+html html #historyModal .hs-filter button { font-size: 14.5px !important }
+html html #historyModal .hs-filter button b { font-size: 14.5px !important }
+html html #historyModal .hs-list .history-row .r-wind { font-size: 14.5px !important }
+html html #historyModal .hs-list .history-row .r-title { font-size: 14.5px !important }
+html html #historyModal .hs-list .history-row .r-sub { font-size: 14.5px !important }
+html html #historyModal .hs-list .history-row .r-delta { font-size: 15.5px !important }
+html html #historyModal .hs-dhead b { font-size: 14.5px !important }
+html html #historyModal .hs-dhead span { font-size: 14.5px !important }
+html html #historyModal .hs-fans .hf-chip { font-size: 14.5px !important }
+html html #historyModal .hs-btns .btn { font-size: 14.5px !important }
+html html .overlay .res .panel .ph .lab { font-size: 14.5px !important }
+html html .overlay .res .panel .ph h2 { font-size: 24.3px !important }
+html html .overlay .res .panel .ph .summary { font-size: 14.5px !important }
+html html .overlay .res .panel .rv-head { font-size: 14.5px !important }
+html html .overlay .res .panel .rv-head i { font-size: 14.5px !important }
+html html .overlay .res .panel .reveal-row .rv-who { font-size: 14.5px !important }
+html html .overlay .res .panel .reveal-row .rv-flowers .rv-tag { font-size: 14.5px !important }
+html html .overlay .res .panel .reveal-row .rv-delta { font-size: 16.5px !important }
+html html .overlay .res .panel .reveal-row .rv-delta .left { font-size: 14.5px !important }
+html html .overlay .res .panel .reveal-row .broke-tag { font-size: 14.5px !important }
+html html .overlay .res .panel .result-hint { font-size: 14.5px !important }
+html html #home .mode .net-art .n i { font-size: 14.5px !important; line-height: 25.7px !important }
+html html #home .mode.hero p { font-size: 14.5px !important }
+html html #home .home-msg { font-size: 15.5px !important }
+html html #overlay .res .panel .reveal-row .rv-who { font-size: 16.5px !important }
+
+/* ==========================================================================
+   v2.39 · 首页三卡说明文字对齐
+   第一张卡（单机）的文字被 max-width:148px 卡死，字号一抬就折两行、贴到按钮上；
+   而插画人物在卡片右下角，顶部文字其实可以往右铺。这里放开可排宽度，
+   并把三张卡的说明统一成 13px，视觉上三行一样长。
+   ========================================================================== */
+#home .mode.hero h3,
+#home .mode.hero p { max-width: 100% !important; }
+#home .mode.hero .mode-desc,
+#home .mode.hero p:not(.mode-title) { font-size: 13px !important; }
+#home .mode-card .mode-desc { font-size: 13px !important; }
+
+/* ==========================================================================
+   v2.40 · 房间顶栏「4 人桌」标签
+   字号抬上去之后这个标签撑到了「规则」按钮边上，看着像被压住。
+   它只是个规格提示，不必跟正文一样大，单独压回 12px 并强制单行。
+   ========================================================================== */
+#lobby .lb-top-right { flex-wrap: nowrap !important; }
+#lobby .lb-top-right .chip { font-size: 12px !important; white-space: nowrap !important; }
+
+/* ==========================================================================
+   v2.41 · 钱包页字号退回第一档
+   这一屏是最密的：余额、5 档金额、支付方式、大按钮、两行提示都挤在 379 CSS 高里。
+   第二档会把它顶出卡片，退回第一档（仍比 2.0.53 大 10~20%），并允许极端机型滚动。
+   ========================================================================== */
+html .wallet-entry-score { font-size: 15.0px !important }
+html .wallet-entry-unit { font-size: 12.5px !important }
+html .wallet-balance-label { font-size: 13.5px !important }
+html .wallet-balance-value { font-size: 23.1px !important }
+html .wallet-balance-unit { font-size: 13.5px !important }
+html .wallet-rate-inline { font-size: 13.5px !important }
+html .wallet-pick b { font-size: 15.0px !important }
+html .wallet-pick span { font-size: 12.5px !important }
+html .wallet-pick em { font-size: 12.5px !important }
+html .wallet-preview { font-size: 15.0px !important }
+html .wallet-preview b { font-size: 17.9px !important }
+html .wallet-channel b { font-size: 15.0px !important }
+html .wallet-channel-ico { font-size: 13.5px !important; line-height: 24.8px !important }
+html .wallet-card .field > label { font-size: 13.5px !important }
+html #walletModal .wallet-tier-t { font-size: 12.5px !important }
+html #walletModal .wallet-tier-row { font-size: 12.5px !important }
+html #walletModal .wl-balence span { font-size: 12.0px !important }
+html #walletModal .wl-balence b { font-size: 31.5px !important }
+html #walletModal .wl-balence em { font-size: 12.5px !important }
+html #walletModal .wl-balence i { font-size: 12.0px !important }
+html #walletModal .wl-hint { font-size: 12.0px !important }
+html #walletModal .wl-label { font-size: 12.0px !important }
+html #walletModal .wl-picks button b { font-size: 13.5px !important }
+html #walletModal .wl-picks button span { font-size: 12.0px !important }
+html #walletModal .wl-picks button em { font-size: 12.0px !important }
+html #walletModal .wl-ch .wl-cht i { font-size: 13.5px !important }
+html #walletModal .wl-ch .wl-cht b { font-size: 12.5px !important }
+html #walletModal .wl-pay span { font-size: 15.0px !important }
+html #walletModal .wl-pay em { font-size: 12.0px !important }
+html #walletModal .wl-note { font-size: 12.0px !important }
+html #walletModal .wl-faq div { font-size: 12.0px !important }
+html #walletModal .wl-faq b { font-size: 12.0px !important }
+html #walletModal .wl-list .wl-flow-empty { font-size: 12.0px !important }
+html #walletModal .wl-list .wl-flow-row { font-size: 12.0px !important }
+html #walletModal .wl-list .wl-flow-row .ff-date { font-size: 12.0px !important }
+html #walletModal .wl-tier .wl-tier-item { font-size: 12.0px !important }
+html #walletModal .wl-tier .wl-tier-item b { font-size: 12.5px !important }
+html #walletModal .wl-tier .wl-tier-item u { font-size: 12.0px !important }
+html #walletModal .wl-tip { font-size: 12.0px !important }
+#walletModal .modal-card { overflow-y: auto !important; }

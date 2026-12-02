@@ -78,6 +78,12 @@ function clearActFx() {
  * - 超时后如果还没 playing，降级到横幅
  */
 function playActVideo(kind, action, tile, who, onFail) {
+    // 老内核（Chrome < 80）不播 MP4：老人机解码 1080p 会直接卡成 PPT，
+    // 动作本来就有一行「碰 五万」的文字横幅，这里退回横幅就够了。
+    if (window.__legacyFx) {
+        onFail();
+        return;
+    }
     var src = ACT_VIDEO[kind];
     var host = document.querySelector('.table-shell');
     if (!src || !host) {
@@ -311,6 +317,10 @@ function flashEvents(view) {
  * 一个截止时间（见 bind.js 的 fireworkUntil）。
  */
 function playFirework() {
+    // 老内核不放烟花：32 个粒子同时做 transform 动画，低端 GPU 掉帧比放得还明显
+    if (window.__legacyFx) {
+        return;
+    }
     var host = document.querySelector('.table-shell');
     if (!host) {
         return;

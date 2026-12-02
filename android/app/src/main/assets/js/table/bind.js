@@ -262,8 +262,10 @@ function bindTable() {
             return;
         }
         btn.classList.add('hidden');
-        playFirework();
-        S.fireworkUntil = Date.now() + 1400;
+        if (!window.__legacyFx) {
+            playFirework();
+            S.fireworkUntil = Date.now() + 1400;
+        }
         act('HU');
     });
 
