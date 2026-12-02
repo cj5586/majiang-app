@@ -72,8 +72,10 @@ public class LinkGameStore {
      * @param context 应用上下文
      */
     public LinkGameStore(Context context) {
-        this(new File(context.getApplicationContext().getFilesDir(), FILE_NAME),
-                Integrity.key(context));
+        this.store = new SecureJsonFile(
+                new File(context.getApplicationContext().getFilesDir(), FILE_NAME),
+                Integrity.signer(context), Integrity.legacySigner(context));
+        load();
     }
 
     /**

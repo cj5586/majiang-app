@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 
 import com.majiang.app.majiang.wallet.WalletStore;
+import com.majiang.app.security.ArchiveSigner;
 import com.majiang.app.security.SecureJsonFile;
 
 import java.io.File;
@@ -51,6 +52,18 @@ public class ScoreArchive {
      */
     public ScoreArchive(File dir, String key) {
         this.store = new SecureJsonFile(new File(dir, FILE_NAME), key);
+        load();
+    }
+
+    /**
+     * 正式用法：密钥交给 {@link ArchiveSigner}（Android 上不可导出的 Keystore 密钥，BUG-057）。
+     *
+     * @param dir    应用私有目录
+     * @param signer 当前签名器
+     * @param legacy 旧密钥签名器，升级存档靠它认一次，可为 null
+     */
+    public ScoreArchive(File dir, ArchiveSigner signer, ArchiveSigner legacy) {
+        this.store = new SecureJsonFile(new File(dir, FILE_NAME), signer, legacy);
         load();
     }
 

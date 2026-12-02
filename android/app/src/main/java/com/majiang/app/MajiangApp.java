@@ -29,7 +29,8 @@ public class MajiangApp extends Application {
         instance = this;
         // 积分账本落在应用私有目录，跟钱包、皮肤存档放一块；
         // 存档带签名，密钥由应用签名证书 + 设备号算出（见 Integrity）
-        gameService = new GameService(new ScoreArchive(getFilesDir(), Integrity.key(this)));
+        gameService = new GameService(new ScoreArchive(getFilesDir(),
+                Integrity.signer(this), Integrity.legacySigner(this)));
         gameService.start();
     }
 

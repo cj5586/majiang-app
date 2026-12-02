@@ -35,7 +35,51 @@ public final class Integrity {
      */
     private static volatile String cached;
 
+    /**
+     * 当前进程使用的签名器：优先 Keystore 里不可导出的密钥（BUG-057）
+     */
+    private static volatile ArchiveSigner cachedSigner;
+
     private Integrity() {
+    }
+
+    /**
+     * 正式用的签名器。
+     *
+     * <p>BUG-057：原来的 {@link #key} 由「代码里的盐 + 证书指纹 + ANDROID_ID」算出，
+     * 三者在本机都读得到，玩家能自己算出密钥、给改过分的存档重签名，等于没防护。
+     * 这里优先用 {@link KeystoreSigner}（密钥在 Keystore 内生成、不可导出、签名在系统里做），
+     * 只有这台机器 Keystore 用不了才退回旧推导密钥，保证 App 仍然能启动。
+     *
+     * @param context 应用上下文
+     * @return 可用的签名器，不为 null
+     */
+    public static ArchiveSigner signer(Context context) {
+        ArchiveSigner s = cachedSigner;
+        if (s != null) {
+            return s;
+        }
+        KeystoreSigner ks = KeystoreSigner.create();
+        s = ks != null ? ks : new HmacSigner(key(context));
+        cachedSigner = s;
+        // 现场排查用：一眼看出这台机器用的是 Keystore 密钥还是退回旧推导密钥
+        android.util.Log.i("Integrity", "signer=" + s.id() + " legacy="
+                + (legacySigner0(context) != null ? legacySigner0(context).id() : "none"));
+        return s;
+    }
+
+    /**
+     * 旧密钥签名器：升级上来的存档是它签的，读取时要双验一次才能平滑迁移。
+     *
+     * @param context 应用上下文
+     * @return 旧推导密钥的签名器；当前用的本来就是它时返回 null（省一次验签）
+     */
+    public static ArchiveSigner legacySigner(Context context) {
+        return legacySigner0(context);
+    }
+
+    private static ArchiveSigner legacySigner0(Context context) {
+        return cachedSigner instanceof HmacSigner ? null : new HmacSigner(key(context));
     }
 
     /**

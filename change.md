@@ -694,3 +694,40 @@ js/core/util.js 的 POLL_MS 从 380ms → 700ms。
 | 2.0.105 | BUG-053 明文三证据 / BUG-054 副露文档 / BUG-055 版本索引 |
 
 **当前基线**：`2.0.105`（versionCode 2000105），包含上述全部已修复项；资源串 `?v=20261202z`。
+
+## 二十七、2.0.106 BUG-057：存档签名密钥改为 Keystore 不可导出私钥
+
+### 原因
+
+原来签名密钥是现算的：`Integrity.key() = SHA-256(PEPPER | 证书指纹 | ANDROID_ID)`。
+这三样在本机全都读得到——盐是代码里的常量、证书指纹就是自己这个 APK 的、ANDROID_ID 任何应用都能取。
+所以玩家在同一台机器上就能算出同一个密钥，给改过分的 `wallet.json` 自造 sig，
+`SecureJsonFile` 的 HMAC 校验等于没装（053 修的两条通道也跟着白修）。
+
+### 改法
+
+| 文件 | 改动 |
+| --- | --- |
+| `security/ArchiveSigner.java`（新） | 抽成接口：`sign(payload)` / `verify(payload, sig)` / `id()` |
+| `security/HmacSigner.java`（新） | 纯 Java HMAC-SHA256，JVM 单测与兜底用；定长 64 位校验挡住空 sig |
+| `security/KeystoreSigner.java`（新） | AndroidKeyStore 生成 EC(secp256r1) 密钥对，`SHA256withECDSA`，私钥不可导出；启动时探针签验一次 |
+| `security/SecureJsonFile.java` | 改吃 `ArchiveSigner`；`verify()` 先当前密钥、再 legacy 旧密钥；旧密钥验过立刻用新密钥重签主文件与 `.bak`；`sign` 返回 null 时拒绝落盘 |
+| `security/Integrity.java` | 增 `signer(ctx)` / `legacySigner(ctx)`：Keystore 可用就用它，否则回退旧推导密钥（保证能启动） |
+| `ScoreArchive` / `WalletStore` / `OrderStore` / `LinkGameStore` / `MajiangApp` | 五处调用点改接新构造（旧 String 构造保留给单测） |
+
+先试的是 Keystore 的 HMAC 密钥，实测在模拟器上报
+`no such algorithm: HmacSHA256 for provider AndroidKeyStore`，
+于是换 Keystore 支持最普遍的 EC 私钥 + ECDSA：私钥同样不可导出，公钥随证书取出验签，
+签名变成变长 DER，所以接口用 `verify` 而不是「重算一遍比对」。
+
+### 验证
+
+1. 升级后冷启动，日志 `Integrity: signer=keystore-ec-v1 legacy=hmac-4c4f31f0`；
+2. `scores.json` 从旧 HMAC 信封自动重签为 ECDSA（`sig` 由 `9886…` 变成 `3045…`），分数 `{"青岛老王头12":20}` 完整保留；
+3. 手工把 `data` 改成 999、保留原 `sig` 塞回去，冷启动 → 判篡改、回滚为 20、生成 `scores.json.corrupt`，验签确实生效。
+
+### 还没做的
+
+报告里的建议③（单局分差上限、账本总额与对局记录互校）没有做——那是行为层一致性校验，
+阈值要产品给口径（多大的分差算异常），不适合我这边拍。已记在 Excel 备注里建议单独立项。
+

@@ -46,7 +46,7 @@ public class OrderStore {
     public OrderStore(Context context) {
         this.store = new SecureJsonFile(
                 new File(context.getApplicationContext().getFilesDir(), FILE_NAME),
-                Integrity.key(context));
+                Integrity.signer(context), Integrity.legacySigner(context));
         load();
     }
 

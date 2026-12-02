@@ -13,9 +13,6 @@ import java.io.Reader;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
-
 /**
  * 带签名的本地 JSON 存档。
  *
@@ -25,9 +22,12 @@ import javax.crypto.spec.SecretKeySpec;
  *
  * <pre>{"v":2,"sig":"&lt;HMAC-SHA256&gt;","data":"&lt;原来的 JSON 文本&gt;"}</pre>
  *
- * <p>签名密钥由「内置盐 + 应用签名证书 + 设备号」现算（见 {@link Integrity}），
- * 只改 data 不改 sig 是过不了校验的。校验不过时按约定回滚到 {@code .bak}
- * 里上一次合法内容，同时往 {@link TamperLog} 记一笔给设置页展示。
+ * <p>签名由 {@link ArchiveSigner} 完成：Android 上是 {@link KeystoreSigner}（密钥不可导出，
+ * BUG-057），JVM 单测/兜底是 {@link HmacSigner}。只改 data 不改 sig 是过不了校验的。
+ * 校验不过时按约定回滚到 {@code .bak} 里上一次合法内容，同时往 {@link TamperLog} 记一笔。
+ *
+ * <p>升级兼容：老存档是旧推导密钥签的，读取时先试当前密钥、再试 {@code legacy}；
+ * 旧密钥验过就立刻用新密钥重签，之后不再依赖旧密钥。
  *
  * <p>老版本留下的明文存档第一次读到时自动升级成签名格式；一旦写过签名存档，
  * 再出现明文一律按篡改处理——否则把文件改回明文就能绕过校验。
@@ -48,7 +48,17 @@ public class SecureJsonFile {
      * 上一次合法内容的快照：主文件校验不过时退到这儿
      */
     private final File bak;
-    private final String key;
+    /**
+     * 当前签名器
+     */
+    private final ArchiveSigner signer;
+    /**
+     * 上一代签名器（旧推导密钥）：升级上来的存档靠它认一次
+     */
+    private final ArchiveSigner legacy;
+    /**
+     * 信封读写的 JSON 序列化
+     */
     private final Gson gson = new Gson();
 
     /**
@@ -61,13 +71,33 @@ public class SecureJsonFile {
     private String lastSaved = "";
 
     /**
+     * 纯密钥用法：JVM 单测、脚本工具。
+     *
      * @param file 存档文件，可以还不存在
-     * @param key  签名密钥（{@link Integrity#key}），空串也能跑，只是没防护意义
+     * @param key  签名密钥；空串也能跑，只是没防护意义
      */
     public SecureJsonFile(File file, String key) {
+        this(file, new HmacSigner(key), null);
+    }
+
+    /**
+     * @param file   存档文件
+     * @param signer 当前签名器
+     */
+    public SecureJsonFile(File file, ArchiveSigner signer) {
+        this(file, signer, null);
+    }
+
+    /**
+     * @param file   存档文件
+     * @param signer 当前签名器
+     * @param legacy 上一代签名器，可为 null
+     */
+    public SecureJsonFile(File file, ArchiveSigner signer, ArchiveSigner legacy) {
         this.file = file;
         this.bak = new File(file.getParentFile(), file.getName() + ".bak");
-        this.key = key == null ? "" : key;
+        this.signer = signer == null ? new HmacSigner("") : signer;
+        this.legacy = legacy;
     }
 
     /**
@@ -90,15 +120,15 @@ public class SecureJsonFile {
     public synchronized String load() {
         File dir = file.getParentFile();
         if (file.exists()) {
-            String payload = readVerified(file);
-            if (payload != null) {
-                if (!markerExists()) {
-                    // 老版本的明文存档：认下内容，立刻签名，之后再改文件就认得出来
-                    write(file, payload);
-                    write(bak, payload);
+            Verified v = readVerifiedEx(file);
+            if (v != null) {
+                if (v.legacy || !markerExists()) {
+                    // 旧密钥签的（从旧版本升上来）或老版本明文：认下内容，立刻用当前密钥重签
+                    write(file, v.data);
+                    write(bak, v.data);
                 }
-                lastSaved = payload;
-                return payload;
+                lastSaved = v.data;
+                return v.data;
             }
             // 主存档校验不过：先记一笔，再用备份回滚到上一次合法值
             tampered = true;
@@ -165,13 +195,24 @@ public class SecureJsonFile {
      * @return 校验通过的 payload；不存在 / 格式不对 / 签名不对返回 null
      */
     private String readVerified(File src) {
+        Verified v = readVerifiedEx(src);
+        return v == null ? null : v.data;
+    }
+
+    /**
+     * 读一份文件并校验，附带「是不是旧密钥签的」
+     *
+     * @param src 存档文件
+     * @return 校验结果；不通过返回 null
+     */
+    private Verified readVerifiedEx(File src) {
         String text = readText(src);
         if (text == null || text.trim().isEmpty()) {
             return null;
         }
         // 结构性判断：是信封就只认签名，签不对直接判篡改——绝不能因为它「解析失败」就退回明文重签
         if (looksLikeEnvelope(text)) {
-            return readEnvelope(text);
+            return verify(text);
         }
         // BUG-053：明文只放行一次。以前只看迁移锁那一个文件，删掉锁就能让明文重新过校验；
         // 现在「锁 / 升级标记 / 上一版备份」任意一处证明这份存档写过信封，明文一律当改分。
@@ -180,9 +221,22 @@ public class SecureJsonFile {
         }
         if (write(file, text)) {
             lockMigration();
-            return text;
+            return new Verified(text, false);
         }
         return null;
+    }
+
+    /**
+     * 校验结果：payload + 是否用了旧密钥（需要重签）
+     */
+    private static final class Verified {
+        final String data;
+        final boolean legacy;
+
+        Verified(String data, boolean legacy) {
+            this.data = data;
+            this.legacy = legacy;
+        }
     }
 
     /**
@@ -198,20 +252,39 @@ public class SecureJsonFile {
     }
 
     /**
-     * 只认信封：签名对得上返回里面的 payload，否则 null
+     * 只认信封：先按当前密钥验，再按旧密钥验（升级兼容），都不对返回 null
      */
-    private String readEnvelope(String text) {
+    private Verified verify(String text) {
         try {
             JsonObject obj = JsonParser.parseString(text).getAsJsonObject();
-            if (obj.has("sig") && obj.has("data")) {
-                String data = obj.get("data").getAsString();
-                String sig = obj.get("sig").getAsString();
-                return sig.equalsIgnoreCase(sign(data)) ? data : null;
+            if (!obj.has("sig") || !obj.has("data")) {
+                return null;
             }
+            String data = obj.get("data").getAsString();
+            String sig = obj.get("sig").getAsString();
+            // BUG-057：签不出来时是 null/空串，绝不能让它混过校验；
+            // HMAC 定长 64，ECDSA 是变长 DER，这里只挡掉明显不合法的长度
+            if (sig == null || sig.length() < 32 || sig.length() > 2048 || (sig.length() & 1) != 0) {
+                return null;
+            }
+            if (signer.verify(data, sig)) {
+                return new Verified(data, false);
+            }
+            if (legacy != null && legacy.verify(data, sig)) {
+                return new Verified(data, true);
+            }
+            return null;
         } catch (Exception e) {
             return null;
         }
-        return null;
+    }
+
+    /**
+     * 只认信封的字符串版本
+     */
+    private String readEnvelope(String text) {
+        Verified v = verify(text);
+        return v == null ? null : v.data;
     }
 
     /**
@@ -228,6 +301,11 @@ public class SecureJsonFile {
      * @return 写成功返回 true
      */
     private boolean write(File target, String payload) {
+        String sig = sign(payload);
+        if (sig == null) {
+            // 签不出来就不写：宁可不保存，也不能写出一个下次必然判篡改的坏信封
+            return false;
+        }
         File tmp = new File(target.getParentFile(), target.getName() + ".tmp");
         FileOutputStream out = null;
         try {
@@ -235,7 +313,7 @@ public class SecureJsonFile {
             Writer writer = new OutputStreamWriter(out, StandardCharsets.UTF_8);
             JsonObject obj = new JsonObject();
             obj.addProperty("v", VERSION);
-            obj.addProperty("sig", sign(payload));
+            obj.addProperty("sig", sig);
             obj.addProperty("data", payload);
             gson.toJson(obj, writer);
             writer.flush();
@@ -256,22 +334,13 @@ public class SecureJsonFile {
     }
 
     /**
-     * 签名：HMAC-SHA256，输出小写十六进制
+     * 签名：交给当前签名器，失败返回 null
      */
     private String sign(String payload) {
         try {
-            Mac mac = Mac.getInstance("HmacSHA256");
-            mac.init(new SecretKeySpec(key.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
-            byte[] raw = mac.doFinal(payload.getBytes(StandardCharsets.UTF_8));
-            StringBuilder sb = new StringBuilder(raw.length * 2);
-            for (byte b : raw) {
-                sb.append(Character.forDigit((b >> 4) & 0xF, 16));
-                sb.append(Character.forDigit(b & 0xF, 16));
-            }
-            return sb.toString();
+            return signer.sign(payload);
         } catch (Exception e) {
-            // 算不出签名就写个空串：这份存档下次读会校验不过，但总比崩了强
-            return "";
+            return null;
         }
     }
 
@@ -302,7 +371,7 @@ public class SecureJsonFile {
     }
 
     private void lockMigration() {
-        new SecureJsonFile(migrationLock(), key).save("migrated");
+        new SecureJsonFile(migrationLock(), signer, legacy).save("migrated");
     }
 
     /**
