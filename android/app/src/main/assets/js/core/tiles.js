@@ -29,8 +29,8 @@ function flowerFace(code) {
  * 牌面就一直是空的。换个 URL 才能绕开那条记录。
  */
 var FLOWER_SRC = {
-    34: 'images/tiles/34.png?v=6',
-    35: 'images/tiles/35.png?v=6'
+    34: 'images/tiles/34.png?v=7',
+    35: 'images/tiles/35.png?v=7'
 };
 
 /**

@@ -279,12 +279,10 @@ function renderActions(view) {
                 + tileName(bl[k]) + '</button>';
         }
     }
-    // 扭花得自己点，所以按钮上写清手里几张、能拿多少分：
-    // 单张是明花（每家 1 分），攒到两张一起扭是暗花（每家 2 分），扭不扭玩家自己算
+    // 扭花得自己点。按钮上只写「扭花」两个字：后面跟的「×几」「明花/暗花、每家几分」
+    // 在牌桌上一排按钮里挤成一团小字，老人根本看不清，也不影响这一步怎么点
     if (has('NIU_HUA')) {
-        var nf = (((playerBySeat(view, view.mySeat) || {}).flowers) || []).length;
-        html += '<button class="act niu" data-act="NIU_HUA">扭花 ×' + nf
-            + (nf >= 2 ? '（暗花，每家 2 分）' : '（明花，每家 1 分）') + '</button>';
+        html += '<button class="act niu" data-act="NIU_HUA">扭花</button>';
     }
     ['NIU_WIND', 'NIU_JI_DONG_NAN', 'NIU_ZFB'].forEach(function (t) {
         if (has(t)) {
@@ -295,7 +293,7 @@ function renderActions(view) {
         var more = view.niuMoreCodes || [];
         for (var m = 0; m < more.length; m++) {
             html += '<button class="act niu" data-act="NIU_MORE" data-code="' + more[m] + '">'
-                + ACT_LABEL.NIU_MORE + ' ' + tileName(more[m]) + '</button>';
+                + ACT_LABEL.NIU_MORE + '</button>';
         }
     }
     // 出牌、扣听都不再放按钮：手牌上点一下就出，能听的那几张角上有「听」。

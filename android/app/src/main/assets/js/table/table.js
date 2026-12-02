@@ -5,8 +5,8 @@ var SEAT_COLORS = ['#e3c37b', '#7fd0a8', '#8fb8e8', '#e8a48f'];
 var ACT_LABEL = {
     HU: '胡', PENG: '碰', GANG: '杠', CHI: '吃', PASS: '过',
     DISCARD: '出牌', TING: '扣听', NIU_HUA: '扭花',
-    NIU_WIND: '扭 东南西北', NIU_JI_DONG_NAN: '扭 幺鸡东南', NIU_ZFB: '扭 中发白',
-    NIU_MORE: '再扭'
+    NIU_WIND: '扭东南西北', NIU_JI_DONG_NAN: '扭幺鸡东南', NIU_ZFB: '扭中发白',
+    NIU_MORE: '续扭'
 };
 
 /**

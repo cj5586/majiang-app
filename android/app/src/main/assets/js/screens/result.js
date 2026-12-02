@@ -67,6 +67,12 @@ function renderResult(view) {
         }).join('\n');
     }
     $('resultSummary').textContent = summary;
+    // 顶上那行「本局结束」小标签：标题本身就是这四个字时不再重复写一遍，
+    // 只有标题换成「你胡牌了！」「荒庄」时才留它当页名
+    var lab = $('resultLab');
+    if (lab) {
+        lab.style.display = ($('resultTitle').textContent === '本局结束') ? 'none' : '';
+    }
     // 顶上一行只放得下一行字：截断的部分挂在 title 上，长按/悬停还能看全
     $('resultSummary').title = summary;
 
