@@ -270,6 +270,46 @@ function bindHome() {
         leaveToHome();
     });
 
+    // 右上角那个「⋯」：点开对局菜单，点空白处收起
+    (function () {
+        var btn = $('btnGameMenu');
+        var menu = $('gameMenu');
+        var mask = $('gameMenuMask');
+        var card = $('gameMenuCard');
+        if (!btn || !menu) {
+            return;
+        }
+        function openMenu() {
+            menu.classList.remove('hidden');
+            menu.setAttribute('aria-hidden', 'false');
+        }
+        function closeMenu() {
+            menu.classList.add('hidden');
+            menu.setAttribute('aria-hidden', 'true');
+        }
+        window.closeGameMenu = closeMenu;
+        btn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            if (menu.classList.contains('hidden')) {
+                openMenu();
+            } else {
+                closeMenu();
+            }
+        });
+        if (mask) {
+            mask.addEventListener('click', closeMenu);
+        }
+        if (card) {
+            // 点了任一项就收起菜单，接着走它自己的逻辑
+            card.addEventListener('click', function (e) {
+                var item = e.target.closest ? e.target.closest('.t2-mb') : null;
+                if (item) {
+                    setTimeout(closeMenu, 0);
+                }
+            });
+        }
+    })();
+
     $('btnExitGame').addEventListener('click', function () {
         // 牌没打完就走要扣分，走之前把话说清楚，别让人回首页才发现分少了
         var midHand = S.view && S.view.phase && S.view.phase !== 'FINISHED';

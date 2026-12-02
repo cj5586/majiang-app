@@ -174,11 +174,16 @@ function toggleChat(force) {
     }
 }
 
-/** 顶栏按钮上的小红点 */
+/** 顶栏按钮上的小红点（菜单收起时红点挂在「⋯」上，不然看不见有未读） */
 function updateChatDot() {
+    var on = CHAT.unread > 0;
     var dot = $('chatDot');
     if (dot) {
-        dot.classList.toggle('hidden', CHAT.unread <= 0);
+        dot.classList.toggle('hidden', !on);
+    }
+    var mini = $('menuDot');
+    if (mini) {
+        mini.classList.toggle('hidden', !on);
     }
 }
 

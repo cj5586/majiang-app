@@ -206,7 +206,7 @@ function toggleMute() {
         saveSoundSettings(S.mutedBefore);
         S.mutedBefore = null;
         if (btn) {
-            btn.textContent = '🔊';
+            setMuteIcon(btn, '🔊');
             btn.title = '静音';
         }
     } else {
@@ -214,8 +214,22 @@ function toggleMute() {
         saveSoundSettings({music: 0, sfx: 0, voice: 0});
         if (btn) {
             // 静音中：图标带斜杠
-            btn.textContent = '🔇';
+            setMuteIcon(btn, '🔇');
             btn.title = '取消静音';
         }
+    }
+}
+
+/** 静音图标：菜单里的按钮是「图标 + 文字」两段，只换图标那一段，
+ *  老按钮（整颗只有图标）保持原来写 textContent 的行为 */
+function setMuteIcon(btn, txt) {
+    if (!btn) {
+        return;
+    }
+    var ico = btn.querySelector ? btn.querySelector('#muteIco') : null;
+    if (ico) {
+        ico.textContent = txt;
+    } else {
+        btn.textContent = txt;
     }
 }

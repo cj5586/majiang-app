@@ -3304,3 +3304,97 @@ html #walletModal .wl-tier .wl-tier-item b { font-size: 12.5px !important }
 html #walletModal .wl-tier .wl-tier-item u { font-size: 12.0px !important }
 html #walletModal .wl-tip { font-size: 12.0px !important }
 #walletModal .modal-card { overflow-y: auto !important; }
+
+/* ==========================================================================
+   v2.42 · 牌桌右手边那排图标收进菜单
+   原来 6 颗 26px 的小方块（声音/暂停/册/志/聊/退出）并排挤在右上角，
+   gap 只有 4px，老人手指一按就串到隔壁：点「聊」结果退出牌局。
+   现在只留一颗大按钮，点开是一张纵向大菜单，每行 60px 高，点哪行是哪行。
+   ========================================================================== */
+#game.t2 .t2-tools { justify-content: flex-end !important; gap: 0 !important; }
+#game.t2 .t2-ib.t2-more {
+    width: 7.6vh !important; height: 7.6vh !important; min-width: 44px;
+    border-radius: 1.8vh !important;
+    font-size: 3.4vh !important; line-height: 1 !important; font-weight: 700 !important;
+    color: #f4dfae !important;
+    background: rgba(220, 185, 120, .16) !important;
+    border: 1px solid rgba(220, 185, 120, .52) !important;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06), 0 2px 10px rgba(0, 0, 0, .45) !important;
+}
+#game.t2 .t2-ib.t2-more .chat-dot { right: 3px !important; top: 3px !important; }
+
+#game.t2 .t2-menu { position: fixed !important; left: 0; top: 0; right: 0; bottom: 0; z-index: 70 !important; }
+#game.t2 .t2-menu.hidden { display: none !important; }
+#game.t2 .t2-menu-mask { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(3, 10, 7, .58); }
+#game.t2 .t2-menu-card {
+    position: absolute; right: 2.4vw; top: 9.2vh;
+    width: 25vw; min-width: 196px; max-width: 268px;
+    padding: 1.2vh 1vw 1.4vh;
+    display: flex; flex-direction: column; gap: .7vh;
+    background: linear-gradient(180deg, #16382c 0%, #0b2119 100%);
+    border: 1px solid rgba(220, 185, 120, .46);
+    border-radius: 1.8vh;
+    box-shadow: 0 12px 34px rgba(0, 0, 0, .62), inset 0 1px 0 rgba(255, 255, 255, .07);
+    overflow: hidden;
+}
+#game.t2 .t2-menu-head {
+    display: flex; align-items: baseline; gap: .6vw;
+    padding: 0 .3vw .6vh; margin-bottom: .3vh;
+    border-bottom: 1px solid rgba(220, 185, 120, .22);
+    color: #f4dfae; font-size: clamp(13px, 1.5vh, 17px); font-weight: 700; letter-spacing: .06em;
+}
+#game.t2 .t2-menu-head em { font-style: normal; font-size: clamp(9px, 1vh, 12px); color: #7e9289; font-weight: 400; letter-spacing: .04em; }
+#game.t2 .t2-mb {
+    position: relative; display: flex; align-items: center; gap: .8vw;
+    width: 100%; min-height: 6.4vh; padding: .5vh .8vw;
+    border-radius: 1.1vh; border: 1px solid rgba(255, 255, 255, .09);
+    background: rgba(255, 255, 255, .045); color: #eef4ed;
+    font-size: clamp(13px, 1.55vh, 18px); letter-spacing: .02em; text-align: left;
+    transition: background .12s, border-color .12s;
+}
+#game.t2 .t2-mb .mb-ico {
+    flex: none; display: grid; place-items: center;
+    width: 4.6vh; height: 4.6vh; min-width: 26px;
+    border-radius: .9vh; background: rgba(220, 185, 120, .14);
+    color: #f4dfae; font-size: clamp(12px, 1.5vh, 17px); font-style: normal;
+}
+#game.t2 .t2-mb span { flex: 1 1 auto; white-space: nowrap; }
+#game.t2 .t2-mb:active { background: rgba(220, 185, 120, .2); border-color: rgba(220, 185, 120, .5); }
+#game.t2 .t2-mb.danger { border-color: rgba(220, 120, 110, .34); color: #f0c8c2; }
+#game.t2 .t2-mb.danger .mb-ico { background: rgba(220, 120, 110, .16); color: #f0b8b0; }
+#game.t2 .t2-mb .chat-dot { right: 8px; top: 50%; margin-top: -4px; }
+#game.legacy .t2-mb,
+#game.t2 .t2-mb { -webkit-tap-highlight-color: transparent; }
+
+/* ==========================================================================
+   v2.43 · 对家的背牌跟设置里选的「牌面」统一
+   .bk 一直是写死的深绿渐变，压根没读 --back-bg，所以换什么牌背都对家不变。
+   这里改成读皮肤变量：图走 --back-bg，花纹走 --back-art（选了带图的牌背时
+   --back-art 是 none，正好把假的斜纹收掉）。
+   ========================================================================== */
+#game.t2 .t2-backs .bk {
+    background: var(--back-bg, linear-gradient(158deg, #1d6a54, #0b3229 62%, #04120f)) !important;
+    background-size: cover !important;
+    background-position: center !important;
+    background-repeat: no-repeat !important;
+    border: 1px solid var(--back-edge, rgba(255, 255, 255, .22));
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .18), 0 2px 4px rgba(0, 0, 0, .4) !important;
+}
+#game.t2 .t2-backs .bk::after {
+    background-image: var(--back-art, repeating-linear-gradient(45deg, rgba(236, 220, 176, .12) 0 1px, transparent 1px 5px)) !important;
+    background-size: var(--back-art-size, auto) !important;
+}
+
+/* ==========================================================================
+   v2.44 · 左右两家的牌：整排还是竖着叠，但单张要横过来
+   人的手牌是 6.5cm×2cm 的条，侧面看是一摞「横条」；原来每张画成竖条，
+   看着像一排小门板。宽高互换，叠压量同时调小，一列 13 张正好 120px 左右。
+   ========================================================================== */
+#game.t2 .t2-backs.v .bk {
+    width: clamp(30px, 3.6vh, 46px) !important;
+    height: clamp(16px, 1.95vh, 26px) !important;
+    margin-top: calc(-1 * clamp(8px, 1.15vh, 15px)) !important;
+    border-radius: 2px !important;
+}
+#game.t2 .t2-backs.v .bk:first-child { margin-top: 0 !important; }
+#game.t2 .t2-backs.v { align-items: center !important; gap: 0 !important; }

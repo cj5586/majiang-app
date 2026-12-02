@@ -22,14 +22,24 @@ var VIEW_TABLE = `
             </div>
             <span class="pill event t2-event" id="infoEvent"></span>
             <div class="t2-tools">
-                <button class="t2-ib" id="btnMute" title="静音" type="button">🔊</button>
-                <button class="t2-ib" id="btnPause" title="暂停" type="button">⏸</button>
-                <button class="t2-ib" id="btnOpenRulesGame" title="规则" type="button">册</button>
-                <button class="t2-ib" id="btnToggleLogs" title="对局记录" type="button">志</button>
-                <button class="t2-ib" id="btnToggleChat" title="聊天" type="button">聊<i class="chat-dot hidden" id="chatDot"></i></button>
-                <button class="t2-ib" id="btnExitGame" title="退出" type="button">⤶</button>
+                <button class="t2-ib t2-more" id="btnGameMenu" title="对局菜单" type="button">⋯<i class="chat-dot hidden" id="menuDot"></i></button>
             </div>
         </header>
+
+        <!-- 对局菜单：原来六个小图标挤在右上角，手指一按就串；现在只留一个入口，点开再选。
+             各按钮的 id 一个没改，bind 里的监听原样生效。 -->
+        <div class="t2-menu hidden" id="gameMenu" aria-hidden="true">
+            <div class="t2-menu-mask" id="gameMenuMask"></div>
+            <div class="t2-menu-card" id="gameMenuCard">
+                <div class="t2-menu-head">对局菜单<em>点一下选</em></div>
+                <button class="t2-mb" id="btnMute" type="button"><i class="mb-ico" id="muteIco">🔊</i><span>声音</span></button>
+                <button class="t2-mb" id="btnPause" type="button"><i class="mb-ico">⏸</i><span>暂停本局</span></button>
+                <button class="t2-mb" id="btnOpenRulesGame" type="button"><i class="mb-ico">册</i><span>规则说明</span></button>
+                <button class="t2-mb" id="btnToggleLogs" type="button"><i class="mb-ico">志</i><span>对局记录</span></button>
+                <button class="t2-mb" id="btnToggleChat" type="button"><i class="mb-ico">聊</i><span>聊天</span><i class="chat-dot hidden" id="chatDot"></i></button>
+                <button class="t2-mb danger" id="btnExitGame" type="button"><i class="mb-ico">⤶</i><span>退出牌局</span></button>
+            </div>
+        </div>
 
         <!-- 顶：对家（副露在左，座位在中，牌背在右） -->
         <div class="t2-band t2-top">
