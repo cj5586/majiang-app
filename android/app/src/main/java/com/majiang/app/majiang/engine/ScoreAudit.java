@@ -39,12 +39,28 @@ public final class ScoreAudit {
     }
 
     /**
-     * 对一局的四家净变化做体检。
+     * 对一局的四家净变化做体检（用默认提示线）。
      *
      * @param deltas 四个座位本局的净变化（可以带负数：输超了就是负数，靠看广告/充值补正）
      * @return 有问题返回说明；账对得上返回 {@code null}
      */
     public static String check(int[] deltas) {
+        return check(deltas, MAX_HAND_DELTA);
+    }
+
+    /**
+     * 对一局的四家净变化做体检（提示线由本局牌型算出来）。
+     *
+     * <p>BUG-062 二次复核：固定 600 还是会被合法大牌顶穿——扣听 ×2 与荒庄 ×2 会叠乘，
+     * 庄家自摸再 ×6，单副 47 分就能走到 1128。所以提示线不写死，
+     * 由结算处按「本局最大赢家得分 ×6（庄家自摸）+ 杠花余量」现算：
+     * 牌越大线越高，真正的重复落账（多写一遍、重放一次）照样越线。
+     *
+     * @param deltas 四个座位本局的净变化
+     * @param limit  本局允许的单人最大波动，小于等于 0 时按 {@link #MAX_HAND_DELTA}
+     * @return 有问题返回说明；账对得上返回 {@code null}
+     */
+    public static String check(int[] deltas, int limit) {
         if (deltas == null || deltas.length != 4) {
             return "对账异常：本局分数快照不完整";
         }
@@ -55,11 +71,12 @@ public final class ScoreAudit {
         if (sum != 0) {
             return "对账异常：四家净变化合计 " + sum + " 分（应为 0），疑似重复落账或漏记";
         }
+        int line = limit > 0 ? limit : MAX_HAND_DELTA;
         for (int seat = 0; seat < deltas.length; seat++) {
-            if (Math.abs(deltas[seat]) > MAX_HAND_DELTA) {
+            if (Math.abs(deltas[seat]) > line) {
                 return "对账提示：" + seat + " 号位本局 " + deltas[seat]
-                        + " 分，超过单人提示线 " + MAX_HAND_DELTA + "，请回查番型倍数"
-                        + "（庄家自摸是单副分 ×6、荒庄翻倍再 ×2，大牌触顶属正常，不一定是错）";
+                        + " 分，超过本局提示线 " + line + "，请回查番型倍数"
+                        + "（庄家自摸是单副分 ×6、扣听与荒庄各 ×2 会叠乘，大牌触顶属正常，不一定是错）";
             }
         }
         return null;

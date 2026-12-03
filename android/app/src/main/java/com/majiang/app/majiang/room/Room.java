@@ -60,7 +60,18 @@ public class Room {
     private final long[] loanTicketReadyAt = new long[4];
     private final boolean singlePlayer;
     private final ScheduledExecutorService scheduler;
+    /** BUG-038：断线转托管的计时单独走这个池，跟 AI 节奏分开；为空则退回 {@link #scheduler} */
+    private ScheduledExecutorService timerScheduler;
     private final long aiDelayMs;
+
+    /** 由 GameService 注入判负/托管计时池（BUG-038） */
+    public void setTimerScheduler(ScheduledExecutorService timerScheduler) {
+        this.timerScheduler = timerScheduler;
+    }
+
+    private ScheduledExecutorService timers() {
+        return timerScheduler != null ? timerScheduler : scheduler;
+    }
 
     private String ownerToken;
     private Status status = Status.WAITING;
@@ -437,7 +448,7 @@ public class Room {
     private void scheduleDisconnectAi(final String token, long delayMs) {
         if (scheduler == null) return;
         final int myToken = ++disconnectToken;
-        scheduler.schedule(() -> {
+        timers().schedule(() -> {
             synchronized (Room.this) {
                 if (myToken != disconnectToken) return;
                 GamePlayer p = findByToken(token);
@@ -476,6 +487,9 @@ public class Room {
         if (msg.length() > 60) {
             msg = msg.substring(0, 60);
         }
+        // BUG-039：长度上限定在 60 字（上面），这里补内容过滤——
+        // 牌桌上不需要脏话，也不欢迎拉人加微信、发手机号。
+        msg = maskChat(msg);
         // BUG-039：聊天以前不限速，一条长文本连发能把牌桌状态轮询挤掉；
         // 每人一秒一条，够喊「碰」了。
         int chatSeat = p.getSeat();
@@ -499,6 +513,36 @@ public class Room {
         }
         return null;
     }
+
+    /**
+     * 聊天内容过滤（BUG-039）：脏话、拉人、联系方式一律打码。
+     *
+     * <p>只做**替换**不做拦截——拦了对方不知道哪句被禁，会反复重发；
+     * 打成 *** 一眼就明白。词表故意保守，宁可漏几个也别把「胡了」这种正常话误伤。
+     */
+    static String maskChat(String text) {
+        if (text == null || text.isEmpty()) {
+            return text;
+        }
+        String r = text;
+        for (String w : CHAT_BLOCK_WORDS) {
+            if (r.toLowerCase().contains(w)) {
+                r = r.replaceAll("(?i)" + java.util.regex.Pattern.quote(w), "***");
+            }
+        }
+        // 手机号（11 位）/ 微信号 / QQ 号：牌桌上不需要留联系方式
+        r = r.replaceAll("1[3-9]\\d{9}", "***********");
+        r = r.replaceAll("(?i)(微信|weixin|wechat|wx|qq)(号|号码)?\\s*[:：]?\\s*[a-z0-9_-]{5,}", "$1号：***");
+        // 光甩一个「abc12345」这种字母+数字混排的串，也要挡：多半是让人加好友
+        r = r.replaceAll("(?i)\\b[a-z0-9_-]{6,}\\b", "***");
+        return r;
+    }
+
+    /** 聊天屏蔽词：脏话 + 拉人引流。词表要短、要准，靠它挡不住决心作弊的人，只是别让牌桌变广告栏 */
+    private static final String[] CHAT_BLOCK_WORDS = {
+            "傻逼", "傻b", "煞笔", "沙比", "草泥马", "操你妈", "日你妈", "你妈的", "死全家",
+            "加微信", "加vx", "加v", "代练", "刷分", "卖挂", "外挂", "博彩", "赌球", "裸聊", "约炮"
+    };
 
     /**
      * 取 seq 之后的聊天（前端轮询增量）。
@@ -674,6 +718,7 @@ public class Room {
         dealerDiceA = diceA[dealerSeat];
         dealerDiceB = diceB[dealerSeat];
         game = new Game(settings, list, new java.util.Random(), scheduler, aiDelayMs, this);
+        game.setTimerScheduler(timerScheduler);
         status = Status.PLAYING;
         lastEvent = handName() + " 开始（" + (tableNo > 1 ? "第 " + tableNo + " 桌 · " : "")
                 + roundWind() + "风圈）";
@@ -1260,6 +1305,12 @@ public class Room {
      * <p>凡是改动分数的地方最后都会调 {@link #touch()}，所以挂在这儿一处就够：
      * 结算、借分、充值、退房、散场全都能落盘。账本自己会比对内容，
      * 分数没变时不重复写文件，轮询再勤也不心疼磁盘。
+     *
+     * <p>BUG-030 不是缺陷，是口径：真人中途退出 / 掉线转电脑后，这一座**不再记账**。
+     * 用户 2026-12-03 拍板原话「他都退了分已经扣了，就算胡了也和他没关系了，除非是回来了」——
+     * 退出当场已按 {@link #QUIT_PENALTY} 扣分并落盘，之后这座由电脑接着打，
+     * 赢输都不再记到这个人头上；人回来了再重新计分（收回座位见 BUG-051）。
+     * 所以这里跳过 isAi 是对的，不要为了「补记」把电脑战绩写进玩家账本。
      */
     public synchronized void persistScores() {
         if (scoreArchive == null) {

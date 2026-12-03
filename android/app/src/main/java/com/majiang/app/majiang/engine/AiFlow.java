@@ -41,7 +41,8 @@ class AiFlow {
         final int token = g.turnToken;
         g.deadline = System.currentTimeMillis() + g.actionTimeoutSeconds * 1000L;
         try {
-            g.scheduler.schedule(() -> {
+            // BUG-038：判负走独立计时池，AI 节奏再挤也不会把超时推迟
+            g.timers().schedule(() -> {
                 synchronized (g.lock) {
                     onTimeout(token);
                 }

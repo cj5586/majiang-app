@@ -34,6 +34,17 @@ public class GameService {
     private final Map<String, Room> rooms = new ConcurrentHashMap<>();
     private final Random random = new Random();
     private volatile ScheduledExecutorService scheduler;
+    /**
+     * BUG-038：超时 / 断线托管这类「到点必须动」的计时单独一个池。
+     *
+     * <p>以前 AI 思考、骰子节奏、出牌间隔、超时判负全挤在同一个 8 线程池里，
+     * 一局 AI 任务在锁上等着，别家的超时就跟着排队，看着像「超时不生效」。
+     * 现在按用途拆开：节奏类走 {@link #scheduler}，判负/托管类走这个池，
+     * 互不占线程；清理任务再单独一条线程，免得周期任务被卡死。
+     */
+    private volatile ScheduledExecutorService timerScheduler;
+    /** 房间空闲回收：独立单线程，异常也不会连累牌局计时 */
+    private volatile ScheduledExecutorService cleanupScheduler;
     /** 本机积分账本：房间创建时交给 Room，入座恢复、分数变动落盘 */
     private final ScoreArchive scoreArchive;
 
@@ -64,7 +75,27 @@ public class GameService {
             t.setDaemon(true);
             return t;
         });
-        scheduler.scheduleWithFixedDelay(this::cleanup, 5, 5, TimeUnit.MINUTES);
+        // BUG-038：判负/托管计时与节奏分开，各自 4 线程足够——任务都是「到点抢锁做一下」
+        timerScheduler = Executors.newScheduledThreadPool(4, r -> {
+            Thread t = new Thread(r, "mahjong-deadline");
+            t.setDaemon(true);
+            return t;
+        });
+        cleanupScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "mahjong-cleanup");
+            t.setDaemon(true);
+            return t;
+        });
+        cleanupScheduler.scheduleWithFixedDelay(this::cleanupSafe, 5, 5, TimeUnit.MINUTES);
+    }
+
+    /** 周期任务吞掉异常：一次清理炸了不能把后面的回收全停掉 */
+    private void cleanupSafe() {
+        try {
+            cleanup();
+        } catch (Throwable t) {
+            android.util.Log.w("GameService", "房间回收失败，下一轮再试", t);
+        }
     }
 
     /** 替代 @PreDestroy：退出时收起线程池，避免线程泄漏 */
@@ -73,11 +104,24 @@ public class GameService {
             scheduler.shutdownNow();
             scheduler = null;
         }
+        if (timerScheduler != null) {
+            timerScheduler.shutdownNow();
+            timerScheduler = null;
+        }
+        if (cleanupScheduler != null) {
+            cleanupScheduler.shutdownNow();
+            cleanupScheduler = null;
+        }
         rooms.clear();
     }
 
     public ScheduledExecutorService scheduler() {
         return scheduler;
+    }
+
+    /** 判负 / 断线托管用的计时池（BUG-038）；未启动时退回主池 */
+    public ScheduledExecutorService timerScheduler() {
+        return timerScheduler != null ? timerScheduler : scheduler;
     }
 
     private void cleanup() {
@@ -112,6 +156,8 @@ public class GameService {
         String name = roomName == null || roomName.trim().isEmpty()
                 ? (single ? "单机对局" : playerName + " 的房间") : roomName.trim();
         Room room = new Room(id, name, st, single, scheduler, single ? AI_DELAY_SINGLE_MS : AI_DELAY_MS);
+        // BUG-038：判负 / 断线托管走独立计时池，别跟 AI 节奏抢那 8 个线程
+        room.setTimerScheduler(timerScheduler);
         // 账本要在 addHuman 之前挂上：入座那一下就要把上次的分读回来
         room.setScoreArchive(scoreArchive);
         GamePlayer host = room.addHuman(playerName, deviceToken);

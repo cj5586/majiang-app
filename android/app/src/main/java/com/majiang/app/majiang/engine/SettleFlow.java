@@ -270,7 +270,14 @@ class SettleFlow {
         }
         // BUG-057：零和体检。四家净变化加起来必须是 0，不为 0 说明有一笔记重了或漏了
         // （掉线重进、动作重放、退款回滚写两遍）。分是整数，容差 0，不做「差几分算了」。
-        String audit = ScoreAudit.check(res.getDeltas());
+        // BUG-062：单人提示线按本局最大赢家现算——庄家自摸是单副分 ×6，
+        // 扣听 ×2 与荒庄 ×2 还会叠乘，写死一个数永远追不上大牌。牌越大线越高，
+        // 真正的重复落账照样越线。
+        int handLimit = ScoreAudit.MAX_HAND_DELTA;
+        for (GameResult.Winner w : res.getWinners()) {
+            handLimit = Math.max(handLimit, w.getScore() * 6 + 200);
+        }
+        String audit = ScoreAudit.check(res.getDeltas(), handLimit);
         if (audit != null) {
             g.log(audit);
         }

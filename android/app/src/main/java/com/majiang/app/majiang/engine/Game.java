@@ -87,6 +87,21 @@ public class Game {
     final GameSettings settings;
     final List<GamePlayer> players = new ArrayList<>(4);
     final ScheduledExecutorService scheduler;
+    /**
+     * BUG-038：超时判负用的计时池，与 AI / 骰子节奏那个池分开。
+     * <p>为 null 时退回 {@link #scheduler}（单测、老调用都不受影响）。
+     */
+    ScheduledExecutorService timerScheduler;
+
+    /** 到点判负要用的池：优先独立计时池 */
+    ScheduledExecutorService timers() {
+        return timerScheduler != null ? timerScheduler : scheduler;
+    }
+
+    /** 由 Room 创建对局后注入（BUG-038） */
+    public void setTimerScheduler(ScheduledExecutorService timerScheduler) {
+        this.timerScheduler = timerScheduler;
+    }
     final long aiDelayMs;
     final Random random;
     /** 发牌阶段（开局摇骰、留墩、一批一批地抓） */

@@ -36,7 +36,17 @@ public class ScoreAuditTest {
     public void 单人波动超上限要提示回查倍数() {
         String msg = ScoreAudit.check(new int[]{650, -650, 0, 0});
         assertNotNull(msg);
-        assertTrue(msg, msg.contains("超过单人提示线"));
+        assertTrue(msg, msg.contains("超过本局提示线"));
+    }
+
+    @Test
+    public void 按本局牌型现算的提示线能容下扣听叠荒庄() {
+        // BUG-062 二次复核：单副 47 扣听 ×2、荒庄 ×2 得单副 188，庄家自摸 ×6 = 1128
+        // 结算处按「赢家单副得分 188 × 6 + 200 余量」算出本局提示线 1328
+        int line = 188 * 6 + 200;
+        assertNull(ScoreAudit.check(new int[]{1128, -376, -376, -376}, line));
+        // 同一手多写一遍（2256）就该越过本局提示线
+        assertNotNull(ScoreAudit.check(new int[]{2256, -752, -752, -752}, line));
     }
 
     @Test
