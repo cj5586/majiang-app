@@ -37,9 +37,13 @@ signing.properties
 # 缺陷报告 Excel 及其按轮备份：内容随每轮复核变化，进 git 只会把 diff 淹没
 *.xlsx
 *.xls
-# UI 原型稿：单文件 1.5MB 的整页 HTML，改一版一个 diff，同样不入库
+# UI 原型稿与本地调试页整包不入库（2026-12-03 起收进 原型稿/ 文件夹）
+# 目录内：青岛麻将-UI改版原型.html（整页设计稿）、调试页/（imgtest*.html、probe-temp.html 量尺用临时页）
+# 这些只在本地留档，需要翻设计稿时直接开文件看，进 git 只会把 diff 淹没
+原型稿/
+# 历史路径（文件已移入 原型稿/，留规则防手滑再生成一份在根目录）
 青岛麻将-UI改版原型.html
-# 本地临时调试页 / 轮询状态快照
 imgtest*.html
 probe-temp.html
+# 轮询状态快照
 .test-report-snapshot.json
