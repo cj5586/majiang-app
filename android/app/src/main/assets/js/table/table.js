@@ -173,13 +173,14 @@ function renderOpp(el, p, view, active) {
         backBox.classList.remove('hidden');
     }
 
-    // 庄家和风位是两件事：风位固定、庄家在轮转，所以风位做角标、庄家写副行
+    // 庄家和风位是两件事：风位固定、庄家在轮转。庄不再写字，整张信息框换金底（dealer，
+    // 判定见 v2.css v2.56 块），风位角标照旧跟着庄家换金
     var isDealer = p.seat === view.dealerSeat;
-    var html = '<div class="t2-seat' + (active ? ' acting' : '') + '">'
+    var html = '<div class="t2-seat' + (active ? ' acting' : '')
+        + (isDealer ? ' dealer' : '') + '">'
         + '<span class="t2-wind">' + escapeHtml(p.wind || '') + '</span>'
         + '<span class="t2-ava">' + escapeHtml((p.name || '?').slice(0, 1)) + '</span>'
-        + '<div class="t2-seat-txt"><b>' + escapeHtml(p.name) + '</b>'
-        + '<span class="sub">' + (isDealer ? '庄' : '闲') + '</span></div>'
+        + '<div class="t2-seat-txt"><b>' + escapeHtml(p.name) + '</b></div>'
         + '<span class="t2-score">' + balanceOf(p) + '<em>分</em></span>'
         + '</div>';
     if (el.__html !== html) {
@@ -665,7 +666,11 @@ function renderGame(view) {
     if (meDealerEl) {
         meDealerEl.classList.toggle('hidden', !iAmDealer);
     }
-    setText($('meRole'), iAmDealer ? '庄' : '闲');
+    // 庄/闲不再写成字：自己的胶囊整块换金底（#meRole 由 CSS 隐藏）
+    var meCapsule = $('meCapsule');
+    if (meCapsule) {
+        meCapsule.classList.toggle('dealer', iAmDealer);
+    }
     // 我的副露：副露牌横着倒在手牌左侧（以前漏了这一步，碰杠完看不到自己副露）
     var myMeldsEl = $('myMelds');
     if (myMeldsEl) {

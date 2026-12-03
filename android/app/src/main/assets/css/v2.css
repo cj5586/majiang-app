@@ -3952,3 +3952,152 @@ html #settingsModal .set-grid-rules { gap: 10px 16px !important; }
     background-position: center, center !important;
     background-repeat: no-repeat, no-repeat !important;
 }
+/* ==========================================================================
+   v2.56 · 庄家改金底（不再写庄/闲）/ 设置只留保存、按钮到顶 / 战绩关闭键
+           与筛选居中 / 玩家 tab 左栏撑满、右栏字加大、帮助四键两排
+   ========================================================================== */
+
+/* ---------- 1. 牌桌：庄/闲两个字全去掉，庄家整张信息框换金 ---------- */
+#game.t2 .t2-cap-role { display: none !important; }
+#game.t2 .t2-seat-txt .sub { display: none !important; }
+
+#game.t2 .t2-seat.dealer {
+    background: linear-gradient(180deg, #f9e7b6 0%, #ddb05a 100%) !important;
+    border-color: rgba(255, 240, 200, .95) !important;
+    box-shadow: 0 .6vh 1.4vh rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .75) !important;
+}
+#game.t2 .t2-seat.dealer .t2-seat-txt b { color: #3a2a10 !important; font-weight: 700 !important; }
+#game.t2 .t2-seat.dealer .t2-score { color: #4a3413 !important; }
+#game.t2 .t2-seat.dealer .t2-score em { color: #7a5c22 !important; }
+#game.t2 .t2-seat.dealer .t2-ava {
+    background: #fffaf0 !important; color: #8a6a25 !important;
+    border: 1px solid #c9a24a !important;
+}
+#game.t2 .t2-seat.dealer .t2-wind { background: #8a5a12 !important; color: #fff3d0 !important; }
+/* 轮到庄家出牌时，金底外面那圈呼吸圈换成深金，别糊成一片 */
+#game.t2 .t2-seat.dealer.acting { box-shadow: 0 0 0 2px rgba(138, 90, 18, .35), 0 .6vh 1.6vh rgba(0, 0, 0, .5) !important; }
+
+/* 我自己那条胶囊同理 */
+#game.t2 .t2-me-capsule.dealer {
+    background: linear-gradient(180deg, #f9e7b6 0%, #ddb05a 100%) !important;
+    border-color: rgba(255, 240, 200, .95) !important;
+}
+#game.t2 .t2-me-capsule.dealer .t2-cap-name { color: #3a2a10 !important; font-weight: 700 !important; }
+#game.t2 .t2-me-capsule.dealer .t2-cap-title { color: #6b5122 !important; }
+#game.t2 .t2-me-capsule.dealer .t2-cap-score:not(.zero) { color: #4a3413 !important; }
+#game.t2 .t2-me-capsule.dealer .t2-cap-unit,
+#game.t2 .t2-me-capsule.dealer .t2-cap-ting { color: #6b5122 !important; }
+#game.t2 .t2-me-capsule.dealer .t2-cap-sep { background: rgba(90, 62, 16, .35) !important; }
+#game.t2 .t2-me-capsule.dealer .t2-cap-vip { background: #8a5a12 !important; color: #fff3d0 !important; }
+#game.t2 .t2-me-capsule.dealer .t2-ava {
+    background: #fffaf0 !important; color: #8a6a25 !important;
+    border-color: #c9a24a !important;
+}
+
+/* ---------- 2. 设置：右上角 ✕ 去掉，两个按钮整组贴到卡片顶 ---------- */
+#settingsModal .st-x { display: none !important; }
+#settingsModal .st-foot {
+    top: 10px !important;
+    bottom: auto !important;
+    left: auto !important;
+    right: 2vw !important;
+    width: auto !important;
+    height: auto !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    gap: 10px !important;
+    background: none !important;
+    border: 0 !important;
+    padding: 0 !important;
+    z-index: 8 !important;
+}
+#settingsModal .st-foot > span { display: none !important; }
+#settingsModal .st-foot .btn {
+    height: 34px !important;
+    padding: 0 18px !important;
+    font-size: 15.5px !important;
+    border-radius: 9px !important;
+}
+/* 顶栏那行标题给按钮让出右边，标题本身不动 */
+#settingsModal .st-head { padding-right: 26vw !important; }
+
+/* ---------- 3. 玩家 tab：左栏撑到底，右栏字放大，帮助四键两排 ---------- */
+#settingsModal .set-panel[data-tab="player"]:not(.hidden) {
+    display: flex !important;
+    height: 100% !important;
+    min-height: 0 !important;
+}
+#settingsModal .st-pl {
+    height: 100% !important;
+    min-height: 0 !important;
+    align-items: stretch !important;
+}
+#settingsModal .st-pl > .pcard {
+    height: 100% !important;
+    justify-content: flex-start !important;
+    min-height: 0 !important;
+}
+/* 三统计沉到卡片底部，左栏才真的是「一竖条到底」而不是上面一堆下面空一片 */
+#settingsModal .st-pl > .pcard .pcard-stats { margin-top: auto !important; }
+#settingsModal .st-pl > .pcard .pcard-points { margin-top: .6vh !important; }
+
+#settingsModal .st-pl-edit .set-group h3 { font-size: 15px !important; letter-spacing: .06em !important; }
+#settingsModal .st-pl-edit .name-field-label { font-size: 15px !important; }
+#settingsModal .st-pl-edit .name-input { height: 42px !important; font-size: 17px !important; }
+#settingsModal .st-pl-edit .title-pick-label { font-size: 15px !important; }
+#settingsModal .st-pl-edit .title-pick-val { font-size: 17px !important; }
+#settingsModal .st-pl-edit .hint { font-size: 14px !important; line-height: 1.55 !important; }
+#settingsModal .st-pl-edit .st-mini { height: 42px !important; font-size: 16px !important; }
+/* 帮助：四个键从一行挤成两排，字跟着放大，手指不容易点错 */
+#settingsModal .st-pl-edit .set-help {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+}
+#settingsModal .st-pl-edit .set-help .btn {
+    height: 44px !important;
+    font-size: 16px !important;
+    border-radius: 10px !important;
+}
+#settingsModal .st-pl-edit #securityHint { font-size: 14px !important; }
+
+/* ---------- 4. 最近战绩：关闭键做大、筛选往中间挪 ---------- */
+#historyModal .hs-close {
+    width: 40px !important;
+    height: 40px !important;
+    min-width: 40px !important;
+    font-size: 19px !important;
+    line-height: 1 !important;
+    border-radius: 50% !important;
+    right: 1.4vw !important;
+    top: 1.2vh !important;
+    border-width: 1px !important;
+}
+#historyModal .hs-filter {
+    left: 50% !important;
+    right: auto !important;
+    transform: translateX(-50%) !important;
+}
+/* v2.56 补充：右栏放大后底部正好差一行，把组内留白收紧，四个帮助键整整齐齐露出来 */
+#settingsModal .st-pl-edit { gap: 6px !important; padding-bottom: 0 !important; }
+#settingsModal .st-pl-edit .set-group { padding: 8px 12px !important; }
+#settingsModal .st-pl-edit .set-group h3 { margin: 0 0 6px !important; }
+#settingsModal .st-pl-edit .set-group .set-row + .set-row { margin-top: 6px !important; }
+#settingsModal .st-pl-edit .set-group .hint { margin: 6px 0 0 !important; }
+#settingsModal .st-pl-edit .set-help .btn { height: 40px !important; }
+/* v2.56 补充二：右栏按「一屏刚好放下」重排（整组比内容区高 57px，四个帮助键被切掉半个） */
+#settingsModal .st-pl-edit { gap: 4px !important; }
+#settingsModal .st-pl-edit .set-group { padding: 6px 12px !important; }
+#settingsModal .st-pl-edit .set-group h3 { font-size: 14.5px !important; margin: 0 0 4px !important; }
+#settingsModal .st-pl-edit .set-group .set-row + .set-row { margin-top: 4px !important; }
+#settingsModal .st-pl-edit .name-input { height: 36px !important; font-size: 16px !important; }
+#settingsModal .st-pl-edit .title-pick { height: 36px !important; }
+#settingsModal .st-pl-edit .st-mini { height: 36px !important; font-size: 15.5px !important; }
+#settingsModal .st-pl-edit .set-group .hint { margin: 4px 0 0 !important; font-size: 13.5px !important; line-height: 1.45 !important; }
+#settingsModal .st-pl-edit .set-help { gap: 8px !important; }
+#settingsModal .st-pl-edit .set-help .btn { height: 36px !important; font-size: 15.5px !important; }
+/* v2.56 补充三：还差 3px 才能把第二排按钮完整露出来 */
+#settingsModal .st-pl-edit .set-group { padding: 4px 12px !important; }
+#settingsModal .st-pl-edit .set-group .hint { font-size: 13px !important; line-height: 1.4 !important; }
+#settingsModal .st-pl-edit .set-help { gap: 6px !important; }
