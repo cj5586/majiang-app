@@ -440,6 +440,39 @@ function renderProfileCard() {
     if (titleEl) {
         titleEl.textContent = currentTitle();
     }
+    fillProfileStats();
+}
+
+/**
+ * 玩家卡上那三个数：积分、总局、胜率。
+ *
+ * <p>这三个位置以前是写死在 HTML 里的 0 / 0 / 0%，没有任何代码往里写，
+ * 所以玩多少局都显示 0。这里补上：积分取钱包里的分（跟首页右上角同一个数），
+ * 总局、胜率按最近战绩算（跟战绩页同一份数据）。
+ * 都走异步，取不到就留原来的数，不把界面刷成 0。
+ */
+function fillProfileStats() {
+    var scoreEl = $('stStatScore');
+    var handsEl = $('stStatHands');
+    var winEl = $('stStatWin');
+    if (!scoreEl) {
+        return;
+    }
+    // 先摆本机缓存的分，接口回来再覆盖
+    scoreEl.textContent = String(walletBalance());
+    profileStats().then(function (s) {
+        if (handsEl) {
+            handsEl.textContent = String(s.played);
+        }
+        if (winEl) {
+            winEl.textContent = Math.round(s.winRate * 100) + '%';
+        }
+    }).catch(function () {});
+    refreshWallet(true).then(function (v) {
+        if (typeof v === 'number') {
+            scoreEl.textContent = String(v);
+        }
+    }).catch(function () {});
 }
 
 /** 积分 / VIP 的下一档提示，让玩家知道再攒多少能升 */

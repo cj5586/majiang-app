@@ -146,6 +146,41 @@ window.appResume = function () {
 S.manualPaused = false;
 
 /**
+ * 暂停时给玩家看的一句打牌经验。
+ *
+ * <p>原来这里写的是「轮询和语音都已停下」——那是给写代码的人看的，玩家看不懂。
+ * 现在每次暂停随机挑一条大白话的技巧，看完顺手就能用上。
+ * 文案要短、要具体、别出现「番种代码」「算法」这类词。
+ */
+var PAUSE_TIPS = [
+    '上家打完牌，别急着碰。碰完就少摸一张，手气正顺的时候不划算。',
+    '听牌要听两头。两头听比卡一张多一倍机会，能改就改。',
+    '混牌留到最后再定。它到底替哪张，等看清牌路再说。',
+    '刚开局先打熟张。牌还生，别一上来就点炮。',
+    '桌上打光三张的牌，最后一张别惦记，多半在别人手里凑对。',
+    '想做清一色，先看牌墙还剩多少。剩二十张以内就别硬做了。',
+    '胡不了的时候，先别放炮。宁可拆搭子打熟张，也不打生张。',
+    '扣听之前先算一算：这牌扣下去值不值，别为了小胡扣掉大牌。',
+    '碰得多，手牌就短。牌短了反而更难听，碰之前想一下。',
+    '荒庄也要扣分。牌做不成的时候早点收手，别为一个大胡点炮。'
+];
+
+/** 换一条技巧写进暂停遮罩；随机、不连着重复上一条 */
+function rollPauseTip() {
+    var el = $('pauseTip');
+    if (!el || !PAUSE_TIPS.length) {
+        return;
+    }
+    var last = el.getAttribute('data-last');
+    var i = Math.floor(Math.random() * PAUSE_TIPS.length);
+    if (PAUSE_TIPS.length > 1 && String(i) === last) {
+        i = (i + 1) % PAUSE_TIPS.length;
+    }
+    el.setAttribute('data-last', String(i));
+    el.textContent = PAUSE_TIPS[i];
+}
+
+/**
  * 手动暂停：停轮询、停语音、停音乐，弹出暂停遮罩。
  *
  * <p>跟 appPause 不一样：appPause 是切后台时原生调的，回来靠 appResume；
@@ -169,6 +204,7 @@ function pauseGame() {
     }
     var mask = $('pauseMask');
     if (mask) {
+        rollPauseTip();
         mask.classList.remove('hidden');
     }
 }

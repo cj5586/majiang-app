@@ -445,14 +445,16 @@
 #game.t2 .t2-act .act.off { opacity: .45; }
 #game.t2 .t2-act .act:active { transform: scale(.94); }
 #game.t2 .t2-act .act .tag { font-size: clamp(8px, 1vh, 12px); }
+/* 胡牌大按钮：原来是朱红到黑红，太像警告／危险按钮，老人家看着发怵。
+   改成跟其他按钮同族的鎏金，字用深棕，一眼是「能点的一步好棋」而不是「出事」。 */
 #game.t2 .t2-hu {
   flex: none; width: clamp(74px, 9.4vh, 120px); height: clamp(74px, 9.4vh, 120px);
-  border-radius: 50%; border: 2px solid rgba(255, 225, 180, .55);
-  background: radial-gradient(62% 60% at 40% 32%, #dc4b3c, #9d2318 62%, #6d150e);
-  color: #ffe9c6; box-shadow: 0 1.6vh 3.4vh rgba(0, 0, 0, .5), 0 0 0 6px rgba(179, 56, 43, .13);
+  border-radius: 50%; border: 2px solid rgba(255, 236, 190, .8);
+  background: radial-gradient(62% 60% at 40% 32%, #fff2cf, #f0cd85 46%, #cf9f4c 78%, #a9791f);
+  color: #3b2a12; box-shadow: 0 1.6vh 3.4vh rgba(0, 0, 0, .5), 0 0 0 6px rgba(212, 175, 55, .16);
 }
-#game.t2 .t2-hu .hu-char { font-size: clamp(22px, 3vh, 34px); }
-#game.t2 .t2-hu .hu-sub { font-size: clamp(8px, 1vh, 12px); color: #ffd7b4; }
+#game.t2 .t2-hu .hu-char { font-size: clamp(22px, 3vh, 34px); color: #4a3208; text-shadow: 0 1px 0 rgba(255,255,255,.65); }
+#game.t2 .t2-hu .hu-sub { font-size: clamp(8px, 1vh, 12px); color: rgba(59, 42, 18, .75); }
 
 /* ---- 我的信息条 + 手牌 ---- */
 #game.t2 .t2-bottom.me-area {
@@ -2589,7 +2591,7 @@ html #game.t2 .t2-bottom.me-area .t2-mybar.me-head .t2-myscore { font-size: 16.5
 html #game.t2 .log-drawer .log-head .icon-btn.close, #game.t2 .chat-drawer .log-head .icon-btn.close { font-size: 18.9px !important }
 html #overlay .res .panel .reveal-row .rv-who { font-size: 15.0px !important }
 html #overlay .res .panel .reveal-row .rv-hand .tile { font-size: 15.0px !important }
-html #game.t2 .hun-float-box .hun-badge { font-size: 16.5px !important }
+html #game.t2 .hun-float-box .hun-badge { font-size: 8.5px !important }
 
 /* ==========================================================================
    v2.37 · 老内核兜底（WebView 77 / Chrome 77）
@@ -4517,12 +4519,15 @@ html.legacy #home #btnSingleStart::after { animation: none !important; opacity: 
     box-shadow: 0 3px 8px rgba(0, 0, 0, .5) !important;
 }
 #game.t2 .hun-float-box .hun-badge {
-    font-size: 9px !important;
-    padding: 1px 3px !important;
-    border-radius: 4px !important;
+    /* 「混」角标再收小：22×19 摆在一张 28 宽的牌旁边，看着比牌面还抢眼，
+       压得玩家看不见这是哪张牌。8px 字、紧内边距，缩到 13×14 左右 */
+    font-size: 8px !important;
+    line-height: 1.15 !important;
+    padding: 0 2px !important;
+    border-radius: 3px !important;
     /* 角标挪到牌的右手边外面：压在牌面上会挡住牌面，往上探又会顶到「东一局」 */
     left: 100% !important;
-    margin-left: 2px !important;
+    margin-left: 1px !important;
     right: auto !important;
     top: 8px !important;
 }

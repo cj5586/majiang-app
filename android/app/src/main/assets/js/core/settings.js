@@ -240,8 +240,51 @@ function applySkin(kind, value, persist) {
     }
     document.body.setAttribute(group.attr, skin);
     writeStore(group.key, skin);
+    // 首页副标题第一段写的就是「现在这套皮肤」，换皮要跟着变
+    refreshHomeSubtitle();
     if (persist !== false) {
         saveSkinsToServer();
+    }
+}
+
+/** 十套配色在首页副标题里的叫法（跟设置页卡片上的名字一致） */
+var THEME_NAMES = {
+    sea: '栈桥夜色', felt: '翡翠绒布', night: '墨玉暗纹', jade: '青瓷玉色',
+    plum: '紫檀鎏金', lacquer: '朱漆海棠', ink: '水墨烟青', sand: '胡桃暖棕',
+    bamboo: '竹影青碧', amber: '琥珀金砂'
+};
+
+/**
+ * 首页副标题第一段该写什么。
+ *
+ * <p>牌面 / 桌面 / 配色任意一层用了图片套系（img-山门神话 这类），就报那个套系名；
+ * 三层都是纯色皮肤时，报配色那一套的名字。这样玩家换了「仙门神话」的牌面，
+ * 首页不会还挂着「栈桥夜色」。
+ *
+ * @returns {string} 皮肤名
+ */
+function homeSkinTitle() {
+    var prefix = (typeof SKIN_SET_PREFIX === 'string') ? SKIN_SET_PREFIX : 'img-';
+    var order = [SKINS.face, SKINS.desk, SKINS.theme];
+    for (var i = 0; i < order.length; i++) {
+        var v = readStore(order[i].key) || order[i].fallback;
+        if (typeof v === 'string' && v.indexOf(prefix) === 0) {
+            return v.slice(prefix.length);
+        }
+    }
+    var theme = readStore(SKINS.theme.key) || SKINS.theme.fallback;
+    return THEME_NAMES[theme] || '栈桥夜色';
+}
+
+/** 把首页副标题刷成当前皮肤（元素还没铺上就跳过） */
+function refreshHomeSubtitle() {
+    var el = $('homeSub');
+    if (!el) {
+        return;
+    }
+    var text = homeSkinTitle() + ' · 一桌四人 · 混牌翻番';
+    if (el.textContent !== text) {
+        el.textContent = text;
     }
 }
 

@@ -19,7 +19,7 @@ var VIEW_HOME = `
             <div class="seal">雀</div>
             <div>
                 <h1>青岛麻将</h1>
-                <div class="sub">栈桥夜色 · 一桌四人 · 混牌翻番</div>
+                <div class="sub" id="homeSub">栈桥夜色 · 一桌四人 · 混牌翻番</div>
             </div>
         </div>
         <div class="home-actions">

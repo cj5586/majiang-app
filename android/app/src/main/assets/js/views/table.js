@@ -163,7 +163,7 @@ var VIEW_TABLE = `
         <div class="pause-box">
             <div class="pause-icon">⏸</div>
             <h2>已暂停</h2>
-            <p>轮询和语音都已停下，牌局不会往前走</p>
+            <p class="pause-tip" id="pauseTip">牌局停在这儿了，想好了再回来</p>
             <button class="btn primary" id="btnResume">继续打牌</button>
         </div>
     </div>
