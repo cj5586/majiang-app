@@ -34,19 +34,54 @@ class AiFlow {
     /* 计时与托管                                                         */
     /* ------------------------------------------------------------------ */
 
+    /**
+     * 新开一个操作窗口：起一只满格的 15 秒表，超时任务也按这 15 秒排。
+     * <p>换人、换阶段（轮到下一家出牌、进入吃碰杠响应）都走这里。
+     */
     void scheduleTimeout() {
         if (g.scheduler == null || g.phase == Phase.FINISHED) {
             return;
         }
-        final int token = g.turnToken;
         g.deadline = System.currentTimeMillis() + g.actionTimeoutSeconds * 1000L;
+        scheduleAt(g.deadline);
+    }
+
+    /**
+     * BUG-023：**本回合里的小动作**（扭花 / 续扭 / 换混）不改倒计时，只按原来那只表的
+     * 剩余时间补排一次超时任务。
+     *
+     * <p>以前这里跟新窗口一样排「从现在起 15 秒」，而 {@code NiuFlow} 只在展示用的
+     * {@code deadline} 上做了回退 —— 屏幕上倒数归零了，真正会动手的那个任务还挂在
+     * 「扭牌那一刻 + 15 秒」，于是牌桌不动；反复扭还能一路把自动出牌往后拖。
+     * 现在任务本身也钉在同一个 deadline 上，到点必动。
+     */
+    void scheduleTimeoutKeepingDeadline() {
+        if (g.scheduler == null || g.phase == Phase.FINISHED) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (g.deadline <= now) {
+            // 已经过点（或本来就没有，比如轮到电脑）才重新起表，否则这一家永远等不到超时
+            g.deadline = now + g.actionTimeoutSeconds * 1000L;
+        }
+        scheduleAt(g.deadline);
+    }
+
+    /**
+     * 把超时任务排到指定时刻：delay 由 deadline 算，不写死秒数。
+     * <p>同一个窗口里重复排几次也无所谓：先到的那个动手后 turnToken 就变了，
+     * 后到的在 {@link #onTimeout(int)} 里一眼认出自己是旧的，直接返回。
+     */
+    private void scheduleAt(long dueAt) {
+        final int token = g.turnToken;
+        long delayMs = Math.max(0L, dueAt - System.currentTimeMillis());
         try {
             // BUG-038：判负走独立计时池，AI 节奏再挤也不会把超时推迟
             g.timers().schedule(() -> {
                 synchronized (g.lock) {
                     onTimeout(token);
                 }
-            }, g.actionTimeoutSeconds, TimeUnit.SECONDS);
+            }, delayMs, TimeUnit.MILLISECONDS);
         } catch (Exception e) {
             // 调度器已关闭，忽略
         }

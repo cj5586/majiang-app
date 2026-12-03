@@ -366,6 +366,12 @@ public class Room {
                     }
                     p.setDisconnected(false);
                     p.setOfflineSince(0);
+                    // BUG-046：先记一笔「这一座原本是真人」，再转电脑。
+                    // 散场落账要靠它把这个人认回来，否则 persistScores 只写非 AI 座位，
+                    // 荒庄算出的进出全作废。
+                    if (!p.isAi()) {
+                        p.setTookOverFromHuman(true);
+                    }
                     p.setAi(true);
                     // 真人转电脑后也换成固定电脑 token，和 addAi 加的电脑保持同一套身份
                     p.setToken(nextAiToken(i));
@@ -569,7 +575,9 @@ public class Room {
         if (game != null && game.getPhase() != Game.Phase.FINISHED) {
             game.settleForClose("房间散场，本局按荒庄结算");
         }
-        persistScores();
+        // BUG-046：散场这最后一次落账要带上中途退出转电脑的那几座，
+        // 沿用 persistScores 会把荒庄算出的进出全丢掉
+        persistScoresAtClose();
         if (game != null) {
             game.abort();
         }
@@ -1318,6 +1326,28 @@ public class Room {
         }
         for (GamePlayer p : seats) {
             if (p != null && !p.isAi()) {
+                scoreArchive.put(p.getName(), p.getTotalScore());
+            }
+        }
+    }
+
+    /**
+     * BUG-046：散场专用落账 —— 除了还在座上的真人，**中途退出转成电脑的那几座也要写**。
+     *
+     * <p>和 {@link #persistScores()} 的差别只有一句：退出的人（{@code tookOverFromHuman}）
+     * 也算真人。理由是散场那一刻这一局已经按荒庄结完了，这是这座最后一次落账：
+     * 退出时只落了扣分那一笔，散场按荒庄算出来的进出不写就凭空蒸发，
+     * 四个人的分在账本上也不再零和。
+     *
+     * <p>BUG-030 的口径不受影响：那说的是「退出以后接着打的赢输不记」，
+     * 这里只在房间散场这一次、把**同一局**的结算写进去，之后没有下一局了。
+     */
+    public synchronized void persistScoresAtClose() {
+        if (scoreArchive == null) {
+            return;
+        }
+        for (GamePlayer p : seats) {
+            if (p != null && (!p.isAi() || p.isTookOverFromHuman())) {
                 scoreArchive.put(p.getName(), p.getTotalScore());
             }
         }

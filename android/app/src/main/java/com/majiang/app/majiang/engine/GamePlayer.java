@@ -22,6 +22,13 @@ public class GamePlayer {
     private String name;
     private String token;
     private boolean ai;
+    /**
+     * BUG-046：这一座本来是真人，牌局中途退出 / 掉线被转成了电脑。
+     * <p>只影响**散场那一次**落账：真人退了以后赢输不再记（BUG-030 口径），
+     * 但房间散场时这一局按荒庄算出来的进出还得写进账本，不写这几分就凭空蒸发，
+     * 四个人的分也对不上零和。
+     */
+    private boolean tookOverFromHuman;
     /** 等待房间里的「准备」：四家都点了就自动开局（电脑入座即视为已准备） */
     private boolean ready;
     /** 联机模式：此座位的真人客户端掉线了 */

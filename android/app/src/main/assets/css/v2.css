@@ -3873,3 +3873,82 @@ html #settingsModal .set-grid-rules { gap: 10px 16px !important; }
     max-height: none !important;
     object-fit: contain !important;
 }
+
+/* ==========================================================================
+   v2.55 · 侧家手牌加宽 / 牌海不再钻到我的信息条底下 / 圆角弹窗各配底图
+   ========================================================================== */
+
+/* 1) 左右两家的手牌：原来 30×16，横条太细，一整摞看着像「一根」，不像牌。
+      宽高各放大一档（42×20 起），叠压量跟着收一点，13 张一列仍在 130px 上下。 */
+#game.t2 .t2-backs.v .bk {
+    width: clamp(42px, 5.2vh, 56px) !important;
+    height: clamp(20px, 2.5vh, 28px) !important;
+    margin-top: calc(-1 * clamp(9px, 1.15vh, 14px)) !important;
+    border-radius: 3px !important;
+}
+#game.t2 .t2-backs.v .bk::after { inset: 2px !important; border-radius: 2px !important; }
+
+/* 2) 牌海：以前 #pool 带着 320px 的 min-height，牌河实际比外面那圈金框还高一截，
+      打到后面几排就垂到「玩家 VIP·闲·分数」那条信息下面被挡住。
+      把高度还给外框，牌少了居中、牌多了交给 fitRiver 缩宽度，怎么都不会越界。 */
+#game.t2 #pool {
+    min-height: 0 !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    overflow: hidden !important;
+}
+#game.t2 .t2-river-pool .river-all { overflow: hidden !important; }
+/* 整块牌河再往上抬一点，跟我的信息条之间留出气口 */
+#game.t2 .t2-river-wrap { bottom: 32vh !important; }
+
+/* 3) 圆角弹窗底图：以前规则/日志/回放/分享/确认全共用设置那张，压得太暗等于没有；
+      结算面板更是纯渐变。这里一窗一图，蒙层只压到能读字的程度。 */
+#overlay .res .panel {
+    background-image:
+        linear-gradient(180deg, rgba(6, 20, 16, .84) 0%, rgba(4, 14, 11, .92) 100%),
+        url("../images/ui/result-card.jpg") !important;
+    background-size: cover, cover !important;
+    background-position: center, center !important;
+    background-repeat: no-repeat, no-repeat !important;
+}
+#rulesModal .modal-card.rules-card {
+    background-image:
+        linear-gradient(180deg, rgba(5, 18, 14, .78) 0%, rgba(3, 12, 10, .90) 100%),
+        url("../images/ui/rules-bg.jpg") !important;
+    background-size: cover, cover !important;
+    background-position: center, center !important;
+    background-repeat: no-repeat, no-repeat !important;
+}
+#changelogModal .modal-card.rules-card {
+    background-image:
+        linear-gradient(180deg, rgba(5, 18, 14, .78) 0%, rgba(3, 12, 10, .90) 100%),
+        url("../images/ui/changelog-bg.jpg") !important;
+    background-size: cover, cover !important;
+    background-position: center, center !important;
+    background-repeat: no-repeat, no-repeat !important;
+}
+#replayModal .modal-card.replay-card {
+    background-image:
+        linear-gradient(180deg, rgba(4, 18, 15, .80) 0%, rgba(3, 12, 10, .90) 100%),
+        url("../images/ui/replay-bg.jpg") !important;
+    background-size: cover, cover !important;
+    background-position: center, center !important;
+    background-repeat: no-repeat, no-repeat !important;
+}
+#shareModal .modal-card.share-card {
+    background-image:
+        linear-gradient(180deg, rgba(4, 17, 13, .86) 0%, rgba(3, 11, 9, .94) 100%),
+        url("../images/ui/share-bg.jpg") !important;
+    background-size: cover, cover !important;
+    background-position: center, center !important;
+    background-repeat: no-repeat, no-repeat !important;
+}
+#confirmModal .modal-card.confirm-card,
+#promptModal .modal-card.confirm-card {
+    background-image:
+        linear-gradient(180deg, rgba(5, 18, 14, .82) 0%, rgba(3, 12, 10, .92) 100%),
+        url("../images/ui/confirm-bg.jpg") !important;
+    background-size: cover, cover !important;
+    background-position: center, center !important;
+    background-repeat: no-repeat, no-repeat !important;
+}

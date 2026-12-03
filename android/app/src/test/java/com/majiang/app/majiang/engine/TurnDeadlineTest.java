@@ -90,6 +90,28 @@ public class TurnDeadlineTest {
     }
 
     @Test
+    public void 倒计时到点就自动出牌_扭牌不能把超时往后拖() throws Exception {
+        ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(2);
+        try {
+            Game game = gameForNiuHua(scheduler);
+            game.actionTimeoutSeconds = 1;
+            // 这一手只剩 600 毫秒：扭完花（会重排超时任务）之后必须还是 600 毫秒到点，
+            // 不能变成「扭牌那一刻 + 15 秒」——那就是测试说的「倒数归零了牌桌不动」
+            game.deadline = System.currentTimeMillis() + 600L;
+            game.niuFlow.doNiuHua(game.players.get(0));
+            long due = game.deadline;
+
+            // 给它 1.2 秒：到点必须已经自动打出一张，牌桌不能停在那儿等人
+            Thread.sleep(1_200L);
+            assertTrue("到点没有自动出牌，deadline=" + due + " 现在=" + System.currentTimeMillis(),
+                    !game.players.get(0).getDiscards().isEmpty()
+                            || game.phase == Game.Phase.FINISHED);
+        } finally {
+            scheduler.shutdownNow();
+        }
+    }
+
+    @Test
     public void 散场时把没打完的这局结掉() {
         List<GamePlayer> players = players();
         Game game = new Game(settings(), players, new Random(1), null, 0, null);

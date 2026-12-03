@@ -38,8 +38,6 @@ class NiuFlow {
      * 同时扭两张收三家共 6 分（原来乘了张数，两张花每家要付 4 分，跟规矩对不上）。
      */
     void doNiuHua(GamePlayer p) {
-        // BUG-023：进方法先记下这回合原本剩多少秒，补完牌再还回去
-        long oldDeadline = g.deadline;
         int n = p.getFlowers().size();
         if (n == 0) {
             return;
@@ -108,27 +106,8 @@ class NiuFlow {
         g.currentSeat = p.getSeat();
         g.phase = Phase.TURN;
         g.turnToken++;
-        g.aiFlow.scheduleTimeout();
-        keepDeadline(oldDeadline);
+        g.aiFlow.scheduleTimeoutKeepingDeadline();
         g.aiFlow.maybeTriggerAi();
-    }
-
-    /**
-     * BUG-023：扭花 / 续扭 / 换混都是**本回合里的一个动作**，不该把出牌倒计时重新灌满。
-     *
-     * <p>不拦的话玩家坐在原地反复点「换混」「扭花」，每次 scheduleTimeout 都把 deadline
-     * 往后推 15 秒，一个回合能无限续期，别家只能干等。
-     *
-     * <p>做法是动作进来先记下原 deadline，收尾统一走这里：原倒计时还没到就按原的走，
-     * 已经到点（或者本来就没有，比如轮到电脑）才用新算出来的。
-     *
-     * @param oldDeadline 进动作那一刻的 deadline，0 表示当时本来就没有倒计时
-     */
-    private void keepDeadline(long oldDeadline) {
-        // 只认「还没到点」的原倒计时：已经过期的还原回去等于让这一家永远等不到超时
-        if (oldDeadline > System.currentTimeMillis() && oldDeadline < g.deadline) {
-            g.deadline = oldDeadline;
-        }
     }
 
     /**
@@ -137,8 +116,6 @@ class NiuFlow {
      * 幺鸡东南 / 中发白 三张：扭出后直接出牌。
      */
     boolean doNiu(GamePlayer p, int[] need, MeldType type) {
-        // BUG-023：扭牌也是本回合里的一个动作，原倒计时不能被它推后
-        long oldDeadline = g.deadline;
         // 摇骰定混都没走完，牌局还没开打，扭什么扭（前端旧状态也挡得住）
         if (!g.hunRolled) {
             return false;
@@ -175,8 +152,7 @@ class NiuFlow {
         g.lastGangSeat = -1;
         // 扭完这一手打出的牌，别人只能碰/杠/胡，不能吃
         g.noChiOnDiscard = true;
-        g.aiFlow.scheduleTimeout();
-        keepDeadline(oldDeadline);
+        g.aiFlow.scheduleTimeoutKeepingDeadline();
         g.aiFlow.maybeTriggerAi();
         return true;
     }
@@ -369,8 +345,6 @@ class NiuFlow {
 
     /** 续扭：把手里这张（此前扭出去过的牌）接着扭出去，再从牌尾补一张 */
     boolean doNiuMore(GamePlayer p, int code) {
-        // BUG-023：续扭也是本回合里的一个动作，进来先记原 deadline，收尾别把它推后
-        long oldDeadline = g.deadline;
         // 摇骰定混没走完就没有续扭可言（niuMoreCodes 里也挡了一道，这里明写出来）
         if (!g.hunRolled) {
             return false;
@@ -428,8 +402,7 @@ class NiuFlow {
         g.phase = Phase.TURN;
         g.lastGangSeat = -1;
         g.noChiOnDiscard = true;
-        g.aiFlow.scheduleTimeout();
-        keepDeadline(oldDeadline);
+        g.aiFlow.scheduleTimeoutKeepingDeadline();
         g.aiFlow.maybeTriggerAi();
         return true;
     }
@@ -447,8 +420,6 @@ class NiuFlow {
      * @return 换成了没有（没有顶着的位、或者手里没这张真牌，给 false 让续扭接着处理）
      */
     private boolean swapHunBack(GamePlayer p, int code, int hun) {
-        // BUG-023：换混同属本回合动作，别把倒计时重新灌满
-        long oldDeadline = g.deadline;
         Meld target = null;
         for (Meld m : p.getMelds()) {
             if (m.isNiu() && hunFilledCodes(m, hun).contains(code)) {
@@ -490,8 +461,7 @@ class NiuFlow {
         g.lastGangSeat = -1;
         // 跟续扭一样：这一手打出的牌别人只能碰/杠/胡，不能吃
         g.noChiOnDiscard = true;
-        g.aiFlow.scheduleTimeout();
-        keepDeadline(oldDeadline);
+        g.aiFlow.scheduleTimeoutKeepingDeadline();
         g.aiFlow.maybeTriggerAi();
         return true;
     }
