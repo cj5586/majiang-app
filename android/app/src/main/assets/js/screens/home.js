@@ -453,7 +453,9 @@ function refreshHomeRules() {
             html += '<span class="chip ' + (defs[d].on ? 'gold' : 'off') + '">'
                 + defs[d].t + '·' + (defs[d].on ? '开' : '关') + '</span>';
         }
-        var levelTxt = ({ easy: '初级', mid: '中级', hard: '高级' })[s.aiLevel] || '中级';
+        // 难度文案要跟设置页存的值对上：设置页单选框的 value 是 low/mid/high，
+        // 这里以前写的是 easy/mid/hard —— 选「低级」「高级」都落到兜底，首页永远显示「中级」
+        var levelTxt = ({ low: '初级', mid: '中级', high: '高级' })[s.aiLevel] || '中级';
         html += '<span class="chip on-plain">出牌 ' + (s.turnSeconds || 15) + ' 秒</span>';
         html += '<span class="chip on-plain">电脑 · ' + levelTxt + '</span>';
         rules.innerHTML = html;
