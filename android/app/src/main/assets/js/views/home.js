@@ -5,6 +5,15 @@ var VIEW_HOME = `
 <main id="home">
     <div class="home-bg"></div>
 
+    <!-- 首页特效层：两道缓慢转的金色光束 + 几粒上浮的金尘。
+         纯 CSS 动画、只用 transform/opacity，老内核（html.legacy）整层不显示 -->
+    <div class="home-fx" aria-hidden="true">
+        <i class="fx-ray r1"></i><i class="fx-ray r2"></i>
+        <i class="fx-dust d1"></i><i class="fx-dust d2"></i><i class="fx-dust d3"></i><i class="fx-dust d4"></i>
+        <i class="fx-dust d5"></i><i class="fx-dust d6"></i><i class="fx-dust d7"></i><i class="fx-dust d8"></i>
+        <i class="fx-dust d9"></i><i class="fx-dust d10"></i>
+    </div>
+
     <header class="home-top">
         <div class="brand">
             <div class="seal">雀</div>

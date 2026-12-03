@@ -39,29 +39,22 @@ function renderResult(view) {
     var summary = r.summary || '';
     if (!r.drawGame && winners.length) {
         summary = winners.map(function (w) {
-            // 只念这一手：谁胡、胡的谁的什么牌（或自摸）、什么牌型、多少倍、一家付多少；
-            // 每家究竟扣多少，下边那张表里已经列了，这里不再重复
+            // 一句话把「谁胡、胡的谁的什么牌 / 自摸、什么牌型、谁点炮、进多少分」说全：
+            // 结算页顶上就这一行，玩家不该再去算账
             var types = (w.types || []).join(' + ') || '平胡';
             var tile = w.winTile >= 0 ? '「' + tileName(w.winTile) + '」' : '';
             var head = w.selfDraw
-                ? w.name + '：自摸' + tile + '，' + types
-                : w.name + '：胡 ' + (w.fromName || '对手') + ' 的' + tile + '，' + types;
+                ? w.name + '：自摸' + tile + '，'
+                : w.name + '：胡 ' + (w.fromName || '对手') + ' 的' + tile + '，';
+            head += types;
             if ((w.multiplier || 1) > 1) {
-                head += '（×' + w.multiplier + ' 倍）';
+                head += ' ×' + w.multiplier;
             }
-            // score 只是牌型分（底 + 加分，已乘扣听/荒庄）：自摸三家各付一份，牵扯庄家的那笔再 ×2
-            var pay = w.score;
-            if (w.selfDraw) {
-                if (w.seat === dealerSeat) {
-                    head += '，每家 ' + (pay * 2) + ' 分';
-                } else {
-                    head += '，每家 ' + pay + ' 分（庄家 ' + (pay * 2) + ' 分）';
-                }
-            } else {
-                if (w.fromSeat === dealerSeat || w.seat === dealerSeat) {
-                    pay *= 2;
-                }
-                head += '，点炮付 ' + pay + ' 分';
+            // 谁点的炮 / 自摸三家各付多少，直接用服务端算好的那句，别在前端重算
+            head += '，' + (w.payText || (w.selfDraw ? '自摸' : ((w.fromName || '对手') + ' 点炮')));
+            var income = (r.huDeltas || [])[w.seat];
+            if (income > 0) {
+                head += '，进 +' + income + ' 分';
             }
             return head;
         }).join('\n');
@@ -93,17 +86,41 @@ function renderResult(view) {
 
     // 亮牌 + 算账合成一张表：每家的进出一眼跟在牌面后面，省掉上面那张独立算账表
     var handRows = '';
+    // 牌谱最后一步就是「结算那一刻」的四家手牌，服务端漏发某家亮牌时拿它兜底
+    var lastSnapHand = null;
+    if (view.replay && view.replay.length) {
+        var lastStep = view.replay[view.replay.length - 1];
+        if (lastStep && lastStep.h && lastStep.h.length === 4) {
+            lastSnapHand = lastStep.h;
+        }
+    }
+    // 座位 → 昵称：副露要念「碰的是谁」，只有 fromSeat 不够看
+    var seatName = {};
+    (view.players || []).forEach(function (p) {
+        if (p && !p.empty) {
+            seatName[p.seat] = p.name || ('座位' + p.seat);
+        }
+    });
     (view.players || []).forEach(function (p) {
         if (!p || p.empty) {
             return;
         }
         var fl = p.flowersOut || [];
+        // 兜底：服务端没给这一家的亮牌（旧房间 / 散场中途结算）时，
+        // 拿牌谱最后一步的快照顶上，结算面板绝不能出现「一家都没有」的空表
         var list = (p.hand || []).slice();
+        if (!list.length && p.handCount > 0 && lastSnapHand) {
+            list = (lastSnapHand[p.seat] || []).map(function (code) {
+                return {code: code};
+            });
+        }
         sortHand(list, view.hunCode);
         var tiles = '';
         for (var i = 0; i < list.length; i++) {
             tiles += tileHTML(list[i].code, {size: 'small'});
         }
+        // 吃/碰/杠的来源：结算页要能一眼看出「这张是谁给的」
+        var fromText = meldSourceText(p, seatName);
         // 花牌单独一栏：只亮出是哪几张花，不写分——花分扭出去那一下就已经进出过了（见 README 九.3）
         var flowerRow = '';
         if (fl.length) {
@@ -116,6 +133,27 @@ function renderResult(view) {
                 + ftiles + '</div>';
         }
         var isWinner = winSeats.indexOf(p.seat) >= 0;
+        // 胡牌那一家：把「自摸 / 谁点的炮」和牌型直接贴在名字下面，
+        // 不用玩家再去顶上一行长句里找自己那一句
+        var winLine = '';
+        var winInfo = null;
+        for (var wi = 0; wi < winners.length; wi++) {
+            if (winners[wi].seat === p.seat) {
+                winInfo = winners[wi];
+                break;
+            }
+        }
+        if (winInfo) {
+            var wTypes = (winInfo.types || []).join(' + ') || '平胡';
+            var wHow = winInfo.selfDraw
+                ? '自摸'
+                : ((winInfo.fromName || '对手') + ' 点炮');
+            // 一行念完：谁点的炮（或自摸）。牌型在上边那句里已经写全了，
+            // 这一栏只有 132px，再塞牌型就会被截成「屁…」
+            winLine = '<span class="rv-sub"><i class="win-tag">胡</i>'
+                + '<i class="pt-tag">' + escapeHtml(wHow) + '</i>'
+                + '</span>';
+        }
         // 这家的进出和剩余总分，直接跟在牌面后面展示
         var d = huDeltas[p.seat] || 0;
         var left = balanceOf(p);
@@ -125,9 +163,11 @@ function renderResult(view) {
             : '<span class="' + (d >= 0 ? 'up' : 'down') + '">' + fmtScore(d) + '</span>';
         handRows += '<div class="reveal-row' + (p.isMe ? ' me' : '') + (isWinner ? ' winner' : '')
             + (p.seat === dealerSeat ? ' dealer' : '') + (isBroke ? ' broke' : '') + '">'
-            + '<span class="rv-who">' + escapeHtml(p.wind || '') + ' '
+            + '<span class="rv-who"><span class="rv-name">' + escapeHtml(p.wind || '') + ' '
             + escapeHtml(p.name) + '</span>'
-            + (isBroke ? '<i class="broke-tag">分数见底</i>' : '')
+            + winLine
+            + (fromText ? '<span class="rv-from">' + escapeHtml(fromText) + '</span>' : '')
+            + '</span>'            + (isBroke ? '<i class="broke-tag">分数见底</i>' : '')
             + '<div class="rv-hand">' + tiles + '</div>'
             + (p.melds && p.melds.length
                 // 结算面板所有牌都竖着摆：不传 seat，meldLayIndex 就会返回 -1，
@@ -172,6 +212,12 @@ function renderResult(view) {
     var title = $('resultTitle');
     title.classList.remove('win-stamp');
     show($('overlay'));
+    // 赢了就放烟花：只挂在结算面板上，面板一收（换屏、回首页、开下一手）立刻停
+    if (mine.length && !over && !r.drawGame) {
+        startResultFx(view.handNo + '#' + view.roomHandNo);
+    } else {
+        stopResultFx();
+    }
     if (wasHidden) {
         var ov = $('overlay');
         ov.classList.remove('show');
@@ -186,4 +232,188 @@ function renderResult(view) {
             title.classList.add('win-stamp');
         }
     }
+}
+
+/* ==================== 结算页：谁吃/碰/杠了谁 ==================== */
+/**
+ * 把一家的副露念成一句话：「碰 张大爷 · 吃 王奶奶」。
+ * 只念类型和来源，不念牌面——牌面就在右边摆着，文字只补「这张是谁给的」。
+ */
+function meldSourceText(p, seatName) {
+    var out = [];
+    (p.melds || []).forEach(function (m) {
+        var t = String(m.type || '');
+        var label = t === 'CHI' ? '吃'
+            : t === 'PENG' ? '碰'
+            : t === 'AN_GANG' ? '暗杠'
+            : t === 'BU_GANG' ? '补杠'
+            : t === 'GANG' ? '明杠'
+            : t.indexOf('NIU') === 0 ? '扭' : '副露';
+        var from = '';
+        if (m.fromSeat != null && m.fromSeat >= 0 && m.fromSeat !== p.seat) {
+            from = ' ' + (seatName[m.fromSeat] || ('座位' + m.fromSeat));
+        }
+        out.push(label + from);
+    });
+    return out.join(' · ');
+}
+
+/* ============================ 结算页烟花 ============================
+ *
+ * 一直在放，不是放几发就停：每轮 3 束 → 1.2 秒后再来一轮，直到面板收起。
+ *
+ * 为什么用「插入即一绘」而不是逐帧动画：这台机器的 WebView 在结算层之上连续重绘
+ * （canvas 每帧重画 / CSS 逐帧动画 / rAF 改 left-top 都试过）时，合成器会卡住
+ * 不推新帧 —— JS 跑到 120fps、画布里有像素，屏幕却一直是上一帧。
+ * 所以每轮都是「清空节点 + 重新插一批星点」，插一次就能推一帧；
+ * 一轮里插三次（炸开→散开→落尽），轮与轮之间留 1.2 秒，看起来就是不停地放。
+ *
+ *   · 老内核（Chrome 80 以下 / html.legacy）直接不启动；
+ *   · 看门狗每 180ms 看一眼 overlay 还在不在、还被不藏着，一收立刻拆层，
+ *     换屏之后绝不会在首页/牌桌/别的弹窗上冒出来；
+ *   · 一手只起一次循环，轮询把结算面板重画多少次都不会叠出第二套烟花。
+ */
+var R_FX = { host: null, steps: [], guard: 0, next: 0, key: '', shown: '', plan: [], on: false };
+
+function resultFxAllowed() {
+    if (window.__legacyFx) {
+        return false;
+    }
+    return !document.documentElement.classList.contains('legacy');
+}
+
+function stopResultFx() {
+    R_FX.on = false;
+    for (var i = 0; i < R_FX.steps.length; i++) {
+        clearTimeout(R_FX.steps[i]);
+    }
+    R_FX.steps.length = 0;
+    if (R_FX.next) {
+        clearTimeout(R_FX.next);
+        R_FX.next = 0;
+    }
+    if (R_FX.guard) {
+        clearInterval(R_FX.guard);
+        R_FX.guard = 0;
+    }
+    if (R_FX.host && R_FX.host.parentNode) {
+        R_FX.host.parentNode.removeChild(R_FX.host);
+    }
+    R_FX.host = null;
+    R_FX.key = '';
+    R_FX.plan.length = 0;
+}
+
+/** 排三束烟花的位置和每颗火星的方向；每轮重排一次，位置才会换地方 */
+function makePlan(w, h) {
+    var plan = [];
+    for (var b = 0; b < 3; b++) {
+        var colors = ['#ffd960', '#ffb347', '#ff7ad9', '#7ce7ff', '#b9ff7c', '#fff2c8'];
+        var base = colors[(Math.random() * colors.length) | 0];
+        var n = w < 700 ? 12 : 15;
+        var dots = [];
+        for (var i = 0; i < n; i++) {
+            var a = (Math.PI * 2 / n) * i + Math.random() * .24;
+            dots.push({
+                a: a,
+                c: Math.random() < .22 ? '#fff6d8' : base,
+                r: 34 + Math.random() * 52,
+                s: 4.5 + Math.random() * 4.5
+            });
+        }
+        plan.push({
+            x: w * (.2 + b * .3 + Math.random() * .08),
+            y: h * (.13 + Math.random() * .16),
+            dots: dots
+        });
+    }
+    return plan;
+}
+
+/** 画一格：t=0.45 刚炸开，0.8 散开，1 落尽偏下 */
+function fxPaint(t) {
+    var host = R_FX.host;
+    if (!host) {
+        return;
+    }
+    while (host.firstChild) {
+        host.removeChild(host.firstChild);
+    }
+    var frag = document.createDocumentFragment();
+    var fall = 10 * t * t;
+    for (var b = 0; b < R_FX.plan.length; b++) {
+        var burst = R_FX.plan[b];
+        for (var i = 0; i < burst.dots.length; i++) {
+            var d = burst.dots[i];
+            var el = document.createElement('i');
+            var size = d.s * (1.35 - .55 * t);
+            var rr = d.r * t;
+            el.style.left = (burst.x + Math.cos(d.a) * rr) + 'px';
+            el.style.top = (burst.y + Math.sin(d.a) * rr + fall) + 'px';
+            el.style.width = size + 'px';
+            el.style.height = size + 'px';
+            el.style.opacity = (1 - .5 * t).toFixed(2);
+            el.style.background = 'radial-gradient(circle, #fff 0%, ' + d.c + ' 45%, rgba(0,0,0,0) 72%)';
+            frag.appendChild(el);
+        }
+    }
+    host.appendChild(frag);
+}
+
+function startResultFx(key) {
+    if (!resultFxAllowed()) {
+        return;
+    }
+    // 同一手已经在循环里：轮询重画结算面板时不要再叠一套
+    if (R_FX.shown === key && R_FX.on) {
+        return;
+    }
+    R_FX.shown = key;
+    stopResultFx();
+    var ov = document.getElementById('overlay');
+    if (!ov) {
+        return;
+    }
+    var host = document.createElement('div');
+    host.className = 'res-fireworks';
+    // 必须直接建在结算层里：挂 body、或先挂 body 再搬进来，这台 WebView 都不绘制这一层
+    ov.appendChild(host);
+    R_FX.host = host;
+    R_FX.key = key;
+    R_FX.on = true;
+
+    var w = window.innerWidth;
+    var h = window.innerHeight;
+    // 一轮 = 换一套新位置 + 三绘（炸开 → 散开 → 落尽），下一轮 1.2 秒后接上
+    function round() {
+        if (!R_FX.on || !R_FX.host) {
+            return;
+        }
+        // 上一轮的三绘早跑完了，先把记下的定时器清掉，别让数组一直长
+        for (var c = 0; c < R_FX.steps.length; c++) {
+            clearTimeout(R_FX.steps[c]);
+        }
+        R_FX.steps.length = 0;
+        R_FX.plan = makePlan(w, h);
+        var steps = [.45, .8, 1];
+        for (var s = 0; s < steps.length; s++) {
+            R_FX.steps.push(setTimeout((function (t) {
+                return function () {
+                    if (!R_FX.on || !R_FX.host) {
+                        return;
+                    }
+                    fxPaint(t);
+                };
+            })(steps[s]), s * 260));
+        }
+        R_FX.next = setTimeout(round, 1200);
+    }
+    round();
+    // 面板一收 / 换屏 → 立刻拆层，绝不留到别的页面
+    R_FX.guard = setInterval(function () {
+        if (!R_FX.host || !document.body.contains(R_FX.host)
+            || !document.body.contains(ov) || ov.classList.contains('hidden')) {
+            stopResultFx();
+        }
+    }, 180);
 }

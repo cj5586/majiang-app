@@ -8,15 +8,15 @@ var VIEW_RESULT = `
         <div class="felt"></div>
         <div class="panel">
             <header class="ph">
+                <button class="btn res-back" id="btnResultExit" type="button" title="返回首页">
+                    <span class="arr">‹</span>返回
+                </button>
                 <div class="ph-main ph-line">
                     <span class="lab" id="resultLab">本局结束</span>
                     <b id="resultTitle">本局结束</b>
                     <span class="summary" id="resultSummary"></span>
                 </div>
-                <button class="btn gold res-next" id="btnNextHand" type="button">继续下一局</button>
-                <button class="ibtn res-close" id="btnResultExit" type="button" title="关闭">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 6l12 12M18 6L6 18"/></svg>
-                </button>
+                <button class="btn gold res-next" id="btnNextHand" type="button">继续</button>
             </header>
 
             <div class="reveal-list" id="resultHands"></div>

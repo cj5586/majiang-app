@@ -232,6 +232,28 @@
   flex: none; margin-left: auto; text-align: right; padding: 0; border: 0;
 }
 
+/* 谁吃/碰/杠了谁的：贴在名字下面一行小字，不吃版面高度（名字那一列本来就是两行） */
+#overlay .res .panel .reveal-row .rv-who {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+}
+#overlay .res .panel .reveal-row .rv-from {
+  font-size: 11px; color: rgba(232, 200, 140, .82); line-height: 1.15;
+  white-space: nowrap; max-width: 190px; overflow: hidden; text-overflow: ellipsis;
+}
+#overlay .res .panel .reveal-row .rv-badge {
+  display: inline-flex; align-items: center; gap: 3px; line-height: 1;
+}
+#overlay .res .panel .reveal-row .win-tag {
+  font-style: normal; font-size: 11px; font-weight: 700;
+  color: #2a1a05; background: linear-gradient(180deg, #ffd873, #e0a94a);
+  border-radius: 4px; padding: 1px 5px;
+}
+#overlay .res .panel .reveal-row .pt-tag {
+  font-style: normal; font-size: 11px;
+  color: #ffd873; border: 1px solid rgba(255, 216, 115, .5);
+  border-radius: 4px; padding: 1px 5px;
+}
+
 
 
 
@@ -807,9 +829,15 @@
 #home .mode.hero .push .btn,
 #home #btnSingleStart { width: auto !important; min-width: 13vw !important; padding-left: 3vw !important; padding-right: 3vw !important; }
 
-/* 6) 结算页：四家 2×2 一屏看完，不滚动；背景图回来；继续钮在顶部 */
-#overlay .res { background: url("../images/result-bg.jpg") center/cover no-repeat !important; }
-#overlay .res .felt { background: rgba(4,16,12,.55) !important; }
+/* 6) 结算页：四家 2×2 一屏看完，不滚动；背景图回来；返回/继续分两头 */
+#overlay .res {
+  background: #0a1712 url("../images/result-bg.jpg") center / cover no-repeat !important;
+}
+/* 压暗层调薄：以前 .55 的黑几乎把底图糊没了，看着像「没有背景」 */
+#overlay .res .felt {
+  background:
+    radial-gradient(120% 90% at 50% 50%, rgba(4, 16, 12, .18) 0%, rgba(4, 16, 12, .52) 100%) !important;
+}
 #overlay .res .panel { width: 94vw !important; max-width: 94vw !important; height: auto !important; max-height: 92vh !important; display: flex !important; flex-direction: column !important; padding: 1.6vh 1.4vw !important; box-sizing: border-box; }
 #overlay .res .panel .ph { display: flex !important; align-items: center !important; gap: 1.2vw !important; flex: none !important; }
 #overlay .res .panel .ph-line { display: flex !important; align-items: baseline !important; gap: .9vw !important; flex: 1 1 auto !important; min-width: 0; white-space: nowrap; }
@@ -817,6 +845,17 @@
 #overlay .res .panel .ph-line b { font-size: 2.6vh !important; }
 #overlay .res .panel .ph-line .summary { font-size: 1.8vh !important; color: #cfc6ad; }
 #overlay .res .panel .res-next { flex: none !important; min-width: 12vw !important; font-size: 1.9vh !important; border-radius: 999px !important; }
+/* 左上角「返回」、右上角「继续」：叉号取消，返回是主动作，别做得跟关闭按钮一样小 */
+#overlay .res .panel .res-back {
+  flex: none !important; display: flex !important; align-items: center !important;
+  gap: .3vw !important; min-width: 9vw !important; justify-content: center;
+  padding: .8vh 1.2vw !important; border-radius: 999px !important;
+  font-size: 1.8vh !important; color: #e8dfc4 !important;
+  background: rgba(255, 255, 255, .06) !important;
+  border: 1px solid rgba(214, 178, 106, .38) !important;
+  box-shadow: none !important;
+}
+#overlay .res .panel .res-back .arr { font-size: 2.6vh; line-height: .8; margin-right: .2vw; }
 #overlay .res .panel .reveal-list {
   display: grid !important; grid-template-columns: 1fr 1fr !important;
   gap: 1.1vh 1.2vw !important; flex: 1 1 auto !important;
@@ -4101,3 +4140,264 @@ html #settingsModal .set-grid-rules { gap: 10px 16px !important; }
 #settingsModal .st-pl-edit .set-group { padding: 4px 12px !important; }
 #settingsModal .st-pl-edit .set-group .hint { font-size: 13px !important; line-height: 1.4 !important; }
 #settingsModal .st-pl-edit .set-help { gap: 6px !important; }
+/* ==========================================================================
+   v2.57 · 首页动静（光尘 / 光束 / 标题扫光 / 主按钮呼吸）+ 结算烟花画布
+           老内核（html.legacy）整块不生效：低端 GPU 上这些只会掉帧
+   ========================================================================== */
+
+/* ---------- 1. 首页特效层 ---------- */
+#home .home-fx {
+    position: absolute; inset: 0; overflow: hidden;
+    pointer-events: none; z-index: 1;
+}
+/* 两束缓慢旋转的金光：锥形渐变扫一圈，比整块径向光看得出在动 */
+#home .home-fx .fx-ray {
+    position: absolute; left: 50%; top: 44%;
+    width: 118vmax; height: 118vmax; margin: -59vmax;
+    border-radius: 50%;
+    background: conic-gradient(from 0deg,
+        rgba(255, 226, 160, 0) 0deg,
+        rgba(255, 226, 160, .10) 24deg,
+        rgba(255, 226, 160, 0) 58deg,
+        rgba(255, 226, 160, 0) 178deg,
+        rgba(255, 226, 160, .07) 204deg,
+        rgba(255, 226, 160, 0) 238deg);
+    animation: mjRaySpin 64s linear infinite;
+    will-change: transform;
+    /* 光束整层独立合成：转动只做矩阵变换，不再让底下的背景图跟着重绘 */
+    transform: translateZ(0);
+    contain: strict;
+}
+/* 第二束去掉：两层 100vmax 级别的锥形渐变同时转，这台机器的合成器扛不住，
+   镜头感靠一束慢转 + 底部暖光呼吸就够 */
+#home .home-fx .fx-ray.r2 { display: none; }
+@keyframes mjRaySpin { to { transform: rotate(360deg); } }
+
+/* 金尘：十粒，各自错开时间从底部浮上去，只用 transform + opacity */
+#home .home-fx .fx-dust {
+    position: absolute; bottom: -6vh; width: 7px; height: 7px; border-radius: 50%;
+    background: radial-gradient(circle, #fff0c6 0%, rgba(255, 208, 130, .55) 42%, rgba(255, 208, 130, 0) 72%);
+    opacity: 0;
+    animation: mjDust 13s linear infinite;
+    will-change: transform, opacity;
+}
+#home .home-fx .fx-dust.d1  { left: 8%;  animation-delay: 0s;    animation-duration: 12s; }
+#home .home-fx .fx-dust.d2  { left: 18%; animation-delay: 2.4s;  animation-duration: 15s; }
+#home .home-fx .fx-dust.d3  { left: 28%; animation-delay: 5.1s;  animation-duration: 13s; }
+#home .home-fx .fx-dust.d4  { left: 39%; animation-delay: 1.2s;  animation-duration: 16s; }
+#home .home-fx .fx-dust.d5  { left: 48%; animation-delay: 7.3s;  animation-duration: 14s; }
+#home .home-fx .fx-dust.d6  { left: 57%; animation-delay: 3.6s;  animation-duration: 12.5s; }
+#home .home-fx .fx-dust.d7  { left: 66%; animation-delay: 9.4s;  animation-duration: 15.5s; }
+#home .home-fx .fx-dust.d8  { left: 75%; animation-delay: 4.8s;  animation-duration: 13.5s; }
+#home .home-fx .fx-dust.d9  { left: 84%; animation-delay: 6.6s;  animation-duration: 16.5s; }
+#home .home-fx .fx-dust.d10 { left: 92%; animation-delay: 11.2s; animation-duration: 14.5s; }
+@keyframes mjDust {
+    0%   { opacity: 0;   transform: translate3d(0, 0, 0) scale(.75); }
+    12%  { opacity: .85; }
+    62%  { opacity: .5;  }
+    100% { opacity: 0;   transform: translate3d(2vw, -62vh, 0) scale(1.15); }
+}
+
+/* ---------- 2. 标题扫光 + 主按钮呼吸 + 主卡流光 ---------- */
+#home .home-top .brand h1 {
+    position: relative; overflow: hidden;
+}
+#home .home-top .brand h1::after {
+    content: ''; position: absolute; top: -10%; bottom: -10%; width: 30%; left: -40%;
+    background: linear-gradient(100deg, rgba(255, 240, 200, 0) 0%, rgba(255, 244, 210, .55) 50%, rgba(255, 240, 200, 0) 100%);
+    transform: skewX(-18deg) translate3d(0, 0, 0);
+    animation: mjTitleSweep 6.4s ease-in-out infinite;
+    pointer-events: none;
+    will-change: transform;
+}
+/* 扫光只动 transform：以前动 left 每帧都要重排标题和背景，首页就是那时候抖的 */
+@keyframes mjTitleSweep {
+    0%, 52%   { transform: skewX(-18deg) translate3d(0, 0, 0); }
+    76%, 100% { transform: skewX(-18deg) translate3d(158%, 0, 0); }
+}
+/* 按钮呼吸：改成「一层固定光晕 + 只动 opacity」。
+   原来直接动画 box-shadow 的大模糊值，等于每帧把按钮周围重绘一遍，
+   老机上一卡就闪。 */
+#home #btnSingleStart {
+    position: relative;
+}
+#home #btnSingleStart::after {
+    content: ''; position: absolute; left: 0; right: 0; top: 0; bottom: 0;
+    border-radius: inherit;
+    box-shadow: 0 0 26px 3px rgba(227, 195, 123, .30);
+    pointer-events: none;
+    animation: mjBtnBreath 3.6s ease-in-out infinite;
+    will-change: opacity;
+}
+@keyframes mjBtnBreath {
+    0%, 100% { opacity: .18; }
+    50%      { opacity: 1; }
+}
+/* 主卡那道金边流光走得更勤一点 */
+#home .mode.hero .card-glow {
+    animation-duration: 5.5s !important;
+}
+
+/* ---------- 3. 结算烟花（三格定格星点，建在结算层内部，压在面板之上） ---------- */
+/* 不用 CSS 动画：这台 WebView 在结算层之上连续重绘会卡住不推帧，
+   改成插一次画一次的三格，位置/大小/透明度都由 JS 直接写死 */
+.res-fireworks {
+    position: absolute; left: 0; top: 0;
+    width: 100%; height: 100%;
+    pointer-events: none; z-index: 97;
+}
+.res-fireworks i {
+    position: absolute;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+}
+
+/* ---------- 4. 老内核：以上全部关掉 ---------- */
+html.legacy .res-fireworks { display: none !important; }
+html.legacy #home .home-fx,
+html.legacy #home .home-top .brand h1::after { display: none !important; }
+html.legacy #home #btnSingleStart { animation: none !important; }
+html.legacy #home .mode.hero .card-glow { animation: none !important; }
+/* v2.57 补充：上面那版太含蓄了，首页几乎看不出在动。这里加三样一眼能看见的 —
+   底部暖光缓慢呼吸、三张卡轮流亮边、卡面斜向流光（都是 transform/opacity/box-shadow） */
+#home .home-fx::after {
+    content: ''; position: absolute; left: -10%; right: -10%; bottom: -14%; height: 62%;
+    background: radial-gradient(58% 62% at 50% 100%, rgba(232, 196, 128, .26) 0%, rgba(232, 196, 128, .10) 42%, rgba(232, 196, 128, 0) 72%);
+    animation: mjBottomGlow 9s ease-in-out infinite;
+    pointer-events: none;
+}
+@keyframes mjBottomGlow {
+    0%, 100% { opacity: .45; }
+    50%      { opacity: 1; }
+}
+#home .home-fx .fx-dust { width: 9px; height: 9px; }
+#home .home-fx .fx-dust.d1 { animation-duration: 11s; }
+#home .home-fx .fx-dust.d4 { animation-delay: 0.6s; }
+#home .home-fx .fx-dust.d7 { animation-delay: 3.2s; }
+
+/* 三张卡轮流亮边：不再动 box-shadow（那是每帧重绘整卡），
+   改成卡片自带的光晕层只动透明度，合成器一个人就能搞定 */
+#home .home-grid .mode .card-glow {
+    animation: mjCardBreath 6.6s ease-in-out infinite;
+    will-change: opacity;
+}
+#home .home-grid .mode:nth-of-type(2) .card-glow { animation-delay: -2.2s; }
+#home .home-grid .mode:nth-of-type(3) .card-glow { animation-delay: -4.4s; }
+@keyframes mjCardBreath {
+    0%, 100% { opacity: .35; }
+    50%      { opacity: 1; }
+}
+
+/* 卡面斜向流光：三张错开走，像牌桌灯扫过一遍 */
+#home .mode { position: relative; overflow: hidden; }
+#home .mode::before {
+    content: ''; position: absolute; top: 0; bottom: 0; width: 42%; left: -60%;
+    background: linear-gradient(100deg, rgba(255, 240, 200, 0) 0%, rgba(255, 242, 202, .12) 50%, rgba(255, 240, 200, 0) 100%);
+    transform: skewX(-16deg) translate3d(0, 0, 0);
+    animation: mjCardSweep 7.5s ease-in-out infinite;
+    pointer-events: none; z-index: 2;
+    will-change: transform;
+}
+#home .mode:nth-of-type(2)::before { animation-delay: 2.3s; }
+#home .mode:nth-of-type(3)::before { animation-delay: 4.6s; }
+/* 流光同样只动 transform，不动 left */
+@keyframes mjCardSweep {
+    0%, 58%   { transform: skewX(-16deg) translate3d(0, 0, 0); }
+    86%, 100% { transform: skewX(-16deg) translate3d(450%, 0, 0); }
+}
+
+html.legacy #home .home-fx::after,
+html.legacy #home .mode::before { display: none !important; }
+html.legacy #home .home-grid .mode { animation: none !important; }
+html.legacy #home .home-grid .mode .card-glow { animation: none !important; }
+html.legacy #home #btnSingleStart::after { animation: none !important; opacity: .6; }
+/* ==========================================================================
+   v2.58 · 结算行重排：名字列固定宽度，行首两行说清「谁胡的 / 谁给的牌」
+   v2.48 起 .rv-who 被压成 64px 单行 + ellipsis，胡牌那家的说明一多就直接
+   糊到牌面上（金底上还看不清）。这里把它改成定宽两行的小栏：
+     第 1 行  北 爸爸
+     第 2 行  [胡] 张大爷点炮  屁胡 + 混一色
+     第 3 行  碰 张大爷 · 吃 王奶奶      （没有副露就不占第三行）
+   全用 !important，压住前面那几版遗留的 width/nowrap。
+   ========================================================================== */
+#overlay .res .panel .reveal-row .rv-who {
+    flex: 0 0 132px !important;
+    width: 132px !important;
+    max-width: 132px !important;
+    min-width: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    justify-content: center !important;
+    gap: 1px !important;
+    white-space: normal !important;
+    overflow: hidden !important;
+    text-overflow: clip !important;
+    line-height: 1.18 !important;
+    font-size: 13px !important;
+}
+#overlay .res .panel .reveal-row .rv-name {
+    font-size: 14px !important;
+    font-weight: 700 !important;
+    white-space: nowrap !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+}
+#overlay .res .panel .reveal-row .rv-sub {
+    display: flex !important;
+    align-items: center !important;
+    gap: 3px !important;
+    max-width: 100% !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    font-size: 11px !important;
+    line-height: 1.1 !important;
+}
+#overlay .res .panel .reveal-row .rv-sub .rv-types {
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    color: #ffe6a8 !important;
+}
+#overlay .res .panel .reveal-row .rv-from {
+    max-width: 100% !important;
+    font-size: 10.5px !important;
+    line-height: 1.1 !important;
+    color: rgba(232, 200, 140, .8) !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+}
+/* 金底上的赢家行：所有小字换成深棕，才看得见 */
+#overlay .res .panel .reveal-row.winner .rv-from,
+#overlay .res .panel .reveal-row.winner .rv-sub .rv-types { color: #4a3106 !important; }
+#overlay .res .panel .reveal-row.winner .pt-tag {
+    color: #4a3106 !important;
+    border-color: rgba(74, 49, 6, .45) !important;
+}
+#overlay .res .panel .reveal-row.winner .win-tag {
+    background: #3a2a08 !important;
+    color: #ffd873 !important;
+}
+#overlay .res .panel .reveal-row.winner .rv-who {
+    padding: 2px 6px !important;
+    border-radius: 8px !important;
+}
+/* 四家一屏不滑：牌面缩到 26px，配合 132px 名字栏刚好铺满一行 */
+#overlay .res .panel .reveal-row .rv-hand .tile { --w: 26px !important; }
+#overlay .res .panel .reveal-row .rv-melds .tile { --w: 21px !important; }
+
+/* v2.58 · 结算顶栏那一句：现在要装「谁胡的 + 什么牌型 + 谁点炮 + 进多少」，
+   一行放不下就给它两行（clamp 2 行），别横着顶到「继续」按钮上 */
+#overlay .res .panel .ph-line { align-items: center !important; }
+#overlay .res .panel .ph-line .summary {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    max-width: 46vw !important;
+    white-space: normal !important;
+    line-height: 1.22 !important;
+    display: -webkit-box !important;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden !important;
+}
