@@ -1150,11 +1150,12 @@ public class ApiRouter {
     /**
      * 房主踢人：房主（ownerToken 对得上）可以踢掉任意玩家，包括电脑。
      * <p>
-     * 规则：
+     * 规则（BUG-046 按产品口径收紧）：
+     * - 只在**摇骰子开局之前**能踢：等待房间里、或上一局已结算还没开下一局；
+     * - 牌局一旦开打就不能踢人，被踢者牌都在手上了，一踢就转电脑、桌面分跟账本对不上；
+     * - 想走只能本人点退出，未打完的退出按 {@link Room#QUIT_PENALTY} 扣分；
      * - 房主踢自己 = leave；
-     * - 被踢者如果在等待中 → 直接 removeByToken（座位让出来）；
-     * - 被踢者如果在牌局中 → 转电脑托管（quitByToken），牌局不中断，分数照记账；
-     * - 房间里最后一个真人被踢走 → 整间散掉。
+     * - 最后一个真人自行退出 → 整间散场，散场前按荒庄结一次（{@link Room#close()}）。
      *
      * @param roomId 房间号
      * @param body   {token: 房主token, targetToken: 被踢者token}
@@ -1172,6 +1173,9 @@ public class ApiRouter {
         }
         if (target == null || target.equals(token)) {
             throw new ApiException("不能踢自己");
+        }
+        if (room.isPlaying()) {
+            throw new ApiException("牌局已开始，不能踢人；要离开只能本人点退出，未打完会扣分");
         }
         GamePlayer victim = room.findByToken(target);
         if (victim == null) {

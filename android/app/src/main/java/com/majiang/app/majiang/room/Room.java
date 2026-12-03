@@ -518,11 +518,28 @@ public class Room {
 
     /** 房间散场：先把分记账再摁停牌局，散场之后玩家回首页看到的还是刚才的分 */
     public synchronized void close() {
+        // BUG-046：散场前先把没打完的这局结掉。以前直接 abort，本局的花分/杠分/输赢
+        // 全停在上一手，账本上就是「只落一次账」；现在按荒庄结一次，结算面板也能说清是散场。
+        if (game != null && game.getPhase() != Game.Phase.FINISHED) {
+            game.settleForClose("房间散场，本局按荒庄结算");
+        }
         persistScores();
         if (game != null) {
             game.abort();
         }
         status = Status.FINISHED;
+    }
+
+    /**
+     * 牌局是否正在进行（已开局、本局还没结束）。
+     * <p>
+     * BUG-046：开局以后不许踢人——被踢的一方牌都摸到手了，一踢就转电脑，
+     * 桌面上的分跟账本对不上；要离开只能本人点退出（未打完扣分）。
+     *
+     * @return 进行中给 true
+     */
+    public synchronized boolean isPlaying() {
+        return status == Status.PLAYING;
     }
 
     public synchronized GamePlayer findByToken(String token) {

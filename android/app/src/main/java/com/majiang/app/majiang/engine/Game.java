@@ -371,6 +371,20 @@ public class Game {
     }
 
     /**
+     * 散场前把没打完的这局结掉（BUG-046）：房间没了也得把局内的花分、杠分、当前进出落进账本。
+     * <p>
+     * 已经结束的局不重复结算——{@link #abort()} 之后再调也不会多算一次分。
+     *
+     * @param summary 结算说明，例如「房间散场，本局按荒庄结算」
+     */
+    public synchronized void settleForClose(String summary) {
+        if (phase == Phase.FINISHED) {
+            return;
+        }
+        settleFlow.settleForClose(summary);
+    }
+
+    /**
      * 开门第一把（庄家摇的两颗）摇出来了：亮给前端，让它把这一把播出去。
      * <p>
      * 两把骰子是两个人摇的，得一把一把亮——庄家摇完先看第一把数到哪家，

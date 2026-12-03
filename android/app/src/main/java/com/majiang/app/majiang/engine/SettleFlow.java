@@ -182,6 +182,24 @@ class SettleFlow {
     }
 
     void settleDraw() {
+        settleDraw("荒庄：牌墙已摸完，本局无人胡牌"
+                + (g.settings.isHuangZhuangDouble() ? "，下局胡牌翻倍" : "，庄家连庄"));
+    }
+
+    /**
+     * 房间散场（最后一个真人走了）：这一局没打完就被收掉，也得把局内的花分 / 杠分 /
+     * 当前进出结进账本。
+     *
+     * <p>BUG-046：以前散场直接 {@code abort()}，分停在上一手，等于这一局白打、
+     * 「只落一次账」。这里沿用荒庄那一套算法，只把总结文案换掉，别让人以为牌墙摸完了。
+     *
+     * @param summary 记进结算结果的说明，例如「房间散场，本局按荒庄结算」
+     */
+    void settleForClose(String summary) {
+        settleDraw(summary);
+    }
+
+    private void settleDraw(String summary) {
         GameResult res = new GameResult();
         res.setDrawGame(true);
         settleLeftFlowers();
@@ -206,8 +224,8 @@ class SettleFlow {
             drawHandTurns[p.getSeat()] = Math.max(1, p.getMelds().size() + p.getDiscards().size() + 1);
         }
         res.setHandTurns(drawHandTurns);
-        res.setSummary("荒庄：牌墙已摸完，本局无人胡牌" + (g.settings.isHuangZhuangDouble() ? "，下局胡牌翻倍" : "，庄家连庄"));
-        g.log("荒庄，本局结束");
+        res.setSummary(summary);
+        g.log(summary);
         finish(res);
     }
 
