@@ -263,6 +263,15 @@ public class Game {
     int turnToken;
     long deadline;
     int actionTimeoutSeconds = 15;
+    /**
+     * 桌上只有一个真人（单机局，或联机里别人都退了）：这个人操作时不再起倒计时。
+     * <p>
+     * 倒计时本来是给联机用的——一个人愣住，别让另外三个真人干等。
+     * 单机局另外三家都是电脑，等多久都不会有人被拖住，再「15 秒自动帮你打一张」
+     * 就变成了抢玩家的牌：老人看一眼牌型、想一下打哪张，牌自己飞出去了。
+     * 所以只要桌上还剩一个真人，轮到他时就一直等，读秒也不显示。
+     */
+    boolean singleHuman;
     boolean aiPumping;
     /** 是否为开局第一巡（用于天胡判定） */
     boolean firstTurnOfGame;
@@ -285,6 +294,14 @@ public class Game {
         this.scheduler = scheduler;
         this.aiDelayMs = aiDelayMs;
         this.actionTimeoutSeconds = Math.max(1, settings.getTurnSeconds());
+        // 桌上真人只剩一个（单机：其余三个都是电脑）时，不再给这个真人排超时
+        int humans = 0;
+        for (GamePlayer p : this.players) {
+            if (p != null && !p.isAi()) {
+                humans++;
+            }
+        }
+        this.singleHuman = humans <= 1;
         this.deadline = 0;
         // O2: 与 Room 共用一把锁 — Room 的 HTTP 请求入口用 synchronized(Room.this)，
         // Game 的 scheduler 回调（AI 决策、超时自动过、发牌节奏）用 synchronized(lock)，

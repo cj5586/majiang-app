@@ -57,6 +57,7 @@ function renderHunThumb(view) {
  */
 function placeHunFloat(box) {
     var turn = $('centerTurn');
+    var pool = $('pool') || turn;
     if (!turn || !box) {
         return;
     }
@@ -65,12 +66,14 @@ function placeHunFloat(box) {
         return;
     }
     var hr = host.getBoundingClientRect();
+    var pr = pool.getBoundingClientRect();
     var tr = turn.getBoundingClientRect();
-    var w = box.offsetWidth || 38;
-    var left = Math.round(tr.left - hr.left - w - 8);
-    // 上边缘比提示语略低几像素、整张牌往下挂：
-    // 上面的「混」角标刚好不蹭对家那块名牌，牌身落在提示语左侧的空白里
-    var top = Math.round(tr.top - hr.top + 8);
+    // 横向钉死在牌海中线往左 100px 的位置：提示语（「等待 张大爷 出牌」）长短
+    // 每手都在变，跟着它算 left，这张「混」就会左右抖；一局只翻一次牌，
+    // 位置该是固定的，抬头看它的时候不该跑。
+    var left = Math.round(pr.left + pr.width / 2 - 100 - hr.left);
+    // 纵向跟着提示语那一行，挂在它上方一点
+    var top = Math.round(tr.top - hr.top + 4);
     box.style.left = Math.max(4, left) + 'px';
     box.style.top = Math.max(2, top) + 'px';
 }

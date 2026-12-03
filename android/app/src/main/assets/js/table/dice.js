@@ -662,7 +662,10 @@ function showHunRollPrompt(view) {
     $('hunDiceBlock').classList.add('hidden');
     $('hunNote').innerHTML = '';
     $('dealerNote').innerHTML = '牌抓完了，庄家摇两颗骰子翻混牌——从牌尾往回数，每局位置都不一样。'
-        + '点一下掷出去；不投也没事，' + (view.remainingSeconds || 15) + ' 秒后自动帮你摇。';
+        + ((view.remainingSeconds > 0)
+            // 单机局服务端不再给真人排超时（剩 0 秒），别再写「N 秒后自动帮你摇」
+            ? '点一下掷出去；不投也没事，' + view.remainingSeconds + ' 秒后自动帮你摇。'
+            : '点一下掷出去，不投就一直等你。');
     hide($('btnCloseDice'));
     var btn = $('btnRollDice');
     show(btn); btn.disabled = false; btn.textContent = '摇骰子';

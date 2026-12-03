@@ -35,11 +35,44 @@ class AiFlow {
     /* ------------------------------------------------------------------ */
 
     /**
+     * 这一拍是不是在等桌上唯一的那个真人。
+     * <p>
+     * 单机局（另外三家都是电脑）里，等多久都不会拖住别人，就不该替他动手：
+     * 以前 15 秒一到「自动打出」一张，玩家看着就是「牌自己飞出去了」。
+     * 联机局里只要还有第二个真人，超时照旧，否则一个人愣住整桌都得陪等。
+     */
+    private boolean waitingOnlyHuman() {
+        if (!g.singleHuman) {
+            return false;
+        }
+        if (g.phase == Phase.TURN || g.phase == Phase.ROLL_HUN) {
+            GamePlayer p = g.players.get(g.currentSeat);
+            return p != null && !p.isAi();
+        }
+        if (g.pending != null) {
+            for (Integer s : g.pending.options.keySet()) {
+                if (!g.pending.responses.containsKey(s)) {
+                    GamePlayer p = g.players.get(s);
+                    if (p != null && !p.isAi()) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
      * 新开一个操作窗口：起一只满格的 15 秒表，超时任务也按这 15 秒排。
      * <p>换人、换阶段（轮到下一家出牌、进入吃碰杠响应）都走这里。
      */
     void scheduleTimeout() {
         if (g.scheduler == null || g.phase == Phase.FINISHED) {
+            return;
+        }
+        if (waitingOnlyHuman()) {
+            // 单机等真人：不排超时，deadline 清 0，前端那圈读秒也跟着不显示
+            g.deadline = 0;
             return;
         }
         g.deadline = System.currentTimeMillis() + g.actionTimeoutSeconds * 1000L;
@@ -59,6 +92,11 @@ class AiFlow {
         if (g.scheduler == null || g.phase == Phase.FINISHED) {
             return;
         }
+        // 单机里那个真人还没动手：既不重新起表，也不补排到旧 deadline 上
+        if (waitingOnlyHuman()) {
+            g.deadline = 0;
+            return;
+        }
         long now = System.currentTimeMillis();
         if (g.deadline <= now) {
             // 已经过点（或本来就没有，比如轮到电脑）才重新起表，否则这一家永远等不到超时
@@ -73,6 +111,11 @@ class AiFlow {
      * 后到的在 {@link #onTimeout(int)} 里一眼认出自己是旧的，直接返回。
      */
     private void scheduleAt(long dueAt) {
+        // 单机等真人：不排任何「替他动手」的任务
+        if (waitingOnlyHuman()) {
+            g.deadline = 0;
+            return;
+        }
         final int token = g.turnToken;
         long delayMs = Math.max(0L, dueAt - System.currentTimeMillis());
         try {
@@ -90,6 +133,10 @@ class AiFlow {
     /** 超时：当前玩家随机打出一张牌 / 未响应的玩家自动过 */
     synchronized void onTimeout(int token) {
         if (token != g.turnToken || g.phase == Phase.FINISHED) {
+            return;
+        }
+        // 兜一层：单机等真人时，万一有旧任务漏进来也不许替玩家出牌
+        if (waitingOnlyHuman()) {
             return;
         }
         if (g.phase == Phase.ROLL_HUN) {

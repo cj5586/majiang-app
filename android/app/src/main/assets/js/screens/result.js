@@ -101,13 +101,6 @@ function renderResult(view) {
             lastSnapHand = lastStep.h;
         }
     }
-    // 座位 → 昵称：副露要念「碰的是谁」，只有 fromSeat 不够看
-    var seatName = {};
-    (view.players || []).forEach(function (p) {
-        if (p && !p.empty) {
-            seatName[p.seat] = p.name || ('座位' + p.seat);
-        }
-    });
     (view.players || []).forEach(function (p) {
         if (!p || p.empty) {
             return;
@@ -126,8 +119,6 @@ function renderResult(view) {
         for (var i = 0; i < list.length; i++) {
             tiles += tileHTML(list[i].code, {size: 'small'});
         }
-        // 吃/碰/杠的来源：结算页要能一眼看出「这张是谁给的」
-        var fromText = meldSourceText(p, seatName);
         // 花牌单独一栏：只亮出是哪几张花，不写分——花分扭出去那一下就已经进出过了（见 README 九.3）
         var flowerRow = '';
         if (fl.length) {
@@ -140,27 +131,16 @@ function renderResult(view) {
                 + ftiles + '</div>';
         }
         var isWinner = winSeats.indexOf(p.seat) >= 0;
-        // 胡牌那一家：把「自摸 / 谁点的炮」和牌型直接贴在名字下面，
-        // 不用玩家再去顶上一行长句里找自己那一句
-        var winLine = '';
-        var winInfo = null;
-        for (var wi = 0; wi < winners.length; wi++) {
-            if (winners[wi].seat === p.seat) {
-                winInfo = winners[wi];
-                break;
-            }
-        }
-        if (winInfo) {
-            var wTypes = (winInfo.types || []).join(' + ') || '平胡';
-            var wHow = winInfo.selfDraw
-                ? '自摸'
-                : ((winInfo.fromName || '对手') + ' 点炮');
-            // 一行念完：谁点的炮（或自摸）。牌型在上边那句里已经写全了，
-            // 这一栏只有 132px，再塞牌型就会被截成「屁…」
-            winLine = '<span class="rv-sub"><i class="win-tag">胡</i>'
-                + '<i class="pt-tag">' + escapeHtml(wHow) + '</i>'
-                + '</span>';
-        }
+        // 行首只留三样：风位 · 谁 · 庄/闲（庄是金底）。
+        // 之前这里还挂「胡 · 张大爷点炮」「碰 张大爷 · 吃 王奶奶」两行小字，
+        // 结算页一行只有 132px，挤成一团还挤到牌面上；谁胡了行框变蓝，一眼就够。
+        var isDealer = p.seat === dealerSeat;
+        var wind = p.wind ? escapeHtml(p.wind) : '';
+        var whoCell = '<span class="rv-who">'
+            + (wind ? '<b class="rv-wind">' + wind + '</b>' : '')
+            + '<span class="rv-name">' + escapeHtml(p.name) + '</span>'
+            + '<i class="rv-role' + (isDealer ? ' dealer' : '') + '">' + (isDealer ? '庄' : '闲') + '</i>'
+            + '</span>';
         // 这家的进出和剩余总分，直接跟在牌面后面展示
         var d = huDeltas[p.seat] || 0;
         var left = balanceOf(p);
@@ -169,12 +149,9 @@ function renderResult(view) {
             ? '<span class="left">—</span>'
             : '<span class="' + (d >= 0 ? 'up' : 'down') + '">' + fmtScore(d) + '</span>';
         handRows += '<div class="reveal-row' + (p.isMe ? ' me' : '') + (isWinner ? ' winner' : '')
-            + (p.seat === dealerSeat ? ' dealer' : '') + (isBroke ? ' broke' : '') + '">'
-            + '<span class="rv-who"><span class="rv-name">' + escapeHtml(p.wind || '') + ' '
-            + escapeHtml(p.name) + '</span>'
-            + winLine
-            + (fromText ? '<span class="rv-from">' + escapeHtml(fromText) + '</span>' : '')
-            + '</span>'            + (isBroke ? '<i class="broke-tag">分数见底</i>' : '')
+            + (isDealer ? ' dealer' : '') + (isBroke ? ' broke' : '') + '">'
+            + whoCell
+            + (isBroke ? '<i class="broke-tag">分数见底</i>' : '')
             + '<div class="rv-hand">' + tiles + '</div>'
             + (p.melds && p.melds.length
                 // 结算面板所有牌都竖着摆：不传 seat，meldLayIndex 就会返回 -1，
@@ -239,33 +216,6 @@ function renderResult(view) {
             title.classList.add('win-stamp');
         }
     }
-}
-
-/* ==================== 结算页：谁吃/碰/杠了谁 ==================== */
-/**
- * 把一家的副露念成一句话：「碰 张大爷 · 吃 王奶奶」。
- * 只念类型和来源，不念牌面——牌面就在右边摆着，文字只补「这张是谁给的」。
- */
-function meldSourceText(p, seatName) {
-    var out = [];
-    (p.melds || []).forEach(function (m) {
-        var t = String(m.type || '');
-        // BUG-067：明杠在 MeldType 里叫 MING_GANG，不是 GANG；
-        // 兜底留一个 indexOf('GANG')，枚举再改名也不会又退回「副露」两个字
-        var label = t === 'CHI' ? '吃'
-            : t === 'PENG' ? '碰'
-            : t === 'AN_GANG' ? '暗杠'
-            : t === 'BU_GANG' ? '补杠'
-            : t === 'MING_GANG' ? '明杠'
-            : t.indexOf('GANG') >= 0 ? '明杠'
-            : t.indexOf('NIU') === 0 ? '扭' : '副露';
-        var from = '';
-        if (m.fromSeat != null && m.fromSeat >= 0 && m.fromSeat !== p.seat) {
-            from = ' ' + (seatName[m.fromSeat] || ('座位' + m.fromSeat));
-        }
-        out.push(label + from);
-    });
-    return out.join(' · ');
 }
 
 /* ============================ 结算页烟花 ============================

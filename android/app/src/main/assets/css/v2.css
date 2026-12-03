@@ -4401,3 +4401,140 @@ html.legacy #home #btnSingleStart::after { animation: none !important; opacity: 
     -webkit-box-orient: vertical;
     overflow: hidden !important;
 }
+
+/* ==========================================================================
+   v2.62 · 结算行首重排 / 侧家手牌更像牌 / 混牌缩小钉住 / 返回键对齐继续
+   ========================================================================== */
+
+/* 1) 结算页每家行首：只留「风 · 谁 · 庄/闲」三样，一行说完。
+      原来 132px 的小栏里还塞「胡 张大爷点炮」和「碰 张大爷 · 吃 王奶奶」，
+      两行小字挤到牌面上；现在谁的副露、谁点炮都不在这栏念了，
+      谁胡了这一行整框变蓝，其余信息看顶上一句。 */
+#overlay .res .panel .reveal-row .rv-who {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    max-width: 160px !important;
+    min-width: 0 !important;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 5px !important;
+    padding: 0 !important;
+    background: none !important;
+    box-shadow: none !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    line-height: 1.1 !important;
+    font-size: 14px !important;
+}
+#overlay .res .panel .reveal-row .rv-wind {
+    flex: none !important;
+    display: inline-grid !important;
+    place-items: center !important;
+    width: 20px !important;
+    height: 20px !important;
+    border-radius: 5px !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    color: #f2e6c4 !important;
+    background: rgba(255, 255, 255, .1) !important;
+    border: 1px solid rgba(214, 178, 106, .34) !important;
+}
+#overlay .res .panel .reveal-row .rv-name {
+    flex: 0 1 auto !important;
+    min-width: 0 !important;
+    font-size: 15px !important;
+    font-weight: 700 !important;
+    color: #f4edda !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+}
+#overlay .res .panel .reveal-row .rv-role {
+    flex: none !important;
+    display: inline-grid !important;
+    place-items: center !important;
+    min-width: 20px !important;
+    height: 19px !important;
+    padding: 0 4px !important;
+    border-radius: 5px !important;
+    font-style: normal !important;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    color: #93a89e !important;
+    background: rgba(255, 255, 255, .05) !important;
+    border: 1px solid rgba(255, 255, 255, .1) !important;
+}
+/* 庄：金底金字，四家里一眼认出谁坐庄 */
+#overlay .res .panel .reveal-row .rv-role.dealer {
+    color: #2a1c05 !important;
+    background: linear-gradient(180deg, #ffe08a, #d9a528) !important;
+    border-color: rgba(255, 232, 168, .8) !important;
+    box-shadow: 0 0 8px rgba(226, 180, 60, .45) !important;
+}
+/* 庄家那行不再描青边：庄只用名字后面那枚金色「庄」表示，
+   行框留给「谁胡了」的蓝边，两个颜色同时上会看不出哪个才是胡的那家 */
+#overlay .res .panel .reveal-row.dealer {
+    background: rgba(255, 255, 255, .04) !important;
+    border-color: rgba(255, 255, 255, .05) !important;
+    box-shadow: none !important;
+}
+/* 胡牌那家：行框换蓝边（原来的金底金框去掉，跟「庄」的金色打架） */
+#overlay .res .panel .reveal-row.winner {
+    background: rgba(70, 140, 235, .1) !important;
+    border: 2px solid rgba(110, 182, 255, .85) !important;
+    box-shadow: inset 0 0 0 1px rgba(160, 210, 255, .28), 0 0 14px rgba(70, 140, 235, .28) !important;
+}
+#overlay .res .panel .reveal-row.winner .rv-who,
+#overlay .res .panel .reveal-row.winner .rv-name { color: #f4edda !important; }
+#overlay .res .panel .reveal-row.winner .rv-delta .up,
+#overlay .res .panel .reveal-row.winner .rv-delta .down,
+#overlay .res .panel .reveal-row.winner .rv-delta .left { color: inherit !important; }
+
+/* 2) 左右两家的手牌：42×20 压得太扁，一摞看着像一排木棍。
+      改成 30×24、叠压收一点，每张露出 13px 左右，看得出是一张张牌。 */
+#game.t2 .t2-backs.v .bk {
+    width: clamp(26px, 7.4vh, 30px) !important;
+    height: clamp(20px, 6.1vh, 24px) !important;
+    margin-top: calc(-1 * clamp(6px, 1.9vh, 8px)) !important;
+    border-radius: 4px !important;
+}
+#game.t2 .t2-backs.v .bk::after { inset: 2px !important; border-radius: 2px !important; }
+
+/* 3) 混牌浮标：38×50 太大、还一直在上下飘，缩小到 30×40 并停掉飘动 */
+#game.t2 .hun-float-box .hun-thumb {
+    width: 30px !important;
+    height: 40px !important;
+    animation: none !important;
+}
+#game.t2 .hun-float-box .hun-thumb .tile {
+    width: 30px !important;
+    height: 40px !important;
+    border-radius: 5px !important;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, .5) !important;
+}
+#game.t2 .hun-float-box .hun-badge {
+    font-size: 10px !important;
+    padding: 1px 3px !important;
+    border-radius: 4px !important;
+    left: -4px !important;
+    top: -6px !important;
+}
+
+/* 4) 结算左上「返回」跟右上「继续」一样大：原来只有 1.8vh 字、内边距 3px，
+      看着像个小开关。统一成 42px 高、17px 字、同样的圆角胶囊。 */
+#overlay .res .panel .res-back {
+    min-width: 92px !important;
+    min-height: 42px !important;
+    padding: 0 18px !important;
+    font-size: 17px !important;
+    font-weight: 700 !important;
+    gap: 2px !important;
+    border-radius: 999px !important;
+}
+#overlay .res .panel .res-back .arr {
+    font-size: 20px !important;
+    line-height: 1 !important;
+    margin-right: 1px !important;
+}
