@@ -13,11 +13,17 @@ package com.majiang.app.majiang.engine;
  * <p>另一条是单人波动上限：青岛麻将一局常见几十到一两百，超过 {@link #MAX_HAND_DELTA}
  * 的多半是倍数算错（混一色叠四混、庄家翻倍连乘），单独告警便于回查。
  *
+ * <p>BUG-062：这条提示会在**合法大牌**上亮起来，别把它当错误看。
+ * 收付算法见 {@code ScoreBook.huPays}：自摸时三家各付一份，付款方或赢家是庄家则 ×2，
+ * 所以庄家自摸一局进账 = 单副分 ×2×3 = 单副分 ×6；「四混+清一色」单副 47 分就是 282 分，
+ * 再叠荒庄翻倍（下局翻倍）能到 564 分。200 这个线只适合「常见局」，大牌触顶属正常。
+ * 线上限到底提到多少、还是改成按牌型理论上限动态算，属产品口径，待定后只改这个常量。
+ *
  * @author PC
  */
 public final class ScoreAudit {
 
-    /** 单人一局的波动上限：超过就单独告警（不是判负，是提示回查倍数） */
+    /** 单人一局的波动提示线：超过就单独写一条（不是判负，是提示回查倍数；合法大牌也会触顶，见类注释） */
     public static final int MAX_HAND_DELTA = 200;
 
     private ScoreAudit() {
@@ -43,7 +49,8 @@ public final class ScoreAudit {
         for (int seat = 0; seat < deltas.length; seat++) {
             if (Math.abs(deltas[seat]) > MAX_HAND_DELTA) {
                 return "对账提示：" + seat + " 号位本局 " + deltas[seat]
-                        + " 分，超过单人上限 " + MAX_HAND_DELTA + "，请回查番型倍数";
+                        + " 分，超过单人上限 " + MAX_HAND_DELTA + "，请回查番型倍数"
+                        + "（庄家自摸是单副分 ×6、荒庄翻倍再 ×2，大牌触顶属正常，不一定是错）";
             }
         }
         return null;
