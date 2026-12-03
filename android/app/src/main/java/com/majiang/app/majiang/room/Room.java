@@ -344,7 +344,9 @@ public class Room {
                 if (status == Status.PLAYING) {
                     if (game != null && game.getPhase() != Game.Phase.FINISHED) {
                         if (intentional) {
-                            p.setTotalScore(Math.max(0, p.getTotalScore() - QUIT_PENALTY));
+                            // 分不够扣也要写成负数：截到 0 等于把这笔账抹掉，四个人的分数就不零和了。
+                            // 负数靠看广告借分 / 充值补正，才能继续坐桌（BUG-057 口径）
+                            p.setTotalScore(p.getTotalScore() - QUIT_PENALTY);
                             lastEvent = p.getName() + " 中途退出，扣 " + QUIT_PENALTY + " 分";
                             persistScores();
                         } else {

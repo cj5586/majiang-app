@@ -99,7 +99,9 @@ public class ScoreArchive {
         if (v == null) {
             v = pullLegacy(name);
         }
-        return v == null ? fallback : Math.max(0, v);
+        // BUG-057：负数要原样带进牌桌。截到 0 等于替玩家把欠的分免了，
+        // 账面就跟别家的输赢对不上；欠分靠看广告借分 / 充值补正后才谈得上继续。
+        return v == null ? fallback : v;
     }
 
     /**

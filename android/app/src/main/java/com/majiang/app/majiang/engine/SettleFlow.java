@@ -268,6 +268,12 @@ class SettleFlow {
                 res.getBankruptSeats().add(p.getSeat());
             }
         }
+        // BUG-057：零和体检。四家净变化加起来必须是 0，不为 0 说明有一笔记重了或漏了
+        // （掉线重进、动作重放、退款回滚写两遍）。分是整数，容差 0，不做「差几分算了」。
+        String audit = ScoreAudit.check(res.getDeltas());
+        if (audit != null) {
+            g.log(audit);
+        }
         // 先 setResult，再 setPhase — 原子一致，snapshot 抓不到半成品
         g.result = res;
         g.phase = Phase.FINISHED;
