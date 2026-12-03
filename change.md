@@ -1828,3 +1828,7 @@ WebView 76 没有 `ctx.roundRect` → 新增 `shareRoundRect()`（arcTo 自绘�
 APK 内校验：`assets` 只剩 `index.html`、`base.css` 严格 UTF-8 且含「青岛景色」、`skins.css` 已无 `stack-`、版本号正确。
 栈桥皮肤用 headless Chrome 828×392 量过计算样式与三张图尺寸（1280×720）；首页加载无 JS 报错。
 真机仍掉线（`adb devices` 空列表，`device '40a77941' not found`），本轮装机与实机验证待设备回连后补。
+
+**补充（同批）**：首页规则条上的「电脑 · 初级/中级/高级」以前读的是 `easy/mid/hard`，
+而设置页单选框存的是 `low/mid/high` → 选低级、高级都落到兜底，永远显示「中级」。
+改成按 `low/mid/high` 映射，同一批重编进 2.0.127（不单开版本）。
