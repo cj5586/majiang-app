@@ -689,7 +689,10 @@ public class Game {
         if (phase == Phase.TURN && seat == currentSeat) {
             GamePlayer p = players.get(seat);
             s.add(Action.Type.DISCARD);
-            if (checkWinWith(seat, null, true, false).isWin()) {
+            // 胡只认自摸，而且必须是「这一巡刚摸过牌」。
+            // 碰 / 吃 完是没法摸牌、只能出牌的一手（ClaimFlow 里 lastDrawTile 已清空），
+            // 那种状态即便牌型凑齐了也不给胡按钮——碰就是碰，碰完出牌。
+            if (lastDrawTile != null && checkWinWith(seat, null, true, false).isWin()) {
                 s.add(Action.Type.HU);
             }
             if (!anGangCodes(seat).isEmpty()) {

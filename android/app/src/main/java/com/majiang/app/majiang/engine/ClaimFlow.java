@@ -92,7 +92,6 @@ class ClaimFlow {
             g.lastDiscardTile = null;
         }
         g.log(p.getName() + " 碰「" + Tile.name(code) + "」");
-        hintClaimWin(p);
         g.settleFlow.enterClaimTurn(p.getSeat());
     }
 
@@ -128,20 +127,13 @@ class ClaimFlow {
             sb.append(t.name()).append(" ");
         }
         g.log(p.getName() + " 吃「" + sb.toString().trim() + "」");
-        hintClaimWin(p);
         g.settleFlow.enterClaimTurn(p.getSeat());
     }
 
-    /**
-     * 碰 / 吃 完这一手正好凑成胡牌牌型：不替玩家直接结算，只在日志里点一句。
-     * <p>
-     * 有人碰牌是想接着做牌，不是想胡，自动跳结算太突兀；牌留在手上，由他自己点牌桌中间那个大「胡」结算。
-     */
-    private void hintClaimWin(GamePlayer p) {
-        if (g.checkWinWith(p.getSeat(), null, true, false).isWin()) {
-            g.log(p.getName() + " 这一手已经成胡，点「胡」结算");
-        }
-    }
+    /* 2.0.113：删掉 hintClaimWin「这一手已经成胡，点胡结算」。
+       产品口径：碰就是碰、碰完只能出牌，不存在「先碰再点胡」。
+       这张牌真能胡的话，ResponseFlow 一开始就只给「胡」、不给「碰」，
+       所以碰得下来本身就说明胡不了；再提示一次反而诱导玩家点出一个非法动作。 */
 
     void doMingGang(GamePlayer p, TileItem tile, int fromSeat) {
         int code = tile.getCode();

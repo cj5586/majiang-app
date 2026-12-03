@@ -70,7 +70,8 @@ class ResponseFlow {
         }
         // 2.0.0 修 BUG-015：杠/碰都要先看副露数。四副露（手把一）时再碰/杠会把手牌打到 0 张，
         // enterClaimTurn 无牌可打、超时分支空手牌直接 return，整局就卡死在这家。
-        if (p.countCode(code) >= 3 && p.getHand().size() % 3 == 1 && p.getMelds().size() < 4) {
+        // 2.0.113：能胡就只给「胡」——同一张牌既能胡又能杠/碰时，胡优先，别让人先杠完再发现要胡。
+        if (!canHu && p.countCode(code) >= 3 && p.getHand().size() % 3 == 1 && p.getMelds().size() < 4) {
             opts.add(Action.Type.GANG);
         }
         // 能胡就别再给碰 / 吃：省得先点了碰、吃完才发现还得再点一次胡

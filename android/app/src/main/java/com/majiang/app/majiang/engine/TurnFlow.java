@@ -185,6 +185,12 @@ class TurnFlow {
                 return true;
             }
             case HU: {
+                // 碰 / 吃 完这一手没有摸牌，只能出牌；这种情况下点胡一律拒绝
+                // （以前会按自摸给三家付，把「碰完再点胡」记成了自摸，分全算错）
+                if (g.lastDrawTile == null) {
+                    g.log(p.getName() + " 点胡被拒：这一巡没摸牌，碰 / 吃 后只能出牌");
+                    return false;
+                }
                 WinInfo info = g.checkWinWith(p.getSeat(), null, true, false);
                 if (!info.isWin()) {
                     return false;
