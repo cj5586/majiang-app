@@ -40,7 +40,9 @@ function renderResult(view) {
     if (!r.drawGame && winners.length) {
         summary = winners.map(function (w) {
             // 一句话把「谁胡、胡的谁的什么牌 / 自摸、什么牌型、谁点炮、进多少分」说全：
-            // 结算页顶上就这一行，玩家不该再去算账
+            // 结算页顶上就这一行，玩家不该再去算账。
+            // BUG-066：服务端 payText 自摸那句本身就是「自摸，各家付…共进 N 分」，
+            // 前面已经写了「自摸」和牌型，这里只能接后半句 —— 一句话里「自摸」和金额各出现一次。
             var types = (w.types || []).join(' + ') || '平胡';
             var tile = w.winTile >= 0 ? '「' + tileName(w.winTile) + '」' : '';
             var head = w.selfDraw
@@ -50,12 +52,17 @@ function renderResult(view) {
             if ((w.multiplier || 1) > 1) {
                 head += ' ×' + w.multiplier;
             }
-            // 谁点的炮 / 自摸三家各付多少，直接用服务端算好的那句，别在前端重算
-            head += '，' + (w.payText || (w.selfDraw ? '自摸' : ((w.fromName || '对手') + ' 点炮')));
-            var income = (r.huDeltas || [])[w.seat];
-            if (income > 0) {
-                head += '，进 +' + income + ' 分';
+            // 传来的是「自摸，各家付 …，共进 N 分」：自摸已经写过了，掐掉开头这两个字
+            var pay = w.payText || '';
+            if (w.selfDraw && pay.indexOf('自摸') === 0) {
+                pay = pay.replace(/^自摸[，,]?\s*/, '');
             }
+            if (!pay) {
+                pay = w.selfDraw ? '自摸' : ((w.fromName || '对手') + ' 点炮');
+            }
+            head += '，' + pay;
+            // 金额只在 payText 里出现一次：接炮是「付 N 分」，自摸是「共进 N 分」，
+            // 不再补「进 +N 分」把同一笔钱说第二遍
             return head;
         }).join('\n');
     }
@@ -243,11 +250,14 @@ function meldSourceText(p, seatName) {
     var out = [];
     (p.melds || []).forEach(function (m) {
         var t = String(m.type || '');
+        // BUG-067：明杠在 MeldType 里叫 MING_GANG，不是 GANG；
+        // 兜底留一个 indexOf('GANG')，枚举再改名也不会又退回「副露」两个字
         var label = t === 'CHI' ? '吃'
             : t === 'PENG' ? '碰'
             : t === 'AN_GANG' ? '暗杠'
             : t === 'BU_GANG' ? '补杠'
-            : t === 'GANG' ? '明杠'
+            : t === 'MING_GANG' ? '明杠'
+            : t.indexOf('GANG') >= 0 ? '明杠'
             : t.indexOf('NIU') === 0 ? '扭' : '副露';
         var from = '';
         if (m.fromSeat != null && m.fromSeat >= 0 && m.fromSeat !== p.seat) {

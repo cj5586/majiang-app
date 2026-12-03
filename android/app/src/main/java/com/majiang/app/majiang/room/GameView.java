@@ -288,13 +288,15 @@ public final class GameView {
     }
 
     /**
-     * 牌谱快照转成前端能直接吃的结构：{t: 日志, h: 四家手牌编码, m: 四家副露编码}
+     * 牌谱快照转成前端能直接吃的结构：{t: 日志, k: 动作类型, h: 四家手牌编码, m: 四家副露编码}
      */
     private static List<Map<String, Object>> replayView(List<Game.ReplayStep> steps) {
         List<Map<String, Object>> list = new ArrayList<>();
         for (Game.ReplayStep step : steps) {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("t", step.text);
+            // BUG-064：前端按 k 定位回放起点，文案只做显示
+            m.put("k", step.kind);
             m.put("h", step.hands);
             m.put("m", step.melds);
             list.add(m);

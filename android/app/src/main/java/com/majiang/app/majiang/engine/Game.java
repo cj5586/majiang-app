@@ -589,11 +589,19 @@ public class Game {
     }
 
     void log(String text) {
+        log(text, "LOG");
+    }
+
+    /**
+     * 记一条日志，并给这一步打上动作类型。
+     * <p>类型只给回放定位用（BUG-064）：出牌 = DISCARD，其余走 LOG。
+     */
+    void log(String text, String kind) {
         logs.add(text);
         if (logs.size() > 300) {
             logs.remove(0);
         }
-        snapshot(text);
+        snapshot(text, kind);
     }
 
     /** 副露里只有扭牌（四风 / 幺鸡东南 / 中发白），没有吃、碰、杠 */
@@ -983,7 +991,11 @@ public class Game {
      * 所以这里只存「当时有什么」，不用在每个流程里另外记摸牌 / 出牌。
      */
     private void snapshot(String text) {
-        ReplayStep step = new ReplayStep(text);
+        snapshot(text, "LOG");
+    }
+
+    private void snapshot(String text, String kind) {
+        ReplayStep step = new ReplayStep(text, kind);
         for (GamePlayer p : players) {
             List<Integer> hand = new ArrayList<>(p.getHand().size());
             for (TileItem t : p.getHand()) {
@@ -1016,6 +1028,13 @@ public class Game {
          */
         public final String text;
         /**
+         * 这一步是什么动作（DISCARD / LOG …）。
+         * <p>
+         * BUG-064：回放起点以前靠在前端正则匹配中文文案「打出」，服务端改一句提示，
+         * 回放就静默退回开场。文案只负责显示，定位一律看这个字段。
+         */
+        public final String kind;
+        /**
          * 四家的手牌编码（已排序），下标是座位号
          */
         public final List<List<Integer>> hands = new ArrayList<>(4);
@@ -1025,7 +1044,12 @@ public class Game {
         public final List<List<Integer>> melds = new ArrayList<>(4);
 
         ReplayStep(String text) {
+            this(text, "LOG");
+        }
+
+        ReplayStep(String text, String kind) {
             this.text = text;
+            this.kind = kind == null ? "LOG" : kind;
         }
     }
 }

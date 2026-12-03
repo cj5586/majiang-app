@@ -359,7 +359,8 @@ public class Room {
                             // 负数靠看广告借分 / 充值补正，才能继续坐桌（BUG-057 口径）
                             p.setTotalScore(p.getTotalScore() - QUIT_PENALTY);
                             lastEvent = p.getName() + " 中途退出，扣 " + QUIT_PENALTY + " 分";
-                            persistScores();
+                            // BUG-036：退出扣分是「不能不落地」的一笔，走立刻写
+                            persistScoresNow();
                         } else {
                             lastEvent = p.getName() + " 掉线，电脑接管";
                         }
@@ -1208,7 +1209,8 @@ public class Room {
         loanUsed[seat]++;
         p.setTotalScore(p.getTotalScore() + settings.getLoanScore());
         lastEvent = p.getName() + " 借分 " + settings.getLoanScore();
-        touch();
+        // BUG-036：借来的分不能等合并写，当场落
+        persistScoresNow();
         // 等待房间里本来就是「四家都准备好了、只差你这一分」，借完直接开局
         return startWhenAllReady(token);
     }
@@ -1234,7 +1236,8 @@ public class Room {
         }
         p.setTotalScore(p.getTotalScore() + points);
         lastEvent = p.getName() + " " + reason + " " + points + " 分";
-        touch();
+        // BUG-036：充到座位的分立刻落盘，等合并写会丢
+        persistScoresNow();
         return null;
     }
 
@@ -1326,9 +1329,30 @@ public class Room {
         }
         for (GamePlayer p : seats) {
             if (p != null && !p.isAi()) {
-                scoreArchive.put(p.getName(), p.getTotalScore());
+                scoreArchive.putDeferred(p.getName(), p.getTotalScore());
             }
         }
+        // BUG-036：出牌路径上只改内存，1.2s 内合并成一次写盘；
+        // 这里原来每人一次「读盘验签 + 整份覆盖写」，而调用链都持着 Room 的锁，
+        // 一步出牌的 IO 就把 4 个客户端的轮询一起堵在锁外面。
+        scoreArchive.flushSoon();
+    }
+
+    /**
+     * 立刻落账（BUG-036）：结算、退房、散场、借分这些「关掉 App 也不能丢」的点用它。
+     *
+     * <p>和 {@link #persistScores()} 的差别只有一句：前者合并写，这里当场写。
+     */
+    public synchronized void persistScoresNow() {
+        if (scoreArchive == null) {
+            return;
+        }
+        for (GamePlayer p : seats) {
+            if (p != null && !p.isAi()) {
+                scoreArchive.putDeferred(p.getName(), p.getTotalScore());
+            }
+        }
+        scoreArchive.flushNow();
     }
 
     /**
@@ -1348,16 +1372,18 @@ public class Room {
         }
         for (GamePlayer p : seats) {
             if (p != null && (!p.isAi() || p.isTookOverFromHuman())) {
-                scoreArchive.put(p.getName(), p.getTotalScore());
+                scoreArchive.putDeferred(p.getName(), p.getTotalScore());
             }
         }
+        // 散场这一笔必须当场落（BUG-036）：房间马上要没了，等合并写就等于不写
+        scoreArchive.flushNow();
     }
 
     public synchronized void checkFinished() {
         if (status == Status.PLAYING && game != null && game.getPhase() == Game.Phase.FINISHED) {
             status = Status.FINISHED;
             // 结算这一下落盘：玩家看完结算页直接关 App，分也不能丢
-            persistScores();
+            persistScoresNow();
         }
     }
 

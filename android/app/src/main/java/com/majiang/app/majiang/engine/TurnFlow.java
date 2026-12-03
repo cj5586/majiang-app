@@ -147,7 +147,8 @@ class TurnFlow {
         g.lastDiscardSeat = seat;
         g.lastDiscardTile = tile;
         g.lastDrawTile = null;
-        g.log(p.getName() + (auto ? " 自动打出「" : " 打出「") + tile.name() + "」");
+        // 类型打上 DISCARD：回放的「从第一手出牌切入」按这个字段定位，不再正则匹配「打出」二字
+        g.log(p.getName() + (auto ? " 自动打出「" : " 打出「") + tile.name() + "」", "DISCARD");
         try {
             if (g.responseFlow.prepareResponses(seat, tile)) {
                 return;

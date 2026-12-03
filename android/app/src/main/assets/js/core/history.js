@@ -500,12 +500,22 @@ function openHandReplay(h) {
     // 摇骰、抓牌这些过场不放进回放：直接从庄家打的第一手开始。
     // 抓牌没走完时四家的牌是不全的，看着像「要按下一步牌才长出来」，
     // 从第一张出牌切进去，一打开就是四家 13/14 张全摆在那儿。
+    // BUG-064：起点按服务端给的动作类型 k 判（k==='DISCARD'），不再正则匹配「打出」文案；
+    // 老存档没有 k，才退回按文案找一次。
     var start = 0;
     if (structured) {
         for (var k = 0; k < steps.length; k++) {
-            if (/打出/.test(steps[k].t || '')) {
+            if (steps[k].k === 'DISCARD') {
                 start = k;
                 break;
+            }
+        }
+        if (!start) {
+            for (var k2 = 0; k2 < steps.length; k2++) {
+                if (!steps[k2].k && /打出/.test(steps[k2].t || '')) {
+                    start = k2;
+                    break;
+                }
             }
         }
     }

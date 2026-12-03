@@ -12,6 +12,9 @@ import java.lang.reflect.Type;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 /**
  * 本机积分账本：按昵称记「下了桌还剩多少分」，关掉 App 再开接着打。
@@ -45,6 +48,35 @@ public class ScoreArchive {
     private final Gson gson = new Gson();
     /** 昵称 -> 分数，LinkedHashMap 只为存档顺序稳定，方便排查 */
     private final Map<String, Integer> scores = new LinkedHashMap<>();
+
+    /*
+     * BUG-036：一局里出牌、碰、杠、摸牌都会走 Room.touch() → persistScores()，
+     * 原来是每人一次「读盘验签 + 整份覆盖写 + 复制 .bak」，一步就是一串文件 IO，
+     * 而这一切都在 Room 的 synchronized 里（stat 到 touch 的调用链都持锁），
+     * 出牌请求和 4 个客户端 380ms 的轮询全被这份 IO 拖着。
+     *
+     * 现在把写盘拆成两档：
+     * - putDeferred()：只改内存并置脏，不算分、不读盘、不写盘，出牌路径零 IO；
+     * - flushSoon()：1.2s 内合并写一次（一份文件只写一次，不管这一步改了几家）；
+     * - put()/flushNow()：结算、退房、散场、借分这些「不写就可能丢分」的点立刻落盘。
+     *
+     * 一致性口径（原来那句「内存里的值不作数」被这条改动收窄了，写清楚免得以后踩）：
+     * 上桌领分（restore/peek）和外部入口（put）仍然先 syncFromDisk()，以磁盘为准；
+     * 但**这一局已经在打的时候**内存才是准的——此时若还按磁盘回灌，
+     * 刚打出来的分会被盘上的旧值盖掉，脏标记加合并写就永远写不出新分。
+     */
+    /** 有没有还没落盘的改动 */
+    private boolean dirty;
+    /** 已经排了一次合并写，别每步都排 */
+    private boolean flushScheduled;
+    /** 合并写的延迟：短到进程被杀丢不了多少，长到能把一步里的 4 家并成一次写 */
+    private static final long FLUSH_DELAY_MS = 1200L;
+    /** 单线程守护定时器：只负责延后那一次落盘，不跟游戏线程抢锁 */
+    private static final ScheduledExecutorService FLUSHER = Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread t = new Thread(r, "score-archive-flush");
+        t.setDaemon(true);
+        return t;
+    });
 
     /**
      * @param dir 应用私有目录（context.getFilesDir()）
@@ -132,6 +164,60 @@ public class ScoreArchive {
         // 老 5 字账先并到新名字上，避免同一人留两本
         pullLegacy(name);
         scores.put(name, score);
+        flush();
+    }
+
+    /**
+     * 记分但不落盘（BUG-036）：出牌路径上每步都调，这里只改内存。
+     *
+     * <p>必须配 {@link #flushSoon()} 或 {@link #flushNow()}，否则进程一退这一步的分就没了。
+     * 这里刻意<b>不</b>调 {@code syncFromDisk()}：见类里那段一致性口径 ——
+     * 一局进行中内存才是准的，回灌磁盘会把刚算出来的分盖掉。
+     *
+     * @param rawName 昵称
+     * @param score   当前总分
+     */
+    public synchronized void putDeferred(String rawName, int score) {
+        String name = cleanName(rawName);
+        Integer prev = scores.get(name);
+        if (prev != null && prev == score) {
+            return;
+        }
+        scores.put(name, score);
+        dirty = true;
+    }
+
+    /**
+     * 排一次合并落盘（BUG-036）：1.2s 内的所有改动只写一份文件。
+     *
+     * <p>排过就不再排，避免每一步都往定时器里塞任务。
+     */
+    public synchronized void flushSoon() {
+        if (!dirty || flushScheduled) {
+            return;
+        }
+        flushScheduled = true;
+        FLUSHER.schedule(() -> {
+            synchronized (ScoreArchive.this) {
+                flushScheduled = false;
+                flushIfDirtyLocked();
+            }
+        }, FLUSH_DELAY_MS, TimeUnit.MILLISECONDS);
+    }
+
+    /**
+     * 立刻把所有脏改动写下去：结算、退房、散场、借分这些不能丢分的点用它。
+     */
+    public synchronized void flushNow() {
+        flushIfDirtyLocked();
+    }
+
+    /** 有脏改动才写；调用方必须已经持有 this 的锁 */
+    private void flushIfDirtyLocked() {
+        if (!dirty) {
+            return;
+        }
+        dirty = false;
         flush();
     }
 

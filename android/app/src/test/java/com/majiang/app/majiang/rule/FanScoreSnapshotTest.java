@@ -100,6 +100,20 @@ public class FanScoreSnapshotTest {
     }
 
     @Test
+    public void 四暗刻与三暗刻对对胡同时计_共二十二分() {
+        // 111万 222万 333条 444筒 55筒：四副暗刻 + 将、无副露
+        // 产品口径（BUG-063，2026-12-03）：四暗刻与三暗刻、对对胡同时计 →
+        // 底 2 + 对对胡 5 + 三暗刻 5 + 四暗刻 10 = 22（不是 17）
+        WinInfo info = eval(W1, W1, W1, W2, W2, W2, T3, T3, T3, B4, B4, B4, B5, B5);
+        assertTrue(info.toString(), info.isWin());
+        String types = info.getTypes().toString();
+        assertTrue(types, types.contains("四暗刻(10)"));
+        assertTrue(types, types.contains("三暗刻(5)"));
+        assertTrue(types, types.contains("对对胡(5)"));
+        assertEquals("底 2 + 对对胡 5 + 三暗刻 5 + 四暗刻 10", 22, info.getBase());
+    }
+
+    @Test
     public void 荒庄翻倍只乘一次() {
         // 同一手屁胡，荒庄翻倍后总分应为 base × 2，而不是连乘
         List<TileItem> hand = new ArrayList<>();
