@@ -497,12 +497,26 @@ function openHandReplay(h) {
         toast('这一局没有留下牌谱（旧记录）');
         return;
     }
+    // 摇骰、抓牌这些过场不放进回放：直接从庄家打的第一手开始。
+    // 抓牌没走完时四家的牌是不全的，看着像「要按下一步牌才长出来」，
+    // 从第一张出牌切进去，一打开就是四家 13/14 张全摆在那儿。
+    var start = 0;
+    if (structured) {
+        for (var k = 0; k < steps.length; k++) {
+            if (/打出/.test(steps[k].t || '')) {
+                start = k;
+                break;
+            }
+        }
+    }
+    var snaps = structured ? buildReplaySnaps(steps) : null;
+    steps = steps.slice(start);
     replayState.steps = steps;
     replayState.idx = 0;
     replayState.names = h.seats || [];
     replayState.mySeat = h.mySeat == null ? 0 : h.mySeat;
     replayState.hunCode = h.hunCode == null ? -1 : h.hunCode;
-    replayState.snaps = structured ? buildReplaySnaps(steps) : null;
+    replayState.snaps = snaps ? snaps.slice(start) : null;
     replayStop();
     $('replayMeta').textContent = (h.handNo ? '第 ' + h.handNo + ' 手 · ' : '')
         + historyWhoText(h) + ' · 我 ' + fmtScore(h.myDelta || 0)
@@ -646,11 +660,41 @@ function shareClipText(ctx, text, maxWidth) {
     return s + '…';
 }
 
+/** 圆角矩形：老内核没有 ctx.roundRect，自己描一圈 */
+function shareRoundRect(ctx, x, y, w, h, r) {
+    var rr = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.lineTo(x + w - rr, y);
+    ctx.arcTo(x + w, y, x + w, y + rr, rr);
+    ctx.lineTo(x + w, y + h - rr);
+    ctx.arcTo(x + w, y + h, x + w - rr, y + h, rr);
+    ctx.lineTo(x + rr, y + h);
+    ctx.arcTo(x, y + h, x, y + h - rr, rr);
+    ctx.lineTo(x, y + rr);
+    ctx.arcTo(x, y, x + rr, y, rr);
+    ctx.closePath();
+}
+
+/** 标题用的金字：上浅下深的一道渐变，比纯色更像金属 */
+function shareGoldText(ctx, text, x, y, size) {
+    var g = ctx.createLinearGradient(0, y - size, 0, y + size * 0.2);
+    g.addColorStop(0, '#fbeec2');
+    g.addColorStop(0.55, '#e3c37b');
+    g.addColorStop(1, '#b8941f');
+    ctx.fillStyle = g;
+    ctx.font = 'bold ' + size + 'px sans-serif';
+    ctx.fillText(text, x, y);
+}
+
 /**
  * 画战绩卡片。
  *
  * <p>逐像素画在一张 canvas 上而不是截图上：老内核（Chrome 76）截图 API 拿不到，
  * canvas 是各版本都稳的路子。
+ *
+ * <p>版式照结算面板那套：深绿绒面 + 金线双框 + 「雀」印章，数据用大字压住，
+ * 一屏能扫完，缩到微信小图里也认得出来。
  *
  * @param {Array} list 战绩列表（loadHistory 的返回，最新在前）
  * @returns {HTMLCanvasElement}
@@ -672,127 +716,230 @@ function buildShareCard(list) {
             best = d;
         }
     }
+    var rate = total ? Math.round(wins * 100 / total) : 0;
 
     var W = 720;
-    var rowH = 54;
-    var H = 300 + rows.length * rowH + 80;
+    var PAD = 46;
+    var rowH = 66;
+    var headH = 372;
+    var footH = 92;
+    var H = headH + rows.length * rowH + footH;
     var canvas = document.createElement('canvas');
     canvas.width = W;
     canvas.height = H;
     var ctx = canvas.getContext('2d');
 
-    // 底色：跟牌桌一个色系，深绿打底、四角更黑
-    var bg = ctx.createLinearGradient(0, 0, W * 0.5, H);
-    bg.addColorStop(0, '#14382a');
-    bg.addColorStop(0.55, '#0b241b');
-    bg.addColorStop(1, '#061310');
+    /* ---- 绒面底色：中间亮、四角压黑 ---- */
+    var bg = ctx.createLinearGradient(0, 0, W * 0.35, H);
+    bg.addColorStop(0, '#123a2c');
+    bg.addColorStop(0.5, '#0b241b');
+    bg.addColorStop(1, '#05100c');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
+    var glow = ctx.createRadialGradient(W / 2, 150, 20, W / 2, 150, W * 0.8);
+    glow.addColorStop(0, 'rgba(212,175,55,.10)');
+    glow.addColorStop(1, 'rgba(212,175,55,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, H);
 
-    ctx.strokeStyle = 'rgba(227,195,123,.5)';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(16, 16, W - 32, H - 32);
-
-    function font(size, bold) {
-        ctx.font = (bold ? 'bold ' : '') + size + 'px sans-serif';
+    /* ---- 金线双框 + 四角小方块 ---- */
+    ctx.strokeStyle = 'rgba(212,175,55,.55)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(18, 18, W - 36, H - 36);
+    ctx.strokeStyle = 'rgba(212,175,55,.16)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(28, 28, W - 56, H - 56);
+    ctx.fillStyle = 'rgba(212,175,55,.75)';
+    var corners = [[18, 18], [W - 18, 18], [18, H - 18], [W - 18, H - 18]];
+    for (i = 0; i < corners.length; i++) {
+        ctx.beginPath();
+        ctx.arc(corners[i][0], corners[i][1], 3.5, 0, Math.PI * 2);
+        ctx.fill();
     }
 
-    // 抬头
+    /* ---- 抬头：印章 + 名字 + 战绩单 ---- */
+    var sealX = PAD + 40;
+    var sealY = 108;
+    ctx.beginPath();
+    ctx.arc(sealX, sealY, 38, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(212,175,55,.10)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(226,192,124,.85)';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(sealX, sealY, 30, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(226,192,124,.35)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    shareGoldText(ctx, '雀', sealX, sealY + 2, 38);
+
+    ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
-    ctx.textAlign = 'left';
-    font(46, true);
-    ctx.fillStyle = '#e3c37b';
-    ctx.fillText('青岛麻将', 48, 92);
-    font(18, false);
-    ctx.fillStyle = 'rgba(255,255,255,.55)';
+    shareGoldText(ctx, '青岛麻将', PAD + 96, 100, 38);
+    ctx.font = '13px sans-serif';
+    ctx.fillStyle = 'rgba(212,175,55,.55)';
+    ctx.fillText('QINGDAO MAHJONG', PAD + 98, 126);
+
     ctx.textAlign = 'right';
-    ctx.fillText('战 绩 单', W - 48, 92);
+    ctx.font = 'bold 20px sans-serif';
+    ctx.fillStyle = 'rgba(240,220,168,.9)';
+    ctx.fillText('战 绩 单', W - PAD, 98);
+    ctx.font = '13px sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,.38)';
+    ctx.fillText('本机记录 · 打完自动记一手', W - PAD, 124);
 
-    // 名字 + 时间段
-    ctx.textAlign = 'left';
-    font(20, false);
-    ctx.fillStyle = '#ffe9b8';
-    ctx.fillText(shareClipText(ctx, profileName(), 300), 48, 136);
-    font(15, false);
-    ctx.fillStyle = 'rgba(255,255,255,.5)';
-    var last = list[list.length - 1];
-    var when = last && last.t ? historyTime(last.t) : '';
-    ctx.fillText('最近 ' + total + ' 局' + (when ? ' · ' + when + ' 起' : ''), 48, 164);
-
-    // 四格数据
-    var stats = [
-        {label: '总局数', value: String(total)},
-        {label: '赢的局', value: String(wins)},
-        {label: '累计', value: fmtScore(sum)},
-        {label: '单局最佳', value: best > 0 ? '+' + best : '—'}
-    ];
-    var colW = (W - 96) / stats.length;
-    for (i = 0; i < stats.length; i++) {
-        var cx = 48 + colW * i;
-        font(15, false);
-        ctx.fillStyle = 'rgba(255,255,255,.5)';
-        ctx.textAlign = 'left';
-        ctx.fillText(stats[i].label, cx, 208);
-        font(34, true);
-        ctx.fillStyle = i === 2 && sum < 0 ? '#ff9c86' : '#e3c37b';
-        ctx.fillText(stats[i].value, cx, 254);
-    }
-
-    // 明细表头
-    var top = 300;
-    ctx.strokeStyle = 'rgba(255,255,255,.14)';
+    /* ---- 分隔线：中间一颗菱形 ---- */
+    var lineY = 162;
+    ctx.strokeStyle = 'rgba(212,175,55,.28)';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(48, top - 26);
-    ctx.lineTo(W - 48, top - 26);
+    ctx.moveTo(PAD, lineY);
+    ctx.lineTo(W / 2 - 14, lineY);
+    ctx.moveTo(W / 2 + 14, lineY);
+    ctx.lineTo(W - PAD, lineY);
+    ctx.stroke();
+    ctx.save();
+    ctx.translate(W / 2, lineY);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = 'rgba(212,175,55,.8)';
+    ctx.fillRect(-4.5, -4.5, 9, 9);
+    ctx.restore();
+
+    /* ---- 我是谁 + 统计区间 ---- */
+    ctx.textAlign = 'left';
+    ctx.font = 'bold 26px sans-serif';
+    ctx.fillStyle = '#f6eeda';
+    ctx.fillText(shareClipText(ctx, profileName(), 340), PAD, 204);
+    ctx.textAlign = 'right';
+    ctx.font = '14px sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,.5)';
+    var last = list[list.length - 1];
+    var since = last && last.t ? historyTime(last.t) : '';
+    ctx.fillText('最近 ' + total + ' 局' + (since ? ' · 自 ' + since : ''), W - PAD, 202);
+
+    /* ---- 四格数据：一块横向卡片，竖线隔开 ---- */
+    var bandX = PAD;
+    var bandY = 226;
+    var bandW = W - PAD * 2;
+    var bandH = 104;
+    shareRoundRect(ctx, bandX, bandY, bandW, bandH, 14);
+    ctx.fillStyle = 'rgba(255,255,255,.045)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(212,175,55,.18)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    var stats = [
+        {label: '总局数', value: String(total), color: '#f6eeda'},
+        {label: '胜率', value: rate + '%', color: '#7fc8a0'},
+        {label: '累计', value: fmtScore(sum), color: sum < 0 ? '#e0917c' : '#e3c37b'},
+        {label: '单局最佳', value: best > 0 ? '+' + best : '—', color: '#e3c37b'}
+    ];
+    var colW = bandW / stats.length;
+    for (i = 0; i < stats.length; i++) {
+        var cx = bandX + colW * i + colW / 2;
+        if (i) {
+            ctx.strokeStyle = 'rgba(212,175,55,.14)';
+            ctx.beginPath();
+            ctx.moveTo(bandX + colW * i, bandY + 20);
+            ctx.lineTo(bandX + colW * i, bandY + bandH - 20);
+            ctx.stroke();
+        }
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 34px sans-serif';
+        ctx.fillStyle = stats[i].color;
+        ctx.fillText(stats[i].value, cx, bandY + 58);
+        ctx.font = '13px sans-serif';
+        ctx.fillStyle = 'rgba(255,255,255,.45)';
+        ctx.fillText(stats[i].label, cx, bandY + 84);
+    }
+
+    /* ---- 明细：表头一行，往下每局一条 ---- */
+    var headRowY = headH - 26;
+    ctx.textAlign = 'left';
+    ctx.font = '13px sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,.42)';
+    ctx.fillText('手 数', PAD + 8, headRowY);
+    ctx.fillText('结 果', PAD + 130, headRowY);
+    ctx.textAlign = 'right';
+    ctx.fillText('我 的 得 失', W - PAD - 10, headRowY);
+    ctx.strokeStyle = 'rgba(212,175,55,.22)';
+    ctx.beginPath();
+    ctx.moveTo(PAD, headRowY + 10);
+    ctx.lineTo(W - PAD, headRowY + 10);
     ctx.stroke();
 
     for (i = 0; i < rows.length; i++) {
         var h = rows[i];
-        var y = top + i * rowH;
+        var y = headH + i * rowH;
         var who;
-        if (h.draw) {
+        var fans;
+        if (h.draw || h.huang) {
             who = '荒庄';
+            fans = '本局流局';
         } else if (h.winners && h.winners.length) {
             who = h.winners.map(function (w) {
-                return w.name + (w.selfDraw ? ' 自摸' : ' 胡') + ' · ' + ((w.types || []).join('+') || '平胡');
-            }).join('，');
+                return w.name + (w.selfDraw ? ' 自摸' : ' 胡');
+            }).join('、');
+            fans = h.winners.map(function (w) {
+                return (w.types || []).join('+') || '平胡';
+            }).join('、');
         } else {
             who = '本局结束';
+            fans = '';
         }
         var delta = h.myDelta || 0;
 
-        font(15, false);
+        if (i % 2 === 1) {
+            shareRoundRect(ctx, PAD - 4, y + 3, W - PAD * 2 + 8, rowH - 6, 10);
+            ctx.fillStyle = 'rgba(255,255,255,.03)';
+            ctx.fill();
+        }
         ctx.textAlign = 'left';
-        ctx.fillStyle = 'rgba(255,255,255,.45)';
-        ctx.fillText(h.handNo ? '第' + h.handNo + '手' : '', 48, y + 20);
-        ctx.fillStyle = 'rgba(255,255,255,.45)';
-        ctx.fillText(historyTime(h.t), 48, y + 40);
+        ctx.font = '15px sans-serif';
+        ctx.fillStyle = 'rgba(240,220,168,.85)';
+        ctx.fillText(h.handNo ? '第 ' + h.handNo + ' 手' : '—', PAD + 8, y + 28);
+        ctx.font = '12px sans-serif';
+        ctx.fillStyle = 'rgba(255,255,255,.38)';
+        ctx.fillText(historyTime(h.t), PAD + 8, y + 49);
 
-        font(17, false);
-        ctx.fillStyle = '#ffe9b8';
-        ctx.fillText(shareClipText(ctx, who, 330), 156, y + 32);
+        ctx.font = 'bold 18px sans-serif';
+        ctx.fillStyle = '#f2e8d2';
+        ctx.fillText(shareClipText(ctx, who, 300), PAD + 130, y + 28);
+        ctx.font = '13px sans-serif';
+        ctx.fillStyle = 'rgba(212,175,55,.8)';
+        ctx.fillText(shareClipText(ctx, fans, 300), PAD + 130, y + 49);
 
-        font(20, true);
         ctx.textAlign = 'right';
-        ctx.fillStyle = delta < 0 ? '#ff9c86' : '#e3c37b';
-        ctx.fillText(fmtScore(delta), W - 130, y + 32);
-        font(15, false);
-        ctx.fillStyle = 'rgba(255,255,255,.5)';
-        ctx.fillText('总分 ' + (h.myScore || 0), W - 48, y + 32);
+        ctx.font = 'bold 27px sans-serif';
+        ctx.fillStyle = delta < 0 ? '#e0917c' : (delta > 0 ? '#7fc8a0' : 'rgba(255,255,255,.55)');
+        ctx.fillText(fmtScore(delta), W - PAD - 10, y + 36);
+        ctx.font = '12px sans-serif';
+        ctx.fillStyle = 'rgba(255,255,255,.36)';
+        ctx.fillText('总 ' + (h.myScore || 0), W - PAD - 10, y + 55);
 
-        ctx.strokeStyle = 'rgba(255,255,255,.08)';
-        ctx.lineWidth = 1;
+        ctx.strokeStyle = 'rgba(255,255,255,.07)';
         ctx.beginPath();
-        ctx.moveTo(48, y + rowH - 4);
-        ctx.lineTo(W - 48, y + rowH - 4);
+        ctx.moveTo(PAD, y + rowH - 1);
+        ctx.lineTo(W - PAD, y + rowH - 1);
         ctx.stroke();
     }
 
-    font(14, false);
+    if (total > rows.length) {
+        ctx.textAlign = 'left';
+        ctx.font = '13px sans-serif';
+        ctx.fillStyle = 'rgba(255,255,255,.35)';
+        ctx.fillText('还有 ' + (total - rows.length) + ' 局更早的记录，在「最近战绩」里往下翻', PAD, headH + rows.length * rowH + 26);
+    }
+
+    /* ---- 页脚 ---- */
     ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(227,195,123,.6)';
-    ctx.fillText('青岛麻将 · 本机实时记录', W / 2, H - 40);
+    ctx.font = '13px sans-serif';
+    ctx.fillStyle = 'rgba(212,175,55,.55)';
+    ctx.fillText('青 岛 麻 将 · 本 机 实 时 记 录', W / 2, H - 42);
     return canvas;
 }
 
@@ -807,7 +954,34 @@ function openHistoryShare() {
         shareImageData = canvas.toDataURL('image/png');
         $('sharePreview').src = shareImageData;
         show($('shareModal'));
+        // 竖版长图按宽度铺满就会上下被裁掉；这里按弹窗里真正剩的高度算一遍，
+        // 让整张图缩进去（max-height 的百分比在 flex 里解不出来，只能算成像素）
+        fitSharePreview();
     });
+}
+
+/** 把战绩图缩到弹窗内容区里：整张图都要看得见，不能只露中间一段 */
+function fitSharePreview() {
+    var img = $('sharePreview');
+    var body = document.querySelector('#shareModal .share-body');
+    if (!img || !body) {
+        return;
+    }
+    // 等一帧再量：弹窗刚 show 时布局还没落定，量出来是 1px
+    var run = function () {
+        var avail = body.clientHeight - 8;
+        if (!(avail > 40)) {
+            avail = 220;
+        }
+        // 样式表里 max-height 带 !important，只有 important 的内联值才压得住
+        img.style.setProperty('max-height', Math.max(120, avail) + 'px', 'important');
+        img.style.setProperty('width', 'auto', 'important');
+    };
+    if (window.requestAnimationFrame) {
+        requestAnimationFrame(run);
+    } else {
+        setTimeout(run, 30);
+    }
 }
 
 function closeShareCard() {

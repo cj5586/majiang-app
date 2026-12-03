@@ -26,6 +26,10 @@ function renderHunThumb(view) {
     var has = !!view.hunEnabled && code >= 0;
     var key = has ? ('c' + code) : 'none';
     if (box.__key === key) {
+        // 牌没变也要重新贴一次位置：提示语长短会变，浮标得跟着挪
+        if (has) {
+            placeHunFloat(box);
+        }
         return;
     }
     box.__key = key;
@@ -40,6 +44,35 @@ function renderHunThumb(view) {
         + tileHTML(code, { size: 'mini' })
         + '<i class="hun-badge">混</i>'
         + '</span>';
+    placeHunFloat(box);
+}
+
+/**
+ * 混牌浮标贴到提示语左侧。
+ *
+ * <p>提示语（「等待 张大爷 出牌」）是一条居中的胶囊，左边剩多少地方要跟着文字长短变，
+ * 位置不能写死在 CSS 里：这里按提示语当前的矩形算——右边缘离提示语留 8 像素，
+ * 上边缘比提示语高出来一点，整张牌挂在提示语那一侧的上方。
+ * <p>浮标本身是绝对定位，不占提示语那一行，也不会把提示语撑高。
+ */
+function placeHunFloat(box) {
+    var turn = $('centerTurn');
+    if (!turn || !box) {
+        return;
+    }
+    var host = box.offsetParent || box.parentElement;
+    if (!host) {
+        return;
+    }
+    var hr = host.getBoundingClientRect();
+    var tr = turn.getBoundingClientRect();
+    var w = box.offsetWidth || 38;
+    var left = Math.round(tr.left - hr.left - w - 8);
+    // 上边缘比提示语略低几像素、整张牌往下挂：
+    // 上面的「混」角标刚好不蹭对家那块名牌，牌身落在提示语左侧的空白里
+    var top = Math.round(tr.top - hr.top + 8);
+    box.style.left = Math.max(4, left) + 'px';
+    box.style.top = Math.max(2, top) + 'px';
 }
 
 function playerBySeat(view, seat) {

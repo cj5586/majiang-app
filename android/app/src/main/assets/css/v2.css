@@ -3619,3 +3619,257 @@ html.legacy #game.t2 .t2-act button { font-size: 17px !important; }
 #home .link-art .lk-quad .lk-card:nth-child(2) { left: 29px !important; top: 2px !important; }
 #home .link-art .lk-quad .lk-card:nth-child(3) { left: 1px !important; top: 34px !important; }
 #home .link-art .lk-quad .lk-card:nth-child(4) { left: 29px !important; top: 36px !important; }
+
+/* ==========================================================================
+   v2.54 · 2026-12-03 爸爸这轮提的 UI 问题
+   1) 充值弹窗：右上「充值得积分…」压住关闭按钮；左右两列各自滚动很难看
+      → 顶部让出 ✕ 的位置，金额档位排成一行、说明文字改横排三列，整页不滚动。
+   2) 最近战绩：列表字小到看不清，行也挤
+      → 字号按 px 定死（vh 在老机型上会缩成 7px），行高压到能看清。
+   3) 设置：底部两个按钮挪到左右上角；玩家 tab 改左信息、右编辑；
+      tab 名称与规则开关文字放大。
+   4) 房间等待：头像和昵称再放大一档。
+   5) 牌桌混牌：不再压在上家头上，改到提示语左侧悬浮，尺寸收小。
+   ========================================================================== */
+
+/* ---------- 1. 充值弹窗 ---------- */
+#walletModal .wl-left,
+#walletModal .wl-right { overflow: hidden !important; }
+
+/* 顶部改成两行：第一行余额，第二行提示语；右侧整块给 ✕ 让位 */
+#walletModal .wl-top {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+    gap: .25vh !important;
+    padding-right: 5.6vw !important;
+}
+#walletModal .wl-balence { flex-wrap: nowrap !important; }
+#walletModal .wl-hint {
+    max-width: 100% !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    font-size: 12px !important;
+}
+
+/* 金额档位：四个一行排开，不再两行 */
+#walletModal .wl-picks {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: .5vw !important;
+    margin-bottom: .8vh !important;
+}
+#walletModal .wl-picks button { padding: .4vh .2vw !important; }
+#walletModal .wl-picks button b { font-size: 17px !important; }
+#walletModal .wl-picks button span { font-size: 11.5px !important; }
+#walletModal .wl-picks button em { font-size: 11px !important; }
+
+/* 到账 / 规则 / 客服：原来竖着堆三块，改横排三列 */
+#walletModal .wl-faq {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: .7vw !important;
+    margin-top: .8vh !important;
+}
+#walletModal .wl-faq > div { display: block !important; }
+#walletModal .wl-faq b { display: block !important; margin-bottom: .2vh !important; }
+#walletModal .wl-faq span {
+    display: block !important;
+    font-size: 11px !important;
+    line-height: 1.35 !important;
+}
+#walletModal .wl-note { font-size: 11.5px !important; }
+
+/* ---------- 2. 最近战绩列表 ---------- */
+#historyModal .hs-list .history-row {
+    min-height: 46px !important;
+    padding: 9px 10px !important;
+    gap: 8px !important;
+    border-radius: 10px !important;
+    margin-bottom: 6px !important;
+}
+html #historyModal .hs-list .history-row .history-hand { font-size: 12.5px !important; }
+html #historyModal .hs-list .history-row .history-who {
+    font-size: 16px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0 !important;
+}
+html #historyModal .hs-list .history-row .history-mine { font-size: 13px !important; }
+html #historyModal .hs-list .history-row .history-mine b { font-size: 16.5px !important; }
+html #historyModal .hs-list .history-row .history-total { font-size: 12.5px !important; }
+html #historyModal .hs-list .history-row .history-time { font-size: 12px !important; }
+html #historyModal .hs-empty, html #historyModal .history-empty { font-size: 14px !important; }
+
+/* ---------- 3. 设置 ---------- */
+/* 底部「恢复默认 / 保存」上移到左右上角，右下角只留 ✕ */
+#settingsModal .st-foot {
+    top: 1.5vh !important;
+    bottom: auto !important;
+    left: 2.4vw !important;
+    right: 7.2vw !important;
+    height: 30px !important;
+}
+#settingsModal .st-foot .btn {
+    min-width: 0 !important;
+    height: 30px !important;
+    padding: 0 14px !important;
+    font-size: 14.5px !important;
+    border-radius: 8px !important;
+}
+/* 底栏腾走之后内容区把这块高度收回来 */
+#settingsModal .st-grid { padding-bottom: .4vh !important; }
+
+/* tab 名称：原来 2.2vh 在横屏上只有 8 像素 */
+#settingsModal .st-side { flex: 0 0 92px !important; width: 92px !important; }
+#settingsModal #setTabs .set-tab,
+#settingsModal .st-side #setTabs .set-tab {
+    padding: 2.7vh 0 !important;
+    font-size: 15.5px !important;
+    line-height: 1.15 !important;
+}
+/* 规则开关后面的字 */
+html #settingsModal .pill-switch span { font-size: 14px !important; }
+html #settingsModal .set-grid-rules { gap: 10px 16px !important; }
+
+/* 玩家 tab：左边「我是谁」，右边才是能改的东西 */
+#settingsModal .st-pl {
+    display: flex !important;
+    align-items: stretch !important;
+    gap: 1.2vw !important;
+    min-height: 0 !important;
+    height: 100% !important;
+}
+#settingsModal .st-pl > .pcard {
+    flex: 0 0 33% !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 1vh !important;
+    margin: 0 !important;
+    padding: 2.2vh 1vw !important;
+}
+#settingsModal .st-pl > .pcard .pcard-ava {
+    width: 13vh !important;
+    height: 13vh !important;
+    font-size: 5.4vh !important;
+}
+#settingsModal .st-pl > .pcard .pcard-info { text-align: center !important; width: 100% !important; }
+#settingsModal .st-pl > .pcard .pcard-name { font-size: 19px !important; }
+#settingsModal .st-pl > .pcard .pcard-name i { font-size: 12px !important; }
+#settingsModal .st-pl > .pcard .pcard-title { font-size: 13px !important; }
+#settingsModal .st-pl > .pcard .pcard-vip { justify-content: center !important; }
+#settingsModal .st-pl > .pcard .pcard-vip b { font-size: 13.5px !important; }
+#settingsModal .st-pl > .pcard .pcard-identity,
+#settingsModal .st-pl > .pcard .pcard-hint { font-size: 11.5px !important; }
+#settingsModal .st-pl > .pcard .pcard-stats {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: .6vw !important;
+    width: 100% !important;
+    margin-top: 1vh !important;
+}
+#settingsModal .st-pl > .pcard .pcard-stats div {
+    flex-direction: column !important;
+    align-items: center !important;
+    gap: .2vh !important;
+}
+#settingsModal .st-pl > .pcard .pcard-stats b { font-size: 18px !important; }
+#settingsModal .st-pl > .pcard .pcard-stats span { font-size: 11.5px !important; }
+#settingsModal .st-pl-edit {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 1vh !important;
+    overflow-y: auto !important;
+    padding-right: .2vw !important;
+}
+#settingsModal .st-pl-edit .name-row { gap: .8vw !important; }
+#settingsModal .st-pl-edit .name-field { flex: 1 1 auto !important; }
+#settingsModal .st-pl-edit .title-pick { flex: 1 1 auto !important; }
+#settingsModal .st-pl-edit .st-mini { flex: 0 0 auto !important; min-width: 88px !important; }
+
+/* ---------- 4. 房间等待：谁在座一眼看清 ---------- */
+#lobby .seat .avatar {
+    width: 13vh !important;
+    height: 13vh !important;
+    min-width: 13vh !important;
+    font-size: 4.2vh !important;
+}
+#lobby .seat .avatar .avatar-emoji { font-size: 6vh !important; }
+#lobby .seat .seat-name { font-size: 17px !important; font-weight: 800 !important; }
+#lobby .seat .seat-sub { font-size: 13.5px !important; }
+#lobby .seat .seat-vip { font-size: 12px !important; padding: .2vh .7vw !important; }
+#lobby .seat .seat-score { font-size: 17px !important; }
+
+/* ---------- 5. 牌桌混牌：提示语左侧的小牌，浮着不占行 ---------- */
+#game.t2 .hun-float-box { padding: 0 !important; }
+#game.t2 .hun-float-box .hun-thumb {
+    width: 38px !important;
+    height: 50px !important;
+    animation: mjHunFloat 2.8s ease-in-out infinite;
+}
+#game.t2 .hun-float-box .hun-thumb .tile {
+    width: 38px !important;
+    height: 50px !important;
+    border-radius: 6px !important;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, .5) !important;
+}
+#game.t2 .hun-float-box .hun-badge {
+    font-size: 11px !important;
+    padding: 1px 4px !important;
+    border-radius: 4px !important;
+    left: -5px !important;
+    top: -7px !important;
+}
+
+/* ---- v2.54 补充：实测后的小修 ---- */
+/* 「恢复默认 / 保存」原来卡在卡片上边框上，往下压到卡片里面 */
+#settingsModal .st-foot { top: 34px !important; }
+
+/* 昵称/称号那一列的两个小按钮：脱离 pcard 后没了样式，补回金边胶囊 */
+#settingsModal .st-pl-edit .st-mini {
+    height: 38px !important;
+    padding: 0 16px !important;
+    border-radius: 999px !important;
+    background: rgba(212,175,55,.16) !important;
+    border: 1px solid rgba(214,178,106,.55) !important;
+    color: #f0e2bb !important;
+    font-size: 14.5px !important;
+    box-shadow: none !important;
+}
+#settingsModal .st-pl-edit .st-mini.ghost {
+    background: rgba(255,255,255,.05) !important;
+    border-color: rgba(214,178,106,.35) !important;
+    color: #d9cbae !important;
+}
+
+/* 充值弹窗右上角的 ✕：往里收一点、做大一点，别再贴在卡片边框上 */
+#walletModal .wl-close {
+    top: 1.6vh !important;
+    right: 1.4vw !important;
+    width: 30px !important;
+    height: 30px !important;
+    font-size: 15px !important;
+    border-radius: 50% !important;
+}
+
+/* 战绩图预览：竖版长图要整张缩进去，不能按宽度铺满再被上下裁掉 */
+#shareModal .modal-card.share-card { width: auto !important; }
+#shareModal .share-body {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    padding: 4px 10px !important;
+}
+#shareModal .share-preview {
+    width: auto !important;
+    max-width: 100% !important;
+    height: auto !important;
+    /* 高度由 fitSharePreview() 按弹窗剩余空间算成像素写进来；
+       这里不能写 max-height，否则 !important 会压掉脚本算出来的值 */
+    max-height: none !important;
+    object-fit: contain !important;
+}

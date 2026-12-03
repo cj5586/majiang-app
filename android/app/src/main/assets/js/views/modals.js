@@ -34,7 +34,9 @@ var VIEW_MODALS = `
 
                 <div class="modal-body">
             <div class="set-panel" data-tab="player">
-            <!-- 个人卡：照原型的排法，头像 / 名字 / 称号 / VIP / 三统计 / 两个按钮 -->
+            <!-- 玩家 tab：左边只放「我是谁」（头像 / 名字 / 称号 / VIP / 三统计），
+                 右边一列才是能改的东西（昵称、头像、称号、帮助）——改的地方和看的地方分开 -->
+            <div class="st-pl">
             <aside class="st-card pcard">
                 <div class="pcard-ava" id="profileAvatar">&#127492;</div>
                 <div class="pcard-info">
@@ -51,13 +53,10 @@ var VIEW_MODALS = `
                     <div><b id="stStatHands">0</b><span>总局</span></div>
                     <div><b id="stStatWin">0%</b><span>胜率</span></div>
                 </div>
-                <div class="pcard-btns">
-                    <button class="st-mini" id="btnPickAvatar" type="button">换头像</button>
-                    <button class="st-mini ghost" id="btnEditName" type="button">改昵称</button>
-                </div>
                 <div class="pcard-points" id="profilePoints">积分 0</div>
             </aside>
 
+            <div class="st-pl-edit">
             <section class="set-group">
                 <h3>昵称与称号</h3>
                 <div class="set-row set-row-inline name-row">
@@ -65,22 +64,20 @@ var VIEW_MODALS = `
                         <span class="name-field-label">昵称</span>
                         <input id="inputName" class="name-input" type="text" maxlength="8" disabled placeholder="未命名"/>
                     </label>
+                    <button class="st-mini ghost" id="btnEditName" type="button">改昵称</button>
+                </div>
+                <div class="set-row set-row-inline name-row">
                     <button class="title-pick" id="btnPickTitle" type="button" title="换称号">
                         <span class="title-pick-label">称号</span>
                         <span class="title-pick-val" id="profileTitle">初来乍到</span>
                         <span class="title-pick-caret">&#9662;</span>
                     </button>
+                    <button class="st-mini" id="btnPickAvatar" type="button">换头像</button>
                 </div>
                 <div class="avatar-grid hidden" id="avatarGrid"></div>
                 <div class="title-list hidden" id="titleList"></div>
                 <p class="hint" id="nameHint">点头像换图片，点称号换荣誉称号。昵称点小铅笔才能改。</p>
                 <p class="hint hidden" id="profileHint">VIP 按累计充值升级；身份随积分成长。</p>
-            </section>
-
-            <section class="set-group hidden" id="securityGroup">
-                <h3>数据安全</h3>
-                <p class="hint" id="securityHint"></p>
-                <button class="btn ghost hidden" id="btnAckWriteFail" type="button">知道了，不再提示</button>
             </section>
 
             <section class="set-group">
@@ -92,6 +89,14 @@ var VIEW_MODALS = `
                     <button class="btn ghost" id="btnReplayTutorial" type="button">新手引导</button>
                 </div>
             </section>
+
+            <section class="set-group hidden" id="securityGroup">
+                <h3>数据安全</h3>
+                <p class="hint" id="securityHint"></p>
+                <button class="btn ghost hidden" id="btnAckWriteFail" type="button">知道了，不再提示</button>
+            </section>
+            </div><!-- /st-pl-edit -->
+            </div><!-- /st-pl -->
             </div><!-- /panel player -->
 
             <div class="set-panel hidden" data-tab="rules">

@@ -702,8 +702,9 @@ js/core/util.js 的 POLL_MS 从 380ms → 700ms。
 | 2.0.113 | BUG-043 碰完只能出牌：无摸牌不给胡、入口拒胡；能胡只给胡（碰/杠/吃让位） |
 | 2.0.114 | BUG-062 单人波动提示线 200 → 600（保合法大牌，零和校验不动） |
 | 2.0.115 | BUG-038 计时池拆分 / BUG-039 聊天过滤 / BUG-030 口径结案 / BUG-045 番型分值快照单测 |
+| 2.0.116 | 新版 UI 一批：充值去滚动+避开关闭键 / 战绩列表放大 / 战绩图重绘+预览自适应 / 回放从首打摊开四家 / 设置按钮上移+玩家两栏+tab与开关字号 / 房间头像放大 / 混牌缩小挂提示语左侧 |
 
-**当前基线**：`2.0.115`（versionCode 2000115），包含上述全部已修复项；资源串 `?v=20261203z8`。
+**当前基线**：`2.0.116`（versionCode 2000116），包含上述全部已修复项；资源串 `?v=20261203z9`。
 
 ## 二十七、2.0.106 BUG-057：存档签名密钥改为 Keystore 不可导出私钥
 
@@ -1122,3 +1123,83 @@ Keystore 被清（恢复出厂后首次、密钥损坏）、TEE 异常、磁盘�
 
 **验证**：`testDebugUnitTest assembleDebug` 通过，11 类 66 条全绿。
 **2.0.115 同步**：`versionCode 2000115` / `versionName 2.0.115`、`APP_VERSION`、资源串 57 处 `?v=20261203z8`。
+
+---
+
+## 三十六、2.0.116 新版 UI 一批：充值 / 战绩 / 回放 / 设置 / 房间 / 混牌（2026-12-03，本轮 9 条）
+
+做法：先连 WebView DevTools 量真实 DOM 矩形（`wv2.ps1`，视口 828×392），定位真因再改 CSS/JS，
+构建装机后逐项截图核对。九项全部在真机 `40a77941` 上验过。
+
+### 1. 充值弹窗：内容不再滚动、右上提示不再压住关闭键
+
+- **真因**：`.wl-top` 是 `space-between` 横排，`.wl-hint` 被挤到右上贴住 ✕（实测 hint x541–742、close x755–773）；
+  `.wl-left` 的 `scrollHeight 391 > clientHeight 311`，所以左列在滚。
+- **改法**：`.wl-top` 改纵向 + `padding-right:5.6vw`（提示语落到余额下面独占一行，右侧整块让给 ✕）；
+  `.wl-picks` 两行改 `grid` 四列一行（省 60px）；`.wl-faq` 竖堆改三列横排（123px → 85px）；
+  左/右列一律 `overflow:hidden`，靠布局收进去而不是靠滚动条遮丑。
+- **验收**：`left/right 均 294 = clientHeight 294`，零滚动；hint `y70..85 / x72..721`，与 ✕ 完全分开。
+
+### 2. 最近战绩列表：字太小太细
+
+- **真因**：行内字号是 `1.95vh`（≈7.6px）；而 2.0.55 那批 12px 覆盖打的是 `.r-title/.r-sub` 等**不存在的类名**
+  （真实类名是 `history-hand / who / mine / total / time`），等于一直没生效。
+- **改法**：行 `min-height:46px`、`padding:9px 10px`；手数 12.5px、谁胡 **16px / 700**、我的得失 13px（数字 16.5px）、
+  累计 12.5px、时间 12px。列表本身仍可上下滑动翻历史。
+
+### 3. 战绩图重设（`js/core/history.js` `buildShareCard` 整段重绘）
+
+照结算面板的版式重做：绒面渐变底 + 径向金光 + 金线双框（18/28px）+ 四角圆点 + 「雀」双环印章 +
+「青岛麻将 / QINGDAO MAHJONG」+ 右侧「战 绩 单」；菱形分隔线；姓名行 + 「最近 N 局 · 自 …」；
+KPI 横条（总局数 / 胜率 / 累计 / 单局最佳，34px 大字，竖线分隔，负值红、胜率绿、金）；
+明细表头「手 数 / 结 果 / 我 的 得 失」，每行 66px（隔行淡底、第 N 手 + 时间、谁胡 + 番型、右侧 27px 得失 + 总 N）；
+超额提示「还有 N 局更早的记录」；页脚「青 岛 麻 将 · 本 机 实 时 记 录」。
+WebView 76 没有 `ctx.roundRect` → 新增 `shareRoundRect()`（arcTo 自绘）与 `shareGoldText()`（金色纵向渐变标题）。
+实测输出 720×992。
+
+### 4. 战绩图预览被裁（改了三回才对）
+
+`.share-preview` 原本 `width:100%` + 外层 `overflow:auto`，长图上下被切。
+① 注入 `max-height:100%` 无效（flex 子项里百分比解析不出来）；② 写进 CSS 并加 `!important` 反而把内联 px 值压掉；
+③ 发现 `fitSharePreview()` 在 `show()` 同帧量到 `body.clientHeight = 9`，算出 1px。
+最终：CSS 改 `max-height:none !important`，`fitSharePreview()` 用 `requestAnimationFrame` 等一帧，
+再 `img.style.setProperty('max-height', avail + 'px', 'important')`。整张图现在缩进弹窗里可见。
+
+### 5. 牌谱回放：去掉摇骰、从庄家第一手起、四家牌默认摊开
+
+在 `steps` 里找第一条含「打出」的步骤当起点（服务端文案 `TurnFlow.java:150`：`name + " 打出「" + tile + "」"`），
+先按**全量**步骤算相邻两步差分 `buildReplaySnaps()`，再把 `steps` 与 `snaps` 一起 `slice(start)`——
+否则切完再算差分，首帧就没有牌。现在打开即 `1 / 80`，首条「王奶奶 打出「西」」，四家共 53 张（13×4+1）一次全摊开，
+不用再按播放/下一步等牌长出来。
+
+### 6. 设置页：底部按钮到左右上角 + 玩家 tab 改左右两栏 + 字号放大
+
+- 「恢复默认 / 保存」从 `bottom:1.1vh` 改 `top:34px; right:7.2vw`（给 ✕ 让位），按钮 30px 高、14.5px 字；
+  `.st-grid` 的 `padding-bottom` 由 6.6vh 收回 .4vh，把高度还给内容。
+- tab 名称 `2.2vh`（8.64px）→ **15.5px**，`.st-side` 宽 92px；规则开关 `pill-switch span` → **14px**，
+  `.set-grid-rules` 渲染成三列（gap 10/16px）。
+- 玩家 tab 结构改 `.st-pl` 两栏：左 `aside.pcard`（33%，竖排大头像 13vh、名字 19px、称号、VIP、三项统计），
+  右 `.st-pl-edit`（昵称输入 + 改昵称、称号 + 换头像、头像墙、称号墙、提示语、帮助四按钮、数据安全）。
+  `#btnPickAvatar / #btnEditName / #btnOpenRules…` 等 id 全部保留，JS 绑定一行没动。
+
+### 7. 创建房间：头像昵称放大
+
+`.avatar` 9.8vh → **13vh**，姓名 `2.75vh` → **17px / 800**，称号 13.5px、VIP 12px、分数 17px。一卡就能看清是谁。
+
+### 8. 牌桌混牌：缩小、挪到提示语左侧悬浮
+
+- **真因**：真正画左边那张牌的是 `renderHunThumb()`（在 `table.js`，不是 `wall.js` 的 `renderHunPile`），
+  位置写死在 CSS `left:46px; top:116px`，正好压在上家牌背/副露上。
+- **改法**：新增 `placeHunFloat(box)`——以 `#centerTurn` 胶囊的实时矩形为锚，`left = tr.left - host.left - w - 8`
+  （贴提示语左侧留 8px），`top = tr.top - host.top + 8`（比提示语略低、整张牌往下挂，所以不占提示语那行的高度，
+  上面「混」角标也不蹭对家名牌）；牌没变（`box.__key` 命中）也重算位置。尺寸 54×68 → **38×50**，角标 11px。
+- 曾误改到 `wall.js`（那里是手牌区被 CSS 隐藏的 `#hunFloat`），已把 wall.js 的调用与重复函数删干净，只留 `table.js` 一份。
+
+### 9. 版本
+
+`versionCode 2000116` / `versionName "2.0.116"`、`APP_VERSION='2.0.116'`、资源串 57 处 `?v=20261203z9`。
+`assembleDebug --offline -q` 通过（本版共重装 5 次，每次改 CSS/JS 都要重装才生效）。
+
+**验证**：真机逐项截图 —— 充值无滚动且 ✕ 独处右上、战绩列表可读、战绩图 720×992 且预览整张可见、
+回放 1/80 四家摊开、设置两栏 + 上角按钮 + 大字 tab/开关、房间头像放大、混牌 38×50 挂在提示语左侧。
+本轮只改前端（JS/CSS），未动 Java，未跑单测（基线仍是 2.0.115 的 11 类 66 条全绿）。
