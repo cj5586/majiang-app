@@ -67,7 +67,9 @@ function skinSetValue(id) {
 function skinSetCss(set) {
     var value = skinSetValue(set.id);
     var themeSel = 'html body[data-theme="' + value + '"]';
-    var deskSel = 'html body[data-desk="' + value + '"] .table';
+    /* 台面变量挂在 body 上，不再只挂 .table：t2 牌桌里 .table 是 display:none，
+       变量挂在那儿传不到 .t2-bg，选了桌面等于没选（2.0.126 修） */
+    var deskSel = 'html body[data-desk="' + value + '"]';
     var faceSel = 'html body[data-face="' + value + '"]';
     var css = [];
 

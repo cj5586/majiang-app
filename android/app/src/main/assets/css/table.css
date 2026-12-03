@@ -888,7 +888,7 @@
 }
 
 .my-hand .tile.in-hand-flower::before {
-    content: '��';
+    content: '\626d';
     position: absolute;
     /* .tile::before �� top:0;right:0;bottom:0;left:0;�����Ʋ㣬�������� left/bottom �ջ�����
        ���򡸻����Ǳ�ᱻ�ų����������ƵĽ�ɫ����飨z-index:2 ֱ�Ӹ�ס���棩��
