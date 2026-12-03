@@ -3591,3 +3591,31 @@ html.legacy #game.t2 .t2-act button { font-size: 17px !important; }
 }
 #diceLayer .dice-pair { min-height: 64px !important; align-items: center !important; }
 #diceLayer #dealerNote { min-height: 44px !important; }
+
+/* ==========================================================================
+   v2.53 · 首页文案整体下移 + 连连看牌收进卡片艺术区
+   1) 三张卡的标题/说明原来贴着艺术区底边，读起来顶死在那里；统一往下让出气口。
+   2) .lk-quad 62x84 再 rotate(-8deg)，包围盒约 73x92，而艺术区只有 79 高；
+      .link-art 又是 overflow:visible，四张牌就压到卡片上边框外面去了。
+      这里按「旋转后的包围盒」重算尺寸与位置，保证始终在艺术区内，上下各留边。
+   ========================================================================== */
+#home .mode h3 { margin: 4vh 10px 0 !important; }
+#home .mode p  { margin: .5vh 10px 0 !important; }
+
+#home .mode .art { overflow: hidden !important; }
+#home .mode .link-art { overflow: hidden !important; }
+
+#home .link-art .lk-quad {
+    width: 54px !important;
+    height: 69px !important;
+    margin: -34.5px 0 0 -27px !important;
+    transform: rotate(-5deg) !important;
+}
+#home .link-art .lk-quad .lk-card {
+    width: 25px !important;
+    height: 33px !important;
+}
+#home .link-art .lk-quad .lk-card:nth-child(1) { left: 0 !important; top: 0 !important; }
+#home .link-art .lk-quad .lk-card:nth-child(2) { left: 29px !important; top: 2px !important; }
+#home .link-art .lk-quad .lk-card:nth-child(3) { left: 1px !important; top: 34px !important; }
+#home .link-art .lk-quad .lk-card:nth-child(4) { left: 29px !important; top: 36px !important; }
