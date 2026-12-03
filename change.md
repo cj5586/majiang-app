@@ -1746,3 +1746,85 @@ WebView 76 没有 `ctx.roundRect` → 新增 `shareRoundRect()`（arcTo 自绘�
 已用本机 Chrome 按 828×392 同尺寸复现首页与牌桌（同序加载全部 css + 同一批图片）核对：
 仙门神话首页标题/副标题/规则行可读、连连看卡能看到绿色牌桌与四张牌、
 台面图铺满牌桌且牌河能透出、星空牌面为米白牌心 + 星轨边、花牌角标显示「扭」。
+
+## 第四十七节 · 2.0.127：按第 28 轮测试报告清账（071 踢人 / 081 图链 / 072+074+078+079+080 数据口径 / 073+075+077 联机身份 / 076+068 收尾）
+
+测试报告新加了三个 sheet（`01b-未解决重申`、`07-复核记录`、`08-数据链路核对`），
+`01-缺陷清单` 从 69 行涨到 85 行（BUG-071~084）。按 `00-测试说明` 的处置顺序挑「不依赖产品拍板」的那几条先清。
+
+### 1. BUG-071 房主踢人必然失败（P1）
+
+- 根因：`GameView` 只给本人发 `token`（BUG-001 的收口），所以房主那一帧里别人座位根本没有 token；
+  而 `lobby.js` 一直拿 `p.token` 当 `targetToken` 传，`ApiRouter.kick` 的 `findByToken` 必然找不到人。踢电脑同理（电脑压根没 token）。
+- 改法：前端按钮改带 `data-seat`，请求体发 `targetSeat`；服务端 `kick` 优先按座位号定位被踢者
+  （`targetToken` 只留给老前端兼容），并补三条拦截：踢自己、座位号越界、这个座位已经没人。
+- 顺带把「牌局已开始不能踢」的提示补清楚：只能本人点退出，未打完退出扣分（030 口径）。
+
+### 2. BUG-081 栈桥实拍图 404（P1）
+
+- 三张实拍图早改名成 `青岛景色-{bg,desk,face}.jpg`，可 `base.css` / `skins.css` 还在指 `stack-*`，
+  而且 png 那几条本来就不存在——一共 5 条死链，新图零引用。
+- 改法：`base.css` 的 `body[data-theme="stack"]` 背景、`skins.css` 的栈桥台面 `--desk-art`、帝王花纹牌面 `--face-bg`
+  全部接到 `青岛景色-*`；png + jpg 两条合成一条真图，`--desk-art-size` 从 `cover, cover, auto` 收成 `cover, auto`。
+- 验证：headless Chrome 828×392 直接量 `getComputedStyle`，背景/台面都指向 `青岛景色-*`，三张图 `naturalWidth` 正常。
+
+### 3. BUG-072 / BUG-074 战绩与结算的口径
+
+- **072**：`history.js` 的 `myDelta` 只取 `huDeltas`（胡那一下），花分、杠分全丢，跟同一行的「总 X」自相矛盾，
+  胜率 / 场均 / 赢输判据一起失真。改取服务端全口径 `deltas`（`deltas = flush + hu`，服务端本来就算对了）。
+- **074**：落库时没写番数和牌型，展示端读 `h.fan` / `h.huTypeName` 永远是空。现在按结算口径
+  `base × multiplier` 记最大番，牌型取赢家 `types` 拼接；顺手补 `roomName` 与 `rules`（规则快照，以后改规则老战绩也解释得清）。
+- `result.js` 同步改成 `deltas`，并在总数下面补一行分项小字「花 +6 · 杠 +2 · 胡 -8」（见第 4 条）。
+
+### 4. BUG-078 结算页分项 / 「4 圈」 / 定庄原因
+
+- 服务端 `flowerDeltas / gangDeltas / huDeltas` 一直下发，前端一个都没用；玩家看到「胡了还减分」只能猜。
+  结算行总数下加一行 `.rv-break`（v2.css v2.61 段），字比总数小一号，没有分项不占位。
+- 标题和提示里的「4 圈」改成跟 `roundsPerTable` 走，桌圈数改了文案不会再骗人。
+- 定庄原因（连庄 / 掷骰点数）以前一个字都不显示：牌桌这一手第一次定庄落定时 toast 一句，一手只说一次。
+
+### 5. BUG-079 / BUG-080 玩家卡统计
+
+- **079**：卡上那格「积分」跟下面身份行的「积分」撞名，两个数不一样（牌局分 vs 身份/充值分）。
+  现在卡上改叫「牌局分」，身份行改叫「身份分」，升级提示只跟身份分走。
+- **080**：总局一直拿 `loadHistory()` 的条数当累计，而它固定只留 50 条，打满 50 局数字就不动了；
+  胜率其实只是「最近 ≤50 局」。新增服务端 `/api/local/history/summary`：
+  保存战绩时按 `sig` 只对新的一条累计（`local-history-totals.json`），重复保存、轮询重画都不会重复计数；
+  头一次升级上来以现有条数为起点。前端拿累计总局 + 累计胜场，胜率标签写明窗口（「胜率 · 近50局」）；
+  服务端不通才退回本地并按本机条数标注。
+
+### 6. BUG-073 / BUG-075 / BUG-077 联机身份与快照
+
+- **073**：头像 / 称号 / VIP 后端一个都没下发，前端只能编（称号「牌友」、VIP 按名字哈希随机、头像只有自己是真的）。
+  现在建房和加入都上报档案摘要，服务端按座位存一份随 state 下发；头像只发引用（内置 `a1~a12`，
+  自定义头像换成 `blob:avN`，前端第一次见到时来 `/api/local/avatar/avN` 取一次并缓存），
+  不把 data URL 塞进每 380ms 一帧的状态里。真人没设称号就显示默认「初来乍到」，不再糊「牌友」。
+- **075**：真人重名以前不拦，账本 / 钱包 / 战绩全按昵称记账，两个人合成一本账。现在入座时同名自动加「(2)」，
+  先把原名按 8 字截好再拼后缀（跟 `WalletStore.NAME_MAX` 对齐）。长期方案玩家主键（O-31）另起一版。
+- **077**：房主被杀、接管快照重建时，聊天记录与 `chatSeq` 全丢（只活在内存里）。快照新增 `chats / chatSeq`，
+  恢复时灌回房间，上限仍是 60 条、seq 只增不退。
+
+### 7. BUG-076 / BUG-068 收尾
+
+- **076**：`GameSettings.maxHands` 没有任何读写方（桌圈数早就由 `Room.ROUNDS_PER_TABLE` 说话），删掉字段与 `copy()` 里的赋值。
+- **068**：`180000` 原来在 `AiFlow`（出牌兜底）和 `Room`（投骰兜底）各写一份，改一处漏一处就会半截兜底。
+  现在只在 `AiFlow.IDLE_FALLBACK_MS` 定义一次，`Room` 直接引用；新增 `IdleFallbackTest` 钉住「值就是 3 分钟」
+  和「Room 那份必须等于 AiFlow 那份」。
+
+### 8. BUG-084 / O-37 发布物与文件编码
+
+- `assets` 里已经没有 `_harness.html` / `_probe.html` 这类调试页（APK 里只剩 `index.html`），
+  但光靠人记着删迟早还会漏：`build.gradle` 新增 `checkAssets`，`preBuild` 依赖它——
+  下划线开头的文件、`.bak/.tmp/.orig`、非严格 UTF-8 的 css/js/html 一律让构建失败。
+- 编码这条不是洁癖：`table.css` 上次就是在坏字节容器里改中文，花牌角标变方块。
+  本轮把 `base.css` / `lobby.css` / `river.css` 的坏字节清掉（丢 29 + 6 + 18 个替换符，全是注释里的截断字），
+  `wall.css` 从 GBK 整体转 UTF-8；现在 7 份 css 全是严格 UTF-8，`checkAssets` 每次构建都会再验一遍。
+
+### 9. 版本
+
+`versionCode 2000127` / `versionName "2.0.127"`、`APP_VERSION='2.0.127'`、资源串 57 处 `?v=20261203z25`。
+
+**验证**：`assembleDebug` 与 `testDebugUnitTest` 均通过（含新加的 `IdleFallbackTest`）；
+APK 内校验：`assets` 只剩 `index.html`、`base.css` 严格 UTF-8 且含「青岛景色」、`skins.css` 已无 `stack-`、版本号正确。
+栈桥皮肤用 headless Chrome 828×392 量过计算样式与三张图尺寸（1280×720）；首页加载无 JS 报错。
+真机仍掉线（`adb devices` 空列表，`device '40a77941' not found`），本轮装机与实机验证待设备回连后补。
