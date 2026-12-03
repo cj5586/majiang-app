@@ -3,15 +3,15 @@
  * 23×6 棋盘，138 张牌 = 69 对：万 / 条 / 筒 各 9 种 + 字牌 7 种（共 34 种，每种 2 对），
  * 再加春夏两张花牌（花牌之间可以互消，正好凑一对）。
  * 两张一样的牌，连接路线最多拐两个弯、路上不能压别的牌，就能消掉。
- * 单局不限时，提示 3 次、洗牌 3 次，消光即结算；洗牌用完又卡住就只能重开一局。
+ * 单局不限时，提示 1 次、洗牌 1 次，消光即结算；洗牌用完又卡住就只能重开一局。
  * 清盘后把成绩报到服务端，奖励（固定 2 分、每天前 3 局）由服务端入账。
  */
 'use strict';
 
 var LINK_ROWS = 6;
 var LINK_COLS = 23;
-var LINK_HINT_TIMES = 3;
-var LINK_SHUFFLE_TIMES = 3;
+var LINK_HINT_TIMES = 1;
+var LINK_SHUFFLE_TIMES = 1;
 /** 棋盘外留一圈空位：连线允许绕出棋盘边缘，不然贴边的牌很难连上 */
 var LINK_PAD = 1;
 /** 格子高宽比：按真牌的比例来（1.42），牌面才不变形 */
@@ -279,8 +279,20 @@ function linkLayout(force) {
     if (svg) {
         var padX = cellW + gap;
         var padY = cellH + gap;
-        svg.style.left = -padX + 'px';
-        svg.style.top = -padY + 'px';
+        // 棋盘是被 .lk-board 用 flex 居中的，路线层却是它的绝对定位子元素：
+        // 两块原点差着一个「居中留白」（真机量到 26px / 8px），
+        // 直接写 left:-padX 会把整条线往左上栽，线就画在了牌前面。
+        // 这里按两块的实际矩形求差，把路线层原点对齐到棋盘左上角，再退出一圈空位。
+        var host = svg.offsetParent || svg.parentElement;
+        if (host) {
+            var hr = host.getBoundingClientRect();
+            var br = board.getBoundingClientRect();
+            svg.style.left = Math.round(br.left - hr.left - padX) + 'px';
+            svg.style.top = Math.round(br.top - hr.top - padY) + 'px';
+        } else {
+            svg.style.left = -padX + 'px';
+            svg.style.top = -padY + 'px';
+        }
         svg.setAttribute('width', String(w + padX * 2));
         svg.setAttribute('height', String(h + padY * 2));
         svg.setAttribute('viewBox', '0 0 ' + (w + padX * 2) + ' ' + (h + padY * 2));
@@ -696,7 +708,9 @@ function useLinkHint() {
         return;
     }
     if (LINK.hints <= 0) {
-        setLinkTip('提示用完了，自己找找看，或者点「洗牌」');
+        setLinkTip(LINK.shuffles > 0
+            ? '提示用完了，自己找找看，或者点「洗牌」'
+            : '提示用完了，自己找找看');
         return;
     }
     var pair = linkFindPair(LINK.tiles);

@@ -48,17 +48,17 @@ function renderHunThumb(view) {
 }
 
 /**
- * 混牌浮标贴到提示语左侧。
+ * 混牌浮标贴在牌桌左上角那块空处（对家副露左边、局数下面）。
  *
- * <p>提示语（「等待 张大爷 出牌」）是一条居中的胶囊，左边剩多少地方要跟着文字长短变，
- * 位置不能写死在 CSS 里：这里按提示语当前的矩形算——右边缘离提示语留 8 像素，
- * 上边缘比提示语高出来一点，整张牌挂在提示语那一侧的上方。
- * <p>浮标本身是绝对定位，不占提示语那一行，也不会把提示语撑高。
+ * <p>以前是按牌海中线往左 100px 钉的，牌海一摆满就压在牌上，
+ * 老人看不清河里打了什么；现在挂到顶栏那一行的左端——那块地方一直是空的
+ * （对家的副露从中间才开始摆），上下不会碰到牌海，也不会被 pool 的框裁掉。
+ * <p>纵向跟顶栏垂直居中对齐，横向离左边留 4px。
  */
 function placeHunFloat(box) {
-    var turn = $('centerTurn');
-    var pool = $('pool') || turn;
-    if (!turn || !box) {
+    var band = document.querySelector('#game.t2 .t2-top');
+    var pool = $('pool');
+    if (!box) {
         return;
     }
     var host = box.offsetParent || box.parentElement;
@@ -66,16 +66,26 @@ function placeHunFloat(box) {
         return;
     }
     var hr = host.getBoundingClientRect();
-    var pr = pool.getBoundingClientRect();
-    var tr = turn.getBoundingClientRect();
-    // 横向钉死在牌海中线往左 100px 的位置：提示语（「等待 张大爷 出牌」）长短
-    // 每手都在变，跟着它算 left，这张「混」就会左右抖；一局只翻一次牌，
-    // 位置该是固定的，抬头看它的时候不该跑。
-    var left = Math.round(pr.left + pr.width / 2 - 100 - hr.left);
-    // 纵向跟着提示语那一行，挂在它上方一点
-    var top = Math.round(tr.top - hr.top + 4);
-    box.style.left = Math.max(4, left) + 'px';
-    box.style.top = Math.max(2, top) + 'px';
+    var br = box.getBoundingClientRect();
+    var bw = br.width || 30;
+    var bh = br.height || 40;
+    var left;
+    var top;
+    if (band) {
+        var fr = band.getBoundingClientRect();
+        // 顶栏左端是空的（对家副露在中段），把整张「混」摆进这条空带的正中
+        left = fr.left - hr.left + 4;
+        top = fr.top - hr.top + (fr.height - bh) / 2;
+    } else if (pool) {
+        // 兜底：万一顶栏不在，仍贴牌海左侧外面，尽量不压牌
+        var pr = pool.getBoundingClientRect();
+        left = pr.left - hr.left - bw - 6;
+        top = pr.top - hr.top + 4;
+    } else {
+        return;
+    }
+    box.style.left = Math.max(2, Math.round(left)) + 'px';
+    box.style.top = Math.max(2, Math.round(top)) + 'px';
 }
 
 function playerBySeat(view, seat) {

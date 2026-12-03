@@ -4502,24 +4502,29 @@ html.legacy #home #btnSingleStart::after { animation: none !important; opacity: 
 }
 #game.t2 .t2-backs.v .bk::after { inset: 2px !important; border-radius: 2px !important; }
 
-/* 3) 混牌浮标：38×50 太大、还一直在上下飘，缩小到 30×40 并停掉飘动 */
+/* 3) 混牌浮标：38×50 太大、还一直在上下飘，缩小到 30×40 并停掉飘动；
+      挂在顶栏左端那条空带里（牌海牌摆满也不会压到牌），再收到 28×36，
+      让整张牌连「混」角标一起塞进顶栏的 37px 高度里，不压上面的「东一局」 */
 #game.t2 .hun-float-box .hun-thumb {
-    width: 30px !important;
-    height: 40px !important;
+    width: 28px !important;
+    height: 36px !important;
     animation: none !important;
 }
 #game.t2 .hun-float-box .hun-thumb .tile {
-    width: 30px !important;
-    height: 40px !important;
+    width: 28px !important;
+    height: 36px !important;
     border-radius: 5px !important;
     box-shadow: 0 3px 8px rgba(0, 0, 0, .5) !important;
 }
 #game.t2 .hun-float-box .hun-badge {
-    font-size: 10px !important;
+    font-size: 9px !important;
     padding: 1px 3px !important;
     border-radius: 4px !important;
-    left: -4px !important;
-    top: -6px !important;
+    /* 角标挪到牌的右手边外面：压在牌面上会挡住牌面，往上探又会顶到「东一局」 */
+    left: 100% !important;
+    margin-left: 2px !important;
+    right: auto !important;
+    top: 8px !important;
 }
 
 /* 4) 结算左上「返回」跟右上「继续」一样大：原来只有 1.8vh 字、内边距 3px，
