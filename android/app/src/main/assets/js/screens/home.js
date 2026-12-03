@@ -16,12 +16,16 @@ function bindHome() {
         this.disabled = true;
         $('homeMsg').textContent = '';
         try {
+            var me = myProfileBrief();
             var data = await api('/api/rooms', {
                 body: {
                     playerName: name,
                     roomName: name + ' 的单机局',
                     mode: 'single',
-                    settings: loadSettings()
+                    settings: loadSettings(),
+                    avatar: me.avatar,
+                    title: me.title,
+                    vip: me.vip
                 }
             });
             enterRoom(data.roomId, data.token);
@@ -66,12 +70,16 @@ function bindHome() {
             this.textContent = '创建中...';
             $('homeMsg').textContent = '';
             try {
+                var me = myProfileBrief();
                 var data = await api('/api/rooms', {
                     body: {
                         playerName: name,
                         roomName: name + ' 的联机局',
                         mode: 'lan',
-                        settings: loadSettings()
+                        settings: loadSettings(),
+                        avatar: me.avatar,
+                        title: me.title,
+                        vip: me.vip
                     }
                 });
                 var res = bridge.startLan(data.roomId);
@@ -124,8 +132,12 @@ function bindHome() {
             var name = ($('inputName').value || '').trim().slice(0, 8) || '玩家';
             $('inputName').value = name;
             saveProfile();
+            var me = myProfileBrief();
             var joinData = await api('/api/rooms/join', {
-                body: { roomId: target.roomId, playerName: name, deviceToken: myDeviceToken() }
+                body: {
+                    roomId: target.roomId, playerName: name, deviceToken: myDeviceToken(),
+                    avatar: me.avatar, title: me.title, vip: me.vip
+                }
             });
             $('homeMsg').textContent = '已加入 ' + target.roomId;
             enterRoom(target.roomId, joinData.token);
@@ -190,8 +202,12 @@ function bindHome() {
                 $('inputName').value = name;
                 saveProfile();
                 $('homeMsg').textContent = '连接 ' + ip + ' 中...';
+                var me = myProfileBrief();
                 var joinData = await api('/api/rooms/join', {
-                    body: { roomId: target.roomId, playerName: name, deviceToken: myDeviceToken() }
+                    body: {
+                        roomId: target.roomId, playerName: name, deviceToken: myDeviceToken(),
+                        avatar: me.avatar, title: me.title, vip: me.vip
+                    }
                 });
                 $('homeMsg').textContent = '已加入 ' + target.roomId;
                 enterRoom(target.roomId, joinData.token);

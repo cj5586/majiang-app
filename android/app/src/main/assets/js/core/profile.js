@@ -342,8 +342,37 @@ function currentTitle() {
     return data.title || '初来乍到';
 }
 
-/** 战绩统计：场次、胜场、胜率，称号解锁就看这三项 */
+/**
+ * 上报给房间的档案摘要（BUG-073）：头像引用 / 称号 / VIP。
+ *
+ * <p>房间状态是 380ms 一帧的，头像只发内置 id，自定义头像由服务端换成
+ * {@code blob:avN} 短引用，别人第一次见到时再单独取一次图。
+ *
+ * @returns {{avatar:string,title:string,vip:number}}
+ */
+function myProfileBrief() {
+    var d = PROFILE.data || {};
+    return {
+        avatar: d.avatar || 'a1',
+        title: d.title || '',
+        vip: d.vip || 0
+    };
+}
+
+/**
+ * 战绩统计：累计总局、累计胜场、胜率。
+ *
+ * <p>BUG-080：以前拿 loadHistory 的条数当总局，而它固定只留 50 条，
+ * 打满 50 局以后「总局」就再也不长了，胜率实际只是「最近 ≤50 局」。
+ * 现在走 /api/local/history/summary 的累计值（服务端单独记，不受展示上限影响），
+ * 服务端不通才退回按本地这 50 条算，并把窗口标出来。
+ *
+ * @returns {Promise<{played:number,wins:number,winRate:number,recentPlayed:number,recentWins:number,cumulative:boolean}>}
+ */
 async function profileStats() {
+    if (typeof loadHistorySummary === 'function') {
+        return await loadHistorySummary();
+    }
     var list = [];
     try {
         list = await loadHistory();
@@ -354,15 +383,12 @@ async function profileStats() {
     var played = list.length;
     var wins = 0;
     for (var i = 0; i < played; i++) {
-        var winners = list[i].winners || [];
-        for (var j = 0; j < winners.length; j++) {
-            if (winners[j].seat === list[i].mySeat) {
-                wins++;
-                break;
-            }
-        }
+        if (typeof histWin === 'function' ? histWin(list[i]) : false) { wins++; }
     }
-    return {played: played, wins: wins, winRate: played ? wins / played : 0};
+    return {
+        played: played, wins: wins, winRate: played ? wins / played : 0,
+        recentPlayed: played, recentWins: wins, cumulative: false
+    };
 }
 
 /**
@@ -444,12 +470,14 @@ function renderProfileCard() {
 }
 
 /**
- * 玩家卡上那三个数：积分、总局、胜率。
+ * 玩家卡上那三个数：牌局分、总局、胜率。
  *
- * <p>这三个位置以前是写死在 HTML 里的 0 / 0 / 0%，没有任何代码往里写，
- * 所以玩多少局都显示 0。这里补上：积分取钱包里的分（跟首页右上角同一个数），
- * 总局、胜率按最近战绩算（跟战绩页同一份数据）。
- * 都走异步，取不到就留原来的数，不把界面刷成 0。
+ * <p>BUG-079：这一格以前标签写「积分」，跟下面身份行那个「积分 X · 再 N 分升白丁」
+ * 撞名——一个是本机账本里的牌局分（跟首页右上角同源），一个是服务端档案的
+ * 身份 / 充值积分，两个数不一样，玩家不知道该信哪个。现在这一格改叫「牌局分」，
+ * 身份那行改叫「身份分」，升级提示只跟身份分走。
+ *
+ * <p>BUG-080：总局取累计值、胜率标明统计窗口。
  */
 function fillProfileStats() {
     var scoreEl = $('stStatScore');
@@ -463,9 +491,20 @@ function fillProfileStats() {
     profileStats().then(function (s) {
         if (handsEl) {
             handsEl.textContent = String(s.played);
+            handsEl.parentNode.title = s.cumulative
+                ? '累计总局 ' + s.played + ' 局'
+                : '只统计本机保留的最近 ' + s.played + ' 局（服务端汇总不可用）';
         }
         if (winEl) {
             winEl.textContent = Math.round(s.winRate * 100) + '%';
+            // BUG-080：胜率窗口写清楚——总局是累计值，胜率按最近能看到的这一窗算
+            var label = $('stStatWinLabel');
+            if (label) {
+                label.textContent = s.cumulative ? ('胜率 · 近' + s.recentPlayed + '局') : '近50局胜率';
+            }
+            winEl.title = s.cumulative
+                ? '累计 ' + s.played + ' 局 / ' + s.wins + ' 胜'
+                : '服务端汇总不可用，只按本机保留的战绩算';
         }
     }).catch(function () {});
     refreshWallet(true).then(function (v) {
@@ -475,9 +514,14 @@ function fillProfileStats() {
     }).catch(function () {});
 }
 
-/** 积分 / VIP 的下一档提示，让玩家知道再攒多少能升 */
+/**
+ * 身份分 / VIP 的下一档提示，让玩家知道再攒多少能升。
+ *
+ * <p>BUG-079：这里以前也叫「积分」，跟卡上那格牌局分撞名。改叫「身份分」，
+ * 并写明它跟牌局输赢无关（只有充值和身份成长会动），别再让人以为打牌能升级。
+ */
 function pointsLine(points, rechargeYuan) {
-    var text = '积分 ' + points;
+    var text = '身份分 ' + points;
     for (var i = 0; i < IDENTITY_STEPS.length; i++) {
         if (points < IDENTITY_STEPS[i].need) {
             text += ' · 再 ' + (IDENTITY_STEPS[i].need - points) + ' 分升' + IDENTITY_STEPS[i].name;

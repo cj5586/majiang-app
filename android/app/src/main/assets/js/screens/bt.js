@@ -82,12 +82,16 @@ async function btHostFlow() {
         saveProfile();
         // 房主自己走本机服务
         apiBase = '';
+        var me = myProfileBrief();
         var data = await api('/api/rooms', {
             body: {
                 playerName: name,
                 roomName: name + ' 的蓝牙局',
                 mode: 'lan',
-                settings: loadSettings()
+                settings: loadSettings(),
+                avatar: me.avatar,
+                title: me.title,
+                vip: me.vip
             }
         });
         var res = bridge.btHostStart(data.roomId);
@@ -199,8 +203,12 @@ async function btConnectAndJoin(address, name) {
         saveProfile();
         // 所有 /api/* 由本机 LocalServer 经蓝牙转发给房主
         apiBase = '';
+        var brief = myProfileBrief();
         var joinData = await api('/api/rooms/join', {
-            body: {roomId: roomId, playerName: myName, deviceToken: myDeviceToken()}
+            body: {
+                roomId: roomId, playerName: myName, deviceToken: myDeviceToken(),
+                avatar: brief.avatar, title: brief.title, vip: brief.vip
+            }
         });
         // 保存蓝牙会话 → 杀进程/切后台后回来自动重连
         try {

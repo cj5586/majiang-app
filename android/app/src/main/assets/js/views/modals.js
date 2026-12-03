@@ -49,11 +49,11 @@ var VIEW_MODALS = `
                     </div>
                 </div>
                 <div class="pcard-stats">
-                    <div><b id="stStatScore">0</b><span>积分</span></div>
+                    <div><b id="stStatScore">0</b><span>牌局分</span></div>
                     <div><b id="stStatHands">0</b><span>总局</span></div>
-                    <div><b id="stStatWin">0%</b><span>胜率</span></div>
+                    <div><b id="stStatWin">0%</b><span id="stStatWinLabel">胜率</span></div>
                 </div>
-                <div class="pcard-points" id="profilePoints">积分 0</div>
+                <div class="pcard-points" id="profilePoints">身份分 0</div>
             </aside>
 
             <div class="st-pl-edit">

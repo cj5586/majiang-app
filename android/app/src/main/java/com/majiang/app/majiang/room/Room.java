@@ -1,6 +1,7 @@
 package com.majiang.app.majiang.room;
 
 import com.majiang.app.majiang.engine.Action;
+import com.majiang.app.majiang.engine.AiFlow;
 import com.majiang.app.majiang.engine.Game;
 import com.majiang.app.majiang.engine.GamePlayer;
 import com.majiang.app.majiang.engine.GameResult;
@@ -37,8 +38,10 @@ public class Room {
     /**
      * 桌上只剩一个真人时，投骰子等多久才兜底。
      * <p>单机不催人，但客户端切后台被冻结时得有人把牌局推下去，所以留 3 分钟（BUG-068）。
+     * <p>BUG-068 收口：数值只在 {@link com.majiang.app.majiang.engine.AiFlow#IDLE_FALLBACK_MS}
+     * 定义一次，这里不再抄第二份，免得调一处漏一处。
      */
-    private static final long IDLE_FALLBACK_MS = 180000L;
+    private static final long IDLE_FALLBACK_MS = AiFlow.IDLE_FALLBACK_MS;
     /** 借分广告要看满多少秒：票到期才允许换分 */
     private static final int LOAN_AD_SECONDS = 30;
     /** 牌局没打完就退出，扣多少分（每退一次扣一次） */
@@ -134,6 +137,76 @@ public class Room {
             java.util.Collections.synchronizedList(new ArrayList<>());
     private int chatSeq;
 
+    /**
+     * 座位档案摘要（头像引用 / 称号 / VIP），联机时由各人入座时上报（BUG-073）。
+     *
+     * <p>以前这三样前端全靠编：称号写「牌友」、VIP 随机，头像只有自己是真的。
+     * 服务端从来没有这些字段，前端却一直在读。这里按座位存一份，随 state 下发。
+     * 头像只存「引用」：内置 a1~a12，或本机服务给的 blob id——不把 data URL
+     * 塞进每 380ms 一帧的状态里。
+     */
+    private final java.util.Map<Integer, String[]> seatProfiles =
+            java.util.Collections.synchronizedMap(new java.util.HashMap<>());
+
+    /**
+     * 记一位玩家的档案摘要，只用于显示。
+     *
+     * @param seat   座位号
+     * @param avatar 头像引用（a1~a12 / blob:xxx），可空
+     * @param title  称号，可空
+     * @param vip    VIP 等级
+     */
+    public void setSeatProfile(int seat, String avatar, String title, int vip) {
+        if (seat < 0 || seat > 3) {
+            return;
+        }
+        seatProfiles.put(seat, new String[]{avatar, title, String.valueOf(vip)});
+    }
+
+    /**
+     * 取一位玩家的档案摘要。
+     *
+     * @param seat 座位号
+     * @return 长度 3 的数组 {头像引用, 称号, VIP}，没有则给 null
+     */
+    public String[] seatProfile(int seat) {
+        String[] p = seatProfiles.get(seat);
+        return p == null ? new String[]{null, null, "0"} : p;
+    }
+
+    /** 整份座位档案，接管快照要拿走（BUG-073 / BUG-077 同一批） */
+    public java.util.Map<Integer, String[]> getSeatProfiles() {
+        synchronized (seatProfiles) {
+            return new java.util.HashMap<>(seatProfiles);
+        }
+    }
+
+    /**
+     * 接管恢复：把上一任房主内存里的聊天记录与 seq 灌回来（BUG-077）。
+     *
+     * @param items 最近聊天（最多 60 条）
+     * @param seq   已用到的最大 seq
+     */
+    public void restoreChats(List<java.util.Map<String, Object>> items, int seq) {
+        synchronized (chats) {
+            chats.clear();
+            if (items != null) {
+                chats.addAll(items);
+            }
+            while (chats.size() > 60) {
+                chats.remove(0);
+            }
+        }
+        chatSeq = Math.max(chatSeq, seq);
+    }
+
+    /** 聊天快照：接管时一起带走，不能让新房东的聊天抽屉变成空的 */
+    public List<java.util.Map<String, Object>> chatSnapshot() {
+        synchronized (chats) {
+            return new ArrayList<>(chats);
+        }
+    }
+
     public Room(String id, String name, GameSettings settings, boolean singlePlayer,
                 ScheduledExecutorService scheduler, long aiDelayMs) {
         this.id = id;
@@ -185,18 +258,69 @@ public class Room {
         String token = fixed.isEmpty()
                 ? UUID.randomUUID().toString().replace("-", "")
                 : fixed;
-        GamePlayer p = new GamePlayer(seat, playerName, token, false);
+        // BUG-075：真人以前重名不拦——两个人都叫「玩家」时，账本、钱包、战绩全按昵称记账，
+        // 两个人的分从同一个名字 restore、退房又写回同一个名字，最后合成一本账。
+        // 电脑昵称早有去重（aiNickname），真人这里补一条：同名自动加「(2)」，显示名与记账名都改，
+        // 这样两个人各记各的账；长期方案是玩家主键（O-31）另起一版。
+        String displayName = uniqueHumanName(playerName);
+        GamePlayer p = new GamePlayer(seat, displayName, token, false);
         // 上次下桌时剩多少分就接着用；只有新玩家（账本里没这个名字）才给开局分，
         // 输光就是 0 分——退出去再进来不白送分，否则看广告借分这条就形同虚设
         p.setTotalScore(scoreArchive == null
                 ? settings.getInitialScore()
-                : scoreArchive.restore(playerName, settings.getInitialScore()));
+                : scoreArchive.restore(displayName, settings.getInitialScore()));
         seats[seat] = p;
         if (ownerToken == null) {
             ownerToken = token;
         }
         touch();
         return p;
+    }
+
+    /**
+     * 给真人挑一个房内唯一的名字（BUG-075）。
+     *
+     * <p>同名时依次试「小王(2)」「小王(3)」……；名字上限 8 个字，
+     * 加后缀时先把原名截短，别让「青岛老王头(2)」被账本再截一次。
+     *
+     * @param want 想用的昵称
+     * @return 房内唯一的昵称
+     */
+    private String uniqueHumanName(String want) {
+        String base = want == null ? "" : want.trim();
+        if (base.isEmpty()) {
+            base = "玩家";
+        }
+        if (!nameTaken(base)) {
+            return base;
+        }
+        for (int n = 2; n < 100; n++) {
+            String suffix = "(" + n + ")";
+            // 8 = WalletStore.NAME_MAX（那边是私有常量）：账本按这个长度截，
+            // 这里先截好再拼后缀，别让「老王头(2)」进账本后变成「老王头(2」跟别人撞
+            int keep = Math.max(1, 8 - suffix.length());
+            String head = base.length() > keep ? base.substring(0, keep) : base;
+            String candidate = head + suffix;
+            if (!nameTaken(candidate)) {
+                return candidate;
+            }
+        }
+        return base;
+    }
+
+    /**
+     * 这个名字房里有没有人在用（真人和电脑都算）。
+     *
+     * @param name 昵称
+     * @return 已占用给 true
+     */
+    private boolean nameTaken(String name) {
+        for (GamePlayer other : seats) {
+            if (other != null && name.equals(other.getName())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

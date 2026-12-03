@@ -4711,3 +4711,22 @@ html body[data-theme="img-像素风"] #home .home-ver {
     color: #4a3d2c !important;
     text-shadow: 0 1px 0 rgba(255, 255, 255, .8) !important;
 }
+
+/* ================= v2.61（2.0.127）：结算行分项说明（BUG-078） =================
+ * 服务端一直下发 flowerDeltas / gangDeltas / huDeltas，前端一个都没用，
+ * 玩家只看到「我 ±X」和「总 X」，胡了还减分的时候没法解释。
+ * 这里在总数下面补一行小字：花 +6 · 杠 +2 · 胡 -8。字比总数小一号，
+ * 一家一行最多三个词，不挤牌面；没有分项的老存档不占位。 */
+#overlay .res .panel .reveal-row .rv-delta .rv-break {
+    display: block;
+    font-style: normal;
+    font-size: 10.5px !important;
+    line-height: 1.15;
+    margin-top: 1px;
+    color: rgba(226, 210, 178, .78) !important;
+    white-space: nowrap;
+}
+
+html body[data-theme^="img-"] #overlay .res .panel .reveal-row .rv-delta .rv-break {
+    color: rgba(72, 58, 40, .82) !important;
+}

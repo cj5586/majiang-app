@@ -50,9 +50,52 @@ android {
     }
 }
 
+// 发布物卫生检查（BUG-084 / O-37）：
+// ① assets 里下划线开头的文件一律视为调试页（_harness.html / _probe.html 那类），
+//    构建直接失败——这两个页面前端零引用，却会被整包打进去、本机服务还能按路径直出；
+// ② 临时/备份后缀同样不许进包；
+// ③ css / js / html 必须是严格 UTF-8——table.css 那次「编辑器一存，花牌角标变方块」
+//    就是文件编码坏了却没人拦。
+def assetsRoot = file('src/main/assets')
+tasks.register('checkAssets') {
+    inputs.dir assetsRoot
+    doLast {
+        def bad = []
+        def decoder = java.nio.charset.Charset.forName('UTF-8').newDecoder()
+                .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+        assetsRoot.eachFileRecurse { f ->
+            if (!f.isFile()) {
+                return
+            }
+            def name = f.name
+            if (name.startsWith('_')) {
+                bad << "调试页/临时文件不该进包：${f}"
+            }
+            def lower = name.toLowerCase()
+            if (lower.endsWith('.tmp') || lower.endsWith('.bak') || lower.endsWith('.orig')) {
+                bad << "临时备份不该进包：${f}"
+            }
+            int dot = lower.lastIndexOf('.')
+            def ext = dot < 0 ? '' : lower.substring(dot + 1)
+            if (ext == 'css' || ext == 'js' || ext == 'html') {
+                try {
+                    decoder.reset()
+                    decoder.decode(java.nio.ByteBuffer.wrap(f.bytes))
+                } catch (Exception e) {
+                    bad << "不是严格 UTF-8：${f}（${e.getClass().simpleName}）"
+                }
+            }
+        }
+        if (!bad.isEmpty()) {
+            throw new GradleException("assets 检查未通过：\n - " + bad.join("\n - "))
+        }
+    }
+}
+tasks.named('preBuild').configure { dependsOn 'checkAssets' }
+
 dependencies {
     implementation 'androidx.appcompat:appcompat:1.6.1'
-
     // 本地 HTTP 服务器：让前端 fetch('/api/...') 在 127.0.0.1 上原样工作
     implementation 'org.nanohttpd:nanohttpd:2.3.1'
 

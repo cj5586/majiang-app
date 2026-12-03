@@ -14,7 +14,8 @@ import java.util.concurrent.TimeUnit;
  *
  * @author PC
  */
-class AiFlow {
+public class AiFlow {
+
 
     private final Game g;
 
@@ -40,8 +41,11 @@ class AiFlow {
      * 单机不排 15 秒是本意，但客户端切后台被冻结、WebView 不再轮询时，
      * 服务端要是一个任务都不排，牌局就永久停在「等你出牌」，只能杀进程。
      * 3 分钟远超正常思考时间，人真的不在才动手。
+     * <p>
+     * BUG-068：这个数原来在 AiFlow 和 Room 各写一份（180_000 / 180000），
+     * 调一方另一方不动，投骰兜底和出牌兜底就对不上了。现在只此一处，Room 直接引用。
      */
-    static final long IDLE_FALLBACK_MS = 180_000L;
+    public static final long IDLE_FALLBACK_MS = 180_000L;
 
     /**
      * 这一拍是不是在等桌上唯一的那个真人。

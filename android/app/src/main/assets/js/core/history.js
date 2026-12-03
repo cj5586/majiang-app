@@ -31,6 +31,62 @@ async function loadHistory() {
     }
 }
 
+/**
+ * 战绩汇总（BUG-080）：总局 / 胜场走服务端累计值，不受「只留最近 50 条」的展示上限影响。
+ *
+ * <p>服务端不通时退回按本地这 50 条算，并把 cumulative 标成 false，
+ * 让界面能说清「这是最近 50 局的数」，而不是把封顶值当累计值。
+ *
+ * @returns {Promise<{played:number,wins:number,winRate:number,recentPlayed:number,recentWins:number,cumulative:boolean}>}
+ */
+async function loadHistorySummary() {
+    try {
+        var s = await api(HISTORY_API + '/summary');
+        if (s && s.played != null) {
+            var played = Number(s.played) || 0;
+            var wins = Number(s.wins) || 0;
+            return {
+                played: played,
+                wins: wins,
+                winRate: played ? wins / played : 0,
+                recentPlayed: s.recentPlayed == null ? played : Number(s.recentPlayed),
+                recentWins: s.recentWins == null ? wins : Number(s.recentWins),
+                cumulative: true
+            };
+        }
+    } catch (e) {
+        /* 老版本服务端没有这个接口，按本地算 */
+    }
+    var list = [];
+    try {
+        list = await loadHistory();
+    } catch (e2) {
+        list = [];
+    }
+    var n = list.length;
+    var w = 0;
+    for (var i = 0; i < n; i++) {
+        if (histWin(list[i])) { w++; }
+    }
+    return {
+        played: n, wins: w, winRate: n ? w / n : 0,
+        recentPlayed: n, recentWins: w, cumulative: false
+    };
+}
+
+/**
+ * 这一手算不算我赢：优先看 winners，老记录没有 winners 就退回「本手进分为正」。
+ * BUG-080：以前只认 winners，缺字段的老战绩一律按输，把胜率压低。
+ */
+function histWin(h) {
+    if (!h) { return false; }
+    var winners = h.winners || [];
+    for (var j = 0; j < winners.length; j++) {
+        if (winners[j].seat === h.mySeat) { return true; }
+    }
+    return (h.myDelta || 0) > 0;
+}
+
 /** 存战绩：先写 localStorage（同步，马上能用），再异步写服务端 */
 function saveHistory(list) {
     var trimmed = list.slice(0, HISTORY_MAX);
@@ -102,6 +158,20 @@ async function recordResult(view) {
         }
     }
     var roomKey = view.roomId || S.roomId || '';
+    // BUG-072：「我 ±X」以前只取 huDeltas（胡牌那一下），花分、杠分全丢了，
+    // 跟同一行的「总 X」对不上，赢输判据 / 胜率 / 场均 / 走势也一起失真。
+    // 服务端 deltas 本来就是全口径（GameResult：deltas = flush + hu），这里改取它。
+    var myDelta = ((r.deltas || r.huDeltas || [])[mySeat]) || 0;
+    // BUG-074：战绩落库时没写番数与牌型，展示端读 h.fan / h.huTypeName 永远是空。
+    // 番数口径跟结算一致：base × multiplier，取这一手最大的那个赢家
+    var fan = 0;
+    var huTypeName = '';
+    for (var wi = 0; wi < (r.winners || []).length; wi++) {
+        var w = r.winners[wi];
+        var f = (w.base || 0) * (w.multiplier || 1);
+        if (f > fan) { fan = f; }
+        if (!huTypeName && w.types && w.types.length) { huTypeName = w.types.join(' + '); }
+    }
     // 牌谱：服务端结算后会给一份结构化快照（每步四家手牌），回放时能看清每家有什么牌；
     // 旧版本没有这份数据，就退回文字日志
     var steps = [];
@@ -114,11 +184,16 @@ async function recordResult(view) {
         t: Date.now(),
         sig: sig,
         roomId: roomKey,
+        roomName: view.roomName || '',
+        // 规则快照：以后改规则，老战绩也解释得清当时按什么规则打的（O-33 / D-05）
+        rules: view.settings && typeof rulesSummary === 'function' ? rulesSummary(view.settings) : '',
         handNo: myHandTurn,
         draw: !!r.drawGame,
         winners: winners,
         mySeat: mySeat,
-        myDelta: (r.huDeltas || [])[mySeat] || 0,
+        myDelta: myDelta,
+        fan: fan,
+        huTypeName: huTypeName,
         myScore: balanceOf(playerBySeat(view, mySeat)),
         // 四家的名字和混牌：回放抬头要按座位写「上家 / 对家 / 下家」，混牌要标出来
         seats: (view.players || []).map(function (p) {

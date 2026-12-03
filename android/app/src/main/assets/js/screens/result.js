@@ -32,7 +32,8 @@ function renderResult(view) {
     });
     var over = !!view.tableOver;
     if (over) {
-        $('resultTitle').textContent = '本桌 4 圈打完';
+        // BUG-078：桌圈数是服务端下发的 roundsPerTable，别再写死「4 圈」
+        $('resultTitle').textContent = '本桌 ' + (view.roundsPerTable || 4) + ' 圈打完';
     } else {
         $('resultTitle').textContent = r.drawGame ? '荒庄' : (mine.length ? '你胡牌了！' : '本局结束');
     }
@@ -76,8 +77,12 @@ function renderResult(view) {
     // 顶上一行只放得下一行字：截断的部分挂在 title 上，长按/悬停还能看全
     $('resultSummary').title = summary;
 
-    // 只显示胡牌这一下的进出：花分、杠分在打牌过程中已经给过了，这里再加一遍就成了重复计算
-    var huDeltas = r.huDeltas || [];
+    // BUG-072：结算行的「我 ±X」以前只取 huDeltas（胡牌那一下），花分、杠分全丢，
+    // 跟同一行的「总 X」自相矛盾。服务端 deltas 才是全口径（deltas = flush + hu）。
+    var deltas = r.deltas || r.huDeltas || [];
+    var flowerD = r.flowerDeltas || [];
+    var gangD = r.gangDeltas || [];
+    var huD = r.huDeltas || [];
     // 谁分数见底要按「现在还剩多少」算：bankruptSeats 是结算那一刻的名单，
     // 看完广告借到分也还挂在上面，会让人以为只能退出去重开
     var anyBroke = false;
@@ -141,10 +146,18 @@ function renderResult(view) {
             + '<span class="rv-name">' + escapeHtml(p.name) + '</span>'
             + '<i class="rv-role' + (isDealer ? ' dealer' : '') + '">' + (isDealer ? '庄' : '闲') + '</i>'
             + '</span>';
-        // 这家的进出和剩余总分，直接跟在牌面后面展示
-        var d = huDeltas[p.seat] || 0;
+        // 这家的进出和剩余总分，直接跟在牌面后面展示。
+        // BUG-078：服务端算好的花/杠/胡三笔分项以前一个字都没用，
+        // 玩家看到「胡了还减分」只能猜；这里把分项跟在总数下面。
+        var d = deltas[p.seat] || 0;
         var left = balanceOf(p);
         var isBroke = left <= 0;
+        var parts = [];
+        if (flowerD[p.seat]) { parts.push('花 ' + fmtScore(flowerD[p.seat])); }
+        if (gangD[p.seat]) { parts.push('杠 ' + fmtScore(gangD[p.seat])); }
+        if (huD[p.seat]) { parts.push('胡 ' + fmtScore(huD[p.seat])); }
+        var breakdown = parts.length > 1
+            ? '<i class="rv-break">' + parts.join(' · ') + '</i>' : '';
         var deltaCell = r.drawGame
             ? '<span class="left">—</span>'
             : '<span class="' + (d >= 0 ? 'up' : 'down') + '">' + fmtScore(d) + '</span>';
@@ -159,7 +172,7 @@ function renderResult(view) {
                 ? '<div class="rv-melds">' + meldsHTML(p.melds, 'small') + '</div>'
                 : '')
             + flowerRow
-            + '<div class="rv-delta">' + deltaCell + '<span class="left">总 ' + left + '</span></div>'
+            + '<div class="rv-delta">' + deltaCell + breakdown + '<span class="left">总 ' + left + '</span></div>'
             + '</div>';
     });
     if ($('resultHands').innerHTML !== handRows) {
@@ -180,7 +193,8 @@ function renderResult(view) {
         hint.textContent = '有玩家分数见底，需要先借分才能继续。';
         hint.classList.remove('hidden');
     } else if (over) {
-        hint.textContent = '本桌打了 4 圈（东南西北各一圈），分数已经记下，重新开桌接着算。';
+        hint.textContent = '本桌打了 ' + (view.roundsPerTable || 4)
+            + ' 圈（东南西北各一圈），分数已经记下，重新开桌接着算。';
         hint.classList.remove('hidden');
     } else if (r.drawGame) {
         hint.textContent = '荒庄：这局没人胡牌，所以胡牌得分都是 0。花分、杠分在打牌过程中已经给过了。';

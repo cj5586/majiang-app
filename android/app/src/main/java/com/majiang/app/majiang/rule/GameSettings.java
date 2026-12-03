@@ -39,9 +39,6 @@ public class GameSettings {
     /** 每步操作限时（秒），超时自动随机出牌 / 自动过 */
     private int turnSeconds = 15;
 
-    /** 每局最多连打圈数（0 表示不限），仅在「联机」房间中用于打满一圈后提示 */
-    private int maxHands = 0;
-
     /** 是否允许吃牌（青岛麻将默认允许） */
     private boolean allowChi = true;
 
@@ -64,7 +61,6 @@ public class GameSettings {
         s.hunEnabled = hunEnabled;
         s.hunCode = hunCode;
         s.turnSeconds = turnSeconds;
-        s.maxHands = maxHands;
         s.allowChi = allowChi;
         s.initialScore = initialScore;
         s.loanScore = loanScore;

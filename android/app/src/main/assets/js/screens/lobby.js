@@ -8,9 +8,54 @@ function seatHash(name) {
     for (var i = 0; i < (name || '').length; i++) { h = (h + (name || '').charCodeAt(i) * (i + 7)) % 997; }
     return h;
 }
+/**
+ * 别人的头像图片缓存（BUG-073）。
+ *
+ * <p>房间状态 380ms 一帧，头像不能整张塞进去，所以服务端只发引用：
+ * 内置的 a1~a12 直接用，自定义头像发 {@code blob:avN}，前端第一次见到时
+ * 来这里取一次 data URL 存进内存，之后每帧直接命中。
+ */
+var SEAT_AVATAR_CACHE = {};
+function avatarBlobSrc(ref) {
+    if (!ref || ref.indexOf('blob:') !== 0) {
+        return '';
+    }
+    var id = ref.slice(5);
+    var hit = SEAT_AVATAR_CACHE[id];
+    if (hit) {
+        return hit;
+    }
+    if (!SEAT_AVATAR_CACHE['pending:' + id]) {
+        SEAT_AVATAR_CACHE['pending:' + id] = 1;
+        var base = (typeof apiBase === 'string') ? apiBase : '';
+        fetch(base + '/api/local/avatar/' + id).then(function (r) {
+            return r.text();
+        }).then(function (text) {
+            if (text && text.indexOf('data:image/') === 0) {
+                // 存下来，下一帧轮询重画时就能显示
+                SEAT_AVATAR_CACHE[id] = text;
+            }
+        }).catch(function () {
+            // 取不到就保持姓氏兜底，不再重试
+        });
+    }
+    return '';
+}
+
 function seatAvatarHTML(p) {
     if (p.isMe && typeof avatarHTML === 'function') {
         return '<div class="avatar avatar-me">' + avatarHTML((PROFILE.data && PROFILE.data.avatar) || 'a1') + '</div>';
+    }
+    // BUG-073：别人也用他们的真头像（服务端下发的是引用）
+    if (p.avatar) {
+        if (p.avatar.indexOf('blob:') === 0) {
+            var src = avatarBlobSrc(p.avatar);
+            if (src) {
+                return '<div class="avatar"><img class="avatar-img" src="' + src + '" alt=""></div>';
+            }
+        } else if (typeof avatarHTML === 'function') {
+            return '<div class="avatar">' + avatarHTML(p.avatar) + '</div>';
+        }
     }
     if (p.ai) {
         return '<div class="avatar avatar-ai">' + '<span class="avatar-emoji">'
@@ -22,15 +67,17 @@ function seatTitle(p) {
     if (p.isMe && typeof currentTitle === 'function') { return '称号 · ' + currentTitle(); }
     if (p.title) { return '称号 · ' + p.title; }
     var AI_TITLES = ['老牌友', '栈桥老客', '摸牌快手', '海底捞月', '一筒先生', '牌桌常客'];
-    return '称号 · ' + (p.ai ? AI_TITLES[seatHash(p.name) % AI_TITLES.length] : '牌友');
+    // BUG-073：真人没设称号就显示默认的「初来乍到」，别再拿「牌友」糊过去
+    return '称号 · ' + (p.ai ? AI_TITLES[seatHash(p.name) % AI_TITLES.length] : '初来乍到');
 }
 function seatVip(p) {
     if (p.isMe) {
         var myVip = (PROFILE.data && PROFILE.data.vip) || 0;
         return 'VIP' + myVip;
     }
+    // BUG-073：VIP 由服务端按真实充值档位下发，不再按名字哈希随机编一个
     if (p.vip != null) { return 'VIP' + p.vip; }
-    return 'VIP' + (p.ai ? (seatHash(p.name) % 4) : 0);
+    return 'VIP0';
 }
 
 function renderLobby(view) {
@@ -63,9 +110,11 @@ function renderLobby(view) {
                 + (!p.ai ? '<span class="tag state' + (p.ready ? ' ready' : '') + '">'
                     + (p.ready ? '已准备' : '未准备') + '</span>' : '')
                 + '</div>';
-            // 房主能踢非自己的玩家（真人 + 电脑都能踢）
+            // 房主能踢非自己的玩家（真人 + 电脑都能踢）。
+            // BUG-071：按「座位号」寻址，不再取 p.token——token 只发给本人（BUG-001），
+            // 别人那一座拿到的永远是 undefined，踢人必然失败
             if (view.isOwner && !p.isMe) {
-                html += '<button class="btn tiny danger kick-btn" data-token="' + escapeHtml(p.token)
+                html += '<button class="btn tiny danger kick-btn" data-seat="' + p.seat
                     + '" data-name="' + escapeHtml(p.name) + '" title="踢出房间">叉出去</button>';
             }
             html += '</div>';
@@ -75,7 +124,7 @@ function renderLobby(view) {
     // 给刚渲染出来的踢人按钮绑点击事件（每帧重渲染所以必须每次重新绑）
     document.querySelectorAll('.kick-btn').forEach(function (btn) {
         btn.addEventListener('click', function () {
-            var targetToken = this.getAttribute('data-token');
+            var targetSeat = parseInt(this.getAttribute('data-seat'), 10);
             var targetName = this.getAttribute('data-name');
             openConfirm({
                 title: '确认踢出',
@@ -84,7 +133,7 @@ function renderLobby(view) {
                 onOk: async function () {
                     try {
                         await api('/api/rooms/' + S.roomId + '/kick', {
-                            body: { token: S.token, targetToken: targetToken }
+                            body: { token: S.token, targetSeat: targetSeat }
                         });
                         toast('已踢出 ' + targetName, false);
                     } catch (e) {

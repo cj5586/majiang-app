@@ -646,6 +646,15 @@ function renderGame(view) {
     // 不然玩家还没投自己那颗骰子，抬头就看见「庄 小豆子」——等于直接出数
     setText($('infoDealer'), dealerPending(view) ? '待定'
         : (dealer.name || '-') + (dealer.wind ? '·' + dealer.wind : ''));
+    // BUG-078：服务端一直下发 dealerReason（这次庄是连庄、还是掷骰点数定出来的），
+    // 前端一个字都没显示。定庄落定那一拍在牌桌上说一句，一手只说一次。
+    if (view.dealerReason && !dealerPending(view)) {
+        var reasonKey = 'dealer#' + (view.roomHandNo || 0);
+        if (S.dealerReasonKey !== reasonKey) {
+            S.dealerReasonKey = reasonKey;
+            toast('庄家 ' + (dealer.name || '-') + '：' + view.dealerReason, false);
+        }
+    }
 
     renderOpp($('oppTop'), playerBySeat(view, (meSeat + 2) % 4), view, view.currentSeat === (meSeat + 2) % 4);
     renderOpp($('oppLeft'), playerBySeat(view, (meSeat + 3) % 4), view, view.currentSeat === (meSeat + 3) % 4);

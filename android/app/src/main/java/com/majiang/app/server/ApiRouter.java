@@ -39,6 +39,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeMap;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.regex.Matcher;
@@ -213,6 +214,58 @@ public class ApiRouter {
         public String roomName;
         public String mode;
         public GameSettings settings;
+        /** 建房间这位的头像 / 称号 / VIP：同房其他人要看得见（BUG-073） */
+        public String avatar;
+        public String title;
+        public Integer vip;
+    }
+
+    /**
+     * 自定义头像（data URL）的短引用表（BUG-073）。
+     *
+     * <p>每 380ms 一帧的状态里塞 data URL 会把包撑大，所以只发 {@code blob:avN}，
+     * 前端第一次见到时来 {@code /api/local/avatar/avN} 取一次，之后自己缓存。
+     */
+    private final Map<String, String> avatarBlobs = new LinkedHashMap<>();
+    private int avatarBlobSeq;
+
+    /**
+     * 把玩家上报的档案摘要记到座位上（BUG-073）。
+     *
+     * @param room   房间
+     * @param p      座位
+     * @param avatar 头像（a1~a12 或 data URL）
+     * @param title  称号
+     * @param vip    VIP 等级
+     */
+    private void applyProfile(Room room, GamePlayer p, String avatar, String title, Integer vip) {
+        int level = vip == null ? 0 : Math.max(0, Math.min(10, vip));
+        room.setSeatProfile(p.getSeat(), avatarRef(avatar), cleanTitle(title), level);
+    }
+
+    /**
+     * 头像在网络上只发引用：内置的 a1~a12 原样发，自定义头像存进内存换一个 blob id。
+     *
+     * @param avatar 头像字段
+     * @return 引用，认不出给 null（前端按姓氏首字兜底）
+     */
+    private String avatarRef(String avatar) {
+        String v = avatar == null ? "" : avatar.trim();
+        if (v.matches("a(1[0-2]|[1-9])")) {
+            return v;
+        }
+        // 16KB 以内：48×48 的 JPEG 一般只有两三 KB，超出的多半是原图，不收
+        if (v.length() <= 16384 && v.matches("^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$")) {
+            String id = "av" + (++avatarBlobSeq);
+            avatarBlobs.put(id, v);
+            return "blob:" + id;
+        }
+        return null;
+    }
+
+    private static String cleanTitle(String title) {
+        String t = title == null ? "" : title.trim();
+        return t.length() > 20 ? t.substring(0, 20) : t;
     }
 
     private Result joinRoom(String body) {
@@ -227,6 +280,8 @@ public class ApiRouter {
         GamePlayer me = gameService.joinRoom(req.roomId, playerName,
                 joinToken.isEmpty() ? deviceIdentity.token() : joinToken);
         Room room = gameService.require(req.roomId);
+        // BUG-073：把加入者的头像 / 称号 / VIP 记到座位上，别人才看得见
+        applyProfile(room, me, req.avatar, req.title, req.vip);
         // 之前充的分还在钱包里，坐下就上桌
         mergeWallet(room, playerName, me.getToken());
         Map<String, Object> data = new LinkedHashMap<>();
@@ -303,6 +358,11 @@ public class ApiRouter {
         /* ---------------------- 最近战绩存档 -------------------------- */
         // 战绩跟设置、皮肤一样存文件：WebView 的 localStorage 按端口分，
         // 端口一变玩家打完的牌局就全没了，存文件跟端口无关
+        if ("local".equals(p[2]) && p.length == 5 && "history".equals(p[3])
+                && "summary".equals(p[4])) {
+            // BUG-080：战绩列表只留最近 50 条，总局 / 胜场另记一份累计值
+            return loadHistorySummary();
+        }
         if ("local".equals(p[2]) && p.length == 4 && "history".equals(p[3])) {
             if ("POST".equals(method)) {
                 return saveLocalHistory(body);
@@ -310,8 +370,16 @@ public class ApiRouter {
             return loadLocalHistory();
         }
 
-        /* ---------------------- 本机玩家档案 -------------------------- */
-        // 头像、称号这类东西跟设置一样存文件：端口变了、清了缓存也还在
+        /* ---------------------- 联机：别人的头像 ---------------------- */
+        // BUG-073：头像只发 blob 引用（blob:avN），前端第一次见到来这儿取一次 data URL，
+        // 之后自己缓存；不把图片塞进每 380ms 一帧的房间状态
+        if ("local".equals(p[2]) && p.length == 5 && "avatar".equals(p[3])) {
+            String blob = avatarBlobs.get(p[4]);
+            Result r = new Result(blob == null ? "" : blob, "text/plain; charset=utf-8");
+            return r;
+        }
+
+        /* ---------------------- 本机玩家档案 -------------------------- */        // 头像、称号这类东西跟设置一样存文件：端口变了、清了缓存也还在
         if ("local".equals(p[2]) && p.length == 4 && "profile".equals(p[3])) {
             if ("POST".equals(method)) {
                 return saveLocalProfile(body);
@@ -512,6 +580,8 @@ public class ApiRouter {
         if (host == null) {
             throw new ApiException("房间创建失败");
         }
+        // BUG-073：房主自己的头像 / 称号 / VIP 也记上，加入者才看得见
+        applyProfile(room, host, req.avatar, req.title, req.vip);
         // 之前充的分还在钱包里，坐下就上桌
         mergeWallet(room, playerName, host.getToken());
         Map<String, Object> data = new LinkedHashMap<>();
@@ -1158,12 +1228,22 @@ public class ApiRouter {
      * - 最后一个真人自行退出 → 整间散场，散场前按荒庄结一次（{@link Room#close()}）。
      *
      * @param roomId 房间号
-     * @param body   {token: 房主token, targetToken: 被踢者token}
+     * @param body   {token: 房主token, targetSeat: 被踢者座位号}（旧的 targetToken 仍兼容）
      */
     private Result kick(String roomId, String body) {
         Map<?, ?> m = parse(body, Map.class);
         String token = m == null ? null : String.valueOf(m.get("token"));
         String target = m == null ? null : String.valueOf(m.get("targetToken"));
+        // BUG-071：token 只发给本人（BUG-001），房主那一份里别人座位没有 token，
+        // 所以踢人改按座位号寻址；targetToken 只留给老前端兜底。
+        int targetSeat = -1;
+        if (m != null && m.get("targetSeat") != null) {
+            try {
+                targetSeat = Integer.parseInt(String.valueOf(m.get("targetSeat")).trim());
+            } catch (NumberFormatException e) {
+                throw new ApiException("座位号不对");
+            }
+        }
         Room room = gameService.find(roomId);
         if (room == null) {
             throw new ApiException("房间不存在或已关闭");
@@ -1171,7 +1251,19 @@ public class ApiRouter {
         if (!room.isOwner(token)) {
             throw new ApiException("只有房主才能踢人");
         }
-        if (target == null || target.equals(token)) {
+        GamePlayer me = room.findByToken(token);
+        if (targetSeat >= 0) {
+            if (me != null && me.getSeat() == targetSeat) {
+                throw new ApiException("不能踢自己");
+            }
+            if (targetSeat > 3) {
+                throw new ApiException("座位号不对");
+            }
+            target = room.getSeats()[targetSeat] == null ? null : room.getSeats()[targetSeat].getToken();
+            if (target == null) {
+                throw new ApiException("这个座位已经没人了");
+            }
+        } else if (target == null || target.equals(token)) {
             throw new ApiException("不能踢自己");
         }
         if (room.isPlaying()) {
@@ -1231,6 +1323,10 @@ public class ApiRouter {
          * 服务端的 deviceIdentity 是房主身份；不带上加入者的 token 会被当成房主本人。
          */
         public String deviceToken;
+        /** 加入者的头像 / 称号 / VIP：同房其他人要看得见（BUG-073） */
+        public String avatar;
+        public String title;
+        public Integer vip;
     }
 
     /* ================================================================== */
@@ -1552,8 +1648,141 @@ public class ApiRouter {
         return json(ok(readLocalArray(historyFile())));
     }
 
+    /**
+     * 累计战绩计数（BUG-080）：总局 / 胜场单独记一份，不受「只留最近 50 条」影响。
+     *
+     * <p>以前玩家卡拿 {@code loadHistory()} 的条数当总局，而它固定只留 50 条，
+     * 打满 50 局以后数字就不动了；胜率其实只是「最近 ≤50 局」。
+     */
+    private File historyTotalsFile() {
+        return new File(context.getFilesDir(), "local-history-totals.json");
+    }
+
+    /**
+     * 战绩汇总：累计总局 / 累计胜场 + 最近一窗的局数与胜场。
+     *
+     * @return {played, wins, recentPlayed, recentWins}
+     */
+    private Result loadHistorySummary() {
+        Map<String, Object> totals = readLocalJson(historyTotalsFile());
+        List<Object> recent = readLocalArray(historyFile());
+        int recentPlayed = recent.size();
+        int recentWins = 0;
+        for (Object o : recent) {
+            if (isWinRecord(o)) {
+                recentWins++;
+            }
+        }
+        int played = intOf(totals.get("played"));
+        int wins = intOf(totals.get("wins"));
+        if (!totals.containsKey("played")) {
+            // 头一次升级上来：以现有战绩条数为起点，历史更早的局数已经无从得知，
+            // 从这里往后只增不减
+            played = recentPlayed;
+            wins = recentWins;
+            totals.put("played", played);
+            totals.put("wins", wins);
+            totals.put("lastSig", topSig(recent));
+            writeTotals(totals);
+        }
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("played", played);
+        data.put("wins", wins);
+        data.put("recentPlayed", recentPlayed);
+        data.put("recentWins", recentWins);
+        return json(ok(data));
+    }
+
+    /**
+     * 保存战绩时顺带累计（BUG-080）：只在新的一条记录（sig 变了）时加一，
+     * 轮询重画、重复保存都不会重复计数。
+     */
+    private void tallyHistory(List<Object> list) {
+        if (list == null || list.isEmpty()) {
+            return;
+        }
+        Map<String, Object> totals = readLocalJson(historyTotalsFile());
+        String sig = topSig(list);
+        String last = totals.get("lastSig") == null ? "" : String.valueOf(totals.get("lastSig"));
+        if (!totals.containsKey("played")) {
+            // 没有累计文件：这一份列表就是起点，一条都不重复加
+            int recentWins = 0;
+            for (Object o : list) {
+                if (isWinRecord(o)) {
+                    recentWins++;
+                }
+            }
+            totals.put("played", list.size());
+            totals.put("wins", recentWins);
+            totals.put("lastSig", sig);
+            writeTotals(totals);
+            return;
+        }
+        if (sig.isEmpty() || sig.equals(last)) {
+            return;
+        }
+        totals.put("played", intOf(totals.get("played")) + 1);
+        totals.put("wins", intOf(totals.get("wins")) + (isWinRecord(list.get(0)) ? 1 : 0));
+        totals.put("lastSig", sig);
+        writeTotals(totals);
+    }
+
+    private void writeTotals(Map<String, Object> totals) {
+        // 汇总坏了不影响打牌，写完就算了；失败只记日志
+        try (Writer w = new OutputStreamWriter(new FileOutputStream(historyTotalsFile()),
+                StandardCharsets.UTF_8)) {
+            w.write(gson.toJson(totals));
+        } catch (IOException e) {
+            Log.w(TAG, "战绩汇总写盘失败", e);
+        }
+    }
+
+    private static int intOf(Object v) {
+        return v instanceof Number ? ((Number) v).intValue() : 0;
+    }
+
+    private static String topSig(List<Object> list) {
+        if (list == null || list.isEmpty()) {
+            return "";
+        }
+        Object top = list.get(0);
+        if (top instanceof Map) {
+            Object sig = ((Map<?, ?>) top).get("sig");
+            return sig == null ? "" : String.valueOf(sig);
+        }
+        return "";
+    }
+
+    /**
+     * 一条战绩算不算「我赢了」：优先看 winners 里有没有我；老记录没有 winners
+     * 就退回「本手进分为正」（BUG-080：以前一律按输，把胜率压低）。
+     */
+    private static boolean isWinRecord(Object record) {
+        if (!(record instanceof Map)) {
+            return false;
+        }
+        Map<?, ?> h = (Map<?, ?>) record;
+        Object mySeat = h.get("mySeat");
+        Object winners = h.get("winners");
+        if (winners instanceof List) {
+            for (Object w : (List<?>) winners) {
+                if (w instanceof Map && Objects.equals(((Map<?, ?>) w).get("seat"), mySeat)) {
+                    return true;
+                }
+            }
+        }
+        Object delta = h.get("myDelta");
+        return delta instanceof Number && ((Number) delta).intValue() > 0;
+    }
+
     private Result saveLocalHistory(String body) {
-        return saveLocalJson(historyFile(), body, "战绩");
+        Result saved = saveLocalJson(historyFile(), body, "战绩");
+        try {
+            tallyHistory(readLocalArray(historyFile()));
+        } catch (Exception e) {
+            Log.w(TAG, "战绩累计更新失败", e);
+        }
+        return saved;
     }
 
     /* ================================================================== */

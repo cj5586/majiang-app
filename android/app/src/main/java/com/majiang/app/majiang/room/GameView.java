@@ -126,6 +126,21 @@ public final class GameView {
             }
             pv.put("empty", false);
             pv.put("name", p.getName());
+            // BUG-073：头像 / 称号 / VIP 以前后端一个都不下发，前端只能编（称号「牌友」、
+            // VIP 随机、头像只有自己是真的）。这里按座位把入座时上报的档案摘要带下去：
+            // 头像是引用（a1~a12 或 blob:xxx），不把 data URL 塞进每帧状态里。
+            String[] profile = room.seatProfile(i);
+            if (profile[0] != null) {
+                pv.put("avatar", profile[0]);
+            }
+            if (profile[1] != null && !profile[1].isEmpty()) {
+                pv.put("title", profile[1]);
+            }
+            try {
+                pv.put("vip", Integer.parseInt(profile[2]));
+            } catch (NumberFormatException ignore) {
+                pv.put("vip", 0);
+            }
             // BUG-001：token 是写操作的凭据，只发给本人。
             // 四家全量下发等于把别人座位的「方向盘」也递了出去。
             if (p.getSeat() == me.getSeat()) {

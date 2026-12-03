@@ -62,6 +62,13 @@ public final class RoomSnapshot {
     public boolean[] dealerRolled = new boolean[4];
     public boolean singlePlayer;
 
+    /** 最近聊天（≤60 条）与已用到的 seq：接管后聊天抽屉不能变空、seq 不能回零（BUG-077） */
+    public List<java.util.Map<String, Object>> chats = new ArrayList<>();
+    public int chatSeq;
+
+    /** 座位档案摘要：{头像引用, 称号, VIP}，接管后别人的头像/称号还在（BUG-073） */
+    public Map<Integer, String[]> profiles = new LinkedHashMap<>();
+
     // === 4 个座位的玩家（完整数据，含手牌/弃牌/副露/花牌 — 加入者端接盘后自己当房主就需要这些）===
     public List<PlayerSnap> players = new ArrayList<>();
 
@@ -149,6 +156,10 @@ public final class RoomSnapshot {
         System.arraycopy(room.getDiceA(), 0, s.diceA, 0, 4);
         System.arraycopy(room.getDiceB(), 0, s.diceB, 0, 4);
         System.arraycopy(room.getDealerRolled(), 0, s.dealerRolled, 0, 4);
+        // BUG-077 / BUG-073：这两份都只在内存里，房主一被杀就没了
+        s.chats = new ArrayList<>(room.chatSnapshot());
+        s.chatSeq = room.getChatSeq();
+        s.profiles = new LinkedHashMap<>(room.getSeatProfiles());
 
         // 4 个座位
         for (GamePlayer p : room.getSeats()) {
@@ -319,6 +330,23 @@ public final class RoomSnapshot {
         // Game 状态
         if (gameActive && wall != null) {
             restoreGame(room);
+        }
+        // 聊天与座位档案：放在最后，房间对象已经完整
+        room.restoreChats(chats, chatSeq);
+        if (profiles != null) {
+            for (Map.Entry<Integer, String[]> e : profiles.entrySet()) {
+                String[] p = e.getValue();
+                if (p == null || p.length < 3) {
+                    continue;
+                }
+                int vip = 0;
+                try {
+                    vip = Integer.parseInt(p[2]);
+                } catch (NumberFormatException ignore) {
+                    // VIP 只影响显示，解析不了按 0
+                }
+                room.setSeatProfile(e.getKey(), p[0], p[1], vip);
+            }
         }
         return room;
     }
