@@ -34,9 +34,16 @@ public class ScoreAuditTest {
 
     @Test
     public void 单人波动超上限要提示回查倍数() {
-        String msg = ScoreAudit.check(new int[]{250, -250, 0, 0});
+        String msg = ScoreAudit.check(new int[]{650, -650, 0, 0});
         assertNotNull(msg);
-        assertTrue(msg, msg.contains("超过单人上限"));
+        assertTrue(msg, msg.contains("超过单人提示线"));
+    }
+
+    @Test
+    public void 合法大牌不算超标() {
+        // BUG-062：庄家自摸 6 倍，「四混+清一色」单副 47 → 282；荒庄翻倍 → 564，都在 600 以内
+        assertNull(ScoreAudit.check(new int[]{282, -94, -94, -94}));
+        assertNull(ScoreAudit.check(new int[]{564, -188, -188, -188}));
     }
 
     @Test
