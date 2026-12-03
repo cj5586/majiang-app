@@ -13,8 +13,8 @@ android {
         targetSdk = 34
         // 版本号规则：1.<小版本>.<构建号>，构建号 0-999，满 1000 进小版本；大改版才升 2.x
         // versionCode = 主*1000000 + 次*1000 + 构建号，保证单调递增且随进位自然增长
-        versionCode = 2000127
-        versionName = "2.0.127"
+        versionCode = 2000128
+        versionName = "2.0.128"
     }
 
     buildTypes {
@@ -93,6 +93,28 @@ tasks.register('checkAssets') {
     }
 }
 tasks.named('preBuild').configure { dependsOn 'checkAssets' }
+
+// AI 强度回归台架（BUG-085）：
+// 三档难度「低→中有台阶、中→高没差」这种问题单测断言不出来，只能固定种子自战若干局看均分。
+// 台架本身是 src/test 下的纯 Java（引擎同步模式，不碰 Android API），这里给一个能直接跑的入口：
+//   gradle -p android :app:aiSelfPlay -PaiGames=300
+tasks.register('aiSelfPlay', JavaExec) {
+    group = 'verification'
+    description = '固定种子自战，打印低/中/高三档的均分与胜率（BUG-085）'
+    dependsOn 'compileDebugUnitTestJavaWithJavac'
+    def testTask = tasks.named('testDebugUnitTest')
+    classpath = files(testTask.map { it.classpath })
+    mainClass = 'com.majiang.app.majiang.engine.ai.AiSelfPlayTest'
+    args = [(project.findProperty('aiGames') ?: '300').toString(),
+            (project.findProperty('aiSeed') ?: '20261203').toString()]
+}
+
+// 单测里也能改局数：gradle ... testDebugUnitTest -PaiGames=120
+tasks.withType(Test).configureEach {
+    if (project.hasProperty('aiGames')) {
+        systemProperty 'aiGames', project.property('aiGames')
+    }
+}
 
 dependencies {
     implementation 'androidx.appcompat:appcompat:1.6.1'

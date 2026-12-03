@@ -30,9 +30,9 @@ public class MidAiStrategy extends BaseAiStrategy {
         int before = c.shanten();
         int guard;
         if (before >= 3) {
-            guard = 8;
+            guard = AiTuning.MID_GUARD_FAR;
         } else if (before == 2) {
-            guard = 4;
+            guard = AiTuning.MID_GUARD_MID;
         } else {
             guard = 0;
         }

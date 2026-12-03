@@ -23,6 +23,14 @@ public class GamePlayer {
     private String token;
     private boolean ai;
     /**
+     * 这一座单独的难度（low / mid / high），null = 跟房间设置走。
+     * <p>
+     * BUG-085 之前难度只看 {@code GameSettings.aiLevel}，整局只有一档，
+     * 想测「高级打中级」必须改房间配置，四个座位只能同档，强度回归没法做。
+     * 这里留一个单座覆盖：默认 null，线上的行为完全不变。
+     */
+    private String aiLevelOverride;
+    /**
      * BUG-046：这一座本来是真人，牌局中途退出 / 掉线被转成了电脑。
      * <p>只影响**散场那一次**落账：真人退了以后赢输不再记（BUG-030 口径），
      * 但房间散场时这一局按荒庄算出来的进出还得写进账本，不写这几分就凭空蒸发，

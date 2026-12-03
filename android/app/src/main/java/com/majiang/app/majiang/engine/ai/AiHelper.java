@@ -120,39 +120,46 @@ public final class AiHelper {
         if (c.level <= AiContext.LEVEL_LOW || c.late() || std <= 0) {
             return standard;
         }
+        boolean high = c.level >= AiContext.LEVEL_HIGH;
         // 高级会看分数局势：领先时早点收手做标准型，落后时多给高分路线几巡
         int giveUpTurn;
-        if (c.level >= AiContext.LEVEL_HIGH && c.hasScoreSpread()) {
-            giveUpTurn = c.rank() == 0 ? 9 : (c.rank() >= 2 ? 13 : 11);
-        } else if (c.level >= AiContext.LEVEL_HIGH) {
-            giveUpTurn = 11;
+        if (high) {
+            giveUpTurn = AiTuning.highRouteGiveUpTurn(c);
         } else {
-            giveUpTurn = 8;
+            giveUpTurn = AiTuning.MID_ROUTE_GIVEUP_TURN;
         }
         if (c.turn() >= giveUpTurn) {
             return standard;
         }
+        // BUG-085 的「进张止损」：标准型已经一向听（或更好）时，不再为大牌拆手牌。
+        // 以前只看巡目，手牌明明快成了还要硬做，等于把成牌机会让给别家。
+        if (high && std <= AiTuning.HIGH_ROUTE_GIVEUP_SHANTEN) {
+            return standard;
+        }
+        // 必须门清的三条路线只在前几巡守：过了这个巡目还没做成，就放开吃碰提速
+        boolean closedRouteOpen = !high || c.turn() <= AiTuning.HIGH_CLOSED_ROUTE_TURNS;
 
-        boolean high = c.level >= AiContext.LEVEL_HIGH;
         int total = 0;
         for (int v : c.realCounts) {
             total += v;
         }
 
         // 闭门大牌：十三幺 / 十三不靠 / 七对
-        if (c.meldCount == 0 && c.flowers == 0) {
+        if (closedRouteOpen && c.meldCount == 0 && c.flowers == 0) {
             // 真实的特殊牌型向听，不再用「大概还差几张」估
             int orphanDist = HandShape.thirteenOrphansShanten(c.realCounts, c.hun);
-            if (orphanDist <= (high ? 3 : 2)) {
+            if (orphanDist <= (high ? AiTuning.HIGH_ORPHAN_MAX_DIST : AiTuning.MID_ORPHAN_MAX_DIST)) {
                 return new Route(ROUTE_THIRTEEN_ORPHANS, -1, orphanDist);
             }
             int unrelDist = HandShape.thirteenUnrelatedShanten(c.realCounts, c.hun);
-            if (unrelDist <= (high ? 2 : 1)) {
+            if (unrelDist <= (high ? AiTuning.HIGH_UNRELATED_MAX_DIST : AiTuning.MID_UNRELATED_MAX_DIST)) {
                 return new Route(ROUTE_THIRTEEN_UNRELATED, -1, unrelDist);
             }
 
             int seven = sevenPairsShanten(c.realCounts, c.hun);
-            if (pairs(c.realCounts) >= (high ? 3 : 4) && seven <= (high ? 3 : 2)) {
+            int minPairs = high ? AiTuning.HIGH_SEVEN_PAIRS_MIN_PAIRS : AiTuning.MID_SEVEN_PAIRS_MIN_PAIRS;
+            int maxSeven = high ? AiTuning.HIGH_SEVEN_PAIRS_MAX_DIST : AiTuning.MID_SEVEN_PAIRS_MAX_DIST;
+            if (pairs(c.realCounts) >= minPairs && seven <= maxSeven) {
                 return new Route(ROUTE_SEVEN_PAIRS, -1, seven);
             }
         }
@@ -163,7 +170,7 @@ public final class AiHelper {
             int domCount = suitCount(c.realCounts, dom);
             int offSuit = total - domCount;
             int offNoHonor = offSuit - honorCount(c.realCounts);
-            int maxOff = high ? 5 : 3;
+            int maxOff = high ? AiTuning.HIGH_SUIT_MAX_OFF : AiTuning.MID_SUIT_MAX_OFF;
             if (domCount + c.hun >= 8 && offSuit <= maxOff) {
                 return new Route(ROUTE_PURE_SUIT, dom, offSuit);
             }

@@ -413,7 +413,7 @@ public abstract class BaseAiStrategy implements AiStrategy {
     }
 
     protected int ukeireWeight() {
-        return 4;
+        return AiTuning.MID_UKEIRE_WEIGHT;
     }
 
     /**
@@ -434,7 +434,7 @@ public abstract class BaseAiStrategy implements AiStrategy {
      * 防守权重：手牌越远越该防；荒庄翻倍自己又快听牌时，进攻优先
      */
     protected int defenseGuard(AiContext c, int shantenAfter, boolean aggressive) {
-        int guard = c.shanten() >= 3 ? 8 : 0;
+        int guard = c.shanten() >= 3 ? AiTuning.MID_GUARD_FAR : 0;
         return aggressive ? guard / 2 : guard;
     }
 

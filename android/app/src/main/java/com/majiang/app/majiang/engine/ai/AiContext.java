@@ -83,7 +83,7 @@ public final class AiContext {
         this.me = game.playerOf(seat);
         this.opts = opts;
         this.settings = game.getSettings();
-        this.level = levelOf(settings);
+        this.level = levelOf(me.getAiLevelOverride(), settings);
         this.seat = seat;
         this.dealerSeat = game.getDealerSeat();
         this.hunCode = settings != null && settings.isHunEnabled() ? game.getHunCode() : -1;
@@ -104,8 +104,16 @@ public final class AiContext {
         return new AiContext(game, seat, opts);
     }
 
-    private static int levelOf(GameSettings settings) {
-        String value = settings == null ? null : settings.getAiLevel();
+    /**
+     * 这一座的难度：单座覆盖优先，其次整个房间的设置，都没写就按中级。
+     * <p>
+     * BUG-085：以前只读 {@code settings.aiLevel}，四家只能同档，强度回归做不了；
+     * 现在单座覆盖只为台架和调试存在，正常对局不设就是 null，走房间设置。
+     */
+    private static int levelOf(String override, GameSettings settings) {
+        String value = override != null && !override.isEmpty()
+                ? override
+                : (settings == null ? null : settings.getAiLevel());
         if ("low".equalsIgnoreCase(value)) {
             return LEVEL_LOW;
         }

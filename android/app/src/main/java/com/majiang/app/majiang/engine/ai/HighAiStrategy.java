@@ -32,8 +32,8 @@ public final class HighAiStrategy extends MidAiStrategy {
 
     @Override
     protected int ukeireWeight() {
-        // 真进张更可信，权重给高一点
-        return 7;
+        // 真进张更可信，权重给高一点（数值统一在 AiTuning）
+        return AiTuning.HIGH_UKEIRE_WEIGHT;
     }
 
     @Override
@@ -53,17 +53,19 @@ public final class HighAiStrategy extends MidAiStrategy {
     protected int defenseGuard(AiContext c, int shantenAfter, boolean aggressive) {
         int before = c.shanten();
         // 手牌越远越怕放炮；已经听牌就以和牌为主
-        int guard = before >= 2 ? 26 : 7;
+        // BUG-085：远端 guard 从 26 收到 14，否则「危险度×guard」能压过 0.3 向听，
+        // 高级把智力全花在躲炮上，实测中→高没有任何优势
+        int guard = before >= 2 ? AiTuning.HIGH_GUARD_FAR : AiTuning.HIGH_GUARD_NEAR;
         // 分数局势：领先稳守（防守权重放大），落后更敢冲（权重收小）
         if (c.hasScoreSpread()) {
             if (c.rank() == 0) {
-                guard = guard * 4 / 3;
+                guard = guard * AiTuning.HIGH_GUARD_LEAD_NUM / AiTuning.HIGH_GUARD_LEAD_DEN;
             } else if (c.rank() == 3) {
-                guard = guard * 2 / 3;
+                guard = guard * AiTuning.HIGH_GUARD_LAST_NUM / AiTuning.HIGH_GUARD_LAST_DEN;
             }
         }
         // 最后几巡：海底捞 +5，先把牌做完，防守让一半
-        if (c.wallLeft <= 6) {
+        if (c.wallLeft <= AiTuning.HIGH_WALL_END) {
             guard = Math.max(1, guard / 2);
         }
         return aggressive ? guard / 2 : guard;
@@ -97,7 +99,8 @@ public final class HighAiStrategy extends MidAiStrategy {
                 && com.majiang.app.majiang.rule.Tile.rank(code) >= 3
                 && com.majiang.app.majiang.rule.Tile.rank(code) <= 7;
         // 高级更谨慎：中张补杠在手牌还差两张时就先缓一缓
-        return !(middle && c.shanten() <= 2);
+        // BUG-085：杠分当场结清，缓一手等于白送；线收紧到和中级一样（≤1 才缓）
+        return !(middle && c.shanten() <= AiTuning.HIGH_BUGANG_MAX_SHANTEN);
     }
 
     @Override
@@ -114,6 +117,11 @@ public final class HighAiStrategy extends MidAiStrategy {
      */
     @Override
     public boolean shouldYieldWin(AiContext c) {
+        // BUG-085：让牌是负期望（下面这套条件原来就写着「刻意收得很窄」，实测还是亏），
+        // 默认整条关掉，只在调参做 A/B 时打开
+        if (!AiTuning.HIGH_YIELD_WIN) {
+            return false;
+        }
         if (!c.opts.contains(Action.Type.PASS)) {
             return false;
         }
