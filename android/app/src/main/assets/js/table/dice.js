@@ -627,7 +627,9 @@ function showRollPrompt(view) {
     hide($('btnCloseDice'));
     if (mine) {
         $('dealerNote').innerHTML = lead
-            + '点一下掷出去；不投也没事，' + (view.rollWaitSeconds || 9) + ' 秒后自动帮你摇。';
+            + ((view.rollWaitSeconds > 0)
+                ? '点一下掷出去；不投也没事，' + view.rollWaitSeconds + ' 秒后自动帮你摇。'
+                : '点一下掷出去；不投就等你，最多等 3 分钟（先替你摇完，别让牌局卡住）。');
         show(btn); btn.disabled = false; btn.textContent = '投骰子';
         rollMode = 'DEAL';
     } else if (deal && rolled) {
@@ -663,9 +665,9 @@ function showHunRollPrompt(view) {
     $('hunNote').innerHTML = '';
     $('dealerNote').innerHTML = '牌抓完了，庄家摇两颗骰子翻混牌——从牌尾往回数，每局位置都不一样。'
         + ((view.remainingSeconds > 0)
-            // 单机局服务端不再给真人排超时（剩 0 秒），别再写「N 秒后自动帮你摇」
+            // 桌上只剩一个真人时服务端不催（剩 0 秒），只在 3 分钟后兜底
             ? '点一下掷出去；不投也没事，' + view.remainingSeconds + ' 秒后自动帮你摇。'
-            : '点一下掷出去，不投就一直等你。');
+            : '点一下掷出去；不投就等你，最多等 3 分钟（先替你摇完，别让牌局卡住）。');
     hide($('btnCloseDice'));
     var btn = $('btnRollDice');
     show(btn); btn.disabled = false; btn.textContent = '摇骰子';
@@ -698,7 +700,11 @@ function syncDice(view) {
     //     但后端 state 里骰子信息还在 → 补播一遍动画，让加入者也看到完整开场 ---
     var key = handKeyOf(view);
 
-    if (view.diceDecide && dealerDiceShown !== key) {
+    if (view.diceDecide && !view.awaitRoll && dealerDiceShown !== key) {
+        // 只在「不用等人投骰」时补播四家骰子。定庄那一步四家的点数在服务端
+        // 开局就算好了（diceA/diceB），以前这里不看 awaitRoll，抢在提示前面
+        // 把四颗骰子全滚完，玩家根本没机会点自己那一颗，9 秒后只剩一句
+        // 「等不到人投骰」——看着就是「我还没投，怎么就出数了」。
         dealerDiceShown = key; diceBusy = true; diceBusyAt = Date.now();
         armDiceGuard();
         playDealerDiceOverlay(view); return;

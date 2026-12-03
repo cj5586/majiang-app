@@ -111,6 +111,59 @@ public class TurnDeadlineTest {
         }
     }
 
+    /**
+     * BUG-068：单机局（桌上只剩一个真人）轮到他时，15 秒到了也不许替人出牌，
+     * 而且不能挂读秒（deadline 必须是 0）。
+     */
+    @Test
+    public void 只剩一个真人时超时也不替他出牌() throws Exception {
+        ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(2);
+        try {
+            List<GamePlayer> players = new ArrayList<>();
+            for (int seat = 0; seat < 4; seat++) {
+                // 座位 0 是真人，另外三家是电脑
+                players.add(new GamePlayer(seat, "P" + seat, "t" + seat, seat != 0));
+            }
+            Game game = new Game(settings(), players, new Random(1), scheduler, 0, null);
+            game.actionTimeoutSeconds = 1;
+            game.phase = Game.Phase.TURN;
+            game.currentSeat = 0;
+            GamePlayer me = players.get(0);
+            me.getHand().add(new TileItem(0, 0));   // 一万
+            me.getHand().add(new TileItem(1, 1));   // 二万
+
+            assertTrue("一真人三电脑就该算单机", game.singleHumanNow());
+            game.aiFlow.scheduleTimeout();
+            assertEquals("单机不许显示读秒", 0L, game.deadline);
+
+            // 等过 1 秒的超时线：牌不能少、也不能进弃牌堆
+            Thread.sleep(1_600L);
+            assertEquals("单机局到点也不能替你出牌", 2, me.getHand().size());
+            assertTrue("单机局不该有牌被丢出去", me.getDiscards().isEmpty());
+            assertEquals(0L, game.deadline);
+        } finally {
+            scheduler.shutdownNow();
+        }
+    }
+
+    /**
+     * BUG-068：2 个真人的联机局，另一家退出被托管（setAi(true)）之后，
+     * 下一拍就必须按「只剩一个真人」处理——不能靠开局算一次的快照。
+     */
+    @Test
+    public void 另一家退出托管后立刻按单机处理() {
+        List<GamePlayer> players = new ArrayList<>();
+        for (int seat = 0; seat < 4; seat++) {
+            players.add(new GamePlayer(seat, "P" + seat, "t" + seat, seat >= 2));
+        }
+        Game game = new Game(settings(), players, new Random(1), null, 0, null);
+        assertTrue("两个真人时还不该算单机", !game.singleHumanNow());
+
+        // 座位 1 退出：Room.quitByToken 里就是这么转托管的
+        players.get(1).setAi(true);
+        assertTrue("另一家退出后应立刻按单机处理", game.singleHumanNow());
+    }
+
     @Test
     public void 散场时把没打完的这局结掉() {
         List<GamePlayer> players = players();

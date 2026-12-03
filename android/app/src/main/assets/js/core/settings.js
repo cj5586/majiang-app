@@ -460,6 +460,13 @@ async function refreshSecurityStatus() {
     if (!group || !hint) {
         return;
     }
+    // 存档那块常驻：老存档迁移以前是「看不见的」，玩家不知道分是怎么搬过来的
+    var archiveHint = $('archiveHint');
+    if (archiveHint) {
+        archiveHint.textContent = '本机积分、钱包、订单、皮肤都存成签名格式（改了会被认出来并回滚）。'
+            + '旧版本留下的老格式存档不设期限：第一次打开就自动迁成签名格式，'
+            + '迁完这一份才锁死；没迁之前一直认。';
+    }
     var ackBtn = $('btnAckWriteFail');
     try {
         var data = await api('/api/security/status');

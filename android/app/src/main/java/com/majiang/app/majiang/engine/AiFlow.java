@@ -35,14 +35,24 @@ class AiFlow {
     /* ------------------------------------------------------------------ */
 
     /**
+     * 单机等真人时的「假死」兜底：3 分钟一点动静都没有，替他走一步。
+     * <p>
+     * 单机不排 15 秒是本意，但客户端切后台被冻结、WebView 不再轮询时，
+     * 服务端要是一个任务都不排，牌局就永久停在「等你出牌」，只能杀进程。
+     * 3 分钟远超正常思考时间，人真的不在才动手。
+     */
+    static final long IDLE_FALLBACK_MS = 180_000L;
+
+    /**
      * 这一拍是不是在等桌上唯一的那个真人。
      * <p>
      * 单机局（另外三家都是电脑）里，等多久都不会拖住别人，就不该替他动手：
      * 以前 15 秒一到「自动打出」一张，玩家看着就是「牌自己飞出去了」。
      * 联机局里只要还有第二个真人，超时照旧，否则一个人愣住整桌都得陪等。
+     * <p>人数每拍现算（BUG-068）：联机里别人退出被托管成 AI 后，下一拍就该按单机处理。
      */
     private boolean waitingOnlyHuman() {
-        if (!g.singleHuman) {
+        if (!g.singleHumanNow()) {
             return false;
         }
         if (g.phase == Phase.TURN || g.phase == Phase.ROLL_HUN) {
@@ -71,8 +81,9 @@ class AiFlow {
             return;
         }
         if (waitingOnlyHuman()) {
-            // 单机等真人：不排超时，deadline 清 0，前端那圈读秒也跟着不显示
+            // 单机等真人：不显示读秒（deadline 清 0），但留一只 3 分钟的假死兜底
             g.deadline = 0;
+            scheduleFallback();
             return;
         }
         g.deadline = System.currentTimeMillis() + g.actionTimeoutSeconds * 1000L;
@@ -95,6 +106,7 @@ class AiFlow {
         // 单机里那个真人还没动手：既不重新起表，也不补排到旧 deadline 上
         if (waitingOnlyHuman()) {
             g.deadline = 0;
+            scheduleFallback();
             return;
         }
         long now = System.currentTimeMillis();
@@ -111,9 +123,10 @@ class AiFlow {
      * 后到的在 {@link #onTimeout(int)} 里一眼认出自己是旧的，直接返回。
      */
     private void scheduleAt(long dueAt) {
-        // 单机等真人：不排任何「替他动手」的任务
+        // 单机等真人：不排 15 秒那种「替他动手」的任务，只留假死兜底
         if (waitingOnlyHuman()) {
             g.deadline = 0;
+            scheduleFallback();
             return;
         }
         final int token = g.turnToken;
@@ -130,14 +143,48 @@ class AiFlow {
         }
     }
 
+    /**
+     * 排一只 3 分钟的假死兜底。
+     * <p>不是读秒表：{@code deadline} 始终是 0，前端不会出现倒计时；
+     * 到点时 {@code turnToken} 变了（人已经操作过 / 换人了）就自己作废。
+     */
+    private void scheduleFallback() {
+        if (g.scheduler == null) {
+            return;
+        }
+        final int token = g.turnToken;
+        try {
+            g.timers().schedule(() -> {
+                synchronized (g.lock) {
+                    onTimeout(token, true);
+                }
+            }, IDLE_FALLBACK_MS, TimeUnit.MILLISECONDS);
+        } catch (Exception e) {
+            // 调度器关了：忽略
+        }
+    }
+
     /** 超时：当前玩家随机打出一张牌 / 未响应的玩家自动过 */
     synchronized void onTimeout(int token) {
+        onTimeout(token, false);
+    }
+
+    /**
+     * 超时（或假死兜底）真的动手。
+     *
+     * @param token 排队时的回合号
+     * @param force true = 单机局 3 分钟没人动，明知是等真人也替他走一步
+     */
+    synchronized void onTimeout(int token, boolean force) {
         if (token != g.turnToken || g.phase == Phase.FINISHED) {
             return;
         }
-        // 兜一层：单机等真人时，万一有旧任务漏进来也不许替玩家出牌
-        if (waitingOnlyHuman()) {
+        // 兜一层：单机等真人时，旧任务漏进来一律不许替他出牌；只有假死兜底能越过
+        if (!force && waitingOnlyHuman()) {
             return;
+        }
+        if (force && waitingOnlyHuman()) {
+            g.log("等你 3 分钟没动静，先替你走一步（回来接着打）");
         }
         if (g.phase == Phase.ROLL_HUN) {
             // 庄家（真人）迟迟不摇，超时自动摇，牌局不卡住

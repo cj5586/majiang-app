@@ -145,6 +145,16 @@ var OPP_PARTS = {
  * 画一家对手。原型把「座位卡 / 副露 / 牌背」摆成三件并列，
  * 所以一次调用写三处：el（座位卡）、melds 容器、backs 容器。
  */
+/**
+ * 正在「四家摇骰定庄」、还没摇完：这时候不能把庄家亮出来。
+ *
+ * <p>定庄的点数在服务端开局就算好了（diceA/diceB 一起生成），前端要是一直按
+ * dealerSeat 涂金、HUD 写庄名，就等于还没投骰先报了结果。
+ */
+function dealerPending(view) {
+    return !!(view && view.awaitRoll && view.rollKind === 'DEALER');
+}
+
 function renderOpp(el, p, view, active) {
     if (!el) {
         return;
@@ -178,7 +188,7 @@ function renderOpp(el, p, view, active) {
 
     // 庄家和风位是两件事：风位固定、庄家在轮转。庄不再写字，整张信息框换金底（dealer，
     // 判定见 v2.css v2.56 块），风位角标照旧跟着庄家换金
-    var isDealer = p.seat === view.dealerSeat;
+    var isDealer = !dealerPending(view) && p.seat === view.dealerSeat;
     var html = '<div class="t2-seat' + (active ? ' acting' : '')
         + (isDealer ? ' dealer' : '') + '">'
         + '<span class="t2-wind">' + escapeHtml(p.wind || '') + '</span>'
@@ -622,7 +632,10 @@ function renderGame(view) {
     renderHunThumb(view);
     setText($('infoEvent'), view.lastEvent || '');
     var dealer = playerBySeat(view, view.dealerSeat) || {};
-    setText($('infoDealer'), (dealer.name || '-') + (dealer.wind ? '·' + dealer.wind : ''));
+    // 定庄这一把还没摇完：庄家服务端开局就算好了，但界面上别提前报，
+    // 不然玩家还没投自己那颗骰子，抬头就看见「庄 小豆子」——等于直接出数
+    setText($('infoDealer'), dealerPending(view) ? '待定'
+        : (dealer.name || '-') + (dealer.wind ? '·' + dealer.wind : ''));
 
     renderOpp($('oppTop'), playerBySeat(view, (meSeat + 2) % 4), view, view.currentSeat === (meSeat + 2) % 4);
     renderOpp($('oppLeft'), playerBySeat(view, (meSeat + 3) % 4), view, view.currentSeat === (meSeat + 3) % 4);

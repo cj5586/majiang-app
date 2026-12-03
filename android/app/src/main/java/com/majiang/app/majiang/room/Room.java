@@ -33,7 +33,12 @@ public class Room {
     /** 一圈 4 个庄次（4 家各坐一次庄） */
     public static final int HANDS_PER_ROUND = 4;
     /** 开局等真人投骰最多等多久（毫秒）：等不到就自动投，牌局不卡住 */
-    public static final long ROLL_WAIT_MS = 9000;
+    public static final long ROLL_WAIT_MS = 15000;
+    /**
+     * 桌上只剩一个真人时，投骰子等多久才兜底。
+     * <p>单机不催人，但客户端切后台被冻结时得有人把牌局推下去，所以留 3 分钟（BUG-068）。
+     */
+    private static final long IDLE_FALLBACK_MS = 180000L;
     /** 借分广告要看满多少秒：票到期才允许换分 */
     private static final int LOAN_AD_SECONDS = 30;
     /** 牌局没打完就退出，扣多少分（每退一次扣一次） */
@@ -879,12 +884,39 @@ public class Room {
         }
     }
 
+    /**
+     * 现在桌上还剩几个真人。
+     * <p>退出 / 被托管的人已经 {@code setAi(true)}，所以每拍现算，别用开局时的快照（BUG-068）。
+     */
+    private int humanCount() {
+        int n = 0;
+        for (GamePlayer p : seats) {
+            if (p != null && !p.isAi()) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /**
+     * 桌上只剩一个真人（单机，或联机里别人都退了）。
+     * <p>这种局面下不催玩家：投骰不算 15 秒、出牌不起读秒，只留 3 分钟的假死兜底。
+     */
+    public boolean singleHumanNow() {
+        return humanCount() <= 1;
+    }
+
     /** 真人迟迟不投骰：到点自动投，牌局不会卡在开局 */
     private void scheduleAutoRoll(int token) {
         if (scheduler == null) {
             awaitRoll = false;
             return;
         }
+        // 单机局（桌上只剩一个真人）不催你：没人等着，等你自己点。
+        // 以前这里也排 9 秒，玩家还在看提示，骰子就自己滚完了，
+        // 紧接着一句「等不到人投骰」——看着就是「我还没投呢，怎么出数了」。
+        // BUG-068：不催不等于永远不兜底，客户端切后台时得有人把牌局推下去，所以留 3 分钟。
+        long waitMs = singleHumanNow() ? IDLE_FALLBACK_MS : ROLL_WAIT_MS;
         try {
             scheduler.schedule(() -> {
                 synchronized (this) {
@@ -915,7 +947,7 @@ public class Room {
                     }
                     touch();
                 }
-            }, ROLL_WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
+            }, waitMs, java.util.concurrent.TimeUnit.MILLISECONDS);
         } catch (Exception e) {
             // 调度器关了：别卡住开局
             awaitRoll = false;

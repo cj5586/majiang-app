@@ -95,6 +95,11 @@ var VIEW_MODALS = `
                 <p class="hint" id="securityHint"></p>
                 <button class="btn ghost hidden" id="btnAckWriteFail" type="button">知道了，不再提示</button>
             </section>
+
+            <section class="set-group" id="archiveGroup">
+                <h3>存档</h3>
+                <p class="hint" id="archiveHint"></p>
+            </section>
             </div><!-- /st-pl-edit -->
             </div><!-- /st-pl -->
             </div><!-- /panel player -->
