@@ -82,6 +82,34 @@ function escapeHtml(text) {
     });
 }
 
+/**
+ * 短震一下（O-19）。
+ *
+ * 手机静音、戴着耳机、或者把音效关掉的时候，光看屏幕根本注意不到轮到你了。
+ * 这里给三个时点各震 30ms：轮到你出牌、被吃碰杠、托管倒计时快走完。
+ *
+ * <p>iOS 的 WebView 没有 navigator.vibrate，调用是空操作；设置里关掉「震动反馈」
+ * 也直接返回。震动失败不影响出牌，异常一律吞掉。
+ *
+ * @param {number} [ms] 震动时长（毫秒），默认 30
+ */
+function haptic(ms) {
+    if (!navigator || typeof navigator.vibrate !== 'function') {
+        return;
+    }
+    try {
+        if (typeof loadSettings === 'function') {
+            var s = loadSettings();
+            if (s && s.vibrate === false) {
+                return;
+            }
+        }
+        navigator.vibrate(ms || 30);
+    } catch (e) {
+        /* 震不了就算了，别把出牌带崩 */
+    }
+}
+
 function toast(text, isError) {
     var div = document.createElement('div');
     div.textContent = text;

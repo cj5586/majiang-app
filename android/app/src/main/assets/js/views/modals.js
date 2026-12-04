@@ -128,6 +128,7 @@ var VIEW_MODALS = `
                     <label class="pill-switch"><input type="checkbox" id="setHun" checked/><i></i><span>启用混牌</span></label>
                     <label class="pill-switch"><input type="checkbox" id="setChi" checked/><i></i><span>允许吃牌</span></label>
                     <label class="pill-switch"><input type="checkbox" id="setTingHint" checked/><i></i><span>听牌提示</span></label>
+                    <label class="pill-switch"><input type="checkbox" id="setVibrate" checked/><i></i><span>震动反馈</span></label>
                 </div>
             </section>
 

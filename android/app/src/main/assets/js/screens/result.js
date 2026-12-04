@@ -37,45 +37,46 @@ function renderResult(view) {
     } else {
         $('resultTitle').textContent = r.drawGame ? '荒庄' : (mine.length ? '你胡牌了！' : '本局结束');
     }
-    var summary = r.summary || '';
+    // O-20：结算摘要拆成两层。上面一行大字只说「谁、怎么胡、什么牌型、翻几倍」，
+    // 下面一行小字说钱「各家付多少 / 共进多少」。
+    // 以前是一句话硬塞进一行，放不下就截断、全文挂在 title 上——手机上 title 根本不显示，
+    // 等于玩家永远看不到后半句。现在放不下就换行，不截断、不靠 title。
+    var sumHTML = '';
     if (!r.drawGame && winners.length) {
-        summary = winners.map(function (w) {
-            // 一句话把「谁胡、胡的谁的什么牌 / 自摸、什么牌型、谁点炮、进多少分」说全：
-            // 结算页顶上就这一行，玩家不该再去算账。
-            // BUG-066：服务端 payText 自摸那句本身就是「自摸，各家付…共进 N 分」，
-            // 前面已经写了「自摸」和牌型，这里只能接后半句 —— 一句话里「自摸」和金额各出现一次。
+        winners.forEach(function (w) {
             var types = (w.types || []).join(' + ') || '平胡';
             var tile = w.winTile >= 0 ? '「' + tileName(w.winTile) + '」' : '';
             var head = w.selfDraw
-                ? w.name + '：自摸' + tile + '，'
-                : w.name + '：胡 ' + (w.fromName || '对手') + ' 的' + tile + '，';
-            head += types;
+                ? w.name + ' 自摸' + tile + ' · ' + types
+                : w.name + ' 胡 ' + (w.fromName || '对手') + ' 的' + tile + ' · ' + types;
             if ((w.multiplier || 1) > 1) {
                 head += ' ×' + w.multiplier;
             }
-            // 传来的是「自摸，各家付 …，共进 N 分」：自摸已经写过了，掐掉开头这两个字
+            // BUG-066：服务端 payText 自摸那句本身以「自摸，」开头，上面已经写过了，掐掉免得重复
             var pay = w.payText || '';
             if (w.selfDraw && pay.indexOf('自摸') === 0) {
                 pay = pay.replace(/^自摸[，,]?\s*/, '');
             }
             if (!pay) {
-                pay = w.selfDraw ? '自摸' : ((w.fromName || '对手') + ' 点炮');
+                pay = w.selfDraw ? '各家付清' : ((w.fromName || '对手') + ' 点炮');
             }
-            head += '，' + pay;
-            // 金额只在 payText 里出现一次：接炮是「付 N 分」，自摸是「共进 N 分」，
-            // 不再补「进 +N 分」把同一笔钱说第二遍
-            return head;
-        }).join('\n');
+            sumHTML += '<span class="sum-item">'
+                + '<b class="sum-main">' + escapeHtml(head) + '</b>'
+                + '<span class="sum-sub">' + escapeHtml(pay) + '</span>'
+                + '</span>';
+        });
+    } else {
+        // 荒庄 / 没有赢家：没有牌型可说，就把服务端那句话按小字摆一行
+        sumHTML = '<span class="sum-item"><span class="sum-sub">'
+            + escapeHtml(r.summary || '') + '</span></span>';
     }
-    $('resultSummary').textContent = summary;
+    $('resultSummary').innerHTML = sumHTML;
     // 顶上那行「本局结束」小标签：标题本身就是这四个字时不再重复写一遍，
     // 只有标题换成「你胡牌了！」「荒庄」时才留它当页名
     var lab = $('resultLab');
     if (lab) {
         lab.style.display = ($('resultTitle').textContent === '本局结束') ? 'none' : '';
     }
-    // 顶上一行只放得下一行字：截断的部分挂在 title 上，长按/悬停还能看全
-    $('resultSummary').title = summary;
 
     // 2.0.144 口径（爸爸定）：花分、杠分在扭花 / 开杠那一下就已经当场结清了，
     // 结算页不再摆这两笔——只交代「最后这一手」：赢家该拿多少、每家各付多少。

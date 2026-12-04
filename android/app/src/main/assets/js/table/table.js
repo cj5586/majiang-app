@@ -709,6 +709,18 @@ function renderGame(view) {
 
     var info = turnInfo(view);
     setText($('centerTurn'), info.text);
+    // O-19：轮到自己那一刻震一下。轮询 700ms 会反复重画，用「手数 + 状态」当键去重，
+    // 只有真的换到自己才震；不是自己就把键清掉，下一手还能再震。
+    if (info.mine) {
+        var hk = String(view.turnNo == null ? (view.turnToken || '') : view.turnNo)
+            + '|' + String(view.phase || '');
+        if (hk !== S.hapticTurnKey) {
+            S.hapticTurnKey = hk;
+            haptic(30);
+        }
+    } else {
+        S.hapticTurnKey = '';
+    }
     renderTimer(view);
 
     renderRivers(view);
@@ -815,6 +827,8 @@ var claimClockKey = '';
 var claimClockTimer = null;
 var claimClockIv = 0;
 var claimClockAt = 0;
+/* 兜底预警只震一次：tick 每 500ms 跑一遍，别震成手机打摆子 */
+var claimClockWarned = false;
 
 function stopClaimClock() {
     if (claimClockTimer) {
@@ -845,6 +859,11 @@ function tickClaimClock() {
     }
     var left = Math.max(0, Math.ceil((claimClockAt + CLAIM_IDLE_MS - Date.now()) / 1000));
     el.textContent = left + ' 秒后交给电脑';
+    // O-19：最后 5 秒来一串两短震，提醒「再不动就交给电脑了」
+    if (left <= 5 && left > 0 && !claimClockWarned) {
+        claimClockWarned = true;
+        haptic([20, 60, 20]);
+    }
 }
 
 /**
@@ -863,6 +882,9 @@ function startClaimClock(key) {
     stopClaimClock();
     claimClockKey = key;
     claimClockAt = Date.now();
+    claimClockWarned = false;
+    // O-19：吃碰杠扭的按钮一冒出来就短震一下——手里没看屏幕也知道该动手了
+    haptic(30);
     tickClaimClock();
     showClaimClock(true);
     claimClockIv = setInterval(tickClaimClock, 500);

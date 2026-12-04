@@ -43,6 +43,8 @@ var DEFAULTS = {
     allowChi: true,
     /* 听牌提示：能扣听的牌角上写「听N」。纯本地显示，不传给服务端 */
     tingHint: true,
+    /* 震动反馈（O-19）：轮到你、被吃碰杠、兜底前各短震一下。纯本地，不传给服务端 */
+    vibrate: true,
     turnSeconds: 15,
     /* 电脑难度：low / mid / high，默认中级 */
     aiLevel: 'mid'
@@ -196,6 +198,7 @@ function settingsFromForm() {
         hunEnabled: $('setHun').checked,
         allowChi: $('setChi').checked,
         tingHint: $('setTingHint').checked,
+        vibrate: $('setVibrate') ? $('setVibrate').checked : true,
         turnSeconds: Math.max(5, Math.min(60, parseInt($('setTurnSeconds').value, 10) || 15)),
         aiLevel: (function () {
             var r = document.querySelector('input[name="setAiLevel"]:checked');
@@ -213,6 +216,10 @@ function fillForm(s) {
     $('setHun').checked = !!s.hunEnabled;
     $('setChi').checked = !!s.allowChi;
     $('setTingHint').checked = s.tingHint === undefined ? true : !!s.tingHint;
+    var vb = $('setVibrate');
+    if (vb) {
+        vb.checked = s.vibrate === undefined ? true : !!s.vibrate;
+    }
     $('setTurnSeconds').value = s.turnSeconds || 15;
     var target = s.aiLevel || 'mid';
     document.querySelectorAll('input[name="setAiLevel"]').forEach(function (el) {

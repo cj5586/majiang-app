@@ -236,10 +236,6 @@
 #overlay .res .panel .reveal-row .rv-who {
   display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
 }
-#overlay .res .panel .reveal-row .rv-from {
-  font-size: 11px; color: rgba(232, 200, 140, .82); line-height: 1.15;
-  white-space: nowrap; max-width: 190px; overflow: hidden; text-overflow: ellipsis;
-}
 #overlay .res .panel .reveal-row .rv-badge {
   display: inline-flex; align-items: center; gap: 3px; line-height: 1;
 }
@@ -4358,33 +4354,7 @@ html.legacy #home #btnSingleStart::after { animation: none !important; opacity: 
     overflow: hidden !important;
     text-overflow: ellipsis !important;
 }
-#overlay .res .panel .reveal-row .rv-sub {
-    display: flex !important;
-    align-items: center !important;
-    gap: 3px !important;
-    max-width: 100% !important;
-    white-space: nowrap !important;
-    overflow: hidden !important;
-    font-size: 11px !important;
-    line-height: 1.1 !important;
-}
-#overlay .res .panel .reveal-row .rv-sub .rv-types {
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
-    color: #ffe6a8 !important;
-}
-#overlay .res .panel .reveal-row .rv-from {
-    max-width: 100% !important;
-    font-size: 10.5px !important;
-    line-height: 1.1 !important;
-    color: rgba(232, 200, 140, .8) !important;
-    white-space: nowrap !important;
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
-}
 /* 金底上的赢家行：所有小字换成深棕，才看得见 */
-#overlay .res .panel .reveal-row.winner .rv-from,
-#overlay .res .panel .reveal-row.winner .rv-sub .rv-types { color: #4a3106 !important; }
 #overlay .res .panel .reveal-row.winner .pt-tag {
     color: #4a3106 !important;
     border-color: rgba(74, 49, 6, .45) !important;
@@ -5198,3 +5168,40 @@ html[data-font="huge"] #game.t2 .t2-menu-head { font-size: 20px !important; }
 html[data-font="big"] #game.t2 .t2-claim-clock { font-size: 2.5vh; }
 html[data-font="huge"] #game.t2 .t2-claim-clock { font-size: 2.8vh; }
 html.legacy #game.t2 .t2-claim-clock { display: none !important; }
+/* ===== 2.0.154 · O-20 结算摘要拆两层：上面一行大字说牌型，下面一行小字说钱 ===== */
+#overlay .res .panel .ph-line #resultSummary,
+#overlay .res .panel .ph-line .summary {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    gap: .2vh !important;
+    max-width: 40vw !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+}
+#resultSummary .sum-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    line-height: 1.22;
+}
+#resultSummary .sum-main,
+#overlay .res .panel .ph-line #resultSummary b.sum-main {
+    font-size: 17px !important;
+    font-weight: 600 !important;
+    color: #f6e6b8 !important;
+    white-space: normal !important;
+    line-height: 1.2 !important;
+}
+#resultSummary .sum-sub,
+#overlay .res .panel .ph-line #resultSummary span.sum-sub {
+    font-size: 12.5px !important;
+    color: #cfc6ad !important;
+    white-space: normal !important;
+    line-height: 1.2 !important;
+}
+html[data-font="big"] #resultSummary .sum-main { font-size: 19px !important; }
+html[data-font="big"] #resultSummary .sum-sub { font-size: 14px !important; }
+html[data-font="huge"] #resultSummary .sum-main { font-size: 21px !important; }
+html[data-font="huge"] #resultSummary .sum-sub { font-size: 15.5px !important; }
