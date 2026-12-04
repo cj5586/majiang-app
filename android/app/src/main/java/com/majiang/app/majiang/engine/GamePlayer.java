@@ -43,6 +43,26 @@ public class GamePlayer {
      * 四个人的分也对不上零和。
      */
     private boolean tookOverFromHuman;
+    /**
+     * BUG-070 / BUG-051：这一座现在是**托管**（人掉线了，或者在线但长时间没动静），
+     * 牌由电脑接着打，但座位还留着给本人。
+     * <p>托管和「退出转电脑」是两回事：
+     * <ul>
+     *   <li>托管：{@link #reclaimToken} 存着原设备 token，人一有操作就把座位还回去；</li>
+     *   <li>退出：本人主动走的，token 直接换成 ai-*，收不回来。</li>
+     * </ul>
+     */
+    private boolean managed;
+    /** 这次托管是因为掉线：连轮询都算「人回来了」；在线挂机托管则只认真操作 */
+    private boolean managedOffline;
+    /** 托管时记下的原设备 token：拿它来认「这个人回来了」 */
+    private String reclaimToken;
+    /**
+     * 托管那一刻的累计分快照。
+     * <p>口径（用户定的）：托管期间电脑替他赢的、输的分都不往回加，
+     * 退出时已经扣过的分照扣。散场落账按这个快照写，不用打完之后的分。
+     */
+    private int managedFromScore;
     /** 等待房间里的「准备」：四家都点了就自动开局（电脑入座即视为已准备） */
     private boolean ready;
     /** 联机模式：此座位的真人客户端掉线了 */

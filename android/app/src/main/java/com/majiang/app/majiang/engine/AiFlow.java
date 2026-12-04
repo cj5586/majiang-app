@@ -77,6 +77,24 @@ public class AiFlow {
     }
 
     /**
+     * 响应窗口里第一个还没表态的真人座位（托管用；没有就 -1）。
+     */
+    private int firstWaitingHumanSeat() {
+        if (g.pending == null) {
+            return -1;
+        }
+        for (Integer s : g.pending.options.keySet()) {
+            if (!g.pending.responses.containsKey(s)) {
+                GamePlayer p = g.players.get(s);
+                if (p != null && !p.isAi()) {
+                    return s;
+                }
+            }
+        }
+        return -1;
+    }
+
+    /**
      * 新开一个操作窗口：起一只满格的 15 秒表，超时任务也按这 15 秒排。
      * <p>换人、换阶段（轮到下一家出牌、进入吃碰杠响应）都走这里。
      */
@@ -188,6 +206,14 @@ public class AiFlow {
             return;
         }
         if (force && waitingOnlyHuman()) {
+            // BUG-070：不是替他单独走一步，而是整个人交给电脑托管
+            // （人一操作 Room 就把座位还回去）。没接回调时仍走下面的老路。
+            int seat = g.phase == Phase.TURN || g.phase == Phase.ROLL_HUN
+                    ? g.currentSeat : firstWaitingHumanSeat();
+            if (g.idleTakeover != null && seat >= 0) {
+                g.idleTakeover.accept(seat);
+                return;
+            }
             g.log("等你 3 分钟没动静，先替你走一步（回来接着打）");
         }
         if (g.phase == Phase.ROLL_HUN) {

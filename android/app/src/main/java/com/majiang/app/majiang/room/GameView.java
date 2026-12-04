@@ -147,6 +147,8 @@ public final class GameView {
                 pv.put("token", p.getToken());
             }
             pv.put("ai", p.isAi());
+            // BUG-070：这一座是电脑托管（人还在，只是没在打），前端据此显「托管中，点一下继续」
+            pv.put("managed", p.isManaged());
             pv.put("disconnected", p.isDisconnected());
             pv.put("isMe", p.getSeat() == me.getSeat());
             // 电脑入座即算准备好，真人要点「准备」

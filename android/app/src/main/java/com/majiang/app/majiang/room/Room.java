@@ -503,8 +503,23 @@ public class Room {
                     // BUG-046：先记一笔「这一座原本是真人」，再转电脑。
                     // 散场落账要靠它把这个人认回来，否则 persistScores 只写非 AI 座位，
                     // 荒庄算出的进出全作废。
-                    if (!p.isAi()) {
+                    // 已经是电脑（含已在托管）的座位不重记一遍，免得把 reclaimToken 覆盖成 ai-*
+                    boolean wasHuman = !p.isAi();
+                    if (wasHuman) {
                         p.setTookOverFromHuman(true);
+                        if (intentional) {
+                            // 本人主动退的：座位收不回来，散场仍按 BUG-046 把这一局荒庄的进出记到他账上
+                            p.setManaged(false);
+                            p.setManagedOffline(false);
+                            p.setReclaimToken(null);
+                        } else {
+                            // BUG-070 / BUG-051：掉线不是「不打了」，座位留着给他——
+                            // 记下原设备 token 和托管那一刻的分，人一回来就还回去
+                            p.setManaged(true);
+                            p.setManagedOffline(true);
+                            p.setReclaimToken(token);
+                            p.setManagedFromScore(p.getTotalScore());
+                        }
                     }
                     p.setAi(true);
                     // 真人转电脑后也换成固定电脑 token，和 addAi 加的电脑保持同一套身份
@@ -596,6 +611,124 @@ public class Room {
                 quitByToken(token, false);
             }
         }, delayMs, java.util.concurrent.TimeUnit.MILLISECONDS);
+    }
+
+    /**
+     * BUG-070：引擎那只 3 分钟假死兜底到点了 —— 不是替他走一步，是整座转托管。
+     */
+    private void onIdleTakeover(int seat) {
+        markManaged(seat, "3 分钟没动");
+    }
+
+    /**
+     * BUG-070：在线但长时间一点操作都没有（人还在轮询，手没动）也算托管。
+     * <p>3 分钟，跟单机那个假死兜底一个数（BUG-068 已经统一过，别各写一份）。
+     */
+    public static final long IDLE_MANAGE_MS = IDLE_FALLBACK_MS;
+
+    /**
+     * BUG-070：把某一家交给电脑托管。座位不挪、牌不动，只是让电脑替他把这一局打完。
+     * <p>和 {@link #quitByToken(String, boolean)} 的区别：托管**可收回**，
+     * 人一操作（出牌 / 摇骰 / 聊天）立刻还给他；主动退出则收不回来。
+     *
+     * @param seat   座位号
+     * @param reason 提示语里带的原因（「掉线」「一直没动静」），可空
+     * @return 是否真的转成了托管
+     */
+    public synchronized boolean markManaged(int seat, String reason) {
+        if (seat < 0 || seat >= 4) {
+            return false;
+        }
+        GamePlayer p = seats[seat];
+        if (p == null || p.isAi()) {
+            return false;
+        }
+        p.setManaged(true);
+        p.setManagedOffline(false);
+        p.setReclaimToken(p.getToken());
+        // 托管那一刻的分：散场落账按这个写，电脑替他赢的输的一概不往回加
+        p.setManagedFromScore(p.getTotalScore());
+        p.setTookOverFromHuman(true);
+        p.setAi(true);
+        p.setDisconnected(false);
+        p.setOfflineSince(0);
+        lastEvent = p.getName() + (reason == null || reason.isEmpty() ? " 一直没动静" : " " + reason)
+                + "，电脑托管（点一下就接回来）";
+        if (game != null) {
+            game.onSeatTakenOver();
+        }
+        touch();
+        return true;
+    }
+
+    /**
+     * BUG-051：托管的人回来了 —— 把座位还给他本人。
+     * <p>只认「原设备 token」：掉线转电脑时 token 被换成 ai-*，
+     * 靠 {@link GamePlayer#getReclaimToken()} 才认得出来是谁。
+     *
+     * @param token    请求带来的设备 token
+     * @param byAction true = 真的操作了（出牌 / 摇骰 / 聊天）；false = 只是轮询状态
+     * @return 是否收回了一座
+     */
+    public synchronized boolean reclaim(String token, boolean byAction) {
+        if (token == null) {
+            return false;
+        }
+        for (GamePlayer p : seats) {
+            if (p == null || !p.isManaged()) {
+                continue;
+            }
+            if (!token.equals(p.getReclaimToken())) {
+                continue;
+            }
+            // 在线挂机的人一直在轮询：只看轮询就永远收不回来，这种必须等他真操作
+            if (!byAction && !p.isManagedOffline()) {
+                continue;
+            }
+            String original = p.getReclaimToken();
+            p.setToken(original);
+            p.setAi(false);
+            p.setManaged(false);
+            p.setManagedOffline(false);
+            p.setReclaimToken(null);
+            p.setTookOverFromHuman(false);
+            p.setDisconnected(false);
+            p.setOfflineSince(0);
+            p.setLastSeen(System.currentTimeMillis());
+            lastEvent = p.getName() + " 回来了，接着自己打";
+            if (game != null) {
+                game.onSeatReclaimed();
+            }
+            touch();
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * BUG-070：巡检一遍，谁在线却 3 分钟没动过，就转托管。
+     * <p>由状态轮询顺路调（不另起线程）：有人还在轮询就说明这房间活着。
+     *
+     * @param now 当前时间
+     * @return 这一拍转了几个
+     */
+    public synchronized int checkIdleManaged(long now) {
+        if (status != Status.PLAYING || game == null || game.getPhase() == Game.Phase.FINISHED) {
+            return 0;
+        }
+        int n = 0;
+        for (int i = 0; i < 4; i++) {
+            GamePlayer p = seats[i];
+            if (p == null || p.isAi() || p.isManaged() || p.isDisconnected()) {
+                continue;
+            }
+            if (now - p.getLastSeen() >= IDLE_MANAGE_MS) {
+                if (markManaged(i, "3 分钟没动")) {
+                    n++;
+                }
+            }
+        }
+        return n;
     }
 
     /** 房间里还有没有真人（没有就整间收掉，别留电脑空转） */
@@ -860,6 +993,8 @@ public class Room {
         dealerDiceA = diceA[dealerSeat];
         dealerDiceB = diceB[dealerSeat];
         game = new Game(settings, list, new java.util.Random(), scheduler, aiDelayMs, this);
+        // BUG-070：单机里 3 分钟没动静，别再替他随机打一张了 —— 整座转托管，人一操作就还回去
+        game.idleTakeover = this::onIdleTakeover;
         game.setTimerScheduler(timerScheduler);
         status = Status.PLAYING;
         lastEvent = handName() + " 开始（" + (tableNo > 1 ? "第 " + tableNo + " 桌 · " : "")
@@ -1531,7 +1666,17 @@ public class Room {
             return;
         }
         for (GamePlayer p : seats) {
-            if (p != null && (!p.isAi() || p.isTookOverFromHuman())) {
+            // 写：还在座上的真人，或者中途转电脑的那几座（BUG-046）；
+            // 纯电脑座位不记账
+            if (p == null || (p.isAi() && !p.isTookOverFromHuman())) {
+                continue;
+            }
+            if (p.isManaged()) {
+                // BUG-070 口径（用户拍板）：托管期间电脑替他赢的、输的分都不往回加。
+                // 写托管那一刻的快照 —— 退出扣的分早就扣过，这一局之后的分与他无关。
+                scoreArchive.putDeferred(p.getLedgerKey(), p.getManagedFromScore());
+            } else {
+                // 主动退出（BUG-046）：这一局按荒庄算出来的进出仍要写上，四个人的分才零和
                 scoreArchive.putDeferred(p.getLedgerKey(), p.getTotalScore());
             }
         }

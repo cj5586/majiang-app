@@ -286,6 +286,13 @@ public class Game {
         return humans <= 1;
     }
     boolean aiPumping;
+    /**
+     * BUG-070：单机等真人等到 3 分钟还没动静时，交给房间去「转托管」。
+     * <p>以前这里直接替他随机打一张 —— 人回来发现牌自己飞了，还每次只走一步，
+     * 卡一整局。现在只负责喊一声，托管、扣分口径、收回都由 Room 管。
+     * 没接这个回调（单测里直接开 Game）时仍退回原来的随机打一张。
+     */
+    public java.util.function.IntConsumer idleTakeover;
     /** 是否为开局第一巡（用于天胡判定） */
     boolean firstTurnOfGame;
 
@@ -484,6 +491,34 @@ public class Game {
         p.setDrawnOnce(true);
         aiFlow.scheduleTimeout();
         aiFlow.maybeTriggerAi();
+    }
+
+    /**
+     * BUG-070 / BUG-051：某一家刚被转托管（掉线 / 长时间不动）。
+     * <p>Room 把座位的 {@code ai} 打开以后调一下这个：清了等待中的倒计时，
+     * 按「电脑要动」重排一只，牌桌接着往下打，别卡在「等他出牌」。
+     */
+    public void onSeatTakenOver() {
+        synchronized (lock) {
+            if (phase == Phase.FINISHED) {
+                return;
+            }
+            aiFlow.scheduleTimeout();
+            aiFlow.maybeTriggerAi();
+        }
+    }
+
+    /**
+     * BUG-051：托管的人回来了，座位刚还给他。
+     * <p>只把计时重置成正常的人手节奏（没人替他动手），牌面一张不动。
+     */
+    public void onSeatReclaimed() {
+        synchronized (lock) {
+            if (phase == Phase.FINISHED) {
+                return;
+            }
+            aiFlow.scheduleTimeout();
+        }
     }
 
     /**

@@ -596,6 +596,9 @@ public class ApiRouter {
 
     private Map<String, Object> state(Room room, String token) {
         room.checkFinished();
+        // BUG-051：掉线被转电脑以后 token 已经换成 ai-*，直接 findByToken 就查不到人，
+        // 客户端再回来只看到「你已不在该房间中」。先按原设备 token 认一次座位，认到就还给他。
+        room.reclaim(token, false);
         GamePlayer me = room.findByToken(token);
         if (me == null) {
             throw new ApiException("你已不在该房间中");
@@ -608,6 +611,9 @@ public class ApiRouter {
             }
             me.setLastSeen(System.currentTimeMillis());
         }
+        // BUG-070：人还在轮询但手上 3 分钟没动作，就把这一座转托管（有人轮询说明房间还活着，
+        // 顺路巡检，不另起线程）
+        room.checkIdleManaged(System.currentTimeMillis());
         return GameView.build(room, me);
     }
 
@@ -685,6 +691,8 @@ public class ApiRouter {
         TokenRequest req = parse(body, TokenRequest.class);
         String token = req == null ? null : req.token;
         Room room = gameService.require(roomId);
+        // BUG-051：托管中被摇醒了，点一下骰子就把座位收回
+        room.reclaim(token, true);
         String err = room.rollDice(token);
         if (err != null) {
             throw new ApiException(err);
@@ -1327,6 +1335,8 @@ public class ApiRouter {
         if (req.chiIndex != null) {
             action.setChiIndex(req.chiIndex);
         }
+        // BUG-051 / BUG-070：人一动手，托管的座位立刻还给他（这一手算他自己的）
+        room.reclaim(req.token, true);
         String err = room.act(req.token, action);
         if (err != null) {
             throw new ApiException(err);
@@ -1933,6 +1943,8 @@ public class ApiRouter {
             throw new ApiException("参数错误");
         }
         Room room = gameService.require(roomId);
+        // BUG-051：聊一句也算「人回来了」，托管座位照样收回
+        room.reclaim(req.token, true);
         String err = room.chat(req.token, req.text);
         if (err != null) {
             throw new ApiException(err);

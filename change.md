@@ -1978,3 +1978,49 @@ BUG-052 把昵称从 5 字放宽到 8 字时，为了让老玩家别一升级就
 - 昵称展示与档案（`local-profile.json`、战绩）仍按昵称存，属同一批「按 id 记账」的收尾，
   下一条排 O-31 的剩余部分。
 - 钱包/档案的「换手机继承」没有做，token 跟设备走，换机就是新账。
+
+## 第五十节 · 2.0.130：断线/挂机托管与收回
+
+爸爸 2026-12-04 的口径原话大意：「兜底是只要有人断线就要有 AI 代替，人回来了就继续；
+不回来，分已经扣了，AI 代替打的分也不加回去，但不影响其他人的体验；
+哪怕没掉线但不打了、没动静了，也让电脑托管一下，他一操作就取消托管。」
+对应报告里 BUG-070（假死兜底只随机走一张）和 BUG-051（托管收不回来）。
+
+### 1. 原来错在哪
+
+- **收了不回来**：掉线 60 秒（蓝牙 5 秒）后走 `quitByToken(token,false)`，里面把 `p.token` 换成了 `ai-*`。人回来再请求，`findByToken` 查不到自己，客户端只看到「你已不在该房间中」，座位永远回不去。
+- **兜底不是托管**：单机 / 只剩一个真人时，3 分钟没动静走 `AiFlow.onTimeout(force=true)`，只是**随机打一张**、只走这一步 —— 卡一次再等 3 分钟，人回来还发现牌自己飞了。
+- **分乱加**：`persistScoresAtClose` 对 `tookOverFromHuman` 的座位写的是**打完之后**的 `totalScore`，电脑替他赢的分全加回本人账上，和「AI 替打的分不加回去」相反。
+- 掉线转电脑时 `token` 一换，**托管和「主动退出」在数据上没区别**，想收回也无从判断。
+
+### 2. 改法
+
+- `GamePlayer` 新增 `managed`（托管中）、`managedOffline`（掉线托管 / 在线挂机托管）、`reclaimToken`（托管前的原设备 token）、`managedFromScore`（托管那一刻的累计分快照）。`ai` 是「牌由电脑打」，`managed` 是「座位还给本人留着」，两件事。
+- `Room.markManaged(seat, reason)`：一座转托管，座位不挪、牌不动，记下原 token 与当时的分，`ai=true`，喊 `game.onSeatTakenOver()` 让牌桌接着走。
+- `Room.reclaim(token, byAction)`：**收回座位**，按 `reclaimToken` 认人（掉线时 token 已是 `ai-*`），认到就把 token 换回本人的、`ai=false`、清托管标记，`game.onSeatReclaimed()` 重置计时。
+  - 掉线托管：连轮询都算「人回来了」（客户端一重连就拿回牌）。
+  - 在线挂机托管：**只认真操作**（出牌 / 摇骰 / 聊天），否则他一直在轮询就永远收不回来。
+- 断线链路 `quitByToken(token, false)`：仍转电脑，但额外标 `managed=true`、`managedOffline=true`、记 `reclaimToken` 与 `managedFromScore`；**主动退出**不标托管（收不回来，退出扣分不变）。
+- 挂机链路 `Room.checkIdleManaged`：状态轮询顺路巡检，某座 3 分钟没操作就转托管；单机那条 3 分钟假死兜底也改成整座托管（`Game.idleTakeover` 回调），不再随机打一张。
+- 落账 `persistScoresAtClose`：托管座位写 `managedFromScore` —— 电脑替他赢的输的一概不往回加；主动退出仍按 BUG-046 写这一局荒庄的进出（四个人的分才零和）。
+- 接口层 `ApiRouter`：`state` 先 `reclaim(token,false)` 再 `findByToken`（051 的直接修复），出牌 / 摇骰 / 聊天先 `reclaim(token,true)`；`GameView` 每座多下发 `managed`。
+
+### 3. 影响面
+
+- 掉线的人**能回来接着打**；不回来就一直由电脑打，别人体验不受影响（牌桌不停）。
+- 托管期间的分不写进本人账本；主动退出仍是「退出即扣分 + 散场记这一局」，不变。
+- 「托管中·点一下继续」的角标还没做（`managed` 字段已下发），先靠牌桌日志那一行提示。
+
+### 4. 验证
+
+- `assembleDebug` 通过；`testDebugUnitTest` **83 个用例全绿**（新增 `ManagedSeatTest` 3 条：原 token 收回座位 / 挂机托管只认真操作 / 托管期间电脑打的分不写回账本）。
+- `CloseLedgerTest` 两条仍绿（主动退出的散场落账没被带坏）。
+
+### 5. 版本
+
+`versionCode 2000130` / `versionName "2.0.130"`、`APP_VERSION='2.0.130'`、资源串 57 处 `?v=20261203z28`。
+
+### 6. 还没做
+
+- 前端「托管中 / 点一下继续」的明显角标。
+- 收回座位时房主身份不跟着还（转出去的房主仍在新房主手上）。
