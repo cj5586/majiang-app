@@ -317,8 +317,10 @@ function renderActions(view) {
     // 这些按钮摆在这儿不会自己走：15 秒没人点，就过这一手并把整座交给电脑
     // 只有「胡」没有「过」的时候 #actions 是空的，牌桌正中那颗大金按钮也算一次等待
     var claiming = !!html || opts.indexOf('HU') >= 0;
+    // 键 = 按钮串 | 本局第几手 | 这一手第几手牌。服务端下发的是 roomHandNo / handNo，
+    // 原先这里读的 view.turnNo 从来没下发过（老代码残留），恒为 0，等于少一层区分。
     startClaimClock(claiming
-        ? (html || 'hu') + '|' + (view.roomHandNo || 0) + '|' + (view.turnNo || 0)
+        ? (html || 'hu') + '|' + (view.roomHandNo || 0) + '|' + (view.handNo || 0)
         : '');
 }
 

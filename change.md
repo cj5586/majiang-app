@@ -3146,3 +3146,51 @@ APK：23,352,408 B。
 ### 版本
 
 `versionCode 2000157` / `versionName "2.0.157"`、`APP_VERSION='2.0.157'`、缓存串 `20261204z62`。
+
+## 第八十节 2.0.158：番型分值收成一张表（O-09）+ 下发字段自检脚本（O-34）
+
+爸爸 2026-12-04 定：「1.按照你的建议来（先做 O-34），2.①（O-09 原样抽表，不动数值）」。两条一起做。
+
+**O-09：番型分值散在两处，改一处漏一处**
+
+原来每个番型都是两行：`cand.types.add("清一色(10)")` + `cand.points += 10`，30 个番型、34 个调用点，
+名字里的数字和真正加的点数各写一遍。改分值时漏改一边，结算页就会「显示 10 分、实算 5 分」，
+而且散在 900 行里没人能一眼看全。
+
+做法（只搬运，一个数字没动）：
+
+- 新建 `majiang/rule/FanScore.java`：每个番型一个 `Fan(name, score)` 常量（30 个）+ `BASE = 2`（屁胡底分）。
+  `Fan.toString()` 就是前端认识的「清一色(10)」，名字和分值绑死，不可能再分叉；`PI_HU` 分值 0、只输出名字。
+- `HandAnalyzer` 里所有 `types.add(...) + points += n` 换成 `addStructural(cand, FanScore.X)`
+  （结构牌型，命中后不受 258 将约束）或 `addFan(cand, FanScore.X)`（豪华七对、四暗刻这类跟着别的牌型一起出的，
+  不单独放行）。`Candidate.points` 初值从 `2` 改成 `FanScore.BASE`。
+- 新增 `FanScoreTableTest`：把整张表 30 项的「名 → 分」逐项钉死，另锁底分、显示格式、番型名不重复。
+  `FanScoreSnapshotTest` 管「几手典型牌算得对不对」，这个管「表本身有没有被改过」，两条合起来才闭环。
+
+**O-34：服务端手写 Map，前端直接 `view.xxx`，字段对不上只能靠人眼**
+
+新增 `scripts/check_api_fields.py`：
+
+- 从 `GameView.java` / `ApiRouter.java` 抽每个容器变量（view / pv / data / s / r …）实际 `put` 的字段；
+- 从前端 41 个 js 抽 `view.<字段>` 的读取点（跳过注释行、排除方法调用、`__` 开头视为前端内部标记）；
+- 双向比对：前端读了但服务端没下发 → 非零退出（真 undefined）；服务端给了没人读 → 只提示。
+- `--write` 生成 `docs/api-fields.md` 字段清单（82 个 state 顶层字段 + 58 个包装字段 + 其余容器分组）。
+
+**脚本第一次跑就抓到三个真 bug**：`view.turnNo` / `view.turnToken` 全项目 Java 里从来没有下发过，前端却在三处拿它当键：
+
+1. `table.js` 震动去重键 → 恒等于 `"|PLAYING"`，**一手牌里只有第一次轮到自己会震**（O-19 的震动名存实亡）；
+2. `table.js` 发呆警告键 → 同一手牌第二次轮到自己时键不变，**发呆计时不重置，会被误判成发呆**；
+3. `hand.js` 托管计时键 → 少一层区分，同一手里按钮串相同时会串。
+
+三处改用真实下发的 `handNo` / `drawnTileId` / `wallCount` 组键，逻辑不变，键变唯一。
+
+**验证**
+
+- `releaseCheck OK: 2.0.158 (2000158), 缓存串 20261204z64`；
+- `testDebugUnitTest` 全绿（新增 `FanScoreTableTest` 4 个用例）；
+- `python scripts/check_api_fields.py` 退出码 0（修完 2 个死读后 `missing` 为空），清单已生成；
+- `FanScoreSnapshotTest` 原有 6 个用例全绿，证明抽表没动数值。
+
+### 版本
+
+`versionCode 2000158` / `versionName "2.0.158"`、`APP_VERSION='2.0.158'`、缓存串 `20261204z64`。

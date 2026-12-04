@@ -646,7 +646,10 @@ function watchIdleFallback(view) {
         idleWarned = false;
         return;
     }
-    var key = 'h' + (view.roomHandNo || 0) + '-' + (view.turnNo || 0) + '-' + view.currentSeat;
+    // turnNo 服务端从不下发（恒 0），同一手牌里第二次轮到自己时键不变，发呆计时不会重置，
+    // 会被误判成「发呆」直接弹警告。改用真实下发的 handNo + 摸到的牌。
+    var key = 'h' + (view.roomHandNo || 0) + '-' + (view.handNo || 0)
+        + '-' + (view.drawnTileId == null ? '' : view.drawnTileId) + '-' + view.currentSeat;
     var now = Date.now();
     if (key !== idleWarnKey) {
         idleWarnKey = key;
@@ -712,7 +715,12 @@ function renderGame(view) {
     // O-19：轮到自己那一刻震一下。轮询 700ms 会反复重画，用「手数 + 状态」当键去重，
     // 只有真的换到自己才震；不是自己就把键清掉，下一手还能再震。
     if (info.mine) {
-        var hk = String(view.turnNo == null ? (view.turnToken || '') : view.turnNo)
+        // turnNo / turnToken 服务端从来没有下发过（scripts/check_api_fields.py 抓出来的），
+        // 原先这里恒等于 "|PLAYING"，等同于「一手牌里只有第一次轮到自己会震」。
+        // 改用真实下发的 handNo + 摸到的牌 + 余牌数：每摸一次牌键必变，每个回合都能震。
+        var hk = String(view.handNo == null ? '' : view.handNo)
+            + '|' + String(view.drawnTileId == null ? '' : view.drawnTileId)
+            + '|' + String(view.wallCount == null ? '' : view.wallCount)
             + '|' + String(view.phase || '');
         if (hk !== S.hapticTurnKey) {
             S.hapticTurnKey = hk;
