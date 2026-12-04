@@ -272,10 +272,9 @@ public class Room {
         String token = fixed.isEmpty()
                 ? UUID.randomUUID().toString().replace("-", "")
                 : fixed;
-        // BUG-075：真人以前重名不拦——两个人都叫「玩家」时，账本、钱包、战绩全按昵称记账，
-        // 两个人的分从同一个名字 restore、退房又写回同一个名字，最后合成一本账。
-        // 电脑昵称早有去重（aiNickname），真人这里补一条：同名自动加「(2)」，显示名与记账名都改，
-        // 这样两个人各记各的账；长期方案是玩家主键（O-31）另起一版。
+        // BUG-075：真人重名照进，只把显示名加序号区分（玩家 / 玩家1 / 玩家2）。
+        // 记账一律按设备 token（LedgerKey），昵称只是显示——两个人同名也各记各的账；
+        // 用户口径：「同名进入房间的时候可以进，没问题，加个123区分一下」。
         String displayName = uniqueHumanName(playerName);
         GamePlayer p = new GamePlayer(seat, displayName, token, false);
         // BUG-056：分按设备 token 记账，昵称只做显示。没有 token（老客户端 / 单机测试）
@@ -297,8 +296,9 @@ public class Room {
     /**
      * 给真人挑一个房内唯一的名字（BUG-075）。
      *
-     * <p>同名时依次试「小王(2)」「小王(3)」……；名字上限 8 个字，
-     * 加后缀时先把原名截短，别让「青岛老王头(2)」被账本再截一次。
+     * <p>同名时依次试「小王1」「小王2」……（用户口径：玩家、玩家1、玩家2 这样排，
+     * 不弹窗拦人、也不要求改名字，进房照进）；名字上限 8 个字，
+     * 加后缀时先把原名截短，别让「青岛老王头1」被账本再截一次。
      *
      * @param want 想用的昵称
      * @return 房内唯一的昵称
@@ -311,10 +311,10 @@ public class Room {
         if (!nameTaken(base)) {
             return base;
         }
-        for (int n = 2; n < 100; n++) {
-            String suffix = "(" + n + ")";
+        for (int n = 1; n < 100; n++) {
+            String suffix = String.valueOf(n);
             // 8 = WalletStore.NAME_MAX（那边是私有常量）：账本按这个长度截，
-            // 这里先截好再拼后缀，别让「老王头(2)」进账本后变成「老王头(2」跟别人撞
+            // 这里先截好再拼后缀，别让「老王头1」进账本后变成「老王头」跟别人撞
             int keep = Math.max(1, 8 - suffix.length());
             String head = base.length() > keep ? base.substring(0, keep) : base;
             String candidate = head + suffix;

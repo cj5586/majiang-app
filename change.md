@@ -2282,3 +2282,33 @@ BUG-052 把昵称从 5 字放宽到 8 字时，为了让老玩家别一升级就
 
 `versionCode 2000135` / `versionName "2.0.135"`、`APP_VERSION='2.0.135'`、资源串 57 处 `?v=20261204z33`。
 `assembleDebug` 过，门禁输出 `releaseCheck OK: 2.0.135 (2000135)`；`testDebugUnitTest` 92 条仍全绿。
+
+## 第五十八节 2.0.136：同名照进、分只认手机
+
+爸爸 2026-12-04 原话：「反正现在是不同的 token，加分肯定是按照 token 来走，不会按照昵称来加分，
+所以同名进入房间的时候可以进，没问题也可以加个 123 区分一下，玩家，玩家1，玩家2 这样，
+但是所有和积分挂钩的地方，都不能按照昵称来调整，必须按照对应的 token」。
+
+### 1. 同名照进，只改显示名（BUG-075 结案）
+
+`Room.uniqueHumanName()` 的后缀从 `(2)(3)` 改成 `1 2 3`：第一个「玩家」不改，
+第二个「玩家1」，第三个「玩家2」。名字上限 8 字不变，加后缀前先截短原名，别让账本再截一次。
+同一台手机再进同一桌仍然是重连（`addHuman` 里先按 token 找座位），不占新座、不给自己加序号。
+
+### 2. 掐掉最后两条「按昵称记账」的退路
+
+- `ApiRouter.mergeWallet()`：原来是 `LedgerKey.of(token, playerName)`，token 为空就退到 `n:昵称`，
+  等于拿昵称去领钱包。改成 `LedgerKey.ofDevice(token)`，没有 token 直接跳过并记一条日志。
+- `ApiRouter` 充值落账：`LedgerKey.of(token, playerName)` → `ledgerKeyOf(token, …)`（该方法本身就不看昵称）。
+- 其余落账路径（开户分、结算、退房、托管快照）早就是 `p.getLedgerKey()`，即 `d:` + 设备 token。
+
+### 3. 验证
+
+新增 `NameDedupTest` 4 条：同名三人依次是 爸爸 / 爸爸1 / 爸爸2；空昵称 玩家 / 玩家1；
+同名两人的账本键为 `d:t1` / `d:t2`、先记的 88 分只归 t1、另一个拿开局分、改分互不影响；
+同 token 再进返回同一对象。`testDebugUnitTest` 96 条全绿（原 92 + 4），`assembleDebug` 通过。
+
+### 4. 版本
+
+`versionCode 2000136` / `versionName "2.0.136"`、`APP_VERSION='2.0.136'`、资源串 57 处 `?v=20261204z34`；
+门禁输出 `releaseCheck OK: 2.0.136 (2000136)`。

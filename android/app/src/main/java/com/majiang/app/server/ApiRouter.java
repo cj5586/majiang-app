@@ -1118,7 +1118,7 @@ public class ApiRouter {
         GamePlayer me = room == null ? null : room.findByToken(order.token);
         if (me != null && room.recharge(order.token, order.points) == null) {
             int now = me.getTotalScore();
-            archiveScore(LedgerKey.of(order.token, order.playerName), now);
+            archiveScore(ledgerKeyOf(order.token, order.playerName), now);
             return now;
         }
         String orderKey = ledgerKeyOf(order.token, order.playerName);
@@ -1303,12 +1303,20 @@ public class ApiRouter {
     /**
      * 坐进牌桌时把钱包里的分数带上去：取出来就清零，同一笔钱只上一次桌。
      *
+     * <p>钱包只认设备 token（用户口径：凡是跟积分挂钩的地方都不许按昵称算）。
+     * 没有 token 的请求取不出钱包——宁可不带分，也不能拿别人的昵称去把分领走。
+     *
      * @param room       刚创建或刚加入的房间
-     * @param playerName 昵称
+     * @param playerName 昵称（只用于日志，不参与记账）
      * @param token      座位凭据
      */
     private void mergeWallet(Room room, String playerName, String token) {
-        int bonus = walletStore.take(LedgerKey.of(token, playerName));
+        String key = LedgerKey.ofDevice(token);
+        if (key == null) {
+            Log.w(TAG, "没有设备 token，跳过带分进房：" + playerName);
+            return;
+        }
+        int bonus = walletStore.take(key);
         if (bonus <= 0) {
             return;
         }
