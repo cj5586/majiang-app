@@ -304,6 +304,19 @@ public class Game {
     boolean huangZhuangDoubleActive;
     public Pending pending;
 
+    /**
+     * O-02：每座上一回算听牌用的「手牌指纹」，以及那次算出来的结果。
+     * <p>
+     * 状态接口 380ms 一帧，每帧都要问「打哪张能听、听什么牌」，可真正变的只有摸牌 / 出牌那一下。
+     * {@link HandAnalyzer#tingTiles} 要枚举一遍拆解，四家轮询时就是白烧 CPU。
+     * 这里按「手牌编码 + 牌 id + 副露 + 花牌 + 已出牌张数 + 扣听状态 + 混牌 + 规则开关」算一个指纹，
+     * 指纹没变就直接把上次的结果给出去，变了才重算。
+     */
+    private final long[] tingFingerprint = new long[4];
+    private final boolean[] tingCached = new boolean[4];
+    @SuppressWarnings("unchecked")
+    private final List<Map<String, Object>>[] tingCache = new List[4];
+
     public Game(GameSettings settings, List<GamePlayer> playerList, Random random,
                 ScheduledExecutorService scheduler, long aiDelayMs, Object sharedLock) {
         // BUG-020：以前直接持有房间那份 settings 的引用，局内 setHunCode 会写回房间配置，
@@ -853,27 +866,125 @@ public class Game {
      * <p>
      * 前端拿到这个列表后，按玩家**当前选中的那张牌**决定「扣听」按钮亮不亮——
      * 以前是「只要够 14 张就敢把按钮亮出来」，点了才发现不听牌，白点一次。
+     * <p>
+     * O-02：这里不再自己算一遍，直接取 {@link #tingHints} 的结论——两张表本来就要求逐条对得上，
+     * 各算一遍既费 CPU 又容易算出两份不一样的结果。
      *
      * @return 能用来扣听的牌 id（空表示这手牌怎么打都不听）
      */
     public List<Integer> tingDiscardIds(int seat) {
-        List<Integer> ids = new ArrayList<>();
-        if (!settings.isKouTing() || phase != Phase.TURN || seat != currentSeat) {
-            return ids;
+        List<Map<String, Object>> hints = tingHints(seat);
+        List<Integer> ids = new ArrayList<>(hints.size());
+        for (Map<String, Object> h : hints) {
+            Object id = h.get("tileId");
+            if (id instanceof Integer) {
+                ids.add((Integer) id);
+            }
         }
+        return ids;
+    }
+
+    /**
+     * 算这一座的手牌指纹（O-02 缓存键）。
+     * <p>
+     * 只认会影响听牌结论的东西：手牌（编码 + 牌 id）、花牌、副露、已经出过几张牌、
+     * 有没有扣听、混牌是哪张、以及几条规则开关。手牌顺序变了也算变，
+     * 宁可多重算一次，也不要把上一手的提示留在屏幕上。
+     *
+     * @param seat 座位
+     * @return 64 位指纹
+     */
+    private long tingFingerprintOf(int seat) {
         GamePlayer p = players.get(seat);
-        if (p.isTing()) {
-            return ids;
+        long fp = 1125899906842597L;
+        fp = fp * 31 + phase.ordinal();
+        fp = fp * 31 + currentSeat;
+        fp = fp * 31 + seat;
+        fp = fp * 31 + hunCode;
+        fp = fp * 31 + (settings.isKouTing() ? 1 : 0);
+        fp = fp * 31 + (settings.isRequire258() ? 1 : 0);
+        fp = fp * 31 + (settings.isPingDu8() ? 1 : 0);
+        fp = fp * 31 + (settings.isSelfDrawOnly() ? 1 : 0);
+        fp = fp * 31 + (settings.isHunEnabled() ? 1 : 0);
+        fp = fp * 31 + (settings.isAllowChi() ? 1 : 0);
+        fp = fp * 31 + (p.isTing() ? 1 : 0);
+        fp = fp * 31 + (p.isTingLocked() ? 1 : 0);
+        fp = fp * 31 + p.getDiscards().size();
+        fp = fp * 31 + p.getFlowers().size();
+        for (TileItem t : p.getHand()) {
+            fp = fp * 31 + t.getCode();
+            fp = fp * 31 + t.getId();
         }
+        for (Meld m : p.getMelds()) {
+            fp = fp * 31 + m.getType().ordinal();
+            fp = fp * 31 + m.getFromSeat();
+            for (TileItem t : m.getTiles()) {
+                fp = fp * 31 + t.getCode();
+            }
+        }
+        return fp;
+    }
+
+    /**
+     * 每张能扣听的牌分别听什么。
+     * <p>
+     * {@link #tingDiscardIds} 只回答「哪几张打完能听」，这里再补上「听哪些牌、听几张」，
+     * 前端据此给玩家提示——新手最痛的就是不知道该打哪张才听。
+     * 判据与 {@link #canTingOnDiscard} 完全一致，两处结果必须对得上。
+     * <p>
+     * O-02：结果按手牌指纹缓存，同一手牌反复轮询只算一次。
+     *
+     * @return 每项 {tileId, tileCode, waits(牌面编码列表), names(中文名列表), count}
+     */
+    public List<Map<String, Object>> tingHints(int seat) {
+        GamePlayer p = players.get(seat);
+        if (!settings.isKouTing() || phase != Phase.TURN || seat != currentSeat) {
+            return new ArrayList<>();
+        }
+        if (p.isTing() || !p.getDiscards().isEmpty()) {
+            return new ArrayList<>();
+        }
+        if (p.getFlowers().size() == 1 || p.getHand().size() % 3 != 2) {
+            return new ArrayList<>();
+        }
+        long fp = tingFingerprintOf(seat);
+        if (tingCached[seat] && tingFingerprint[seat] == fp) {
+            return tingCache[seat];
+        }
+        List<Map<String, Object>> out = new ArrayList<>();
         for (TileItem t : p.getHand()) {
             if (Tile.isFlower(t.getCode())) {
                 continue;
             }
-            if (canTingOnDiscard(seat, t)) {
-                ids.add(t.getId());
+            int[] counts = p.counts();
+            if (counts[t.getCode()] <= 0) {
+                continue;
             }
+            counts[t.getCode()]--;
+            List<Integer> raw = HandAnalyzer.tingTiles(
+                    counts, p.getFlowers().size(), p.getMelds(), 0, settings);
+            // BUG-022：混牌能顶多个位，同一张听牌会被多条路径算出来，
+            // 不去重前端就列成「5条 5条」。按编码去重，保持顺序。
+            List<Integer> waits = new ArrayList<>(new LinkedHashSet<>(raw));
+            if (waits.isEmpty()) {
+                continue;
+            }
+            List<String> names = new ArrayList<>();
+            for (int code : waits) {
+                names.add(Tile.name(code));
+            }
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("tileId", t.getId());
+            m.put("tileCode", t.getCode());
+            m.put("waits", waits);
+            m.put("names", names);
+            m.put("count", waits.size());
+            out.add(m);
         }
-        return ids;
+        tingFingerprint[seat] = fp;
+        tingCache[seat] = out;
+        tingCached[seat] = true;
+        return out;
     }
 
     /**
@@ -911,59 +1022,6 @@ public class Game {
         // counts 里混牌是按牌面记着的（只排除花牌），buildContext 会自己把混牌挑出来
         // 记进 hunCount，所以这里不用再单独传混牌张数
         return !HandAnalyzer.tingTiles(counts, p.getFlowers().size(), p.getMelds(), 0, settings).isEmpty();
-    }
-
-    /**
-     * 每张能扣听的牌分别听什么。
-     * <p>
-     * {@link #tingDiscardIds} 只回答「哪几张打完能听」，这里再补上「听哪些牌、听几张」，
-     * 前端据此给玩家提示——新手最痛的就是不知道该打哪张才听。
-     * 判据与 {@link #canTingOnDiscard} 完全一致，两处结果必须对得上。
-     *
-     * @return 每项 {tileId, tileCode, waits(牌面编码列表), names(中文名列表), count}
-     */
-    public List<Map<String, Object>> tingHints(int seat) {
-        List<Map<String, Object>> out = new ArrayList<>();
-        if (!settings.isKouTing() || phase != Phase.TURN || seat != currentSeat) {
-            return out;
-        }
-        GamePlayer p = players.get(seat);
-        if (p.isTing() || !p.getDiscards().isEmpty()) {
-            return out;
-        }
-        if (p.getFlowers().size() == 1 || p.getHand().size() % 3 != 2) {
-            return out;
-        }
-        for (TileItem t : p.getHand()) {
-            if (Tile.isFlower(t.getCode())) {
-                continue;
-            }
-            int[] counts = p.counts();
-            if (counts[t.getCode()] <= 0) {
-                continue;
-            }
-            counts[t.getCode()]--;
-            List<Integer> raw = HandAnalyzer.tingTiles(
-                    counts, p.getFlowers().size(), p.getMelds(), 0, settings);
-            // BUG-022：混牌能顶多个位，同一张听牌会被多条路径算出来，
-            // 不去重前端就列成「5条 5条」。按编码去重，保持顺序。
-            List<Integer> waits = new ArrayList<>(new java.util.LinkedHashSet<>(raw));
-            if (waits.isEmpty()) {
-                continue;
-            }
-            List<String> names = new ArrayList<>();
-            for (int code : waits) {
-                names.add(Tile.name(code));
-            }
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("tileId", t.getId());
-            m.put("tileCode", t.getCode());
-            m.put("waits", waits);
-            m.put("names", names);
-            m.put("count", waits.size());
-            out.add(m);
-        }
-        return out;
     }
 
     /** 当前可以吃的组合（每项是两张手牌的编码） */    public List<int[]> chiOptions(int seat) {

@@ -13,6 +13,7 @@ import com.majiang.app.majiang.room.ApiException;
 import com.majiang.app.majiang.room.GameView;
 import com.majiang.app.majiang.room.Room;
 import com.majiang.app.majiang.room.ScoreArchive;
+import com.majiang.app.majiang.room.ViewDigest;
 import com.majiang.app.majiang.rule.GameSettings;
 import com.majiang.app.majiang.wallet.LedgerKey;
 import com.majiang.app.majiang.wallet.LinkGameStore;
@@ -535,7 +536,8 @@ public class ApiRouter {
         if (p.length == 5) {
             String op = p[4];
             if ("state".equals(op)) {
-                return state(roomId, first(query, "token"), first(query, "ticket"));
+                return state(roomId, first(query, "token"), first(query, "ticket"),
+                    first(query, "since"));
             }
             if ("start".equals(op)) {
                 return start(roomId, body);
@@ -626,25 +628,12 @@ public class ApiRouter {
     }
 
     private Map<String, Object> state(Room room, String token) {
-        room.checkFinished();
-        // BUG-051：掉线被转电脑以后 token 已经换成 ai-*，直接 findByToken 就查不到人，
-        // 客户端再回来只看到「你已不在该房间中」。先按原设备 token 认一次座位，认到就还给他。
-        room.reclaim(token, false);
-        GamePlayer me = room.findByToken(token);
+        // O-03：结账、认回座位、找座、标记在线、巡检托管合并成一次锁，
+        // 后面的视图拼装（GameView.build）不在临界区里，别让出牌排在快照后面
+        GamePlayer me = room.prepareState(token);
         if (me == null) {
             throw new ApiException("你已不在该房间中");
         }
-        // 每一次状态轮询都算「还活着」：联机掉线判定看这个时间戳，而不是看 WS 是否连着。
-        // 之前被判掉线但人又回来轮询了 → 顺便恢复在线，避免只能靠 WS 重连来复位。
-        if (!me.isAi()) {
-            if (me.isDisconnected()) {
-                room.markReconnected(token);
-            }
-            me.setLastSeen(System.currentTimeMillis());
-        }
-        // BUG-070：人还在轮询但手上 3 分钟没动作，就把这一座转托管（有人轮询说明房间还活着，
-        // 顺路巡检，不另起线程）
-        room.checkIdleManaged(System.currentTimeMillis());
         return GameView.build(room, me);
     }
 
@@ -1496,22 +1485,45 @@ public class ApiRouter {
     }
 
     /**
-     * 拉一次房间快照（O-06 起要验票）。
+     * 拉一次房间快照（O-06 起要验票，O-01 起带版本号）。
      *
      * <p>以前光凭 token 就能拿到自己那一手牌——同一个局域网里知道别人 token 的人就能「看牌」。
      * 现在入座时发的那张票据对不上就不给。
      *
+     * <p>O-01：客户端把上一帧的 {@code seq} 当 {@code since} 带回来，内容一模一样就只回
+     * {@code {unchanged:true, seq}} 这一小段（几十字节），前端直接跳过重绘。
+     * 380ms 一帧的轮询里绝大多数帧都是没变化的，省下的是带宽和发热，界面一个像素都不用改。
+     *
      * @param roomId 房间号
      * @param token  座位凭据
      * @param ticket 会话票据
+     * @param since  客户端手上那一帧的版本号；空 / 解析不了就回全量
      * @return 状态
      */
-    private Result state(String roomId, String token, String ticket) {
+    private Result state(String roomId, String token, String ticket, String since) {
         Room room = gameService.require(roomId);
         // 掉线被转电脑的座位先按原 token 认回来，再验票——不然「人回来了却打不开牌桌」
         room.reclaim(token, false);
         checkSeat(room, token, ticket);
-        return json(ok(state(room, token)));
+        Map<String, Object> view = state(room, token);
+        int seq = ViewDigest.of(view);
+        view.put("seq", seq);
+        view.put("unchanged", false);
+        Integer was = null;
+        if (since != null && !since.isEmpty()) {
+            try {
+                was = Integer.valueOf(since.trim());
+            } catch (NumberFormatException ignore) {
+                // 老前端 / 脏参数：当没带，回全量
+            }
+        }
+        if (was != null && was == seq) {
+            Map<String, Object> light = new LinkedHashMap<>();
+            light.put("unchanged", true);
+            light.put("seq", seq);
+            return json(ok(light));
+        }
+        return json(ok(view));
     }
 
     /**

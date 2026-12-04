@@ -147,6 +147,8 @@ function leaveToHome(notice) {
     S.ticket = null;
     S.roomId = null;
     S.view = null;
+    // O-01：出房间就清版本号，下次进来第一帧必定要全量
+    S.stateSeq = 0;
     S.selectedId = null;
     S.autoDrawnId = null;
     var leaving = null;
@@ -213,6 +215,8 @@ function enterRoom(roomId, token, ticket) {
     S.selectedId = null;
     S.autoDrawnId = null;
     S.netDown = false;
+    // O-01：换了房间，上一桌的状态版本号作废，别拿旧号码去问新房间
+    S.stateSeq = 0;
     // 默认不当成单机推送局：只有 home.js 单机开局、且 WS 真连上了才会置 true
     S.soloPush = false;
     // 进新房间先把上一桌的聊天清干净
@@ -265,12 +269,38 @@ async function pollOnce() {
     stopPolling();
     var delay = POLL_MS;
     try {
+        // O-01：带上上一帧的版本号，服务端内容没变就只回 {unchanged:true, seq}，
+        // 这一小段不重绘、不重排，发热和流量都跟着降下来
         var view = await api('/api/rooms/' + S.roomId + '/state?token=' + encodeURIComponent(S.token)
-            + '&ticket=' + encodeURIComponent(S.ticket || ''));
+            + '&ticket=' + encodeURIComponent(S.ticket || '')
+            + (S.stateSeq ? '&since=' + S.stateSeq : ''));
         // 请求飞在路上时切到了后台：这一份先不画，回前台会立刻重新拉一次
         if (S.paused) {
             S.pollBusy = false;
             return;
+        }
+        if (view && view.unchanged) {
+            // 一帧都没变：只更新版本号和「还活着」的时间戳，界面一个像素都不动。
+            // 聊天不算在房间状态里（单独一个接口），所以照样要拉一次，不然安静桌面上聊天会停住
+            S.stateSeq = view.seq || S.stateSeq;
+            S.pollFail = 0;
+            S.pollCount = (S.pollCount || 0) + 1;
+            S.pollOkAt = Date.now();
+            if (S.netDown) {
+                S.netDown = false;
+                S.netDownSince = 0;
+            }
+            if (typeof pollChat === 'function') {
+                pollChat();
+            }
+            S.pollBusy = false;
+            if (!S.paused) {
+                S.pollTimer = setTimeout(pollOnce, delay);
+            }
+            return;
+        }
+        if (view && typeof view.seq === 'number') {
+            S.stateSeq = view.seq;
         }
         if (S.netDown) {
             // 恢复时别每次都喊：抖一下（不到 8 秒）静默续上，断得久了才给一句交代

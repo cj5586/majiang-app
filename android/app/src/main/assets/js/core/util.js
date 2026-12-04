@@ -10,6 +10,8 @@ var S = {
     ticket: null,
     roomId: null,
     view: null,
+    /* O-01 状态版本号：上一帧服务端算出来的 seq，下一轮带回 since；一样就只回一小段「没变」 */
+    stateSeq: 0,
     /* 当前玩家的昵称：账本按名字记分，这就是「我是谁」，起来时由档案恢复 */
     playerName: null,
     mode: 'single',

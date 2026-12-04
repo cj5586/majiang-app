@@ -1008,6 +1008,38 @@ public class Room {
     }
 
     /**
+     * 状态轮询的「一次锁」入口（O-03）。
+     *
+     * <p>以前拉一帧状态要在房间上排 5 次队：结账检查、认回座位、找座、标记在线、巡检托管。
+     * 每一次都可能正好卡在一个动作后面排队，五次排队叠起来就是「出牌之后画面慢半拍」。
+     * 这几步本来就该在同一个临界区里做完，这里合并成一次，拿到座位就出来，
+     * 真正重的 {@link GameView} 拼装仍留在锁外（只读内存，不在临界区里做 JSON）。
+     *
+     * @param token 座位凭据（设备 token）
+     * @return 这一座；认不出来给 null（调用方按「你已不在该房间中」处理）
+     */
+    public synchronized GamePlayer prepareState(String token) {
+        // 本局打完的那一下要在这儿结账：状态页是玩家看到结算的唯一入口
+        checkFinished();
+        // BUG-051：掉线被转电脑以后 token 已经换成 ai-*，先按原设备 token 认一次座位
+        reclaim(token, false);
+        GamePlayer me = findByToken(token);
+        if (me == null) {
+            return null;
+        }
+        // 每一次状态轮询都算「还活着」：联机掉线判定看这个时间戳，而不是看 WS 是否连着
+        if (!me.isAi()) {
+            if (me.isDisconnected()) {
+                markReconnected(token);
+            }
+            me.setLastSeen(System.currentTimeMillis());
+        }
+        // BUG-070：人还在轮询但手上 3 分钟没动作，就把这一座转托管
+        checkIdleManaged(System.currentTimeMillis());
+        return me;
+    }
+
+    /**
      * 这张会话票据对不对得上这一座（O-06）。
      *
      * <p>只认入座时发下去的那一张：光有 token、没有票，或者票是上一局的，都不给动。
