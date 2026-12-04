@@ -81,6 +81,18 @@ var VIEW_MODALS = `
             </section>
 
             <section class="set-group">
+                <h3>字号</h3>
+                <!-- O-17：三档字号。标准就是现在这份定稿，大 / 特大只把要读的字放大，
+                     牌宽、间距、一屏四家都不动；选完立刻生效并记在本机 -->
+                <div class="field set-radio-row" id="setFontRow">
+                    <button class="font-tier active" type="button" data-font="std">标准</button>
+                    <button class="font-tier" type="button" data-font="big">大</button>
+                    <button class="font-tier" type="button" data-font="huge">特大</button>
+                </div>
+                <p class="hint">牌面上的字、结算那一行、设置页和首页的说明会跟着变大；牌的大小不变，一屏还是四家。</p>
+            </section>
+
+            <section class="set-group">
                 <h3>帮助</h3>
                 <div class="set-help">
                     <button class="btn ghost" id="btnOpenRules" type="button">游戏规则</button>

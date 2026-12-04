@@ -89,6 +89,27 @@ function renderLobby(view) {
             ? '规则：' + rulesSummary(view.settings)
             : '';
     }
+    // O-35：房主把这一行念给朋友就够——同 WiFi 报房间号，跨网段再报地址；
+    // 没有地址（加入者视角 / 单机）就整行不显示，别留一条空白
+    var conn = $('lobbyConn');
+    var copyConn = $('btnCopyConn');
+    if (conn) {
+        var ip = S.lanIp || '';
+        var port = S.lanPort || 8888;
+        if (ip) {
+            conn.textContent = '地址 ' + ip + ':' + port + ' · 房间号 ' + view.roomId;
+            conn.classList.remove('hidden');
+            if (copyConn) {
+                copyConn.classList.remove('hidden');
+            }
+        } else {
+            conn.textContent = '';
+            conn.classList.add('hidden');
+            if (copyConn) {
+                copyConn.classList.add('hidden');
+            }
+        }
+    }
     var seats = view.players || [];
     var html = '';
     for (var i = 0; i < seats.length; i++) {

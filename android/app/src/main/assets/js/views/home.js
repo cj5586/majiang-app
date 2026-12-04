@@ -85,6 +85,8 @@ var VIEW_HOME = `
             <div class="push" style="display:flex;gap:8px">
                 <button class="btn gold small" id="btnLanHost" type="button" style="flex:1">创建房间</button>
                 <button class="btn ghost small" id="btnLanJoin" type="button" style="flex:1">搜索加入</button>
+                <!-- O-35：按房间号加入——同网段先广播找，找不到再让填房主 IP -->
+                <button class="btn ghost small" id="btnJoinByCode" type="button" style="flex:1">房间号加入</button>
                 <button class="btn ghost small" id="btnBtBattle" type="button" style="flex:1">蓝牙对战</button>
             </div>
         </article>

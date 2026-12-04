@@ -4824,3 +4824,81 @@ html body[data-theme^="img-"] #overlay .res .panel .reveal-row .rv-delta .rv-bre
 html body[data-theme^="img-"] #overlay .res .panel .reveal-row .rv-delta .rv-calc {
     color: #6a4a10 !important;
 }
+
+/* ==========================================================================
+   O-17 · 字号三档：标准（默认，保持现状）/ 大 / 特大
+   只放「要读的句子」和「要认的牌面数字」，不碰任何尺寸、间距、牌宽：
+   牌桌四家一屏不滑、首页文字不贴左边这些定稿，靠的是布局不跟着字变。
+   之所以逐条写 px 而不是用一个倍率变量：全站字号都是 !important 的 px，
+   没有 rem / em 的中心点，乘不上去；这里按现行字号各加 1.5~2px（大）、3~4px（特大）。
+   选择器带 [data-font]，属性算一级，压得住末尾那批 html html 的 !important。
+   ========================================================================== */
+#settingsModal .font-tier {
+    min-width: 64px;
+    padding: 8px 14px;
+    border-radius: 10px;
+    border: 1px solid rgba(226, 200, 140, .38);
+    background: rgba(0, 0, 0, .28);
+    color: #efe2c4;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+}
+#settingsModal .font-tier.active {
+    border-color: rgba(255, 214, 120, .9);
+    background: linear-gradient(180deg, rgba(255, 216, 115, .28), rgba(255, 216, 115, .12));
+    color: #ffe6a8;
+}
+
+/* 大 */
+html[data-font="big"] .tile .num { font-size: 14px !important; }
+html[data-font="big"] #game.t2 .t2-act .act { font-size: 18.5px !important; }
+html[data-font="big"] .chat-msg { font-size: 15px !important; }
+html[data-font="big"] .reveal-row .rv-who { font-size: 17.5px !important; }
+html[data-font="big"] .reveal-row .rv-name { font-size: 17px !important; }
+html[data-font="big"] .reveal-row .rv-delta { font-size: 18.5px !important; }
+html[data-font="big"] .reveal-row .rv-delta .left { font-size: 14.5px !important; }
+html[data-font="big"] .reveal-row .rv-delta .rv-break { font-size: 12px !important; }
+html[data-font="big"] .res .result-hint { font-size: 14.5px !important; }
+html[data-font="big"] #settingsModal .set-group h3 { font-size: 16px !important; }
+html[data-font="big"] #settingsModal .set-tab { font-size: 16px !important; }
+html[data-font="big"] #settingsModal .pill-switch span { font-size: 15.5px !important; }
+html[data-font="big"] #settingsModal .hint { font-size: 15.5px !important; }
+html[data-font="big"] #settingsModal .name-input { font-size: 17.5px !important; }
+html[data-font="big"] #home .mode h3 { font-size: 18px !important; }
+html[data-font="big"] #home .mode p { font-size: 15.5px !important; }
+html[data-font="big"] #home .home-rules .chip { font-size: 15.5px !important; }
+
+/* 特大 */
+html[data-font="huge"] .tile .num { font-size: 15.5px !important; }
+html[data-font="huge"] #game.t2 .t2-act .act { font-size: 20.5px !important; }
+html[data-font="huge"] .chat-msg { font-size: 16.5px !important; }
+html[data-font="huge"] .reveal-row .rv-who { font-size: 19.5px !important; }
+html[data-font="huge"] .reveal-row .rv-name { font-size: 19px !important; }
+html[data-font="huge"] .reveal-row .rv-delta { font-size: 20.5px !important; }
+html[data-font="huge"] .reveal-row .rv-delta .left { font-size: 16px !important; }
+html[data-font="huge"] .reveal-row .rv-delta .rv-break { font-size: 13.5px !important; }
+html[data-font="huge"] .res .result-hint { font-size: 16px !important; }
+html[data-font="huge"] #settingsModal .set-group h3 { font-size: 17.5px !important; }
+html[data-font="huge"] #settingsModal .set-tab { font-size: 17px !important; }
+html[data-font="huge"] #settingsModal .pill-switch span { font-size: 17px !important; }
+html[data-font="huge"] #settingsModal .hint { font-size: 17px !important; }
+html[data-font="huge"] #settingsModal .name-input { font-size: 19px !important; }
+html[data-font="huge"] #home .mode h3 { font-size: 20px !important; }
+html[data-font="huge"] #home .mode p { font-size: 17px !important; }
+html[data-font="huge"] #home .home-rules .chip { font-size: 17px !important; }
+
+/* O-21/O-35 · 首页联机卡改成 2×2：创建房间 / 搜索加入 / 房间号 / 蓝牙，
+   四个按钮挤一行在竖屏会被压成一条，两行两列每颗都有手指那么宽 */
+#home #modeOnline .push { flex-wrap: wrap !important; }
+#home #modeOnline .push .btn { flex: 1 1 46% !important; }
+
+/* O-35 · 大厅那行「地址 IP:端口 · 房间号」：房主念给朋友 / 复制给朋友 */
+#lobby .room-card .room-conn {
+    margin-top: 6px;
+    font-size: 13px;
+    line-height: 1.35;
+    color: rgba(232, 200, 140, .92);
+    word-break: break-all;
+}
+#lobby .room-card .room-btns { display: flex; flex-wrap: wrap; gap: 8px; }

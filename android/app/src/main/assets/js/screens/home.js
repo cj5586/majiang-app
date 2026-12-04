@@ -112,7 +112,8 @@ function bindHome() {
     }
 
     // 直连房主：模拟器 / 跨网段时 UDP 广播过不去，直接按 IP:端口 加入
-    async function joinByAddress(addr) {
+    // O-35：带上房间号时只认这一个房间；不带就退到「连上以后进第一个等待中的房」老行为
+    async function joinByAddress(addr, roomId) {
         addr = String(addr).replace(/^https?:\/\//, '').replace(/\/+$/, '');
         var host = addr.split(':')[0];
         var port = parseInt(addr.split(':')[1] || '8888', 10);
@@ -124,11 +125,21 @@ function bindHome() {
         // 加入者所有请求打到房主；失败时还原，别让首页后面的请求还指着对面
         apiBase = 'http://' + host + ':' + port;
         try {
-            var rooms = await api('/api/rooms');
-            if (!rooms || !rooms.length) {
-                throw new Error('连上了房主，但对方还没创建房间');
+            var target = null;
+            if (roomId) {
+                // 指定的房间号必须真在：填错一位就进别人的桌，或者报一句「还没创建房间」更糟
+                var info = await api('/api/rooms/' + encodeURIComponent(roomId));
+                if (!info || !info.exists) {
+                    throw new Error('房主这台机器上没有房间 ' + roomId + '，让他再念一遍房间号');
+                }
+                target = {roomId: roomId, ip: host, port: port};
+            } else {
+                var rooms = await api('/api/rooms');
+                if (!rooms || !rooms.length) {
+                    throw new Error('连上了房主，但对方还没创建房间');
+                }
+                target = rooms[0];
             }
-            var target = rooms[0];
             var name = ($('inputName').value || '').trim().slice(0, 8) || '玩家';
             $('inputName').value = name;
             saveProfile();
@@ -158,6 +169,46 @@ function bindHome() {
         }
     }
 
+    /**
+     * 按广播扫到的那一条加入：扫到的条目自带 ip / port / wsPort / roomId。
+     * O-35 把「搜索加入」和「房间号加入」两条路的落地合成一处，免得两边各写一份、改一处漏一处。
+     */
+    async function joinScanned(target) {
+        var ip = target.ip;
+        apiBase = 'http://' + ip + ':' + (target.port || 8888);
+        var name = ($('inputName').value || '').trim().slice(0, 8) || '玩家';
+        $('inputName').value = name;
+        saveProfile();
+        $('homeMsg').textContent = '连接 ' + ip + ' 中...';
+        var me = myProfileBrief();
+        var joinData = await api('/api/rooms/join', {
+            body: {
+                roomId: target.roomId, playerName: name, deviceToken: myDeviceToken(),
+                avatar: me.avatar, title: me.title, vip: me.vip
+            }
+        });
+        $('homeMsg').textContent = '已加入 ' + target.roomId;
+        enterRoom(target.roomId, joinData.token, joinData.ticket);
+        if (typeof LanWs !== 'undefined') {
+            var wsPort = target.wsPort || 8889;
+            LanWs.connect('ws://' + ip + ':' + wsPort);
+            LanWs.bind(target.roomId, joinData.token, joinData.ticket);
+        }
+    }
+
+    /** 广播扫一遍，扫不到 / 没原生桥都返回空数组（当没搜到处理） */
+    function scanRooms(ms) {
+        var bridge = window.MajiangNative;
+        if (!bridge || !bridge.scanLan) {
+            return [];
+        }
+        try {
+            return JSON.parse(bridge.scanLan(String(ms || 4000))) || [];
+        } catch (e) {
+            return [];
+        }
+    }
+
     // 加入者：扫描附近房间 → 进入；扫不到就让玩家填房主地址直连
     var lanJoinBtn = $('btnLanJoin');
     if (lanJoinBtn) {
@@ -171,14 +222,7 @@ function bindHome() {
             this.disabled = true;
             this.textContent = '扫描中...';
             $('homeMsg').textContent = '正在搜索附近房间...';
-            // 搜索本身失败（无原生桥 / 广播被拦）也算没搜到，统一走手填地址
-            var rooms = [];
-            try {
-                var res = bridge.scanLan('4000');
-                try { rooms = JSON.parse(res) || []; } catch (e) { rooms = []; }
-            } catch (e) {
-                rooms = [];
-            }
+            var rooms = scanRooms(4000);
             try {
                 if (!rooms.length) {
                     $('homeMsg').textContent = '没搜到房间，可以手动填写房主地址';
@@ -195,27 +239,7 @@ function bindHome() {
                     }
                     return;
                 }
-                var target = rooms[0];
-                var ip = target.ip;
-                apiBase = 'http://' + ip + ':' + (target.port || 8888);
-                var name = ($('inputName').value || '').trim().slice(0, 8) || '玩家';
-                $('inputName').value = name;
-                saveProfile();
-                $('homeMsg').textContent = '连接 ' + ip + ' 中...';
-                var me = myProfileBrief();
-                var joinData = await api('/api/rooms/join', {
-                    body: {
-                        roomId: target.roomId, playerName: name, deviceToken: myDeviceToken(),
-                        avatar: me.avatar, title: me.title, vip: me.vip
-                    }
-                });
-                $('homeMsg').textContent = '已加入 ' + target.roomId;
-                enterRoom(target.roomId, joinData.token, joinData.ticket);
-                if (typeof LanWs !== 'undefined') {
-                    var wsPort = target.wsPort || 8889;
-                    LanWs.connect('ws://' + ip + ':' + wsPort);
-                    LanWs.bind(target.roomId, joinData.token, joinData.ticket);
-                }
+                await joinScanned(rooms[0]);
             } catch (e) {
                 var msg = (e && e.message) ? String(e.message) : '';
                 if (msg.indexOf('Failed to fetch') >= 0 || msg.indexOf('NetworkError') >= 0) {
@@ -230,6 +254,91 @@ function bindHome() {
             } finally {
                 this.disabled = false;
                 this.textContent = oldText;
+            }
+        });
+    }
+
+    // O-35：按房间号加入。问一句房间号 → 同网段直接广播找（不用教人抄 IP）→
+    // 广播不通（跨网段 / 热点 / 模拟器）再让他填房主地址；填错号会被服务端挡回来
+    var codeJoinBtn = $('btnJoinByCode');
+    if (codeJoinBtn) {
+        codeJoinBtn.addEventListener('click', async function () {
+            var code = await openPrompt({
+                title: '输入房间号',
+                text: '房间号写在房主大厅顶上（4 位数字，点一下就能复制）。同一个 WiFi 下会自动找到房主，不用填地址。',
+                value: '',
+                placeholder: '例如 8888'
+            });
+            if (!code) {
+                return;
+            }
+            code = String(code).replace(/\s+/g, '');
+            if (!code) {
+                return;
+            }
+            var oldText = this.textContent;
+            this.disabled = true;
+            this.textContent = '找房间...';
+            $('homeMsg').textContent = '正在找房间 ' + code + '...';
+            try {
+                // ① 先广播找：扫到的清单里挑房间号对得上的那一条，ip / 端口都由对方带过来
+                var rooms = scanRooms(2500);
+                var hit = null;
+                for (var i = 0; i < rooms.length; i++) {
+                    if (String(rooms[i].roomId) === code) {
+                        hit = rooms[i];
+                        break;
+                    }
+                }
+                if (hit) {
+                    await joinScanned(hit);
+                    return;
+                }
+                // ② 没广播到：填房主地址直连（跨网段、热点、模拟器都走这条）
+                var remember = '';
+                try { remember = localStorage.getItem('manualHost') || ''; } catch (e) {}
+                var addr = await openPrompt({
+                    title: '房主地址',
+                    text: '没搜到房间 ' + code + '。输入房主的地址（IP:端口，大厅里也能看到）直连；同一 WiFi 却搜不到，多半是路由器拦了广播。',
+                    value: remember || '10.0.2.2:18888',
+                    placeholder: '10.0.2.2:18888'
+                });
+                if (addr) {
+                    await joinByAddress(addr, code);
+                }
+            } catch (e) {
+                var msg = (e && e.message) ? String(e.message) : '';
+                if (msg.indexOf('Failed to fetch') >= 0 || msg.indexOf('NetworkError') >= 0) {
+                    msg = '连接不上房主的服务器，请确认两台手机在同一 WiFi 下';
+                } else if (!msg) {
+                    msg = '加入失败，请稍后再试';
+                }
+                $('homeMsg').textContent = msg;
+                apiBase = '';
+            } finally {
+                this.disabled = false;
+                this.textContent = oldText;
+            }
+        });
+    }
+
+    // O-35：房主复制「IP:端口」——跨网段 / 热点直连时对方填这一串就能进
+    var copyConn = $('btnCopyConn');
+    if (copyConn) {
+        copyConn.addEventListener('click', function () {
+            var addr = (S.lanIp || '') + ':' + (S.lanPort || 8888);
+            if (!S.lanIp) {
+                toast('这一桌没有对外地址（加入者视角不用复制）', true);
+                return;
+            }
+            if (navigator.clipboard) {
+                navigator.clipboard.writeText(addr).then(function () {
+                    toast('地址已复制：' + addr);
+                }).catch(function () {
+                    toast('复制失败，请手动记下：' + addr, true);
+                });
+            } else {
+                toast('地址：' + addr);
             }
         });
     }

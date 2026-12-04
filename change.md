@@ -2479,3 +2479,59 @@ O-32 里说的「四个字段前端 0 引用」已经不成立（2.0.127 的 BUG
 ### 4. 版本
 
 `versionCode 2000140` / `versionName "2.0.140"`、`APP_VERSION='2.0.140'`、资源串 57 处 `?v=20261204z38`。
+
+---
+
+## 第六十三节 2.0.141：字号三档 + 按房间号加入（O-17 / O-21 / O-35）
+
+爸爸口径：O-17「做，下一版就做」；O-21「两种都留」（房间列表 + 房间号入口）；本轮「一起做」。
+
+### 1. O-17 字号三档（标准 / 大 / 特大）
+
+**做法**：不逐处改 `style`，给根节点挂 `data-font`，样式表按档位各写一条 `!important`——
+换档只是给 `<html>` 换个属性，牌桌、结算、设置、首页一起跟着变，不会漏一处。
+
+- `assets/js/core/settings.js`：`FONT_KEY='qingdao.mahjong.font'`、`FONT_TIERS=['std','big','huge']`、
+  `applyFont(tier, persist)`（挂 `data-font` + 点亮按钮 + 记本机）、`bindFontRow()`；
+  `initSettings()` 启动时读回上次那档（`persist=false`，不写脏数据）；「恢复默认」回 `std`。
+- `assets/js/views/modals.js`：设置页「帮助」之上加「字号」一组，三颗按钮 `#setFontRow .font-tier`，
+  默认「标准」亮着，点一下立刻生效——字大不大得亲眼看着调，不该逼玩家先点保存。
+- `assets/css/v2.css` 末尾：`.font-tier` 按钮样式 + `html[data-font="big"]` / `html[data-font="huge"]`
+  各约 17 条覆盖（牌面数字、操作条、聊天、结算四家的姓名/增减分/计算行、结算提示、
+  设置页标题/tab/开关文字/输入框、首页模式卡标题与说明/规则 chip）。
+  只放大字号，不给容器加高——「字体大但不撑开组件」这条守住了：牌桌与结算的行高由容器自己定。
+- 顺带把首页联机卡四个按钮排成 2×2（`#modeOnline .push{flex-wrap:wrap}` + `.btn{flex:1 1 46%}`），
+  否则「搜索加入 / 房间号加入」并排放不下会挤成一团。
+
+### 2. O-21 / O-35 按房间号加入
+
+服务端 `join` 本来就认 roomId，不用动；改的是入口和「房主怎么把信息给出去」。
+
+- `assets/js/views/home.js`：联机卡第四个按钮「房间号加入」`#btnJoinByCode`。
+- `assets/js/screens/home.js`：
+  - 抽出 `joinScanned(target)`（原来内联在「搜索加入」里的落地流程），两条入口共用，避免改一处漏一处；
+  - 抽出 `scanRooms(ms)`：无原生桥 / 广播被拦都返回空数组，当「没搜到」处理；
+  - `joinByAddress(addr, roomId)` 加房间号参数：带号时先 `GET /api/rooms/{id}` 校验 `exists`，
+    不存在直接抛「房主这台机器上没有房间 X，让他再念一遍房间号」——填错一位不许进别人的桌；
+    不带号仍是「连上以后进第一个等待中的房」的老行为；
+  - `#btnJoinByCode` 流程：问房间号 → `scanRooms(2500)` 里按 roomId 找 → 找到直接 `joinScanned`
+    （同 WiFi 不用教人抄 IP）→ 找不到再问「房主地址 IP:端口」→ `joinByAddress(addr, code)`。
+    输错号 / 房主没开房 / 广播被路由器拦，三种情况各有各的话，不会糊成一句「加入失败」。
+- 房主侧（O-35 的「连接串」）：大厅房号卡下面多一行 `#lobbyConn`「地址 192.168.x.x:8888 · 房间号 8888」，
+  旁边加「复制地址」`#btnCopyConn`，把 `IP:端口` 复制出去，对方用「房间号加入」填这一串即可。
+  加入者视角 / 单机没有 `S.lanIp`，整行和按钮都不显示，不留空白。
+- **二维码没做**：项目内没有任何 QR 库（全 assets 搜 `qr|QRCode|二维码` 零命中），
+  要做得自带一个编码器或引第三方资产；先用「可复制的地址串」顶上，二维码等爸爸点头再引。
+
+### 3. 验证
+
+- `node --check` 过：`screens/home.js`、`screens/lobby.js`、`core/settings.js`、`views/home.js`、`views/modals.js`、`views/lobby.js`。
+- `assembleDebug` + `testDebugUnitTest` 通过（110 条，全是前端改动，无 Java 变更），
+  门禁 `releaseCheck OK: 2.0.141 (2000141), 缓存串 20261204z39`。
+- **未装机实测**：字号三档要看真机——「特大」下牌桌操作条与结算四家是否仍一屏、首页卡片是否被撑歪；
+  房间号加入要两台机走一遍：同 WiFi 报号进、跨网段填地址进、故意报错号被挡回。
+
+### 4. 版本
+
+`versionCode 2000141` / `versionName "2.0.141"`、`APP_VERSION='2.0.141'`、资源串 57 处 `?v=20261204z39`。
+APK：23,352,408 B。

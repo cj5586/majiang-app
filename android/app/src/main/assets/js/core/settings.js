@@ -134,8 +134,7 @@ function restoreProfile() {
 }
 
 function loadSettings() {
-    var saved = readStore(STORE_KEY) || {};
-    // 旧存档里「258 做将」可能还是 old 默认的 true，升级到 v2 时统一改回默认关；
+    var saved = readStore(STORE_KEY) || {};    // 旧存档里「258 做将」可能还是 old 默认的 true，升级到 v2 时统一改回默认关；
     // 之后玩家自己勾上会带着 __v 存回去，不会再被重置。
     if (!saved.__v || saved.__v < SETTINGS_VERSION) {
         saved.require258 = DEFAULTS.require258;
@@ -469,6 +468,45 @@ function resetSkins() {
     applySkin('face', SKINS.face.fallback);
 }
 
+/* ------------------------------------------------------------------ */
+/* O-17 · 字号三档（标准 / 大 / 特大）                                  */
+/* ------------------------------------------------------------------ */
+
+var FONT_KEY = 'qingdao.mahjong.font';
+var FONT_TIERS = ['std', 'big', 'huge'];
+
+/**
+ * 应用字号档位：给根节点挂 data-font，点亮设置页对应的那颗按钮，记在本机。
+ *
+ * <p>用 data-font 而不是给每个元素改 style：样式表里按档位各写一条 !important，
+ * 换档只是给根节点换个属性，牌桌、结算、设置、首页一起跟着变，不用逐处找元素。
+ * 默认「标准」＝现有定稿，玩家不选就跟以前一模一样。
+ *
+ * @param {string}  tier    档位：std / big / huge
+ * @param {boolean} persist 是否记到本机；启动时读回来的那份不用再写一遍
+ */
+function applyFont(tier, persist) {
+    var t = FONT_TIERS.indexOf(tier) >= 0 ? tier : 'std';
+    document.documentElement.setAttribute('data-font', t);
+    var btns = document.querySelectorAll('#setFontRow .font-tier');
+    for (var i = 0; i < btns.length; i++) {
+        btns[i].classList.toggle('active', btns[i].getAttribute('data-font') === t);
+    }
+    if (persist !== false) {
+        writeStore(FONT_KEY, t);
+    }
+}
+
+/** 设置页那三颗字号按钮：点一下立刻生效，不用等「保存」——字大不大得亲眼看着调 */
+function bindFontRow() {
+    var btns = document.querySelectorAll('#setFontRow .font-tier');
+    for (var i = 0; i < btns.length; i++) {
+        btns[i].addEventListener('click', function () {
+            applyFont(this.getAttribute('data-font'));
+        });
+    }
+}
+
 /**
  * 打开设置面板。
  *
@@ -542,6 +580,9 @@ function initSettings() {
     applySkin('theme', readStore(THEME_KEY) || SKINS.theme.fallback, false);
     applySkin('desk', readStore(DESK_KEY) || SKINS.desk.fallback, false);
     applySkin('face', readStore(FACE_KEY) || SKINS.face.fallback, false);
+    // O-17：字号档位也是本机设置，开机就按上次选的那档挂上去，别等玩家进设置页
+    applyFont(readStore(FONT_KEY) || 'std', false);
+    bindFontRow();
 
     $('btnOpenSettings').addEventListener('click', openSettingsPanel);
     // 标记：直接绑定已成功，main.js 的委托兜底就不用再插手
@@ -589,6 +630,8 @@ function initSettings() {
         fillForm(DEFAULTS);
         writeStore(STORE_KEY, Object.assign({}, DEFAULTS, {__v: SETTINGS_VERSION}));
         resetSkins();
+        // 字号也是设置的一部分：恢复默认要回到「标准」，不能停在特大
+        applyFont('std');
         // 规则拨回默认了，首页那行摘要跟着重画
         if (typeof refreshHomeRules === 'function') {
             refreshHomeRules();

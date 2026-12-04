@@ -24,8 +24,11 @@ var VIEW_LOBBY = `
                     <span class="lab">房 间 号</span>
                     <div class="room-code-big" id="lobbyCode">------</div>
                     <div class="room-rules" id="lobbyRules"></div>
+                    <!-- O-35：房主把这行念给朋友，对方用「房间号加入」直接进；跨网段填地址也照这行 -->
+                    <div class="room-conn" id="lobbyConn"></div>
                     <div class="room-btns">
                         <button class="btn ghost small" id="btnCopyCode" type="button">复制房号</button>
+                        <button class="btn ghost small hidden" id="btnCopyConn" type="button">复制地址</button>
                     </div>
                 </div>
                 <div class="seats" id="lobbySeats"></div>
