@@ -491,6 +491,12 @@ public class ApiRouter {
             if (p.length == 4 && "status".equals(p[3])) {
                 return linkStatus(first(query, "playerName"));
             }
+            if (p.length == 4 && "start".equals(p[3])) {
+                if (!"POST".equals(method)) {
+                    return json(fail("请用 POST 领开局票据"));
+                }
+                return linkStart(body);
+            }
             if (p.length == 4 && "report".equals(p[3])) {
                 if (!"POST".equals(method)) {
                     return json(fail("请用 POST 上报本局成绩"));
@@ -649,7 +655,8 @@ public class ApiRouter {
             }
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("roomId", r.getId());
-            m.put("name", r.getName());
+            // BUG-040：不再回房间名。局域网里任何设备都能列出「谁在开什么房」，
+            // 属于没必要的暴露；加入只认房间号，列表留「房间号 + 人数 + 状态」就够看。
             m.put("players", r.playerCount());
             m.put("status", r.getStatus().name());
             list.add(m);
@@ -821,6 +828,25 @@ public class ApiRouter {
      * @param playerName 昵称，次数按名字记
      * @return {playerName, reward, dailyLimit, playedToday, remaining}
      */
+    /**
+     * 领一张开局票据（BUG-026）：每局开始先来这一下，结算上报时原样带回去。
+     *
+     * <p>票只认最近一张、只核销一次，所以「连点三次上报」拿不到三次奖励。
+     *
+     * @param body {playerName}
+     * @return {playerName, ticket, minSeconds, minPairs}
+     */
+    private Result linkStart(String body) {
+        LinkStartRequest req = parse(body, LinkStartRequest.class);
+        String name = WalletStore.cleanName(req == null ? null : req.playerName);
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("playerName", name);
+        data.put("ticket", linkStore.issueTicket(name));
+        data.put("minSeconds", LinkGameStore.MIN_MS / 1000);
+        data.put("minPairs", 20);
+        return json(ok(data));
+    }
+
     private Result linkStatus(String playerName) {
         String name = WalletStore.cleanName(playerName);
         Map<String, Object> data = new LinkedHashMap<>();
@@ -854,14 +880,21 @@ public class ApiRouter {
         List<String> risk = EnvGuard.get(context).reasons();
         int awarded = 0;
         // BUG-026：以前只数「今天第几局」，脚本连调三次 /link/report 就把奖励领完了。
-        // 先加一道最低门槛：一局至少消 20 对、至少打满 45 秒，凑不出这个量就不算次数。
-        int ms = req.durationMs == null ? 0 : (int) Math.min(Integer.MAX_VALUE, req.durationMs);
+        // 光加「20 对 + 45 秒」还不行——这两样都是前端自己报的，凑得出来。
+        // 现在再加一道服务端签发的局票据：开局领票、上报核销一次，时长也按签发时刻自己算。
+        long age = linkStore.ticketAgeMs();
         String reject = null;
         if (risk.isEmpty()) {
-            if (pairs < 20) {
+            if (req.ticket == null || req.ticket.isEmpty()) {
+                reject = "这一局没有开局票据，不计次数（回游戏里重新开一局）";
+            } else if (age < 0) {
+                reject = "开局票据已经用掉了，这局不计次数";
+            } else if (age < LinkGameStore.MIN_MS) {
+                reject = "这局不到 " + (LinkGameStore.MIN_MS / 1000) + " 秒，不算次数";
+            } else if (pairs < 20) {
                 reject = "消对数不足 20 对，这局不算次数";
-            } else if (ms < 45000) {
-                reject = "这局不到 45 秒，不算次数";
+            } else if (!linkStore.consumeTicket(name, req.ticket)) {
+                reject = "开局票据对不上，这局不算次数";
             } else {
                 awarded = linkStore.report(name);
                 if (awarded > 0) {
@@ -2212,11 +2245,24 @@ public class ApiRouter {
     /**
      * 连连看成绩上报：奖励固定，pairs / cleared 只作记录
      */
-    public static class LinkReportRequest {
+    /**
+     * 领开局票据的请求体。
+     */
+    public static class LinkStartRequest {
+        /**
+         * 玩家昵称
+         */
         public String playerName;
+    }
+
+    public static class LinkReportRequest {        public String playerName;
         public Integer pairs;
         public Boolean cleared;
         public Long durationMs;
+        /**
+         * 开局时从 /api/link/start 领到的一次性票据（BUG-026）
+         */
+        public String ticket;
     }
 
     /**

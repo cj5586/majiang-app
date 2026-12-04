@@ -80,6 +80,18 @@ function newLinkGame() {
     setLinkTip('点两张一样的牌，路线拐弯不超过两个就能消掉');
     LINK.running = true;
     LINK.startedAt = Date.now();
+    // BUG-026：开局先跟服务端领一张一次性票据，结算时原样带回去。
+    // 没票 / 票对不上 / 不够 45 秒，这一局都不计次数——脚本连调上报也拿不到分。
+    LINK.ticket = null;
+    api('/api/link/start', {body: {playerName: walletPlayerName()}})
+        .then(function (d) {
+            if (d && d.ticket) {
+                LINK.ticket = d.ticket;
+            }
+        })
+        .catch(function () {
+            // 领票失败就当这局不计分，玩照玩
+        });
     // 刚切过来时窗口尺寸可能还没落定，量到 0 就下一帧补一次
     setTimeout(function () {
         if (LINK.tiles.length && !$('linkBoard').children.length) {
@@ -854,7 +866,8 @@ async function reportLinkScore(used) {
                 playerName: walletPlayerName(),
                 pairs: LINK.pairs,
                 cleared: true,
-                durationMs: used
+                durationMs: used,
+                ticket: LINK.ticket || ''
             }
         });
         LINK.playedToday = data.playedToday == null ? LINK.playedToday : data.playedToday;
