@@ -199,11 +199,19 @@ function renderOpp(el, p, view, active) {
     // 庄家和风位是两件事：风位固定、庄家在轮转。庄不再写字，整张信息框换金底（dealer，
     // 判定见 v2.css v2.56 块），风位角标照旧跟着庄家换金
     var isDealer = !dealerPending(view) && p.seat === view.dealerSeat;
+    // BUG-070：谁被电脑托管 / 谁掉线了，直接在胶囊上挂一个小标，
+    // 老人不用翻日志也知道这一家现在不是人在打
+    var tag = '';
+    if (p.managed) {
+        tag = '<span class="t2-seat-tag pc"><i class="ic-pc"></i>托管</span>';
+    } else if (p.disconnected) {
+        tag = '<span class="t2-seat-tag off"><i class="ic-off"></i>掉线</span>';
+    }
     var html = '<div class="t2-seat' + (active ? ' acting' : '')
         + (isDealer ? ' dealer' : '') + '">'
         + '<span class="t2-wind">' + escapeHtml(p.wind || '') + '</span>'
         + '<span class="t2-ava">' + escapeHtml((p.name || '?').slice(0, 1)) + '</span>'
-        + '<div class="t2-seat-txt"><b>' + escapeHtml(p.name) + '</b></div>'
+        + '<div class="t2-seat-txt"><b>' + escapeHtml(p.name) + '</b>' + tag + '</div>'
         + '<span class="t2-score">' + balanceOf(p) + '<em>分</em></span>'
         + '</div>';
     if (el.__html !== html) {
@@ -705,6 +713,12 @@ function renderGame(view) {
     var meCapsule = $('meCapsule');
     if (meCapsule) {
         meCapsule.classList.toggle('dealer', iAmDealer);
+        // BUG-070：自己这一座被电脑托管时，胶囊上亮「托管中 · 点这里继续」
+        meCapsule.classList.toggle('managed', !!me.managed);
+        var meManagedEl = $('meManaged');
+        if (meManagedEl) {
+            meManagedEl.classList.toggle('hidden', !me.managed);
+        }
     }
     // 我的副露：副露牌横着倒在手牌左侧（以前漏了这一步，碰杠完看不到自己副露）
     var myMeldsEl = $('myMelds');

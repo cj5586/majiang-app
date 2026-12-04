@@ -533,6 +533,10 @@ public class ApiRouter {
             if ("adStart".equals(op)) {
                 return startLoanAd(roomId, body);
             }
+            // BUG-051：托管中的人点一下就把座位收回去（前端点「托管中」那个角标走这里）
+            if ("reclaim".equals(op)) {
+                return reclaimSeat(roomId, body);
+            }
             if ("leave".equals(op)) {
                 return leave(roomId, body);
             }
@@ -719,6 +723,22 @@ public class ApiRouter {
         if (err != null) {
             throw new ApiException(err);
         }
+        return broadcast(json(ok(state(room, token))), roomId);
+    }
+
+    /**
+     * BUG-051：托管中的人主动点「托管中」那个角标，把座位收回来。
+     * <p>只认原设备 token（掉线转电脑后座位 token 已是 ai-*）。
+     */
+    private Result reclaimSeat(String roomId, String body) {
+        TokenRequest req = parse(body, TokenRequest.class);
+        String token = req == null ? null : req.token;
+        Room room = gameService.require(roomId);
+        if (token == null || token.trim().isEmpty()) {
+            throw new ApiException("缺少令牌");
+        }
+        // 收不回来（本来就不是托管）也不报错：直接把最新状态给他
+        room.reclaim(token, true);
         return broadcast(json(ok(state(room, token))), roomId);
     }
 

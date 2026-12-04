@@ -106,6 +106,8 @@ var VIEW_TABLE = `
                 <i class="t2-windbadge" id="meWind">东</i>
             </span>
             <b class="t2-cap-name" id="meName">我</b>
+            <!-- BUG-070：自己被托管时这里亮一条，点一下胶囊就把座位收回来 -->
+            <span class="t2-cap-managed hidden" id="meManaged"><i class="ic-pc"></i>托管中 · 点这里继续</span>
             <span class="t2-cap-title" id="meTitle">栈桥听风</span>
             <span class="t2-cap-vip" id="meVip">VIP3</span>
             <i class="t2-cap-sep"></i>

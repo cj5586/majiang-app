@@ -276,4 +276,22 @@ function bindTable() {
             tapAction(btn);
         }
     });
+
+    // BUG-070 / BUG-051：被托管时点自己的胶囊就把座位收回来（不用等轮到自己出牌）
+    var meCapsule = $('meCapsule');
+    if (meCapsule) {
+        bindTap(meCapsule, function () {
+            if (!meCapsule.classList.contains('managed')) {
+                return;
+            }
+            api('/api/rooms/' + S.roomId + '/reclaim', {body: {token: S.token}})
+                .then(function () {
+                    toast('已接回来，接着自己打');
+                    pollOnce();
+                })
+                .catch(function (e) {
+                    toast((e && e.message) || '收回失败', true);
+                });
+        });
+    }
 }

@@ -4730,3 +4730,60 @@ html body[data-theme="img-像素风"] #home .home-ver {
 html body[data-theme^="img-"] #overlay .res .panel .reveal-row .rv-delta .rv-break {
     color: rgba(72, 58, 40, .82) !important;
 }
+
+/* ===== BUG-070 / BUG-051：托管与掉线的角标（2.0.132） =====
+   座位胶囊上挂一个小标：被电脑托管 = 金色「电脑」标，断线等待 = 红色「掉线」标。
+   自己的胶囊被托管时整条亮起来，写着「托管中 · 点这里继续」，点一下就收回座位。 */
+#game.t2 .t2-seat-tag {
+  display: inline-flex; align-items: center; gap: .28vh;
+  margin-top: .16vh; padding: 1px 6px 1px 5px; border-radius: 999px;
+  font-size: clamp(9px, 1.05vh, 13px); line-height: 1.55; letter-spacing: .06em;
+  font-weight: 600; white-space: nowrap;
+}
+#game.t2 .t2-seat-tag.pc {
+  color: #3a2a10;
+  background: linear-gradient(180deg, #ffe1a2, #e9b955);
+  box-shadow: 0 0 0 1px rgba(255, 218, 150, .55), 0 1px 3px rgba(0, 0, 0, .35);
+}
+#game.t2 .t2-seat-tag.off {
+  color: #ffe8e3;
+  background: linear-gradient(180deg, rgba(203, 72, 58, .95), rgba(150, 42, 34, .95));
+  box-shadow: 0 0 0 1px rgba(255, 130, 118, .5), 0 1px 3px rgba(0, 0, 0, .35);
+}
+/* 小电脑：一块屏幕 + 一个底座 */
+#game.t2 .ic-pc {
+  position: relative; flex: none;
+  width: .92em; height: .74em; border-radius: 2px;
+  background: currentColor; opacity: .9;
+}
+#game.t2 .ic-pc::after {
+  content: ''; position: absolute; left: 50%; top: 100%;
+  width: .52em; height: .13em; transform: translateX(-50%);
+  background: currentColor; border-radius: 1px;
+}
+/* 掉线：一圈加一道斜杠 */
+#game.t2 .ic-off {
+  position: relative; flex: none;
+  width: .8em; height: .8em; border: .12em solid currentColor; border-radius: 50%;
+}
+#game.t2 .ic-off::after {
+  content: ''; position: absolute; left: -.12em; top: 50%;
+  width: calc(100% + .24em); height: .12em; margin-top: -.06em;
+  background: currentColor; border-radius: 1px; transform: rotate(-45deg);
+}
+/* 自己那一座被托管：整条胶囊亮金，右边带「点这里继续」 */
+#game.t2 .t2-cap-managed {
+  display: inline-flex; align-items: center; gap: .3vh;
+  margin-left: .5vw; padding: 2px 9px 2px 7px; border-radius: 999px;
+  font-size: clamp(10px, 1.15vh, 15px); font-weight: 700; letter-spacing: .04em;
+  color: #3a2a10; background: linear-gradient(180deg, #ffe4ab, #e8b552);
+  box-shadow: 0 0 0 1px rgba(255, 222, 160, .6), 0 2px 6px rgba(0, 0, 0, .35);
+  animation: mjManagedPulse 1.8s ease-in-out infinite;
+}
+#game.t2 .t2-cap-managed.hidden { display: none !important; }
+#game.t2 .t2-me-capsule.managed { cursor: pointer; }
+@keyframes mjManagedPulse {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.18); }
+}
+
