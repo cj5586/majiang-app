@@ -4628,24 +4628,17 @@ html body[data-face="img-赛博朋克"] .tile {
 }
 
 /* ---------- 5) 浅底皮肤：首页字改墨色 ----------
-   这几套底图中心亮度都在 0.5 以上（仙门神话 0.60 / 花季四时 0.65 / 像素风 …），
-   原来那身米白字加黑晕直接糊成一片。以后加新的浅色套系，把 data-theme 值照样补进这一组。 */
-html body[data-theme="img-仙门神话"] #home .brand h1,
-html body[data-theme="img-花季四时"] #home .brand h1,
-html body[data-theme="img-搞笑麻将"] #home .brand h1,
-html body[data-theme="img-日式和风"] #home .brand h1,
-html body[data-theme="img-青岛景色"] #home .brand h1,
-html body[data-theme="img-像素风"] #home .brand h1 {
+   以前这里按 data-theme 手写六套（仙门神话 / 花季四时 / 搞笑麻将 / 日式和风 /
+   青岛景色 / 像素风），加一套浅底就得回来补一次，漏一套首页字就糊。
+   2.0.155 起交给前端判：settings.js 的 refreshTone 在换皮时决定这套要不要墨字，
+   落在 html[data-tone="light"] 上，这里只留一条规则，以后新加套系零改 CSS。
+   html body 那一层照旧保留，是为了特异性跟原来的六条手写规则完全对齐。 */
+html[data-tone="light"] body #home .brand h1 {
     color: #2a1c0c !important;
     text-shadow: 0 1px 0 rgba(255, 255, 255, .9), 0 6px 18px rgba(255, 255, 255, .6), 0 2px 5px rgba(255, 255, 255, .45) !important;
 }
 /* 副标题原来是金色渐变裁字，浅底上等于没有；改成实色深金 */
-html body[data-theme="img-仙门神话"] #home .brand .sub,
-html body[data-theme="img-花季四时"] #home .brand .sub,
-html body[data-theme="img-搞笑麻将"] #home .brand .sub,
-html body[data-theme="img-日式和风"] #home .brand .sub,
-html body[data-theme="img-青岛景色"] #home .brand .sub,
-html body[data-theme="img-像素风"] #home .brand .sub {
+html[data-tone="light"] body #home .brand .sub {
     background: none !important;
     -webkit-background-clip: border-box !important;
     background-clip: border-box !important;
@@ -4655,41 +4648,21 @@ html body[data-theme="img-像素风"] #home .brand .sub {
     text-shadow: 0 1px 0 rgba(255, 255, 255, .95), 0 0 8px rgba(255, 255, 255, .9), 0 2px 10px rgba(255, 255, 255, .6) !important;
 }
 /* 规则行 + 版本号：原来的灰绿小字在浅底上基本看不见 */
-html body[data-theme="img-仙门神话"] #home .home-rules .lbl,
-html body[data-theme="img-花季四时"] #home .home-rules .lbl,
-html body[data-theme="img-搞笑麻将"] #home .home-rules .lbl,
-html body[data-theme="img-日式和风"] #home .home-rules .lbl,
-html body[data-theme="img-青岛景色"] #home .home-rules .lbl,
-html body[data-theme="img-像素风"] #home .home-rules .lbl {
+html[data-tone="light"] body #home .home-rules .lbl {
     color: #3d3227 !important;
     border-right-color: rgba(61, 50, 39, .4) !important;
 }
-html body[data-theme="img-仙门神话"] #home .home-rules .chip,
-html body[data-theme="img-花季四时"] #home .home-rules .chip,
-html body[data-theme="img-搞笑麻将"] #home .home-rules .chip,
-html body[data-theme="img-日式和风"] #home .home-rules .chip,
-html body[data-theme="img-青岛景色"] #home .home-rules .chip,
-html body[data-theme="img-像素风"] #home .home-rules .chip {
+html[data-tone="light"] body #home .home-rules .chip {
     background: rgba(255, 253, 244, .72) !important;
     color: #2f271c !important;
     border-color: rgba(90, 70, 40, .4) !important;
 }
-html body[data-theme="img-仙门神话"] #home .home-rules .chip.gold,
-html body[data-theme="img-花季四时"] #home .home-rules .chip.gold,
-html body[data-theme="img-搞笑麻将"] #home .home-rules .chip.gold,
-html body[data-theme="img-日式和风"] #home .home-rules .chip.gold,
-html body[data-theme="img-青岛景色"] #home .home-rules .chip.gold,
-html body[data-theme="img-像素风"] #home .home-rules .chip.gold {
+html[data-tone="light"] body #home .home-rules .chip.gold {
     background: linear-gradient(135deg, rgba(255, 238, 196, .95), rgba(240, 205, 133, .85)) !important;
     color: #5a3a06 !important;
     border-color: rgba(160, 120, 50, .6) !important;
 }
-html body[data-theme="img-仙门神话"] #home .home-ver,
-html body[data-theme="img-花季四时"] #home .home-ver,
-html body[data-theme="img-搞笑麻将"] #home .home-ver,
-html body[data-theme="img-日式和风"] #home .home-ver,
-html body[data-theme="img-青岛景色"] #home .home-ver,
-html body[data-theme="img-像素风"] #home .home-ver {
+html[data-tone="light"] body #home .home-ver {
     color: #4a3d2c !important;
     text-shadow: 0 1px 0 rgba(255, 255, 255, .8) !important;
 }
@@ -5205,3 +5178,38 @@ html[data-font="big"] #resultSummary .sum-main { font-size: 19px !important; }
 html[data-font="big"] #resultSummary .sum-sub { font-size: 14px !important; }
 html[data-font="huge"] #resultSummary .sum-main { font-size: 21px !important; }
 html[data-font="huge"] #resultSummary .sum-sub { font-size: 15.5px !important; }
+
+/* ===== v2.0.156：换头像两处毛病（弹窗层级 / 头像变方）=====
+   1) 设置弹窗的 z-index 是 2147483647（历史遗留），裁剪弹窗只有 120，
+      相册选完图弹出来直接被压在设置下面 —— 玩家以为没弹。裁剪浮层取同一档，
+      它后 append 到 body，顺序天然在上面。
+   2) 自定义头像存的是 48×48 方图。设置页那个 .avatar-pick 容器自己写了圆角 +
+      object-fit，所以设置页是圆的；首页 .ava（28px）和房间等待 .seat .avatar
+      只把容器做成圆，图本身还是 48×48 直角、还比容器大 —— 于是满屏都是方头像。
+      这里统一按「图片填满容器 + 自身裁圆」处理，容器是不是 overflow:hidden 都不影响。
+   3) 横屏只有 392 CSS px 高，裁剪卡里那个 aspect-ratio:1/1 的预览框按 340px 宽
+      算出来 340 高，整卡 470+，被 max-height 裁掉半截 —— 预览框改成跟着视口高度走。 */
+.avatar-img {
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    object-fit: cover !important;
+    border-radius: 50% !important;
+}
+
+.avatar-crop {
+    z-index: 2147483647 !important;
+}
+
+.avatar-crop-stage {
+    width: min(100%, 46vh) !important;
+    max-width: 300px !important;
+    margin: 0 auto !important;
+}
+
+.avatar-crop-card {
+    width: min(92vw, 340px) !important;
+    max-height: calc(100vh - 12px) !important;
+}

@@ -248,6 +248,7 @@ function applySkin(kind, value, persist) {
     writeStore(group.key, skin);
     if (kind === 'theme') {
         refreshBackdropLum(skin);      // 换皮了，顶栏/首页文字的明暗跟着重算
+        refreshTone(skin);             // 浅底套系要改墨色（O-38）
     } else if (kind === 'desk') {
         refreshDeskLum();              // 牌桌桌面换了，压在它上面的顶栏另算一档
     }
@@ -333,6 +334,98 @@ function refreshBackdropLum(theme) {
         return;
     }
     measureLum(firstBgUrl(bg), fallback, applyLumTier);
+}
+
+/**
+ * 浅底套系判定（O-38）：这套皮肤首页文字要不要改墨色。
+ *
+ * <p>以前这件事写死在 v2.css 里，按 data-theme 手抄六套；加一套浅底就漏一套，
+ * 字直接糊在背景上。现在改成换皮时判一次，结果挂在 html[data-tone] 上，
+ * CSS 只有一条规则，新套系放进来就自动生效。
+ *
+ * <p>判据分两层：老套系有实测过的表（跟当年手写那六套一字不差，不冒风险），
+ * 表里没有的新套系才现场量图——缩到 8×8 取全图，比较「米白字」和「墨字」
+ * 哪个对比度高，谁高用谁。
+ */
+var TONE_KNOWN = {
+    'img-仙门神话': 'light', 'img-花季四时': 'light', 'img-青岛景色': 'light',
+    'img-像素风': 'light', 'img-日式和风': 'light', 'img-搞笑麻将': 'light'
+};
+
+function applyTone(tone) {
+    document.documentElement.setAttribute('data-tone', tone === 'light' ? 'light' : 'dark');
+}
+
+/** WCAG 相对亮度，0~1 */
+function relLum(r, g, b) {
+    var f = function (v) {
+        v = v / 255;
+        return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+}
+
+/**
+ * 量一张图，判墨字还是白字。
+ *
+ * @param src      图地址
+ * @param fallback 量不出来时的结论
+ * @param done     回调，参数是 light / dark
+ */
+function measureTone(src, fallback, done) {
+    if (!src) {
+        done(fallback);
+        return;
+    }
+    var img = new Image();
+    img.onload = function () {
+        try {
+            var c = document.createElement('canvas');
+            c.width = 8;
+            c.height = 8;
+            var ctx = c.getContext('2d');
+            ctx.drawImage(img, 0, 0, 8, 8);
+            var d = ctx.getImageData(0, 0, 8, 8).data;
+            var white = 0;
+            var ink = 0;
+            for (var i = 0; i < d.length; i += 4) {
+                var L = relLum(d[i], d[i + 1], d[i + 2]);
+                // 白字 #fdf3e2 相对亮度约 0.90，墨字 #2a1c0c 约 0.014
+                white += (0.90 + 0.05) / (L + 0.05);
+                ink += (L + 0.05) / (0.014 + 0.05);
+            }
+            done(ink > white ? 'light' : 'dark');
+        } catch (e) {
+            done(fallback);
+        }
+    };
+    img.onerror = function () {
+        done(fallback);
+    };
+    img.src = src;
+}
+
+/** 换皮后重判墨字/白字：先按表落一个，量完再改 */
+function refreshTone(theme) {
+    var known = TONE_KNOWN[theme];
+    if (known) {
+        // 老套系实测过，直接用表，不再多拉一次图
+        applyTone(known);
+        return;
+    }
+    applyTone('dark');
+    var bg = '';
+    try {
+        bg = getComputedStyle(document.body).backgroundImage || '';
+    } catch (e) {
+        return;
+    }
+    var src = firstBgUrl(bg);
+    if (!src) {
+        // 手写皮肤（felt / jade / ivory 之类）没有图，深底白字
+        return;
+    }
+    measureTone(src, 'dark', applyTone);
 }
 
 /** 牌桌桌面（.t2-bg 上那张 -desk.jpg）的明暗，顶栏压在它上面 */
@@ -655,6 +748,7 @@ async function refreshSecurityStatus() {
             + '迁完这一份才锁死；没迁之前一直认。';
     }
     var ackBtn = $('btnAckWriteFail');
+    refreshBackupStatus();
     try {
         var data = await api('/api/security/status');
         if (data && (data.tampered || data.highRisk || data.writeFailed)) {
@@ -676,6 +770,39 @@ async function refreshSecurityStatus() {
         if (ackBtn) {
             hide(ackBtn);
         }
+    }
+}
+
+/**
+ * 自动备份状态（O-22）：设置 / 皮肤 / 战绩写之前都会把上一版好的留成 .bak，
+ * 主文件读不出来时后端自己退回备份。玩家这边只显示「上次备份是哪天」，
+ * 外加服务端攒下的那句「已从自动备份恢复」，说一次就清掉。
+ */
+async function refreshBackupStatus() {
+    var el = $('archiveBackup');
+    if (!el) {
+        return;
+    }
+    try {
+        var d = await api('/api/local/backup');
+        var parts = [];
+        if (d && d.settings && d.settings.bak) {
+            parts.push('设置 ' + d.settings.bak);
+        }
+        if (d && d.skins && d.skins.bak) {
+            parts.push('皮肤 ' + d.skins.bak);
+        }
+        if (d && d.history && d.history.bak) {
+            parts.push('战绩 ' + d.history.bak);
+        }
+        el.textContent = parts.length
+            ? '自动备份：' + parts.join(' · ') + '。每次保存前都会留一份，主存档读不出来时自动从这份恢复，不用手动导出。'
+            : '自动备份：还没有备份，改一次设置就会自动生成，不用手动导出。';
+        if (d && d.restored) {
+            toast(d.restored);
+        }
+    } catch (e) {
+        el.textContent = '';
     }
 }
 
@@ -704,6 +831,25 @@ function initSettings() {
                 return;
             }
             refreshSecurityStatus();
+        });
+    }
+    // O-29：一键把运行日志导成文件。落在「下载 / 麻将App」，个别 ROM 写不进去
+    // 会退回应用私有目录，两种都把真实路径说出来，别让玩家拿着「已导出」找不到东西
+    var exportLog = $('btnExportRunLog');
+    if (exportLog) {
+        exportLog.addEventListener('click', async function () {
+            if (exportLog.disabled) {
+                return;
+            }
+            exportLog.disabled = true;
+            try {
+                var d = await api('/api/log/export');
+                toast('日志已存到 ' + (d && d.where ? d.where : '下载/麻将App'));
+            } catch (e) {
+                toast('导出失败，稍后再试');
+            } finally {
+                exportLog.disabled = false;
+            }
         });
     }
     $('btnCloseSettingsMask').addEventListener('click', function () {

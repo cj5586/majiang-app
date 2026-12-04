@@ -4,6 +4,7 @@ import android.app.Application;
 
 import com.majiang.app.majiang.room.ScoreArchive;
 import com.majiang.app.security.Integrity;
+import com.majiang.app.security.RunLog;
 import com.majiang.app.server.GameService;
 
 /**
@@ -27,6 +28,8 @@ public class MajiangApp extends Application {
     public void onCreate() {
         super.onCreate();
         instance = this;
+        // O-29：先把运行日志的落点定下来，后面任何一步出问题都能留下现场
+        RunLog.init(this);
         // 积分账本落在应用私有目录，跟钱包、皮肤存档放一块；
         // 存档带签名，密钥由应用签名证书 + 设备号算出（见 Integrity）
         gameService = new GameService(new ScoreArchive(getFilesDir(),

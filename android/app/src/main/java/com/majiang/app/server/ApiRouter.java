@@ -1,8 +1,13 @@
 package com.majiang.app.server;
 
+import android.content.ContentValues;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.util.Log;
 
 import com.google.gson.Gson;
@@ -24,6 +29,7 @@ import com.majiang.app.majiang.wallet.PayOrder;
 import com.majiang.app.majiang.wallet.WalletStore;
 import com.majiang.app.security.ArchiveHealth;
 import com.majiang.app.security.EnvGuard;
+import com.majiang.app.security.RunLog;
 import com.majiang.app.security.TamperLog;
 
 import java.io.ByteArrayOutputStream;
@@ -32,6 +38,7 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
@@ -191,6 +198,8 @@ public class ApiRouter {
             return json(fail(e.getMessage()));
         } catch (Exception e) {
             Log.e(TAG, "接口处理异常: " + method + " " + path, e);
+            // O-29：光在 logcat 里没用，玩家导出时得能看到这一条
+            RunLog.e("api", "接口处理异常 " + method + " " + path, e);
             return json(fail("服务器异常：" + e.getMessage()));
         }
     }
@@ -368,6 +377,14 @@ public class ApiRouter {
         }
 
         /* ---------------------- 本机设置存档 -------------------------- */
+        // O-22：自动备份状态。玩家不用点导出，设置页只显示「上次自动备份是什么时候」
+        if ("local".equals(p[2]) && p.length == 4 && "backup".equals(p[3])) {
+            return backupStatus();
+        }
+        // O-29：运行日志导出成文件，落到「下载/麻将App」
+        if ("log".equals(p[2]) && p.length == 4 && "export".equals(p[3])) {
+            return exportRunLog();
+        }
         if ("local".equals(p[2]) && p.length == 4 && "settings".equals(p[3])) {
             if ("POST".equals(method)) {
                 return saveLocalSettings(body);
@@ -2288,6 +2305,13 @@ public class ApiRouter {
         return json(ok(data));
     }
 
+    /** 本机存档的备份后缀：设置 / 皮肤 / 战绩都是裸 JSON，写坏了没处回滚（O-22） */
+    private static final String BAK_SUFFIX = ".bak";
+
+    /** 自动恢复过的提示：前端拉一次 /api/local/backup 就取走，只说一遍 */
+    private static final java.util.concurrent.atomic.AtomicReference<String> RESTORE_NOTE =
+            new java.util.concurrent.atomic.AtomicReference<>();
+
     /**
      * 读一份数组形式的本机存档（战绩列表）。
      *
@@ -2296,22 +2320,17 @@ public class ApiRouter {
      */
     private List<Object> readLocalArray(File f) {
         List<Object> data = new ArrayList<>();
-        if (f == null || !f.isFile()) {
+        String text = readOrRestore(f);
+        if (text == null) {
             return data;
         }
-        try (InputStream in = new FileInputStream(f)) {
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            byte[] buf = new byte[4096];
-            int n;
-            while ((n = in.read(buf)) > 0) {
-                out.write(buf, 0, n);
-            }
-            Object saved = gson.fromJson(out.toString(StandardCharsets.UTF_8.name()), Object.class);
+        try {
+            Object saved = gson.fromJson(text, Object.class);
             if (saved instanceof List) {
                 data.addAll((List<?>) saved);
             }
         } catch (Exception e) {
-            Log.w(TAG, "本机战绩存档读取失败：" + f.getName(), e);
+            Log.w(TAG, "本机战绩存档解析失败：" + f.getName(), e);
         }
         return data;
     }
@@ -2324,8 +2343,79 @@ public class ApiRouter {
      */
     private Map<String, Object> readLocalJson(File f) {
         Map<String, Object> data = new LinkedHashMap<>();
-        if (f == null || !f.isFile()) {
+        String text = readOrRestore(f);
+        if (text == null) {
             return data;
+        }
+        try {
+            Map<?, ?> saved = gson.fromJson(text, Map.class);
+            if (saved != null) {
+                for (Map.Entry<?, ?> e : saved.entrySet()) {
+                    data.put(String.valueOf(e.getKey()), e.getValue());
+                }
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "本机存档解析失败：" + f.getName(), e);
+        }
+        return data;
+    }
+
+    /** 备份文件名：主文件后面加 .bak，跟 SecureJsonFile 一个叫法 */
+    private File bakFile(File f) {
+        return f == null ? null : new File(f.getParentFile(), f.getName() + BAK_SUFFIX);
+    }
+
+    /**
+     * 读主存档；主文件不在或被写坏了，自动退回 .bak 并把它写回主文件（O-22）。
+     *
+     * <p>「自动」的意思是玩家什么都不用点：清缓存、写一半断电、升级迁移写坏，
+     * 下次启动读到的就是备份里那份好的，同时在前端设置页留一句「已从自动备份恢复」。
+     *
+     * @param f 主存档
+     * @return 可用的 JSON 原文；主备都读不出来返回 null
+     */
+    private String readOrRestore(File f) {
+        if (f == null) {
+            return null;
+        }
+        String text = readTextFile(f);
+        if (parsesJson(text)) {
+            return text;
+        }
+        File bak = bakFile(f);
+        String bakText = readTextFile(bak);
+        if (!parsesJson(bakText)) {
+            return null;
+        }
+        try {
+            writeTextFile(f, bakText);
+            RESTORE_NOTE.set(localLabel(f) + "已从自动备份恢复（" + fmtTime(bak.lastModified()) + "）");
+            RunLog.w("backup", "主存档不可用，已从备份恢复 " + f.getName());
+        } catch (Exception e) {
+            RunLog.w("backup", "从备份恢复失败 " + f.getName(), e);
+        }
+        return bakText;
+    }
+
+    /** 写之前把「上一版好的」挪进 .bak：坏内容不能顶掉备份里真正能用的那份 */
+    private void backupBeforeWrite(File f) {
+        if (f == null || !f.isFile() || f.length() == 0) {
+            return;
+        }
+        String old = readTextFile(f);
+        if (!parsesJson(old)) {
+            return;
+        }
+        try {
+            writeTextFile(bakFile(f), old);
+        } catch (Exception e) {
+            RunLog.w("backup", "自动备份失败 " + f.getName(), e);
+        }
+    }
+
+    private String readTextFile(File f) {
+        if (f == null || !f.isFile() || f.length() == 0) {
+            return null;
         }
         try (InputStream in = new FileInputStream(f)) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -2334,16 +2424,138 @@ public class ApiRouter {
             while ((n = in.read(buf)) > 0) {
                 out.write(buf, 0, n);
             }
-            Map<?, ?> saved = gson.fromJson(out.toString(StandardCharsets.UTF_8.name()), Map.class);
-            if (saved != null) {
-                for (Map.Entry<?, ?> e : saved.entrySet()) {
-                    data.put(String.valueOf(e.getKey()), e.getValue());
+            return out.toString(StandardCharsets.UTF_8.name());
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private void writeTextFile(File f, String text) throws IOException {
+        File parent = f.getParentFile();
+        if (parent != null && !parent.exists()) {
+            //noinspection ResultOfMethodCallIgnored
+            parent.mkdirs();
+        }
+        try (Writer w = new OutputStreamWriter(new FileOutputStream(f), StandardCharsets.UTF_8)) {
+            w.write(text);
+        }
+    }
+
+    private boolean parsesJson(String text) {
+        if (text == null || text.trim().isEmpty()) {
+            return false;
+        }
+        try {
+            Object o = gson.fromJson(text, Object.class);
+            // Gson 在宽松模式下连裸字符串 / 数字都认（写了一半的 {"turnSeconds": 会读成 ""），
+            // 存档只可能是对象或数组；别的一律当半截文件，交给 .bak 顶上
+            return o instanceof Map || o instanceof List;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private String localLabel(File f) {
+        String n = f == null ? "" : f.getName();
+        if (n.startsWith("local-settings")) {
+            return "设置";
+        }
+        if (n.startsWith("local-skins")) {
+            return "皮肤";
+        }
+        if (n.startsWith("local-history-totals")) {
+            return "战绩总计";
+        }
+        if (n.startsWith("local-history")) {
+            return "战绩";
+        }
+        if (n.startsWith("local-profile")) {
+            return "档案";
+        }
+        return n;
+    }
+
+    private String fmtTime(long ms) {
+        return new SimpleDateFormat("MM-dd HH:mm", Locale.US).format(new java.util.Date(ms));
+    }
+
+    /**
+     * 自动备份状态（O-22）：设置页那一行小字照这个显示，顺带把「刚恢复过」的话带出去。
+     */
+    private Result backupStatus() {
+        Map<String, Object> d = new LinkedHashMap<>();
+        d.put("settings", backupInfo(settingsFile()));
+        d.put("skins", backupInfo(skinsFile()));
+        d.put("history", backupInfo(historyFile()));
+        String note = RESTORE_NOTE.getAndSet(null);
+        if (note != null) {
+            d.put("restored", note);
+        }
+        return json(ok(d));
+    }
+
+    private Map<String, Object> backupInfo(File f) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        File bak = bakFile(f);
+        m.put("main", f != null && f.isFile() ? fmtTime(f.lastModified()) : "");
+        m.put("bak", bak != null && bak.isFile() ? fmtTime(bak.lastModified()) : "");
+        m.put("bytes", f != null && f.isFile() ? f.length() : 0L);
+        return m;
+    }
+
+    /**
+     * 导出运行日志（O-29，爸爸要「文件」）：优先落到系统的「下载/麻将App」，
+     * 落不进去（个别 ROM 关了 MediaStore 写入）退回应用私有目录，把路径一起返回。
+     */
+    private Result exportRunLog() {
+        String version = "";
+        try {
+            version = context.getPackageManager()
+                    .getPackageInfo(context.getPackageName(), 0).versionName;
+        } catch (Exception ignored) {
+            version = "";
+        }
+        String text = RunLog.dump(version,
+                Build.MANUFACTURER + " " + Build.MODEL + " / Android " + Build.VERSION.RELEASE);
+        String name = "麻将App日志-"
+                + new SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(new java.util.Date()) + ".txt";
+        String where = "";
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ContentValues v = new ContentValues();
+                v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                v.put(MediaStore.MediaColumns.MIME_TYPE, "text/plain");
+                v.put(MediaStore.MediaColumns.RELATIVE_PATH,
+                        Environment.DIRECTORY_DOWNLOADS + "/麻将App");
+                Uri uri = context.getContentResolver()
+                        .insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                if (uri != null) {
+                    try (OutputStream os = context.getContentResolver().openOutputStream(uri)) {
+                        if (os != null) {
+                            os.write(text.getBytes(StandardCharsets.UTF_8));
+                        }
+                    }
+                    where = "下载/麻将App/" + name;
                 }
             }
         } catch (Exception e) {
-            Log.w(TAG, "本机存档读取失败：" + f.getName(), e);
+            RunLog.w("log", "导出到下载目录失败，改存应用私有目录", e);
         }
-        return data;
+        if (where.isEmpty()) {
+            try {
+                File f = new File(context.getFilesDir(), "logs/" + name);
+                writeTextFile(f, text);
+                where = f.getAbsolutePath();
+            } catch (Exception e) {
+                return json(fail("日志导出失败：" + e.getMessage()));
+            }
+        }
+        RunLog.i("log", "日志已导出 " + where);
+        Map<String, Object> d = new LinkedHashMap<>();
+        d.put("name", name);
+        d.put("where", where);
+        d.put("lines", text.split("\n").length);
+        return json(ok(d));
     }
 
     /**
@@ -2358,17 +2570,16 @@ public class ApiRouter {
         if (body == null || body.trim().isEmpty()) {
             return json(fail("没有收到" + label + "内容"));
         }
+        if (!parsesJson(body)) {
+            // 半截 JSON 写进去，下次启动读不出来，等于把玩家的设置清空
+            return json(fail(label + "内容格式不对，这次没保存"));
+        }
         try {
-            File parent = f.getParentFile();
-            if (parent != null && !parent.exists()) {
-                //noinspection ResultOfMethodCallIgnored
-                parent.mkdirs();
-            }
-            try (Writer w = new OutputStreamWriter(new FileOutputStream(f), StandardCharsets.UTF_8)) {
-                w.write(body);
-            }
+            backupBeforeWrite(f);
+            writeTextFile(f, body);
         } catch (Exception e) {
             Log.w(TAG, "本机存档写入失败：" + f.getName(), e);
+            RunLog.e("archive", label + "写入失败 " + f.getName(), e);
             return json(fail(label + "保存失败：" + e.getMessage()));
         }
         Map<String, Object> r = new LinkedHashMap<>();

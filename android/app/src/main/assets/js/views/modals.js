@@ -99,7 +99,9 @@ var VIEW_MODALS = `
                     <button class="btn ghost" id="btnOpenChangelog" type="button">更新日志</button>
                     <button class="btn ghost" id="btnOpenHistoryFromSettings" type="button">最近战绩</button>
                     <button class="btn ghost" id="btnReplayTutorial" type="button">新手引导</button>
+                    <button class="btn ghost" id="btnExportRunLog" type="button">导出运行日志</button>
                 </div>
+                <p class="hint" id="exportLogHint">遇到问题（卡住、分数不对、闪退）先点「导出运行日志」，会把最近 500 条异常记录存成文件放到「下载 / 麻将App」，发给客服就能对上现场。</p>
             </section>
 
             <section class="set-group hidden" id="securityGroup">
@@ -111,6 +113,7 @@ var VIEW_MODALS = `
             <section class="set-group" id="archiveGroup">
                 <h3>存档</h3>
                 <p class="hint" id="archiveHint"></p>
+                <p class="hint" id="archiveBackup"></p>
             </section>
             </div><!-- /st-pl-edit -->
             </div><!-- /st-pl -->

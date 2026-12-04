@@ -3021,3 +3021,97 @@ APK：23,352,408 B。
 ### 版本
 
 `versionCode 2000154` / `versionName "2.0.154"`、`APP_VERSION='2.0.154'`、`index.html` 57 处 `?v=20261204z59`。
+
+## 第七十七节 2.0.155：浅底字色交给前端判、运行日志能导成文件、存档自动留备份
+
+02 页剩的这几条爸爸给了口径：**O-38 不动后端只改前端、O-29 要文件、O-22 做成自动的、O-25 不回头大改**。
+
+**O-38 · 浅底皮肤的字色不再手抄名单**
+
+- 病根：`v2.css` 里 `html body[data-theme="img-仙门神话"] …` 一路抄了六套（仙门神话 / 花季四时 / 搞笑麻将 /
+  日式和风 / 青岛景色 / 像素风），加一套浅底就得回来补六行，漏一套首页标题就糊在背景上。
+- 做法（纯前端，不碰 `/api/skin-sets`）：
+  - `settings.js` 新增 `refreshTone(theme)`，在 `applySkin('theme')` 里跟 `refreshBackdropLum` 一起调；
+  - 老套系走实测表 `TONE_KNOWN`（跟当年手写那六套一字不差，零风险）；
+  - 表里没有的新套系现场量图：缩到 8×8，按 WCAG 相对亮度分别算「米白字 #fdf3e2」与「墨字 #2a1c0c」
+    的平均对比度，谁高用谁 —— 新套系丢进来就自动生效；
+  - 结果挂 `html[data-tone="light|dark"]`，CSS 侧六组手写规则合成一条，
+    选择器保留 `html` + `body` 两层，特异性与原规则完全对齐（不然会被别的 `!important` 压掉）。
+- 验证：当前皮肤 `img-仙门神话` → `data-tone=light`，`#home .brand h1` 计算色 `rgb(42,28,12)`；
+  再把 tone 打回 dark、拿一个表里没有的套系名调 `refreshTone`，1.2 秒后自动回到 `light`（测量路径通）。
+
+**O-29 · 运行日志一键导成文件**
+
+- 病根：存档写失败只在 `noteSaveFailure` 里记一笔，玩家看不到也带不出来；logcat 要 READ_LOGS，普通应用拿不到。
+- 做法：
+  - 新建 `security/RunLog.java`：内存环形缓冲 500 条 + 落盘 `files/logs/run-log.txt`（超 512KB 轮转成
+    `run-log.1.txt`，最多两份）；`MajiangApp.onCreate` 第一件事 `RunLog.init(this)`；
+  - 打点只挑会出事的三处：`ApiRouter.handle` 的兜底 catch、`saveLocalJson` 写失败、
+    `SecureJsonFile.noteSaveFailure`（存档写失败）、以及自动备份恢复；
+  - `GET /api/log/export`：`RunLog.dump()` 拼上版本 / 机型 / 导出时间，targetSdk 34 走 `MediaStore.Downloads`
+    直接写 `下载/麻将App/麻将App日志-yyyyMMdd-HHmm.txt`（不需要存储权限）；写不进去退回应用私有目录，路径一并返回；
+  - 设置 →「帮助」组末尾加「导出运行日志」按钮，成功 toast 直接给真实路径。
+- 验证：真机导出 → `where:"下载/麻将App/麻将App日志-20261204-1535.txt"`，
+  `adb shell cat` 出来内容头和恢复记录都在（`W/backup 主存档不可用，已从备份恢复 local-settings.json`）。
+
+**O-22 · 设置/皮肤/战绩的自动备份与自动恢复**
+
+- 病根：`local-settings.json` / `local-skins.json` / `local-history.json` 是裸 JSON，直接 `FileOutputStream`
+  覆盖写，写一半断电或 Gson 读崩就整份丢；`SecureJsonFile` 那套 `.bak` 只有签名存档才有。
+- 做法（玩家不用点任何按钮）：
+  - `saveLocalJson` 写之前 `backupBeforeWrite`：只有当前主文件**能被解析成对象/数组**才覆盖 `.bak`，
+    坏内容不许顶掉好的备份；
+  - `readOrRestore`：主文件缺失或读不出来时读 `.bak`，验通就**写回主文件**并把
+    `设置已从自动备份恢复（12-04 15:34）` 存进 `RESTORE_NOTE`；
+  - `GET /api/local/backup` 回三份存档的主/备时间，`restored` 只说一次（取走即清）；
+  - 设置页「存档」组加一行小字：`自动备份：设置 12-04 15:34 · 皮肤 … · 战绩 …`。
+- 踩到的坑：Gson 是 lenient 的，`"x"` 这种半截内容 `fromJson` 不抛，会被当成合法字符串 ——
+  所以 `parsesJson` 必须再判 `instanceof Map || instanceof List`，否则被写成 `x` 的主文件永远等不到恢复。
+- 验证：连存两次 → `.bak` 生成；`run-as` 把主文件写成 `x` → 读接口返回上一版 `{"turnSeconds":15}`、
+  主文件已写回、`restored` 字段出现；随后清理测试存档。
+
+**O-25 · `!important` 收敛（按爸爸口径不做回头大改）**
+
+- 结论：`v2.css` 现在 3168 处，全量收敛是纯体力活且极易改崩视觉，不回改；
+  只约定「新代码不写 `!important`」，老规则跟着功能走时才顺手拆。
+
+### 版本
+
+`versionCode 2000155` / `versionName "2.0.155"`、`APP_VERSION='2.0.155'`、缓存串 `20261204z60`。
+
+---
+
+## 第七十八节 2.0.156：换头像弹窗被压在设置下面、换完是方的
+
+爸爸反馈两个现象：①选完相册图，裁剪弹窗「跑到设置下面一层」；②换完头像在首页、房间等待页都是矩形。
+
+**根因（都在 CSS，代码没写错）**
+
+1. `#settingsModal` 的 `z-index` 是 `2147483647`（历史遗留的最大值），而 `.avatar-crop` 只有 `120`
+   —— 裁剪层其实弹出来了，但整层被设置压住，看起来像「没弹」。
+2. 自定义头像是 48×48 的方图，`avatarHTML()` 只输出 `<img class="avatar-img">`：
+   - 设置页 `.avatar-pick` 自己写了 `border-radius:50% + object-fit:cover`，所以那儿是圆的；
+   - 首页 `.ava`（28px）和房间等待 `.seat .avatar`（51px）只把**容器**做成圆、`overflow:visible`，
+     图片本身还是 48×48 直角、还比容器大 —— 于是满屏方头像。
+3. 顺带查出第三个问题：横屏只有 392 CSS px 高，裁剪卡里 `aspect-ratio:1/1` 的预览框按 340px 宽算出
+   340 高，整卡 470+ 会被 `max-height` 裁掉半截。
+
+**改法**（`v2.css` 末尾追加 2.0.156 块，不动老文件）
+
+- `.avatar-img`：`display:block` + 宽高 100% + `object-fit:cover` + `border-radius:50%`，
+  图片自己裁圆，容器有没有 `overflow:hidden` 都不影响；
+- `.avatar-crop`：`z-index:2147483647`，与设置同级；它 `appendChild` 在 `body` 末尾，DOM 顺序天然在上；
+- `.avatar-crop-stage`：宽度改成 `min(100%, 46vh)`（max 300），预览框跟着屏高走；
+  卡片 `min(92vw, 340px)`、`max-height:calc(100vh - 12px)`。
+
+**验证（真机 2.0.156）**
+
+- 写入一张 48×48 红蓝格子当自定义头像后：
+  - 首页：容器 `.ava` 28×28 / 圆角 50%，图片 25.09×25.09 / `border-radius:50%` / `object-fit:cover`；
+  - 房间等待：座位 51.05×51.05 圆，图片 47.41×47.41 圆；
+- 同时打开设置与裁剪层：两层 `z-index` 都是 2147483647，裁剪卡 340×351.9，top 20.4 / bottom 372.3，
+  完全在 392 高的视口内，截图确认「调整头像」卡整块压在设置之上、按钮没被裁。
+
+### 版本
+
+`versionCode 2000156` / `versionName "2.0.156"`、`APP_VERSION='2.0.156'`、缓存串 `20261204z61`。

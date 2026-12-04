@@ -215,6 +215,8 @@ public class SecureJsonFile {
      */
     public void noteSaveFailure(String reason) {
         ArchiveHealth.noteFailure(file.getParentFile(), file.getName(), reason);
+        // O-29：这条要能跟着日志一起导出，光记在 ArchiveHealth 里玩家带不出来
+        RunLog.e("archive", file.getName() + " 写入失败：" + reason, null);
     }
 
     /**
