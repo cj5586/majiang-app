@@ -6,6 +6,7 @@ import com.majiang.app.majiang.engine.Game;
 import com.majiang.app.majiang.engine.GamePlayer;
 import com.majiang.app.majiang.engine.GameResult;
 import com.majiang.app.majiang.rule.GameSettings;
+import com.majiang.app.majiang.wallet.LedgerKey;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -264,11 +265,14 @@ public class Room {
         // 这样两个人各记各的账；长期方案是玩家主键（O-31）另起一版。
         String displayName = uniqueHumanName(playerName);
         GamePlayer p = new GamePlayer(seat, displayName, token, false);
+        // BUG-056：分按设备 token 记账，昵称只做显示。没有 token（老客户端 / 单机测试）
+        // 才退回昵称键，绝不再按「前 5 字」猜归属。
+        p.setLedgerKey(LedgerKey.of(token, displayName));
         // 上次下桌时剩多少分就接着用；只有新玩家（账本里没这个名字）才给开局分，
         // 输光就是 0 分——退出去再进来不白送分，否则看广告借分这条就形同虚设
         p.setTotalScore(scoreArchive == null
                 ? settings.getInitialScore()
-                : scoreArchive.restore(displayName, settings.getInitialScore()));
+                : scoreArchive.restore(p.getLedgerKey(), settings.getInitialScore()));
         seats[seat] = p;
         if (ownerToken == null) {
             ownerToken = token;
@@ -1485,7 +1489,7 @@ public class Room {
         }
         for (GamePlayer p : seats) {
             if (p != null && !p.isAi()) {
-                scoreArchive.putDeferred(p.getName(), p.getTotalScore());
+                scoreArchive.putDeferred(p.getLedgerKey(), p.getTotalScore());
             }
         }
         // BUG-036：出牌路径上只改内存，1.2s 内合并成一次写盘；
@@ -1505,7 +1509,7 @@ public class Room {
         }
         for (GamePlayer p : seats) {
             if (p != null && !p.isAi()) {
-                scoreArchive.putDeferred(p.getName(), p.getTotalScore());
+                scoreArchive.putDeferred(p.getLedgerKey(), p.getTotalScore());
             }
         }
         scoreArchive.flushNow();
@@ -1528,7 +1532,7 @@ public class Room {
         }
         for (GamePlayer p : seats) {
             if (p != null && (!p.isAi() || p.isTookOverFromHuman())) {
-                scoreArchive.putDeferred(p.getName(), p.getTotalScore());
+                scoreArchive.putDeferred(p.getLedgerKey(), p.getTotalScore());
             }
         }
         // 散场这一笔必须当场落（BUG-036）：房间马上要没了，等合并写就等于不写

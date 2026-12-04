@@ -14,11 +14,14 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * 本机钱包：按昵称记一份「已经充进来、还没上桌」的分数。
+ * 本机钱包：按「账本主键」记一份「已经充进来、还没上桌」的分数。
  *
  * <p>网页版有一份跨房间的账本（ScoreArchive），安卓这边没有服务端，
- * 就落在应用私有目录的 wallet.json 里，结构是 {"昵称": 分数}，换个机器就没了，
+ * 就落在应用私有目录的 wallet.json 里，结构是 {"d:设备token": 分数}，换个机器就没了，
  * 但同一台手机上关掉 App 再开，分数还在。
+ *
+ * <p>主键是设备 token 不是昵称（BUG-056）：昵称能重、能改、老版本还只有 5 个字，
+ * 当主键就会出现「两个人的账吞成一本」。键的拼法见 {@link LedgerKey}。
  *
  * <p>两种用法：
  * <ul>
@@ -42,8 +45,6 @@ public class WalletStore {
     private static final String FILE_NAME = "wallet.json";
     /** 昵称上限，跟开桌时的清洗规则一致（最多 8 个汉字 / 字符，BUG-052 从 5 字放宽） */
     private static final int NAME_MAX = 8;
-    /** 老版本 5 字上限：旧账本里只存了前 5 字，读账时按它回退一次 */
-    private static final int LEGACY_NAME_MAX = 5;
     /** 昵称兜底，跟开桌时一致，免得账记在空名字上 */
     private static final String FALLBACK_NAME = "玩家";
     /** 开局分：跟开桌时的默认分一致，没记过账的名字按它显示 */
@@ -54,7 +55,7 @@ public class WalletStore {
 
     private final SecureJsonFile store;
     private final Gson gson = new Gson();
-    /** 昵称 -> 余额，LinkedHashMap 只为存档顺序稳定，方便排查 */
+    /** 账本键 -> 余额，LinkedHashMap 只为存档顺序稳定，方便排查 */
     private final Map<String, Integer> balances = new LinkedHashMap<>();
 
     /**
@@ -90,45 +91,37 @@ public class WalletStore {
      * 桌上下来的分 + 这里的余额。以前这个方法没记过账就返回开局分 20，
      * 充值又在这个 20 上累加，跟账本一叠加就多出 20 分，首页和局内两个数对不上。
      *
-     * @param rawName 昵称（未清洗）
+     * @param ledgerKey 账本键（{@link LedgerKey#of}）
      * @return 待上桌余额（分），没记过就是 0
      */
-    public synchronized int balance(String rawName) {
+    public synchronized int balance(String ledgerKey) {
         syncFromDisk();
-        String name = cleanName(rawName);
-        Integer v = balances.get(name);
-        if (v == null) {
-            v = pullLegacy(name);
-        }
-        return v == null ? 0 : Math.max(0, v);
+        return balanceOf(ledgerKey);
     }
 
     /**
      * 充值进余额。
      *
-     * @param rawName 昵称
-     * @param points  折算好的分数，必须为正
+     * @param ledgerKey 账本键（{@link LedgerKey#of}）
+     * @param points    折算好的分数，必须为正
      * @return 充值后的余额
      */
-    public synchronized int recharge(String rawName, int points) {
+    public synchronized int recharge(String ledgerKey, int points) {
         syncFromDisk();
-        String name = cleanName(rawName);
-        // 老 5 字账先搬到新名字上，再累加，免得同一个人记成两本
-        pullLegacy(name);
-        int next = balanceOf(name) + Math.max(0, points);
-        balances.put(name, next);
+        int next = balanceOf(ledgerKey) + Math.max(0, points);
+        balances.put(ledgerKey, next);
         flush();
         return next;
     }
 
     /**
-     * 清掉某个昵称的待上桌余额（老存档去重用）。
+     * 清掉某个账本键的待上桌余额（老存档去重用）。
      *
-     * @param rawName 昵称
+     * @param ledgerKey 账本键
      */
-    public synchronized void clear(String rawName) {
+    public synchronized void clear(String ledgerKey) {
         syncFromDisk();
-        if (balances.remove(cleanName(rawName)) != null) {
+        if (balances.remove(ledgerKey) != null) {
             flush();
         }
     }
@@ -136,7 +129,7 @@ public class WalletStore {
     /**
      * 只读快照，供启动时跟积分账本对账用。
      *
-     * @return 昵称 -> 待上桌余额
+     * @return 账本键 -> 待上桌余额
      */
     public synchronized Map<String, Integer> snapshot() {
         syncFromDisk();
@@ -144,54 +137,16 @@ public class WalletStore {
     }
 
     /**
-     * 改名：把旧昵称名下的余额挪到新昵称上。
-     *
-     * <p>钱包按昵称认人，玩家在设置里把「玩家」改成「老王」之后如果不同步挪账，
-     * 他首页上的分就退回开局分 20 —— 看着像分丢了。
-     *
-     * <p>新昵称上本来有余额时<b>相加</b>，跟 {@code ScoreArchive.rename} 一致：
-     * 以前这里取大的那个，两本账对同一个改名给出不同结果，总分不守恒。
-     *
-     * @param rawFrom 旧昵称
-     * @param rawTo   新昵称
-     * @return 改名后的余额
-     */
-    public synchronized int rename(String rawFrom, String rawTo) {
-        syncFromDisk();
-        String from = cleanName(rawFrom);
-        String to = cleanName(rawTo);
-        pullLegacy(from);
-        pullLegacy(to);
-        if (from.equals(to)) {
-            return balanceOf(to);
-        }
-        Integer old = balances.remove(from);
-        if (old == null) {
-            return balanceOf(to);
-        }
-        Integer target = balances.get(to);
-        int kept = target == null ? 0 : target;
-        balances.put(to, kept + (old == null ? 0 : old));
-        flush();
-        return balanceOf(to);
-    }
-
-    /**
      * 把余额整个取出来（上桌时用）：返回并清零。
      *
      * <p>取出来之后余额就归零，这样分数只会上桌一次，不会每局都白拿一遍。
      *
-     * @param rawName 昵称
+     * @param ledgerKey 账本键（{@link LedgerKey#of}）
      * @return 取出的分数，没余额就是 0
      */
-    public synchronized int take(String rawName) {
+    public synchronized int take(String ledgerKey) {
         syncFromDisk();
-        String name = cleanName(rawName);
-        Integer v = balances.remove(name);
-        if (v == null) {
-            v = pullLegacy(name);
-            balances.remove(name);
-        }
+        Integer v = balances.remove(ledgerKey);
         if (v == null || v <= 0) {
             return 0;
         }
@@ -199,33 +154,8 @@ public class WalletStore {
         return v;
     }
 
-    /**
-     * 不清盘直接查余额（内部用，调用方已经 sync 过）
-     */
-    /**
-     * 老账本兼容：BUG-052 把昵称上限从 5 字放宽到 8 字，旧存档里的键只保留前 5 字。
-     * 新昵称查不到账时，把「前 5 字」那条旧账整体搬到新名字上（搬完删旧键，只发生一次），
-     * 免得老玩家一升级就退回开局分。
-     *
-     * @param name 已清洗过的新昵称
-     * @return 搬过来的余额；没有旧账给 null
-     */
-    private Integer pullLegacy(String name) {
-        if (name.length() <= LEGACY_NAME_MAX) {
-            return null;
-        }
-        String legacy = name.substring(0, LEGACY_NAME_MAX);
-        Integer v = balances.remove(legacy);
-        if (v == null) {
-            return null;
-        }
-        balances.put(name, v);
-        flush();
-        return v;
-    }
-
-    private int balanceOf(String name) {
-        Integer v = balances.get(name);
+    private int balanceOf(String ledgerKey) {
+        Integer v = balances.get(ledgerKey);
         return v == null ? 0 : Math.max(0, v);
     }
 
@@ -266,9 +196,14 @@ public class WalletStore {
             }
             balances.clear();
             for (Map.Entry<String, Integer> e : saved.entrySet()) {
-                if (e.getKey() != null && e.getValue() != null) {
-                    balances.put(e.getKey(), e.getValue());
+                if (e.getKey() == null || e.getValue() == null) {
+                    continue;
                 }
+                // BUG-056：没有前缀的键是升级前按昵称记的老账，主键一换就作废（爸爸 2026-12-04 口径：分没了就没了）
+                if (LedgerKey.isLegacy(e.getKey())) {
+                    continue;
+                }
+                balances.put(e.getKey(), e.getValue());
             }
             prune();
         } catch (Exception e) {

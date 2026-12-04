@@ -1917,3 +1917,64 @@ APK 内校验：`assets` 只剩 `index.html`、`base.css` 严格 UTF-8 且含「
 
 **验证**：`assembleDebug` 与 `testDebugUnitTest` 全绿（新增 `AiSelfPlayTest` 三个用例）；
 自战台架 2100 局无卡死、四家零和。
+
+---
+
+## 第四十九节 · 2.0.129：账本主键从昵称换成设备 token（BUG-056 / O-31 第一步）
+
+### 1. 根因
+
+账本和钱包一直拿**昵称**当主键：`wallet.json` / `scores.json` 是 `{"昵称": 分}`，
+`Room.persistScores` 落账传的也是 `p.getName()`。可昵称不是身份：能重、能改，
+老版本还只有 5 个字上限。
+
+BUG-052 把昵称从 5 字放宽到 8 字时，为了让老玩家别一升级就发现分没了，
+在 `WalletStore.pullLegacy` / `ScoreArchive.pullLegacy` 里加了一条「猜」：
+新昵称查不到账，就截前 5 字去老账里找，找到整本搬过来。猜错的时候
+（同一台手机上「青岛老王」和「青岛老王子」老版本都被记成「青岛老王」），
+一本账整份归了先回来的那个人，另一个人的分被静默吞掉且不可逆。
+
+设备 token 早在 `server/DeviceIdentity` 里就有了：一机一份、写 `filesDir/device-id.json`、
+终身不变（IP 8 位十六进制 + 36 进制时间戳 + 6 位随机），进房时就当座位凭据用。
+缺的只是「账本没跟着它走」。
+
+### 2. 改法
+
+- 新增 `majiang/wallet/LedgerKey`：`d:` + 设备 token（正常路径）、`n:` + 昵称（没有 token 的退路）、
+  没有前缀的键判定为升级前的老账。
+- `WalletStore`：`balance / recharge / take / clear` 全部改收账本键；`rename` 删除；
+  `pullLegacy` 删除；读盘时丢弃无前缀的老键。
+- `ScoreArchive`：`restore / peek / put / putDeferred` 改收账本键；`rename`、`pullLegacy` 删除；
+  读盘同样丢弃老键（爸爸 2026-12-04 口径：旧分不迁，分没了就没了）。
+- `GamePlayer` 新增 `ledgerKey`：真人入座时按设备 token 定下（没 token 退昵称键），
+  **中途退出转电脑后 `token` 换成 `ai-*` 也不动它**——不然散场那一笔会记到电脑名下。
+  真电脑座位没有 ledgerKey，天然不记账。
+- `Room`：入座 `restore(ledgerKey, 开局分)`；`persistScores / persistScoresNow / persistScoresAtClose`
+  三处落账都用 `p.getLedgerKey()`。
+- `ApiRouter`：新增 `localLedgerKey()`（本机 = `DeviceIdentity.token()`）与
+  `ledgerKeyOf(token, name)`（联机时用请求方自己的 token，别拿房主身份查别人的分）；
+  钱包查询、连连看奖励、下单/到账、档案、改名全部改走账本键。
+  **改名不再搬账**——昵称从此只是显示名，改多少次都不影响分。
+
+### 3. 影响面（要说在前面）
+
+- 升级这一版之后，`wallet.json` / `scores.json` 里按昵称记的老账全部作废，
+  所有人累计分回到开局分 20。这是「不用认领、分没了就没了」的直接代价。
+- 账本仍然存在**房主这台手机**上（老设计），键换成各玩家的设备 token；
+  换手机 / 清数据后 token 变了就是新账本，和以前「一台手机一本账」的前提一致。
+
+### 4. 验证
+
+- `assembleDebug` 通过；`testDebugUnitTest` 80 个用例全绿
+  （新增 `LedgerKeyTest` 3 条：token 优先于昵称、老键判定、同名不同设备各记各的账）。
+- `CloseLedgerTest` 跟着改成按 `getLedgerKey()` 断言，「退出转电脑后散场仍要落账」这条回归网还在。
+
+### 5. 版本
+
+`versionCode 2000129` / `versionName "2.0.129"`、`APP_VERSION='2.0.129'`、资源串 57 处 `?v=20261203z27`。
+
+### 6. 还没做
+
+- 昵称展示与档案（`local-profile.json`、战绩）仍按昵称存，属同一批「按 id 记账」的收尾，
+  下一条排 O-31 的剩余部分。
+- 钱包/档案的「换手机继承」没有做，token 跟设备走，换机就是新账。

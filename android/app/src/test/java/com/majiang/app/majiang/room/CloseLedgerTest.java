@@ -68,11 +68,11 @@ public class CloseLedgerTest {
             // 平日的落账（结算、借分、充值时都走它）仍然跳过电脑座位 —— BUG-030 口径不变
             room.persistScores();
             assertTrue("平日落账不该把退出的座位当成真人写回去",
-                    archive.peek("甲") != 7);
+                    archive.peek(jia.getLedgerKey()) != 7);
 
             // 散场这一次必须写：不写这 7 分就凭空蒸发了
             room.persistScoresAtClose();
-            assertEquals("散场要把荒庄算出的进出落进账本", 7, archive.peek("甲"));
+            assertEquals("散场要把荒庄算出的进出落进账本", 7, archive.peek(jia.getLedgerKey()));
         } finally {
             scheduler.shutdownNow();
         }
@@ -92,9 +92,9 @@ public class CloseLedgerTest {
             GamePlayer yi = byName(room, "乙");
             yi.setTotalScore(12);
             room.persistScoresAtClose();
-            assertEquals(12, archive.peek("乙"));
+            assertEquals(12, archive.peek(yi.getLedgerKey()));
             // 纯电脑座位不记名字：addAi 加的那几家不该出现在账本里（peek 没记到时给负数）
-            assertTrue("电脑不该占账本条目", archive.peek("电脑1") < 0);
+            assertTrue("电脑不该占账本条目", archive.peek("n:电脑1") < 0);
         } finally {
             scheduler.shutdownNow();
         }

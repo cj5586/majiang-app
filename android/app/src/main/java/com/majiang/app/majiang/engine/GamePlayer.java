@@ -21,6 +21,12 @@ public class GamePlayer {
     private int seat;
     private String name;
     private String token;
+    /**
+     * 账本主键（BUG-056 / O-31）：真人的分按设备 token 记账，昵称只做显示。
+     * <p>入座时定下就不再变 —— 中途退出被转成电脑会把 {@link #token} 换成 ai-*，
+     * 但这一座的分仍然记在原来那台设备的账上。电脑真座位是 null，不记账。
+     */
+    private String ledgerKey;
     private boolean ai;
     /**
      * 这一座单独的难度（low / mid / high），null = 跟房间设置走。

@@ -14,6 +14,7 @@ import com.majiang.app.majiang.room.GameView;
 import com.majiang.app.majiang.room.Room;
 import com.majiang.app.majiang.room.ScoreArchive;
 import com.majiang.app.majiang.rule.GameSettings;
+import com.majiang.app.majiang.wallet.LedgerKey;
 import com.majiang.app.majiang.wallet.LinkGameStore;
 import com.majiang.app.majiang.wallet.OrderStore;
 import com.majiang.app.majiang.wallet.PayConfig;
@@ -798,7 +799,7 @@ public class ApiRouter {
             } else {
                 awarded = linkStore.report(name);
                 if (awarded > 0) {
-                    walletStore.recharge(name, awarded);
+                    walletStore.recharge(localLedgerKey(), awarded);
                 }
             }
         }
@@ -807,7 +808,7 @@ public class ApiRouter {
         data.put("pairs", pairs);
         data.put("cleared", req.cleared != null && req.cleared);
         data.put("awarded", awarded);
-        data.put("balance", archivedBalance(name));
+        data.put("balance", archivedBalance(localLedgerKey()));
         data.put("playedToday", linkStore.played(name));
         data.put("remaining", linkStore.remaining(name));
         data.put("dailyLimit", LinkGameStore.DAILY_LIMIT);
@@ -906,7 +907,7 @@ public class ApiRouter {
         String name = WalletStore.cleanName(playerName);
         int seat = seatBalance(roomId, token);
         // 房间没了（关过 App、散过场）不能退回开局分：先看本机账本记的上一场
-        int balance = seat >= 0 ? seat : archivedBalance(name);
+        int balance = seat >= 0 ? seat : archivedBalance(ledgerKeyOf(token, name));
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("playerName", name);
         data.put("balance", balance);
@@ -1054,7 +1055,7 @@ public class ApiRouter {
         data.put("points", order.points);
         data.put("yuan", order.yuanText());
         data.put("paidAt", order.paidAt);
-        data.put("balance", seat >= 0 ? seat : archivedBalance(name));
+        data.put("balance", seat >= 0 ? seat : archivedBalance(ledgerKeyOf(order.token, name)));
         return json(ok(data));
     }
 
@@ -1081,25 +1082,26 @@ public class ApiRouter {
         GamePlayer me = room == null ? null : room.findByToken(order.token);
         if (me != null && room.recharge(order.token, order.points) == null) {
             int now = me.getTotalScore();
-            archiveScore(order.playerName, now);
+            archiveScore(LedgerKey.of(order.token, order.playerName), now);
             return now;
         }
-        walletStore.recharge(order.playerName, order.points);
-        return archivedBalance(order.playerName);
+        String orderKey = ledgerKeyOf(order.token, order.playerName);
+        walletStore.recharge(orderKey, order.points);
+        return archivedBalance(orderKey);
     }
 
     /**
      * 往本机账本里记一笔分。
      *
-     * <p>账本按昵称认人，名字统一按钱包那套规则清洗，免得同一个玩家记成两份。
+     * <p>BUG-056：账本按设备 token 记账（{@link LedgerKey}），昵称只是显示名。
      *
-     * @param playerName 昵称
-     * @param score      要记的分
+     * @param ledgerKey 账本键
+     * @param score     要记的分
      */
-    private void archiveScore(String playerName, int score) {
+    private void archiveScore(String ledgerKey, int score) {
         ScoreArchive archive = gameService.scoreArchive();
         if (archive != null) {
-            archive.put(playerName, score);
+            archive.put(ledgerKey, score);
         }
     }
 
@@ -1131,18 +1133,40 @@ public class ApiRouter {
                 || req.from.trim().isEmpty() || req.to.trim().isEmpty()) {
             throw new ApiException("改名要把新旧昵称都带上");
         }
-        String from = WalletStore.cleanName(req.from);
         String to = WalletStore.cleanName(req.to);
-        // 账本也要跟着搬：只搬钱包不搬账本，改名之后首页的分照样退回开局分
-        ScoreArchive archive = gameService.scoreArchive();
-        if (archive != null) {
-            archive.rename(from, to);
-        }
-        walletStore.rename(from, to);
+        // BUG-056：账本按设备 token 记账，改名跟分没关系了，什么都不用搬。
+        // 原来这里要把旧昵称名下的分挪到新昵称上，现在昵称只是显示名。
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("playerName", to);
-        data.put("balance", archivedBalance(to));
+        data.put("balance", archivedBalance(localLedgerKey()));
         return json(ok(data));
+    }
+
+    /**
+     * 本机玩家的账本键：这台手机的设备 token。
+     *
+     * <p>首页、充值、改名、档案这些接口都是本机 WebView 自己调的，
+     * 服务端和调用方是同一台机器，直接用 {@code DeviceIdentity} 的 token 就对了。
+     *
+     * @return 账本键
+     */
+    private String localLedgerKey() {
+        return LedgerKey.ofDevice(deviceIdentity.token());
+    }
+
+    /**
+     * 请求方（或订单）带来的 token → 账本键；没 token 就按本机算。
+     *
+     * <p>联机时别的手机把状态打到房主这台机上，请求里带的是那台自己的设备 token，
+     * 不能拿房主的身份去查别人的分。
+     *
+     * @param token    设备/座位 token，可为 null
+     * @param rawName  昵称（没有 token 时的退路）
+     * @return 账本键
+     */
+    private String ledgerKeyOf(String token, String rawName) {
+        String byToken = LedgerKey.ofDevice(token);
+        return byToken != null ? byToken : localLedgerKey();
     }
 
     /**
@@ -1155,17 +1179,17 @@ public class ApiRouter {
      * <p>账本没记过（第一次打开 App）才按开局分 {@link WalletStore#OPENING_SCORE} 打底，
      * 这样首页不会显示 0，也不会像以前那样把开局分和余额重复相加。
      *
-     * @param name 昵称（内部会清洗）
+     * @param ledgerKey 账本键（{@link LedgerKey}）
      * @return 首页和充值弹窗上显示的分
      */
-    private int archivedBalance(String name) {
+    private int archivedBalance(String ledgerKey) {
         ScoreArchive archive = gameService.scoreArchive();
-        int archived = archive == null ? -1 : archive.peek(WalletStore.cleanName(name));
+        int archived = archive == null ? -1 : archive.peek(ledgerKey);
         // 跟 ScoreArchive.restore 一个规矩：只有「压根没记过账」（-1）才按开局分打底。
         // 记过 0 分就是 0：原来 0 分也回落到 20，玩家一发现「输光退出重进又满血」，
         // 看广告借分那条路就白搭了
         int base = archived >= 0 ? archived : WalletStore.OPENING_SCORE;
-        return base + walletStore.balance(name);
+        return base + walletStore.balance(ledgerKey);
     }
 
     /**
@@ -1192,7 +1216,7 @@ public class ApiRouter {
      * @param token      座位凭据
      */
     private void mergeWallet(Room room, String playerName, String token) {
-        int bonus = walletStore.take(playerName);
+        int bonus = walletStore.take(LedgerKey.of(token, playerName));
         if (bonus <= 0) {
             return;
         }
@@ -1813,7 +1837,7 @@ public class ApiRouter {
                 mine.put(String.valueOf(e.getKey()), e.getValue());
             }
         }
-        int points = archivedBalance(name);
+        int points = archivedBalance(localLedgerKey());
         // 身份按「历史最高积分」算，输牌掉分也不会掉身份
         int peak = points;
         Object storedPeak = mine.get("peak");
