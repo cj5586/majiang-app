@@ -5127,3 +5127,44 @@ html[data-lum-desk="light"] #game.t2 .t2-hud {
 #game.t2 > .t2-tip b { font-size: 3vh; color: #ffeec4; letter-spacing: .04em; }
 #game.t2 > .t2-tip span { font-size: 2.6vh; color: rgba(238, 230, 208, .82); }
 html.legacy #game.t2 > .t2-tip { display: none !important; }
+
+/* ==========================================================================
+   2.0.151 · 特大/大档：卡里的说明句、按钮字都要跟着长
+   爸爸：「字体调整为特大的时候，有些地方没有跟着变大，首页上就有三缺一下面的副标题，
+   然后，对应按钮的字体也要大一些。」
+
+   上一版只罩住了 h3 和一部分 p，而且首页 hero 卡那条
+   `#home .mode.hero p:not(.mode-title)` 权重比通用规则高，把 p 又压回 13px；
+   按钮和标题下那行小字则根本没写。这里按真实权重重写一遍，只动字号，不动尺寸。
+   ========================================================================== */
+
+/* 卡里的说明句（含 hero 卡那条权重更高的规则） */
+html[data-font="big"] #home .mode p,
+html[data-font="big"] #home .mode.hero p:not(.mode-title) { font-size: 16px !important; }
+html[data-font="huge"] #home .mode p,
+html[data-font="huge"] #home .mode.hero p:not(.mode-title) { font-size: 17.5px !important; }
+
+/* 标题下那行小字（仙门神话 · 一桌四人 · 混牌翻番）：四档原来都写死 2vh≈8px */
+html[data-font="big"] #home .home-top .brand .sub { font-size: 2.5vh !important; }
+html[data-font="huge"] #home .home-top .brand .sub { font-size: 2.9vh !important; }
+
+/* 按钮：先给全站一个档，再按首页两种卡的宽度分别收口 */
+html[data-font="big"] .btn { font-size: 15.5px !important; }
+html[data-font="huge"] .btn { font-size: 17px !important; }
+
+/* 联机卡一行三颗，每颗只有 68 CSS px：「蓝牙对战」四个字再大就顶出边框，
+   所以这一排只往上抬到 15.5px，宁可小一点也不能挤成一团 */
+html[data-font="big"] #home .mode .push .btn { font-size: 14.5px !important; padding-left: 7px !important; padding-right: 7px !important; }
+html[data-font="huge"] #home .mode .push .btn { font-size: 15px !important; padding-left: 6px !important; padding-right: 6px !important; }
+
+/* 单机卡那颗主按钮宽 142px，能容得下更大的字 */
+html[data-font="big"] #home .mode.hero .push .btn { font-size: 17px !important; }
+html[data-font="huge"] #home .mode.hero .push .btn { font-size: 19px !important; }
+
+/* 牌局菜单里那几行（暂停本局 / 规则说明 / 退出牌局……）：卡够宽，直接放大 */
+html[data-font="big"] #game.t2 .t2-mb { font-size: 15px !important; }
+html[data-font="huge"] #game.t2 .t2-mb { font-size: 17px !important; }
+html[data-font="big"] #game.t2 .t2-mb .mb-ico { font-size: 14px !important; }
+html[data-font="huge"] #game.t2 .t2-mb .mb-ico { font-size: 16px !important; }
+html[data-font="big"] #game.t2 .t2-menu-head { font-size: 18px !important; }
+html[data-font="huge"] #game.t2 .t2-menu-head { font-size: 20px !important; }
