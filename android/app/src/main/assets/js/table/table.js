@@ -837,7 +837,7 @@ async function act(type, extra, retry) {
         S.actKey = actKey;
     }
     try {
-        var body = {token: S.token, type: type, seq: S.actSeq};
+        var body = {token: S.token, ticket: S.ticket, type: type, seq: S.actSeq};
         if (extra) {
             for (var k in extra) {
                 body[k] = extra[k];

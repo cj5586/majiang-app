@@ -27,6 +27,14 @@ public class GamePlayer {
      * 但这一座的分仍然记在原来那台设备的账上。电脑真座位是 null，不记账。
      */
     private String ledgerKey;
+    /**
+     * 会话票据（O-06）：入座时服务端发一张随机票，之后每次要动这一座都得带上它。
+     *
+     * <p>为什么在 token 之外再加一张：token 是设备身份，写在存档里、会跟着请求到处走，
+     * 同一个局域网里只要拿到它就能替这个人出牌、看他手里的牌。票据只在这一次入座里有效，
+     * 换台机器光有 token 也动不了这一座。
+     */
+    private String ticket;
     private boolean ai;
     /**
      * 这一座单独的难度（low / mid / high），null = 跟房间设置走。

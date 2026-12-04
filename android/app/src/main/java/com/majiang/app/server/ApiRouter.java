@@ -295,6 +295,8 @@ public class ApiRouter {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("roomId", room.getId());
         data.put("token", me.getToken());
+        // O-06：会话票据，跟着入座一起发；之后动这一座都要带上它
+        data.put("ticket", me.getTicket());
         data.put("seat", me.getSeat());
         data.put("state", GameView.build(room, me));
         return broadcast(json(ok(data)), room.getId());
@@ -312,6 +314,8 @@ public class ApiRouter {
         public Integer tileId;
         public Integer tileCode;
         public Integer chiIndex;
+        /** O-06：入座时发的那张会话票据，光有 token 不动这一座 */
+        public String ticket;
         /**
          * O-07：这一手的序号，前端按座位只增不减。
          * 弱网重发时带同一个号，服务端认出来就不再执行第二遍；老客户端不带（null）照旧。
@@ -334,6 +338,8 @@ public class ApiRouter {
     /** 牌桌聊天提交 */
     public static class ChatRequest {
         public String token;
+        /** O-06：会话票据 */
+        public String ticket;
         public String text;
     }
 
@@ -529,7 +535,7 @@ public class ApiRouter {
         if (p.length == 5) {
             String op = p[4];
             if ("state".equals(op)) {
-                return state(roomId, first(query, "token"));
+                return state(roomId, first(query, "token"), first(query, "ticket"));
             }
             if ("start".equals(op)) {
                 return start(roomId, body);
@@ -570,7 +576,7 @@ public class ApiRouter {
                 if ("POST".equals(method)) {
                     return postChat(roomId, body);
                 }
-                return getChat(roomId, first(query, "token"), first(query, "since"));
+                return getChat(roomId, first(query, "token"), first(query, "ticket"), first(query, "since"));
             }
         }
 
@@ -611,6 +617,8 @@ public class ApiRouter {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("roomId", room.getId());
         data.put("token", host.getToken());
+        // O-06：房主也拿一张票，自己那一座的动作同样要验
+        data.put("ticket", host.getTicket());
         data.put("seat", host.getSeat());
         data.put("single", room.isSinglePlayer());
         data.put("state", GameView.build(room, host));
@@ -1338,6 +1346,10 @@ public class ApiRouter {
         TokenRequest req = parse(body, TokenRequest.class);
         String token = req == null ? null : req.token;
         Room room = gameService.find(roomId);
+        // O-06：退出也要验票——不然拿别人 token 就能把人从牌桌上踹下来（未打完还要扣分）
+        if (room != null && room.findByToken(token) != null) {
+            checkSeat(room, token, req == null ? null : req.ticket);
+        }
         if (room != null) {
             // 退房这一刻的分先记账：quit 之后这个座位就没人了，分数再也找不回来
             room.persistScores();
@@ -1440,6 +1452,8 @@ public class ApiRouter {
         }
         // BUG-051 / BUG-070：人一动手，托管的座位立刻还给他（这一手算他自己的）
         room.reclaim(req.token, true);
+        // O-06：光有 token 不动这一座，还得带上入座时发的那张票
+        checkSeat(room, req.token, req.ticket);
         int seq = req.seq == null ? 0 : req.seq;
         if (room.isReplayAction(req.token, seq)) {
             // O-07：同一个 seq 又来了一遍（上一次其实已经执行，只是回包丢了）。
@@ -1481,9 +1495,39 @@ public class ApiRouter {
         return slot[1] > ACTION_LIMIT;
     }
 
-    private Result state(String roomId, String token) {
+    /**
+     * 拉一次房间快照（O-06 起要验票）。
+     *
+     * <p>以前光凭 token 就能拿到自己那一手牌——同一个局域网里知道别人 token 的人就能「看牌」。
+     * 现在入座时发的那张票据对不上就不给。
+     *
+     * @param roomId 房间号
+     * @param token  座位凭据
+     * @param ticket 会话票据
+     * @return 状态
+     */
+    private Result state(String roomId, String token, String ticket) {
         Room room = gameService.require(roomId);
+        // 掉线被转电脑的座位先按原 token 认回来，再验票——不然「人回来了却打不开牌桌」
+        room.reclaim(token, false);
+        checkSeat(room, token, ticket);
         return json(ok(state(room, token)));
+    }
+
+    /**
+     * 验座：这一座在不在、票对不对。
+     *
+     * @param room   房间
+     * @param token  座位凭据
+     * @param ticket 会话票据
+     */
+    private void checkSeat(Room room, String token, String ticket) {
+        if (room.findByToken(token) == null) {
+            throw new ApiException("你已不在该房间中");
+        }
+        if (!room.checkTicket(token, ticket)) {
+            throw new ApiException("会话已过期，请重新进房");
+        }
     }
 
     public static class JoinRequest {
@@ -2082,6 +2126,8 @@ public class ApiRouter {
         Room room = gameService.require(roomId);
         // BUG-051：聊一句也算「人回来了」，托管座位照样收回
         room.reclaim(req.token, true);
+        // O-06：聊天同样验票，省得有人拿别人 token 冒名说话
+        checkSeat(room, req.token, req.ticket);
         String err = room.chat(req.token, req.text);
         if (err != null) {
             throw new ApiException(err);
@@ -2147,11 +2193,10 @@ public class ApiRouter {
      * @param since  已经收到的最大 seq
      * @return 新消息
      */
-    private Result getChat(String roomId, String token, String since) {
+    private Result getChat(String roomId, String token, String ticket, String since) {
         Room room = gameService.require(roomId);
-        if (room.findByToken(token) == null) {
-            throw new ApiException("你已不在该房间中");
-        }
+        // O-06：看聊天也要验票，光有 token 不算数
+        checkSeat(room, token, ticket);
         int from = 0;
         try {
             from = since == null ? 0 : Integer.parseInt(since.trim());

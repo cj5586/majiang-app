@@ -320,6 +320,8 @@ public class Room {
         // BUG-056：分按设备 token 记账，昵称只做显示。没有 token（老客户端 / 单机测试）
         // 才退回昵称键，绝不再按「前 5 字」猜归属。
         p.setLedgerKey(LedgerKey.of(token, displayName));
+        // O-06：给这一座发一张随机会话票据，入座响应里带回去，之后动这一座都要带
+        p.setTicket(UUID.randomUUID().toString().replace("-", ""));
         // 上次下桌时剩多少分就接着用；只有新玩家（账本里没这个名字）才给开局分，
         // 输光就是 0 分——退出去再进来不白送分，否则看广告借分这条就形同虚设
         p.setTotalScore(scoreArchive == null
@@ -1003,6 +1005,31 @@ public class Room {
             }
         }
         return null;
+    }
+
+    /**
+     * 这张会话票据对不对得上这一座（O-06）。
+     *
+     * <p>只认入座时发下去的那一张：光有 token、没有票，或者票是上一局的，都不给动。
+     * 座位本身没发票（电脑座位、老存档）时不拦，保持原有行为。
+     *
+     * @param token  座位凭据
+     * @param ticket 请求里带上来的票据
+     * @return 允许给 true
+     */
+    public synchronized boolean checkTicket(String token, String ticket) {
+        if (token == null || token.isEmpty()) {
+            return false;
+        }
+        GamePlayer p = findByToken(token);
+        if (p == null) {
+            return false;
+        }
+        String want = p.getTicket();
+        if (want == null || want.isEmpty()) {
+            return true;
+        }
+        return ticket != null && want.equals(ticket.trim());
     }
 
     public synchronized boolean isOwner(String token) {

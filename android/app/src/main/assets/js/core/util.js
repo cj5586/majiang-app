@@ -6,6 +6,8 @@ var POLL_MS = 700;
 
 var S = {
     token: null,
+    /* O-06 会话票据：入座时服务端发的，动这一座要带上；换房间就换一张 */
+    ticket: null,
     roomId: null,
     view: null,
     /* 当前玩家的昵称：账本按名字记分，这就是「我是谁」，起来时由档案恢复 */

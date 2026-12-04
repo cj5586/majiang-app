@@ -73,9 +73,9 @@ function stopPolling() {
  */
 var SEAT_KEY = 'mj_seat';
 
-function rememberSeat(roomId, token) {
+function rememberSeat(roomId, token, ticket) {
     try {
-        sessionStorage.setItem(SEAT_KEY, JSON.stringify({roomId: roomId, token: token}));
+        sessionStorage.setItem(SEAT_KEY, JSON.stringify({roomId: roomId, token: token, ticket: ticket || null}));
     } catch (e) {
         // 隐私模式下存不了：不影响本局，只是刷新后要重新进
     }
@@ -116,9 +116,10 @@ function tryResumeSeat() {
         forgetSeat();
         return;
     }
-    api('/api/rooms/' + seat.roomId + '/state?token=' + encodeURIComponent(seat.token))
+    api('/api/rooms/' + seat.roomId + '/state?token=' + encodeURIComponent(seat.token)
+            + '&ticket=' + encodeURIComponent(seat.ticket || ''))
         .then(function (view) {
-            enterRoom(seat.roomId, seat.token);
+            enterRoom(seat.roomId, seat.token, seat.ticket);
             toast('已回到房间 ' + seat.roomId);
             render(view);
         })
@@ -140,15 +141,17 @@ function leaveToHome(notice) {
         // 浏览器里没有原生桥，忽略
     }
     var token = S.token;
+    var ticket = S.ticket;
     var roomId = S.roomId;
     S.token = null;
+    S.ticket = null;
     S.roomId = null;
     S.view = null;
     S.selectedId = null;
     S.autoDrawnId = null;
     var leaving = null;
     if (roomId && token) {
-        leaving = api('/api/rooms/' + roomId + '/leave', {body: {token: token}});
+        leaving = api('/api/rooms/' + roomId + '/leave', {body: {token: token, ticket: ticket}});
     }
     hide($('overlay'));
     hide($('diceLayer'));
@@ -200,7 +203,11 @@ function selectMode(mode) {
     }
 }
 
-function enterRoom(roomId, token) {
+function enterRoom(roomId, token, ticket) {
+    S.roomId = roomId;
+    S.token = token;
+    // O-06：这一座的会话票据，来自入座/建房响应；没有就说明是老服务端
+    S.ticket = ticket || null;
     S.roomId = roomId;
     S.token = token;
     S.selectedId = null;
@@ -216,7 +223,7 @@ function enterRoom(roomId, token) {
         resetGameRenderCache();
     }
     // 记住座位：刷新页面、断网重连都靠它回到原位
-    rememberSeat(roomId, token);
+    rememberSeat(roomId, token, S.ticket);
     stopPolling();
     S.pollBusy = false;
     pollOnce();
@@ -258,7 +265,8 @@ async function pollOnce() {
     stopPolling();
     var delay = POLL_MS;
     try {
-        var view = await api('/api/rooms/' + S.roomId + '/state?token=' + encodeURIComponent(S.token));
+        var view = await api('/api/rooms/' + S.roomId + '/state?token=' + encodeURIComponent(S.token)
+            + '&ticket=' + encodeURIComponent(S.ticket || ''));
         // 请求飞在路上时切到了后台：这一份先不画，回前台会立刻重新拉一次
         if (S.paused) {
             S.pollBusy = false;

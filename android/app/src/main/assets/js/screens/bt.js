@@ -107,7 +107,7 @@ async function btHostFlow() {
         closeBtPanel();
         $('homeMsg').textContent = '蓝牙房间已开 · 房间号 ' + data.roomId
             + '，让朋友配对后点「连朋友手机」';
-        enterRoom(data.roomId, data.token);
+        enterRoom(data.roomId, data.token, data.ticket);
     } catch (e) {
         $('btHint').textContent = (e && e.message) ? e.message : '蓝牙开房失败';
     } finally {
@@ -213,7 +213,7 @@ async function btConnectAndJoin(address, name) {
         // 保存蓝牙会话 → 杀进程/切后台后回来自动重连
         try {
             localStorage.setItem('__bt_session', JSON.stringify({
-                address: address, roomId: roomId, token: joinData.token, name: myName
+                address: address, roomId: roomId, token: joinData.token, ticket: joinData.ticket, name: myName
             }));
         } catch (e) {}
         closeBtPanel();
@@ -304,9 +304,10 @@ function btTryReconnect() {
             // 重连成功 → 重新 enterRoom（token 可能还有效）
             S.roomId = sess.roomId;
             S.token = sess.token;
+            S.ticket = sess.ticket || null;
             apiBase = '';
             toast('蓝牙已重连', false);
-            enterRoom(sess.roomId, sess.token);
+            enterRoom(sess.roomId, sess.token, sess.ticket);
             btReconnectCount = 0;
         } catch (e) {
             btTryReconnect();
@@ -327,8 +328,9 @@ window.btAutoRestore = function () {
         if (!res.ok) return false;
         S.roomId = sess.roomId;
         S.token = sess.token;
+        S.ticket = sess.ticket || null;
         apiBase = '';
-        enterRoom(sess.roomId, sess.token);
+        enterRoom(sess.roomId, sess.token, sess.ticket);
         toast('已自动恢复蓝牙连接', false);
         return true;
     } catch (e) {

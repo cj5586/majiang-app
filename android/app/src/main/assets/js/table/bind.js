@@ -284,7 +284,7 @@ function bindTable() {
             if (!meCapsule.classList.contains('managed')) {
                 return;
             }
-            api('/api/rooms/' + S.roomId + '/reclaim', {body: {token: S.token}})
+            api('/api/rooms/' + S.roomId + '/reclaim', {body: {token: S.token, ticket: S.ticket}})
                 .then(function () {
                     toast('已接回来，接着自己打');
                     pollOnce();

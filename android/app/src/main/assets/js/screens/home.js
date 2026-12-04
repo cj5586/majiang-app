@@ -28,7 +28,7 @@ function bindHome() {
                     vip: me.vip
                 }
             });
-            enterRoom(data.roomId, data.token);
+            enterRoom(data.roomId, data.token, data.ticket);
             // 单机推送：牌局变化由服务端主动推，推送通了轮询就退成 4 秒一次的对账；
             // 推送起不来也没关系，保持原来的轮询，不影响打牌
             try {
@@ -37,7 +37,7 @@ function bindHome() {
                     var push = JSON.parse(soloBridge.startSoloPush());
                     if (push && push.ok && push.wsPort) {
                         LanWs.connect('ws://127.0.0.1:' + push.wsPort);
-                        LanWs.bind(data.roomId, data.token);
+                        LanWs.bind(data.roomId, data.token, data.ticket);
                         S.soloPush = true;
                     }
                 }
@@ -93,7 +93,7 @@ function bindHome() {
                 S.lanWsPort = lanInfo.wsPort;
                 $('homeMsg').textContent = '联机已就绪 · 房间号 ' + data.roomId
                     + ' · 地址 ' + (S.lanIp || '') + ':' + (S.lanPort || '') + '（WS ' + (S.lanWsPort || '') + '）';
-                enterRoom(data.roomId, data.token);
+                enterRoom(data.roomId, data.token, data.ticket);
             } catch (e) {
                 $('homeMsg').textContent = e.message;
             } finally {
@@ -140,11 +140,11 @@ function bindHome() {
                 }
             });
             $('homeMsg').textContent = '已加入 ' + target.roomId;
-            enterRoom(target.roomId, joinData.token);
+            enterRoom(target.roomId, joinData.token, joinData.ticket);
             // 端口转发时约定 WS 端口 = HTTP 端口 + 1（18888 → 18889）；连不上就靠轮询
             if (typeof LanWs !== 'undefined') {
                 LanWs.connect('ws://' + host + ':' + (port + 1));
-                LanWs.bind(target.roomId, joinData.token);
+                LanWs.bind(target.roomId, joinData.token, joinData.ticket);
             }
         } catch (e) {
             apiBase = '';
@@ -210,11 +210,11 @@ function bindHome() {
                     }
                 });
                 $('homeMsg').textContent = '已加入 ' + target.roomId;
-                enterRoom(target.roomId, joinData.token);
+                enterRoom(target.roomId, joinData.token, joinData.ticket);
                 if (typeof LanWs !== 'undefined') {
                     var wsPort = target.wsPort || 8889;
                     LanWs.connect('ws://' + ip + ':' + wsPort);
-                    LanWs.bind(target.roomId, joinData.token);
+                    LanWs.bind(target.roomId, joinData.token, joinData.ticket);
                 }
             } catch (e) {
                 var msg = (e && e.message) ? String(e.message) : '';

@@ -200,7 +200,8 @@ async function pollChat(force) {
     var data;
     try {
         data = await api('/api/rooms/' + S.roomId + '/chat?since=' + CHAT.seq
-            + '&token=' + encodeURIComponent(S.token));
+            + '&token=' + encodeURIComponent(S.token)
+            + '&ticket=' + encodeURIComponent(S.ticket || ''));
     } catch (e) {
         return;
     }
@@ -254,7 +255,7 @@ async function sendChatText(text) {
     var data;
     try {
         data = await api('/api/rooms/' + S.roomId + '/chat', {
-            body: {token: S.token, text: msg}
+            body: {token: S.token, ticket: S.ticket, text: msg}
         });
     } catch (e) {
         toast(e.message || '发送失败');

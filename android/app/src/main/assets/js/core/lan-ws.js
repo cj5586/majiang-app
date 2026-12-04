@@ -28,6 +28,8 @@ var LanWs = (function () {
     var bindRoomId = null;
     /** 要 bind 的 token */
     var bindToken = null;
+    /* O-06：会话票据，和 token 一起从入座响应里拿 */
+    var bindTicket = null;
     /** 是否允许重连（disconnect 时设 false 彻底停） */
     var shouldReconnect = true;
     /** 收到事件时调用的外部回调 */
@@ -212,7 +214,8 @@ var LanWs = (function () {
      * 告诉房主"我是这个房间的这个玩家"。
      * 房主收到 bind 后：1) 后续广播只推给这个客户端；2) 如果这个玩家之前掉线了，调 markReconnected。
      */
-    function bind(roomId, token) {
+    function bind(roomId, token, ticket) {
+        bindTicket = ticket || null;
         bindRoomId = roomId;
         bindToken = token;
         sendBind();
@@ -224,7 +227,8 @@ var LanWs = (function () {
         ws.send(JSON.stringify({
             action: 'bind',
             roomId: bindRoomId,
-            token: bindToken
+            token: bindToken,
+            ticket: bindTicket
         }));
         console.log('[LanWs] bind 发送 room=' + bindRoomId);
     }
@@ -291,7 +295,7 @@ var LanWs = (function () {
         if (!skipStateCheck && bindRoomId) {
             var httpAlive = false;
             try {
-                var r = await fetch('/api/rooms/' + bindRoomId + '/state?token=' + (bindToken || ''));
+                var r = await fetch('/api/rooms/' + bindRoomId + '/state?token=' + (bindToken || '') + '&ticket=' + encodeURIComponent(bindTicket || ''));
                 if (r.ok) httpAlive = true;
             } catch (e) { /* fetch 失败说明连不上 */ }
             if (httpAlive) {
