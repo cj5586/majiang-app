@@ -6,6 +6,7 @@ import com.majiang.app.majiang.room.Room;
 import com.majiang.app.majiang.room.ScoreArchive;
 import com.majiang.app.majiang.rule.GameSettings;
 
+import java.util.ArrayList;
 import java.util.Map;
 import java.util.Random;
 import java.util.concurrent.ConcurrentHashMap;
@@ -30,8 +31,17 @@ public class GameService {
     private static final long AI_DELAY_SINGLE_MS = 2000;
     /** 房间空闲回收时间 */
     private static final long ROOM_TTL_MS = 60 * 60 * 1000L;
+    /**
+     * O-04：每房独立调度池的房数上限。
+     *
+     * <p>每房两条单线程（节奏 / 判负各一条），48 房也就 96 条守护线程，
+     * 对本机开的这间小服务器够了；多出来的房退回共享池，不至于把线程数顶爆。
+     */
+    private static final int ROOM_POOL_MAX = 48;
 
     private final Map<String, Room> rooms = new ConcurrentHashMap<>();
+    /** O-04：房间自己的两条调度线程（节奏、判负），拆房时整对收掉 */
+    private final Map<String, ScheduledExecutorService[]> roomPools = new ConcurrentHashMap<>();
     private final Random random = new Random();
     private volatile ScheduledExecutorService scheduler;
     /**
@@ -112,7 +122,67 @@ public class GameService {
             cleanupScheduler.shutdownNow();
             cleanupScheduler = null;
         }
+        for (String id : new ArrayList<>(roomPools.keySet())) {
+            releaseRoomPools(id);
+        }
         rooms.clear();
+    }
+
+    /**
+     * O-04：给新房间配一对专属线程。
+     *
+     * <p>以前所有房挤同一个 8 线程池，一桌的 AI 思考排在锁上，别桌的超时跟着晚到，
+     * 看着就是「倒计时归零、牌桌不动」。现在每房两条单线程：同房内本来就是串行事件，
+     * 串着跑不吃亏；跨房彻底互不占线程。
+     *
+     * @param id 房间号
+     * @return 长度 2 的数组 {节奏, 判负}；超过上限或建不起来返回 null（调用方退回共享池）
+     */
+    private ScheduledExecutorService[] newRoomPools(String id) {
+        if (roomPools.size() >= ROOM_POOL_MAX) {
+            return null;
+        }
+        try {
+            ScheduledExecutorService rhythm = Executors.newSingleThreadScheduledExecutor(r -> {
+                Thread t = new Thread(r, "mahjong-room-" + id);
+                t.setDaemon(true);
+                return t;
+            });
+            ScheduledExecutorService deadline = Executors.newSingleThreadScheduledExecutor(r -> {
+                Thread t = new Thread(r, "mahjong-room-" + id + "-dl");
+                t.setDaemon(true);
+                return t;
+            });
+            ScheduledExecutorService[] pair = new ScheduledExecutorService[]{rhythm, deadline};
+            roomPools.put(id, pair);
+            return pair;
+        } catch (Throwable t) {
+            android.util.Log.w("GameService", "房间 " + id + " 建独立调度线程失败，退回共享池", t);
+            return null;
+        }
+    }
+
+    /**
+     * 拆房：把这一对线程收掉，已排队的任务不再执行。
+     *
+     * <p>用 {@code shutdown()} 不用 {@code shutdownNow()}：这个回调常常正跑在这条线程上，
+     * 中断自己会让后面的收尾动作半途而废；队列里都是「到点看一眼」的一次性任务，取消掉就够了。
+     */
+    private void releaseRoomPools(String id) {
+        ScheduledExecutorService[] pair = roomPools.remove(id);
+        if (pair == null) {
+            return;
+        }
+        for (ScheduledExecutorService s : pair) {
+            if (s != null) {
+                s.shutdown();
+            }
+        }
+    }
+
+    /** 这个房有没有自己的调度线程（测试 / 排查用） */
+    public boolean hasOwnPools(String roomId) {
+        return roomId != null && roomPools.containsKey(roomId.trim());
     }
 
     public ScheduledExecutorService scheduler() {
@@ -126,15 +196,20 @@ public class GameService {
 
     private void cleanup() {
         long now = System.currentTimeMillis();
-        rooms.entrySet().removeIf(e -> {
+        for (Map.Entry<String, Room> e : new ArrayList<>(rooms.entrySet())) {
             Room r = e.getValue();
             // 爸爸 2026-12-04：一个真人都不剩的房间不用等一小时，直接删（托管清座后可能停在这里）
             if (!r.hasHuman()) {
-                return true;
+                rooms.remove(e.getKey());
+                releaseRoomPools(e.getKey());
+                continue;
             }
             boolean stale = now - r.getLastActive() > ROOM_TTL_MS;
-            return stale && r.getStatus() != Room.Status.PLAYING;
-        });
+            if (stale && r.getStatus() != Room.Status.PLAYING) {
+                rooms.remove(e.getKey());
+                releaseRoomPools(e.getKey());
+            }
+        }
     }
 
     /* ------------------------------------------------------------------ */
@@ -159,11 +234,18 @@ public class GameService {
         String id = newRoomId();
         String name = roomName == null || roomName.trim().isEmpty()
                 ? (single ? "单机对局" : playerName + " 的房间") : roomName.trim();
-        Room room = new Room(id, name, st, single, scheduler, single ? AI_DELAY_SINGLE_MS : AI_DELAY_MS);
+        // O-04：这一房自己的两条线程；到上限或建不出来就退回共享池
+        ScheduledExecutorService[] own = newRoomPools(id);
+        ScheduledExecutorService rhythm = own != null ? own[0] : scheduler;
+        ScheduledExecutorService deadline = own != null ? own[1] : timerScheduler;
+        Room room = new Room(id, name, st, single, rhythm, single ? AI_DELAY_SINGLE_MS : AI_DELAY_MS);
         // BUG-038：判负 / 断线托管走独立计时池，别跟 AI 节奏抢那 8 个线程
-        room.setTimerScheduler(timerScheduler);
+        room.setTimerScheduler(deadline);
         // 爸爸 2026-12-04：房间里一个真人都不剩时，Room 自己结账并喊一声，这里把它从表里摘掉
-        room.setOnDissolved(() -> rooms.remove(id));
+        room.setOnDissolved(() -> {
+            rooms.remove(id);
+            releaseRoomPools(id);
+        });
         // 账本要在 addHuman 之前挂上：入座那一下就要把上次的分读回来
         room.setScoreArchive(scoreArchive);
         GamePlayer host = room.addHuman(playerName, deviceToken);
@@ -223,7 +305,12 @@ public class GameService {
     }
 
     public void remove(String roomId) {
+        if (roomId == null) {
+            return;
+        }
         rooms.remove(roomId);
+        // O-04：关房（踢人 / 房主散场）走的也是这里，顺手把这一房的调度线程收掉
+        releaseRoomPools(roomId.trim());
     }
 
     public Map<String, Room> rooms() {

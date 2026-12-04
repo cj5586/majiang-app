@@ -3194,3 +3194,76 @@ APK：23,352,408 B。
 ### 版本
 
 `versionCode 2000158` / `versionName "2.0.158"`、`APP_VERSION='2.0.158'`、缓存串 `20261204z64`。
+
+## 第八十一节 2.0.159：02 页最后四条一起清（O-04 / O-10 / O-23 / O-28）
+
+爸爸 2026-12-04 回「都要做」。02 页剩下的四条互不相干，但都是「工程底子」，
+一起做一次构建收尾。
+
+**O-04：定时器按房间隔离**
+
+原来所有房间挤 `GameService` 里同一个 8 线程池（节奏）加一个 4 线程池（判负），
+一桌的 AI 思考排在锁上，别桌的 15 秒超时跟着晚到，看着就是「倒计时归零、牌桌不动」。
+BUG-038 当年只做到「节奏 / 判负」两类拆开，没做到房间之间拆开。
+
+- `GameService` 新增 `roomPools`：建房时给这一房建一对单线程（`mahjong-room-<id>`、`mahjong-room-<id>-dl`），
+  节奏走第一条、超时与断线托管走第二条，BUG-038 的隔离在房内保留，跨房彻底互不占线程。
+- 上限 `ROOM_POOL_MAX = 48`（最多 96 条守护线程），到上限或建不出来退回共享池，不会把线程数顶爆。
+- 释放：`remove()`（踢人 / 房主散场）、`cleanup()`（空房回收、超时回收）、`stop()`（进程退出）三处都收；
+  房间自己解散（`onDissolved`）也收。用 `shutdown()` 不用 `shutdownNow()`——回调常常正跑在这条线程上，
+  中断自己会让收尾半途而废；池里只有一次性任务，取消掉就够。
+- 新增 `GameServicePoolTest`（3 用例）：建房有独立线程、关房线程收掉、超 48 房退回共享池。
+
+**O-10：补状态机边界单测**
+
+清点后番型分值快照（`FanScoreTableTest` / `FanScoreSnapshotTest`）、超时撞花牌（`TurnDeadlineTest`）、
+座位票据鉴权（`SeatTicketTest`）都已有覆盖，真缺的是三块：
+
+- 新增 `majiang/rule/WinGuardTest`（7 用例）：空手牌不崩不胡；平度 8 一门不够八张就拦；
+  **平度 8 也卡七对**（RULES.md 第 133 行的口径，不是 bug）；要 258 将时普通屁胡的九筒将被拦；
+  清一色、七对不受 258 约束（structural 放行）。牌型名断言直接比 `清一色(10)` 这种显示串，
+  顺带把 O-09 的显示格式钉住。
+- 新增 `majiang/engine/ResponseGuardTest`（5 用例）：四副露后再碰 / 杠 / 吃一律不给
+  （`ResponseFlow` 里 `getMelds().size() < 4` 的闸门，碰了手牌归零会让这局卡死）；三副露照常能碰；
+  空手牌进来不崩不给吃碰；座位只能靠有效 token 找到（`findByToken` 反例，接口鉴权的最后一道）；
+  空手牌判胡入口不抛。
+- 写「三副露能碰」时第一版手牌凑成了胡型，`optionsForDiscard` 只给 `[HU]`（能胡只给胡），
+  改成两张 5 筒 + 两张散张才测到碰的闸门——这条也说明「能胡只给胡」的优先级一直在生效。
+
+**O-23：前端测试工程**
+
+项目根新建 `package.json`（`npm test` = `node --test test/*.test.mjs`，不引打包器、不装依赖）与 `test/`：
+
+- `test/harness.mjs`：用 `node:vm` 起干净上下文，按顺序把 `assets/js` 下的脚本执行进去。
+  assets 里的 js 是浏览器脚本（全局函数声明），顶层不碰 DOM，执行安全；被测函数用到的
+  `escapeHtml` / `tileName` 在 context 里塞桩即可（函数调用时才查全局）。
+- 为了能测，抽了两处纯函数（行为不变）：
+  - `core/history.js` 新增 `replayStartIndex(steps)`：回放起点（BUG-064 的 `k==='DISCARD'` 判定 + 老存档按「打出」文案兜底）；
+  - `screens/result.js` 新增 `resultSummaryItems(r)`：结算摘要的两层文案（谁胡什么 + 各家付多少），
+    `renderResult` 只负责拼 HTML。
+  - `screens/link.js` 的 `linkFindPath` / `linkOccupancy` 本来就是纯函数，直接测。
+- 18 个用例：回放起点 6 个（含「打出骰子」这种带文案但不该被认成出牌的坑）、
+  摘要文案 6 个（自摸去掉重复的「自摸，」、点炮退回「X 点炮」、荒庄只出小字、多赢家各一条）、
+  连连看 6 个（占位表 8×25、相邻直连、外面绕行、封死连不上、同牌不崩、三拐连不上）。
+- 踩到的坑：两个 realm 之间 `deepStrictEqual` 会判「结构一样但不是同一个引用」，数组断言改成逐个数比或过一遍 JSON。
+
+**O-28：番型表由代码生成**
+
+- `releaseCheck`（`preBuild` 依赖，每次构建必跑）新增一段：解析 `FanScore.java` 的
+  `new Fan("名", 分)` 与 `BASE`，解析 `RULES.md` 的番型表，逐项比对「+N / 底分 N」，
+  缺项、多项、数字不一致都直接让构建失败。这样文档过期不再靠人眼。
+- 新增 `scripts/gen_rules_table.py`：`--check` 只比，`--write` 按代码重写加分列（说明列不动）；
+  缺的番型提示先手工补说明（生成不了打法描述）。
+- 现在 RULES.md 30 项 / 底分 2 与代码完全一致，`releaseCheck` 输出会带「番型表 30 项对得上」。
+
+**验证**
+
+- `releaseCheck OK: 2.0.159 (2000159), 缓存串 20261204z65, 番型表 30 项对得上`；
+- `testDebugUnitTest`：28 个 xml、135 用例、0 失败 0 错误 1 skipped（原 120 + 新增 15）；
+- `npm test`：18 用例全绿；
+- `python scripts/gen_rules_table.py` 退出码 0；
+- `assembleDebug` 通过，APK 已出。
+
+### 版本
+
+`versionCode 2000159` / `versionName "2.0.159"`、`APP_VERSION='2.0.159'`、缓存串 `20261204z65`。

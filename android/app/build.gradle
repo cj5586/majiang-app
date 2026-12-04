@@ -13,8 +13,8 @@ android {
         targetSdk = 34
         // 版本号规则：1.<小版本>.<构建号>，构建号 0-999，满 1000 进小版本；大改版才升 2.x
         // versionCode = 主*1000000 + 次*1000 + 构建号，保证单调递增且随进位自然增长
-        versionCode = 2000158
-        versionName = "2.0.158"
+        versionCode = 2000159
+        versionName = "2.0.159"
     }
 
     buildTypes {
@@ -133,10 +133,57 @@ tasks.register('releaseCheck') {
                 bad << "index.html 缓存串 ?v=${tag} 形状不对，应为 20261204z32 这种「日期+z+序号」"
             }
         }
+        // O-28：规则文档的番型表必须跟 FanScore.java 一致。
+        // 以前 RULES.md 全靠人手改，清凤、四混、平度8 这些地方一改代码文档就过期；
+        // 这里每次构建都拿代码里的常量去核文档表格，差一个数字就发不出版。
+        def fanSrc = file('src/main/java/com/majiang/app/majiang/rule/FanScore.java').text
+        def fans = [:]
+        (fanSrc =~ /new Fan\("([^"]+)",\s*(-?\d+)\)/).each { fm -> fans[fm[1]] = fm[2].toInteger() }
+        def baseMatch = (fanSrc =~ /int BASE\s*=\s*(-?\d+)/)
+        def baseScore = baseMatch.find() ? baseMatch.group(1).toInteger() : -1
+        if (fans.isEmpty()) {
+            bad << 'FanScore.java 一个番型都没解析出来，O-28 门禁失效'
+        }
+        def rulesLines = file('src/main/assets/RULES.md').text.readLines()
+        def docFans = [:]
+        boolean inFanTable = false
+        rulesLines.each { ln ->
+            def t = ln.trim()
+            if (!inFanTable && t.startsWith('| 番型')) {
+                inFanTable = true
+            } else if (inFanTable) {
+                if (!t.startsWith('|')) {
+                    inFanTable = false
+                } else {
+                    def cells = t.split('\\|').collect { it.trim() }
+                    // 形如：空 | 番型 | 加分 | 说明 | 空
+                    if (cells.size() >= 4 && cells[1] && !cells[1].startsWith('-')) {
+                        docFans[cells[1]] = cells[2]
+                    }
+                }
+            }
+        }
+        if (docFans.isEmpty()) {
+            bad << 'RULES.md 里没找到番型表，O-28 门禁失效'
+        }
+        fans.each { fanName, fanScore ->
+            def want = fanScore == 0 ? "底分 ${baseScore}" : "+${fanScore}"
+            def got = docFans[fanName]
+            if (got == null) {
+                bad << "RULES.md 番型表缺「${fanName}」（代码里是 ${fanScore} 分）"
+            } else if (got != want) {
+                bad << "RULES.md「${fanName}」写的是 ${got}，FanScore.java 是 ${want}"
+            }
+        }
+        docFans.keySet().each { docName ->
+            if (!fans.containsKey(docName)) {
+                bad << "RULES.md 番型表多出「${docName}」，FanScore.java 里没有"
+            }
+        }
         if (!bad.isEmpty()) {
             throw new GradleException("发版门禁未通过：\n - " + bad.join("\n - "))
         }
-        println "releaseCheck OK: ${name} (${code}), 缓存串 ${tags.first()}"
+        println "releaseCheck OK: ${name} (${code}), 缓存串 ${tags.first()}, 番型表 ${fans.size()} 项对得上"
     }
 }
 tasks.named('preBuild').configure { dependsOn 'releaseCheck' }

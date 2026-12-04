@@ -1,6 +1,46 @@
 /* 青岛麻将 · 结算面板：本局得分、亮牌、借贷 */
 'use strict';
 
+/**
+ * 结算摘要的两层文案（O-20 / O-23）：上面一行大字说「谁、怎么胡、什么牌型、翻几倍」，
+ * 下面一行小字说钱「各家付多少 / 共进多少」。
+ *
+ * <p>以前是一句话硬塞进一行，放不下就截断、全文挂在 title 上——手机上 title 根本不显示，
+ * 等于玩家永远看不到后半句。现在拆成 main / sub 两层，放不下就换行，不截断、不靠 title。
+ *
+ * <p>抽成纯函数是为了让 node 单测直接钉住文案规则（{@code test/result.test.mjs}）；
+ * 依赖 {@code tileName} 和 {@code escapeHtml}，两个都在 util/tiles 里，测试里给桩即可。
+ *
+ * @param {Object} r 服务端下发的 result
+ * @returns {Array<{main:string,sub:string}>} 每项一层条目，main 为空时只显示小字
+ */
+function resultSummaryItems(r) {
+    var winners = (r && r.winners) || [];
+    if (r && !r.drawGame && winners.length) {
+        return winners.map(function (w) {
+            var types = (w.types || []).join(' + ') || '平胡';
+            var tile = w.winTile >= 0 ? '「' + tileName(w.winTile) + '」' : '';
+            var head = w.selfDraw
+                ? w.name + ' 自摸' + tile + ' · ' + types
+                : w.name + ' 胡 ' + (w.fromName || '对手') + ' 的' + tile + ' · ' + types;
+            if ((w.multiplier || 1) > 1) {
+                head += ' ×' + w.multiplier;
+            }
+            // BUG-066：服务端 payText 自摸那句本身以「自摸，」开头，上面已经写过了，掐掉免得重复
+            var pay = w.payText || '';
+            if (w.selfDraw && pay.indexOf('自摸') === 0) {
+                pay = pay.replace(/^自摸[，,]?\s*/, '');
+            }
+            if (!pay) {
+                pay = w.selfDraw ? '各家付清' : ((w.fromName || '对手') + ' 点炮');
+            }
+            return { main: head, sub: pay };
+        });
+    }
+    // 荒庄 / 没有赢家：没有牌型可说，就把服务端那句话按小字摆一行
+    return [{ main: '', sub: (r && r.summary) || '' }];
+}
+
 function renderResult(view) {
     var r = view.result;
     if (view.phase !== 'FINISHED' || !r) {
@@ -37,39 +77,16 @@ function renderResult(view) {
     } else {
         $('resultTitle').textContent = r.drawGame ? '荒庄' : (mine.length ? '你胡牌了！' : '本局结束');
     }
-    // O-20：结算摘要拆成两层。上面一行大字只说「谁、怎么胡、什么牌型、翻几倍」，
-    // 下面一行小字说钱「各家付多少 / 共进多少」。
-    // 以前是一句话硬塞进一行，放不下就截断、全文挂在 title 上——手机上 title 根本不显示，
-    // 等于玩家永远看不到后半句。现在放不下就换行，不截断、不靠 title。
-    var sumHTML = '';
-    if (!r.drawGame && winners.length) {
-        winners.forEach(function (w) {
-            var types = (w.types || []).join(' + ') || '平胡';
-            var tile = w.winTile >= 0 ? '「' + tileName(w.winTile) + '」' : '';
-            var head = w.selfDraw
-                ? w.name + ' 自摸' + tile + ' · ' + types
-                : w.name + ' 胡 ' + (w.fromName || '对手') + ' 的' + tile + ' · ' + types;
-            if ((w.multiplier || 1) > 1) {
-                head += ' ×' + w.multiplier;
-            }
-            // BUG-066：服务端 payText 自摸那句本身以「自摸，」开头，上面已经写过了，掐掉免得重复
-            var pay = w.payText || '';
-            if (w.selfDraw && pay.indexOf('自摸') === 0) {
-                pay = pay.replace(/^自摸[，,]?\s*/, '');
-            }
-            if (!pay) {
-                pay = w.selfDraw ? '各家付清' : ((w.fromName || '对手') + ' 点炮');
-            }
-            sumHTML += '<span class="sum-item">'
-                + '<b class="sum-main">' + escapeHtml(head) + '</b>'
-                + '<span class="sum-sub">' + escapeHtml(pay) + '</span>'
-                + '</span>';
-        });
-    } else {
-        // 荒庄 / 没有赢家：没有牌型可说，就把服务端那句话按小字摆一行
-        sumHTML = '<span class="sum-item"><span class="sum-sub">'
-            + escapeHtml(r.summary || '') + '</span></span>';
-    }
+    var sumHTML = resultSummaryItems(r).map(function (it) {
+        if (!it.main) {
+            return '<span class="sum-item"><span class="sum-sub">'
+                + escapeHtml(it.sub) + '</span></span>';
+        }
+        return '<span class="sum-item">'
+            + '<b class="sum-main">' + escapeHtml(it.main) + '</b>'
+            + '<span class="sum-sub">' + escapeHtml(it.sub) + '</span>'
+            + '</span>';
+    }).join('');
     $('resultSummary').innerHTML = sumHTML;
     // 顶上那行「本局结束」小标签：标题本身就是这四个字时不再重复写一遍，
     // 只有标题换成「你胡牌了！」「荒庄」时才留它当页名

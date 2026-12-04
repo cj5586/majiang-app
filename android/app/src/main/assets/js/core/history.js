@@ -562,6 +562,42 @@ function historyWhoText(h) {
  *
  * @param {Object} h 战绩条目
  */
+/**
+ * 回放从第几步开始（BUG-064 / O-23）。
+ *
+ * <p>摇骰、抓牌这些过场不放进回放：直接从庄家打的第一手开始。
+ * 抓牌没走完时四家的牌是不全的，看着像「要按下一步牌才长出来」，
+ * 从第一张出牌切进去，一打开就是四家 13/14 张全摆在那儿。
+ *
+ * <p>起点按服务端给的动作类型 {@code k} 判（{@code k==='DISCARD'}），不再正则匹配「打出」文案；
+ * 老存档没有 {@code k}，才退回按文案找一次。抽成纯函数是为了让 node 单测能直接钉住这段规则
+ * （{@code test/history.test.mjs}）。
+ *
+ * @param {Array} steps 结构化快照；老记录是字符串数组
+ * @returns {number} 起始下标，找不到出牌就从头开始
+ */
+function replayStartIndex(steps) {
+    if (!steps || !steps.length) {
+        return 0;
+    }
+    // 老记录（字符串数组 / 没有 k）按文案找
+    var structured = typeof steps[0] === 'object' && steps[0] !== null;
+    if (!structured) {
+        return 0;
+    }
+    for (var i = 0; i < steps.length; i++) {
+        if (steps[i] && steps[i].k === 'DISCARD') {
+            return i;
+        }
+    }
+    for (var j = 0; j < steps.length; j++) {
+        if (steps[j] && !steps[j].k && /打出/.test(steps[j].t || '')) {
+            return j;
+        }
+    }
+    return 0;
+}
+
 function openHandReplay(h) {
     if (!h) {
         return;
@@ -572,28 +608,7 @@ function openHandReplay(h) {
         toast('这一局没有留下牌谱（旧记录）');
         return;
     }
-    // 摇骰、抓牌这些过场不放进回放：直接从庄家打的第一手开始。
-    // 抓牌没走完时四家的牌是不全的，看着像「要按下一步牌才长出来」，
-    // 从第一张出牌切进去，一打开就是四家 13/14 张全摆在那儿。
-    // BUG-064：起点按服务端给的动作类型 k 判（k==='DISCARD'），不再正则匹配「打出」文案；
-    // 老存档没有 k，才退回按文案找一次。
-    var start = 0;
-    if (structured) {
-        for (var k = 0; k < steps.length; k++) {
-            if (steps[k].k === 'DISCARD') {
-                start = k;
-                break;
-            }
-        }
-        if (!start) {
-            for (var k2 = 0; k2 < steps.length; k2++) {
-                if (!steps[k2].k && /打出/.test(steps[k2].t || '')) {
-                    start = k2;
-                    break;
-                }
-            }
-        }
-    }
+    var start = structured ? replayStartIndex(steps) : 0;
     var snaps = structured ? buildReplaySnaps(steps) : null;
     steps = steps.slice(start);
     replayState.steps = steps;
