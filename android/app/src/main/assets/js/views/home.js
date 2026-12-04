@@ -60,7 +60,9 @@ var VIEW_HOME = `
             </div>
             <div class="hero-call" aria-hidden="true">
                 <i class="hc-glow"></i>
-                <img alt="" src="images/ui/hero-call.png"/>
+                <!-- 身体与手分两层：只有手绕手腕转，人才不会整幅乱晃 -->
+                <img class="hc-body" alt="" src="images/ui/hero-call.png"/>
+                <img class="hc-hand" alt="" src="images/ui/hero-call-hand.png"/>
                 <span class="hc-dot d1"></span><span class="hc-dot d2"></span><span class="hc-dot d3"></span>
             </div>
             <h3>来来，三缺一了</h3>

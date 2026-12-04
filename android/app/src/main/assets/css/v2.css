@@ -1052,19 +1052,29 @@
 }
 #lobby .seal { position: relative; overflow: hidden; }
 
-/* 2) 小男孩挥手臂：整幅轻摆 + 手部区域上下浮动，看起来就在招手 */
-#home .hero-call img {
-  transform-origin: 52% 88%;
-  animation: mjWaveArm 1.9s ease-in-out infinite;
+/* 2) 小男孩挥手：身体定住不动，只有手绕手腕来回摆（2.0.149 重做） */
+#home .mode.hero .hero-call .hc-body,
+#home .mode.hero .hero-call .hc-hand {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: contain; display: block;
+}
+#home .hero-call .hc-body { animation: none !important; transform: none !important; }
+#home .mode.hero .hero-call .hc-hand {
+  transform-origin: 21% 71%;
+  animation: mjWaveHand 2.6s cubic-bezier(.36,.07,.19,.97) infinite;
   will-change: transform;
+  backface-visibility: hidden;
 }
-@keyframes mjWaveArm {
-  0%   { transform: rotate(-2.6deg) translateY(0); }
-  25%  { transform: rotate(1.6deg)  translateY(-.4vh); }
-  50%  { transform: rotate(2.6deg)  translateY(0); }
-  75%  { transform: rotate(-1.2deg) translateY(-.3vh); }
-  100% { transform: rotate(-2.6deg) translateY(0); }
+@keyframes mjWaveHand {
+  0%   { transform: rotate(-3deg); }
+  14%  { transform: rotate(11deg); }
+  30%  { transform: rotate(-1deg); }
+  46%  { transform: rotate(10deg); }
+  62%  { transform: rotate(0deg); }
+  78%  { transform: rotate(8.5deg); }
+  100% { transform: rotate(-3deg); }
 }
+html.legacy #home .mode.hero .hero-call .hc-hand { animation: none !important; }
 /* 招手光点跟着手一起飘 */
 #home .hero-call .hc-dot { animation: mjDotFloat 3s ease-in-out infinite; }
 #home .hero-call .hc-dot.d2 { animation-delay: .45s; }
