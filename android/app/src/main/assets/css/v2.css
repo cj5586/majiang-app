@@ -1405,8 +1405,10 @@
     width: 88vw !important; max-width: 88vw !important;
     height: 93vh !important; max-height: 93vh !important;
     border-radius: 2vh !important;
+    /* 2.0.145：以前这层遮罩压到 .8~.93，麻将桌那张背景图等于全黑，看着像没背景。
+       现在压到 .30~.66：图上那只牌桌和竹影能看见，标题金与列表行自己的底色也还够用。 */
     background-image:
-        linear-gradient(180deg, rgba(4,17,13,.8) 0%, rgba(3,11,9,.93) 100%),
+        linear-gradient(180deg, rgba(3,14,11,.30) 0%, rgba(2,9,7,.66) 100%),
         url("../images/ui/history-bg.jpg") !important;
     background-size: cover, cover !important;
     background-position: center, center !important;

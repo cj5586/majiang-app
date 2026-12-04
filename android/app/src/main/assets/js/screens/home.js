@@ -230,9 +230,9 @@ function bindHome() {
                     try { remember = localStorage.getItem('manualHost') || ''; } catch (e) {}
                     var addr = await openPrompt({
                         title: '手动连接房主',
-                        text: '没搜到附近的房间。输入房主地址（IP:端口）直连；两个模拟器互连时，先在电脑执行 adb -s emulator-5554 forward tcp:18888 tcp:8888 与 tcp:18889 tcp:8889，再填 10.0.2.2:18888。',
-                        value: remember || '10.0.2.2:18888',
-                        placeholder: '10.0.2.2:18888'
+                        text: '没搜到附近的房间。可以让房主在大厅点「复制地址」，把那一串 IP:端口 发给你，填在这里直连（跨网段、路由器拦广播时用这条）。',
+                        value: remember || '',
+                        placeholder: '192.168.1.5:8888'
                     });
                     if (addr) {
                         await joinByAddress(addr);
@@ -258,69 +258,11 @@ function bindHome() {
         });
     }
 
-    // O-35：按房间号加入。问一句房间号 → 同网段直接广播找（不用教人抄 IP）→
-    // 广播不通（跨网段 / 热点 / 模拟器）再让他填房主地址；填错号会被服务端挡回来
-    var codeJoinBtn = $('btnJoinByCode');
-    if (codeJoinBtn) {
-        codeJoinBtn.addEventListener('click', async function () {
-            var code = await openPrompt({
-                title: '输入房间号',
-                text: '房间号写在房主大厅顶上（4 位数字，点一下就能复制）。同一个 WiFi 下会自动找到房主，不用填地址。',
-                value: '',
-                placeholder: '例如 8888'
-            });
-            if (!code) {
-                return;
-            }
-            code = String(code).replace(/\s+/g, '');
-            if (!code) {
-                return;
-            }
-            var oldText = this.textContent;
-            this.disabled = true;
-            this.textContent = '找房间...';
-            $('homeMsg').textContent = '正在找房间 ' + code + '...';
-            try {
-                // ① 先广播找：扫到的清单里挑房间号对得上的那一条，ip / 端口都由对方带过来
-                var rooms = scanRooms(2500);
-                var hit = null;
-                for (var i = 0; i < rooms.length; i++) {
-                    if (String(rooms[i].roomId) === code) {
-                        hit = rooms[i];
-                        break;
-                    }
-                }
-                if (hit) {
-                    await joinScanned(hit);
-                    return;
-                }
-                // ② 没广播到：填房主地址直连（跨网段、热点、模拟器都走这条）
-                var remember = '';
-                try { remember = localStorage.getItem('manualHost') || ''; } catch (e) {}
-                var addr = await openPrompt({
-                    title: '房主地址',
-                    text: '没搜到房间 ' + code + '。输入房主的地址（IP:端口，大厅里也能看到）直连；同一 WiFi 却搜不到，多半是路由器拦了广播。',
-                    value: remember || '10.0.2.2:18888',
-                    placeholder: '10.0.2.2:18888'
-                });
-                if (addr) {
-                    await joinByAddress(addr, code);
-                }
-            } catch (e) {
-                var msg = (e && e.message) ? String(e.message) : '';
-                if (msg.indexOf('Failed to fetch') >= 0 || msg.indexOf('NetworkError') >= 0) {
-                    msg = '连接不上房主的服务器，请确认两台手机在同一 WiFi 下';
-                } else if (!msg) {
-                    msg = '加入失败，请稍后再试';
-                }
-                $('homeMsg').textContent = msg;
-                apiBase = '';
-            } finally {
-                this.disabled = false;
-                this.textContent = oldText;
-            }
-        });
-    }
+    // 2.0.145：原先首页还有一颗「房间号加入」，第一步同样是广播扫、扫不到才问地址——
+    // 和「搜索加入」走的是同一条路，广播被拦时两个按钮一样进不去（爸爸的判断）。
+    // 而且「搜索加入」扫不到时本来就允许填房主地址直连，跨网段的能力一点没丢。
+    // 所以这个按钮整块撤掉，只留「搜索加入」；joinByAddress 仍被它复用。
+
 
     // O-35：房主复制「IP:端口」——跨网段 / 热点直连时对方填这一串就能进
     var copyConn = $('btnCopyConn');
