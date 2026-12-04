@@ -573,60 +573,7 @@ var VIEW_MODALS = `
         </footer>
     </div>
 </div>
-<!-- ============================ 一次性告知 ============================ -->
-<!-- O-41：账本改按设备记账，老分不迁移；只在新版第一次启动弹一次 -->
-<div class="modal hidden" id="ledgerNotice">
-    <div class="modal-mask" id="btnCloseLedgerMask"></div>
-    <div class="modal-card confirm-card">
-        <header class="modal-head">
-            <h2>分数改按手机记</h2>
-        </header>
-        <div class="modal-body">
-            <p class="confirm-text">这一版起，分数跟着这台手机走：同一台手机上换名字不会丢分，换手机也不再自动带分。</p>
-            <p class="confirm-text">旧版按昵称记的分不再迁移（开局按 20 分重新算）。换手机想带走积分，钱包页点「生成移机码」，在新手机粘进去迁入即可。</p>
-        </div>
-        <footer class="modal-foot">
-            <button class="btn gold" id="btnLedgerOk" type="button">知道了</button>
-        </footer>
-    </div>
-</div>
 `;
-
-/* ------------------------------------------------------------------ */
-/* 一次性告知（O-41）                                                   */
-/* ------------------------------------------------------------------ */
-
-/** 记「这条告知已经看过」，按版本存，换个大版本才会再弹 */
-var LEDGER_NOTICE_KEY = 'qingdao.mahjong.ledgerNotice';
-
-/**
- * 看一下需不需要弹「分数改按手机记」：同一版本只弹一次。
- *
- * @param {string} version 当前版本号
- */
-function maybeShowLedgerNotice(version) {
-    var box = $('ledgerNotice');
-    if (!box) {
-        return;
-    }
-    var seen = readStore(LEDGER_NOTICE_KEY);
-    if (seen === version) {
-        return;
-    }
-    writeStore(LEDGER_NOTICE_KEY, version);
-    show(box);
-    var ok = $('btnLedgerOk');
-    var mask = $('btnCloseLedgerMask');
-    function close() {
-        hide(box);
-    }
-    if (ok) {
-        ok.addEventListener('click', close);
-    }
-    if (mask) {
-        mask.addEventListener('click', close);
-    }
-}
 
 /* ------------------------------------------------------------------ */
 /* 二次确认弹窗                                                        */

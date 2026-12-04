@@ -2700,3 +2700,24 @@ APK：23,352,408 B。
 
 `versionCode 2000147` / `versionName "2.0.147"`、`APP_VERSION='2.0.147'`、`index.html` 57 处 `?v=20261204z45`。
 门禁 `releaseCheck OK: 2.0.147 (2000147), 缓存串 20261204z45`。
+
+## 第七十节 2.0.148：开局那条「分数改按手机记」的告知整块撤掉
+
+爸爸：「开局这个提示去掉吧，这个不是应该用户看到的东西（分数改按手机记）。」
+
+那条是 O-41「账本改按设备记账」时加的一次性告知：换版本第一次启动弹一次，
+正文讲「旧版按昵称记的分不再迁移、换手机要走移机码」——这是内部口径，不该拿来拦玩家。
+
+**改法**（整块撤，不留死代码）：
+- `js/main.js`：删掉 `safeInit('ledgerNotice', …)` 那次调用；
+- `js/views/modals.js`：删掉 `#ledgerNotice` 整块 DOM（含「知道了」按钮与遮罩）与
+  `maybeShowLedgerNotice()`、`LEDGER_NOTICE_KEY` 常量；
+- 全 assets 搜 `ledgerNotice / LEDGER_NOTICE / maybeShowLedgerNotice / btnLedgerOk` 零命中。
+
+**验证**：2.0.148 装机启动（版本号已从 2.0.147 升到 2.0.148，按老逻辑这一版必定会弹），
+首页直接出来，没有任何弹窗。
+
+### 版本
+
+`versionCode 2000148` / `versionName "2.0.148"`、`APP_VERSION='2.0.148'`、`index.html` 57 处 `?v=20261204z46`。
+门禁 `releaseCheck OK: 2.0.148 (2000148), 缓存串 20261204z46`。
