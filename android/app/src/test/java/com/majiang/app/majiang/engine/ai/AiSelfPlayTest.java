@@ -8,6 +8,7 @@ import com.majiang.app.majiang.engine.GamePlayer;
 import com.majiang.app.majiang.engine.GameResult;
 import com.majiang.app.majiang.rule.GameSettings;
 
+import org.junit.Ignore;
 import org.junit.Test;
 
 import java.util.ArrayList;
@@ -40,8 +41,16 @@ import java.util.Random;
  */
 public class AiSelfPlayTest {
 
-    /** 单测默认局数：够跑出方向，又不至于把 testDebugUnitTest 拖成分钟级 */
-    private static final int DEFAULT_GAMES = 240;
+    /**
+     * 单测默认局数（O-40）。
+     *
+     * <p>这里只校验「引擎不卡死 + 四家零和」这类结构性结论，跟局数无关，
+     * 60 局几毫秒跑完就够。强度梯度那种统计量不再放进 testDebugUnitTest：
+     * 低级的新手失误走 {@code ThreadLocalRandom}，单局标准差 2~3 分，
+     * 局数不够时偶发翻红，真回归反而被噪声盖住 —— 交给
+     * {@code gradle -p android :app:aiSelfPlay -PaiGames=300} 看。
+     */
+    private static final int DEFAULT_GAMES = 60;
 
     /** 三个用例共用的一轮样本 */
     private static Tally SAMPLE;
@@ -186,10 +195,14 @@ public class AiSelfPlayTest {
      * 梯度线：低 &lt; 中 必须稳定成立；中 &lt;= 高 允许有小噪声，
      * 但「高级明显不如中级」就是回归（BUG-085 修完之前的形态）。
      * <p>
-     * 阈值按 240 局的样本量留了余量：初级的新手失误走 ThreadLocalRandom（线上要随机性，
-     * 台架没法逐局复现），单局标准差约 2~3 分，240 局的均值标准误在 0.2 上下。
+     * <b>O-40：这条只留给台架，不进 testDebugUnitTest。</b>
+     * 它是统计断言，单局标准差 2~3 分，240 局的均值标准误也在 0.2 上下，
+     * 再加上低级失误走 ThreadLocalRandom（线上本来就要随机性），
+     * 单测里偶发翻红就会把真正的回归埋掉。要看梯度跑：
+     * {@code gradle -p android :app:aiSelfPlay -PaiGames=300 -PaiSeed=20261203}。
      */
     @Test
+    @Ignore("统计断言，改由 aiSelfPlay 台架（300 局）出结论，见 O-40")
     public void 三档强度必须单调() {
         Tally t = sample();
         double low = t.score[0] / t.games[0];
