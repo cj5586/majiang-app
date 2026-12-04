@@ -945,7 +945,9 @@ public class Room {
             return null;
         }
         for (GamePlayer p : seats) {
-            if (p == null || p.getTotalScore() > 0) {
+            // BUG-076 口径（爸爸 2026-12-04）：不是「0 分才算见底」，而是**不够一手开局分就不能开局**。
+            // 兜里 5 分上桌，第一把花分杠分当场就结，押都押不上。
+            if (p == null || p.getTotalScore() >= settings.getInitialScore()) {
                 continue;
             }
             if (p.isAi()) {
@@ -953,9 +955,10 @@ public class Room {
                 // 现在不给它借，带负分继续陪打，结算照实记账。
                 continue;
             } else if (p.getToken().equals(token)) {
-                return "你的分数已见底，看一段广告借 " + settings.getLoanScore() + " 分再开局";
+                return "你的分不够开局（要 " + settings.getInitialScore() + " 分，现在 "
+                        + p.getTotalScore() + " 分），看段广告借 " + settings.getLoanScore() + " 分，或者去充值";
             } else {
-                return p.getName() + " 分数已见底，需要先借分才能开局";
+                return p.getName() + " 的分不够开局，需要先借分或充值";
             }
         }
         startHand();
@@ -1326,9 +1329,9 @@ public class Room {
         if (!singlePlayer && !isOwner(token)) {
             return "只有房主可以开始下一局";
         }
-        // 分数见底：电脑不借分（BUG-029），真人需要点「借分」继续
+        // BUG-076：分不够开局分就不能开下一局（电脑不借分，BUG-029 不变）
         for (GamePlayer p : seats) {
-            if (p == null || p.getTotalScore() > 0) {
+            if (p == null || p.getTotalScore() >= settings.getInitialScore()) {
                 continue;
             }
             if (p.isAi()) {
@@ -1336,9 +1339,9 @@ public class Room {
                 // 现在不给它借，带负分继续陪打，结算照实记账。
                 continue;
             } else if (p.getToken().equals(token)) {
-                return "你的分数已见底，请先借分或结束牌局";
+                return "你的分不够开局（要 " + settings.getInitialScore() + " 分），请先看广告借分或充值";
             } else {
-                return "有玩家分数见底，需要先借分";
+                return "有玩家分不够开局，需要先借分或充值";
             }
         }
         if (tableOver) {
@@ -1456,7 +1459,7 @@ public class Room {
         if (p == null) {
             return new LoanAdTicket(null, 0, "不在房间中");
         }
-        if (p.getTotalScore() > 0) {
+        if (p.getTotalScore() >= settings.getInitialScore()) {
             return new LoanAdTicket(null, 0, "当前分数充足，不需要借分");
         }
         int seat = p.getSeat();
@@ -1481,7 +1484,7 @@ public class Room {
         if (p == null) {
             return "不在房间中";
         }
-        if (p.getTotalScore() > 0) {
+        if (p.getTotalScore() >= settings.getInitialScore()) {
             return "当前分数充足，不需要借分";
         }
         int seat = p.getSeat();
@@ -1696,3 +1699,4 @@ public class Room {
         return playerCount() == 0;
     }
 }
+

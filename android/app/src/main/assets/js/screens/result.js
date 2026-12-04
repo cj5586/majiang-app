@@ -179,7 +179,9 @@ function renderResult(view) {
         $('resultHands').innerHTML = handRows;
     }
 
-    var meBroke = balanceOf(playerBySeat(view, view.mySeat)) <= 0;
+    // BUG-076：不够开局分（默认 20）就算不能开下一局，不是 0 分才算
+    var needScore = view.initialScore || 20;
+    var meBroke = balanceOf(playerBySeat(view, view.mySeat)) < needScore;
     var loanAmount = view.loanScore || 20;
     $('btnLoan').classList.toggle('hidden', !meBroke);
     $('btnLoan').textContent = '看广告借 ' + loanAmount + ' 分';
@@ -391,3 +393,4 @@ function startResultFx(key) {
         }
     }, 180);
 }
+

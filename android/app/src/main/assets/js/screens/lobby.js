@@ -153,7 +153,9 @@ function renderLobby(view) {
     }
     var loanAmount = view.loanScore || 20;
     S.loanAmount = loanAmount;
-    var meBroke = !!me && (me.totalScore || 0) <= 0;
+    // BUG-076：兜里的分不够一手开局分（默认 20）就不许开局，直接顶出借分入口
+    var needScore = view.initialScore || 20;
+    var meBroke = !!me && (me.totalScore || 0) < needScore;
     var allReady = !!view.allReady;
     $('lobbyLoanRow').classList.toggle('hidden', !meBroke);
     if (meBroke) {
@@ -187,3 +189,4 @@ function renderLobby(view) {
         $('lobbyHint').textContent = '大家都准备好了，等待开局…';
     }
 }
+
