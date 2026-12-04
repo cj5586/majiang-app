@@ -123,8 +123,54 @@ function initTutorial() {
             if (!tutorialDone()) {
                 showTutorial(0);
             }
+            // 进牌桌时按当前桌面图再算一遍明暗，顶栏深浅才不会跟背景对不上
+            if (typeof refreshDeskLum === 'function') {
+                refreshDeskLum();
+            }
+            maybeShowMenuTip();
         } else {
             hideTutorial();
+            hideMenuTip();
         }
     };
+}
+
+/**
+ * 右上角「☰ 菜单」第一次出现时，用一句话说明里面装了什么。
+ * <p>
+ * 只提示一次（记在本地），点开菜单或者 6 秒后自己收掉，
+ * 免得老玩家每次进牌局都被这张小纸条挡一下。
+ */
+var MENU_TIP_KEY = 'qingdao.mahjong.menuTip';
+
+function hideMenuTip() {
+    var tip = $('gameMenuTip');
+    if (!tip || !tip.classList.contains('show')) {
+        return;
+    }
+    tip.classList.remove('show');
+    writeStore(MENU_TIP_KEY, '1');
+}
+
+function maybeShowMenuTip() {
+    var tip = $('gameMenuTip');
+    if (!tip || readStore(MENU_TIP_KEY) === '1') {
+        return;
+    }
+    var tries = 0;
+    // 新手引导还盖在上面、或者投骰子/定庄那个大弹窗还没关，就先不冒，等它们收掉再来
+    function wait() {
+        var dice = $('diceLayer');
+        var busy = $('tutorialMask') || (dice && !dice.classList.contains('hidden'));
+        if (busy) {
+            if (++tries > 40) {
+                return;
+            }
+            setTimeout(wait, 1500);
+            return;
+        }
+        tip.classList.add('show');
+        setTimeout(hideMenuTip, 6000);
+    }
+    setTimeout(wait, 1500);
 }

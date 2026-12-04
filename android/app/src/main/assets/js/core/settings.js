@@ -239,11 +239,110 @@ function applySkin(kind, value, persist) {
     }
     document.body.setAttribute(group.attr, skin);
     writeStore(group.key, skin);
+    if (kind === 'theme') {
+        refreshBackdropLum(skin);      // 换皮了，顶栏/首页文字的明暗跟着重算
+    } else if (kind === 'desk') {
+        refreshDeskLum();              // 牌桌桌面换了，压在它上面的顶栏另算一档
+    }
     // 首页副标题第一段写的就是「现在这套皮肤」，换皮要跟着变
     refreshHomeSubtitle();
     if (persist !== false) {
         saveSkinsToServer();
     }
+}
+
+/**
+ * 背景亮度分档：牌桌顶栏、首页文字要按「现在这套皮肤是不是亮底」决定压多深。
+ *
+ * <p>做法是直接量当前 body 背景的第一张图（缩到 6×6 取均值），量不出来再查内置表。
+ * 这样以后新加皮肤不用回来改代码，文件名对上就自动分档。
+ */
+var LUM_FALLBACK = {
+    'img-仙门神话': 'light', 'img-花季四时': 'light', 'img-青岛景色': 'light',
+    'img-像素风': 'mid', 'img-日式和风': 'mid', 'img-武侠江湖': 'mid',
+    'img-宫廷麻将': 'mid', 'img-山海经': 'mid', 'img-搞笑麻将': 'mid',
+    'img-星空': 'dark', 'img-赛博朋克': 'dark'
+};
+
+function applyLumTier(tier) {
+    document.documentElement.setAttribute('data-lum', tier || 'dark');
+}
+
+/** 牌桌背景是另一张图（-desk.jpg），明暗单独记在 data-lum-desk 上 */
+function applyDeskLumTier(tier) {
+    document.documentElement.setAttribute('data-lum-desk', tier || 'dark');
+}
+
+/** 从 css background-image 里抠出第一张图的地址 */
+function firstBgUrl(cssBg) {
+    var m = /url\(["']?([^"')]+)["']?\)/.exec(cssBg || '');
+    return m ? m[1].replace(/^\.\.\//, '') : '';
+}
+
+/** 把一张图缩到 6×6 取平均亮度，换算成 light/mid/dark 交给 done；量不出来用 fallback */
+function measureLum(src, fallback, done) {
+    if (!src) {
+        done(fallback);
+        return;
+    }
+    var img = new Image();
+    img.onload = function () {
+        try {
+            var c = document.createElement('canvas');
+            c.width = 6;
+            c.height = 6;
+            var ctx = c.getContext('2d');
+            // 只量图片顶部这一条：顶栏和首页标题都压在上面，全图均值会被下半截带偏
+            var w = img.naturalWidth || img.width || 6;
+            var h = img.naturalHeight || img.height || 6;
+            ctx.drawImage(img, 0, 0, w, Math.max(1, Math.round(h * 0.28)), 0, 0, 6, 6);
+            var d = ctx.getImageData(0, 0, 6, 6).data;
+            var sum = 0;
+            var n = 0;
+            for (var i = 0; i < d.length; i += 4) {
+                sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                n++;
+            }
+            var lum = sum / (n || 1);
+            done(lum > 150 ? 'light' : (lum > 95 ? 'mid' : 'dark'));
+        } catch (e) {
+            done(fallback);
+        }
+    };
+    img.onerror = function () {
+        done(fallback);
+    };
+    img.src = src;
+}
+
+/** 首页/整页底色（body 上那张 -bg.jpg）的明暗 */
+function refreshBackdropLum(theme) {
+    var fallback = LUM_FALLBACK[theme] || 'dark';
+    applyLumTier(fallback);            // 先落一个稳妥值，量出来再改
+    var bg = '';
+    try {
+        bg = getComputedStyle(document.body).backgroundImage || '';
+    } catch (e) {
+        return;
+    }
+    measureLum(firstBgUrl(bg), fallback, applyLumTier);
+}
+
+/** 牌桌桌面（.t2-bg 上那张 -desk.jpg）的明暗，顶栏压在它上面 */
+function refreshDeskLum() {
+    var name = '';
+    try {
+        if (SKINS && SKINS.desk) {
+            name = readStore(SKINS.desk.key) || SKINS.desk.fallback;
+        }
+    } catch (e) {
+        name = '';
+    }
+    var fallback = LUM_FALLBACK[name] || document.documentElement.getAttribute('data-lum') || 'dark';
+    applyDeskLumTier(fallback);
+    var el = document.querySelector('#game .t2-bg');
+    var bg = el ? getComputedStyle(el).backgroundImage : '';
+    measureLum(firstBgUrl(bg), fallback, applyDeskLumTier);
 }
 
 /** 十套配色在首页副标题里的叫法（跟设置页卡片上的名字一致） */

@@ -5019,3 +5019,111 @@ html[data-font="huge"] #home .home-top .brand .sub {
     0%, 100% { transform: translate3d(-14%, 2%, 0) scale(1);    opacity: .5; }
     50%      { transform: translate3d(22%, -4%, 0) scale(1.18); opacity: .95; }
 }
+
+/* ==========================================================================
+   v2.43 · 牌桌顶栏跟着皮肤亮度走 + 右上角菜单改成看得懂的按钮（2.0.150）
+   1) 顶栏原来一串裸文字直接压在背景图上，仙门神话 / 花季四时 / 青岛景色
+      这类亮底直接把字吃掉。现在整条加一层自适应底纱：深底皮肤轻一点，
+      亮底皮肤压得更实，字也提到不透明的米白。
+   2) 右上角原来只有一颗「⋯」，没人知道点开是什么。改成 ☰ + 「菜单」，
+      第一次进牌局再冒一句话说明里面有什么。
+   ========================================================================== */
+
+#game.t2 .t2-hud {
+    top: .3vh !important;
+    height: 7.1vh !important;
+    padding: 0 .9vw !important;
+    border-radius: 1.4vh;
+    background: linear-gradient(180deg, rgba(6, 18, 14, .72), rgba(6, 18, 14, .46)) !important;
+    border: 1px solid rgba(226, 196, 132, .18);
+    box-shadow: 0 .3vh 1.2vh rgba(0, 0, 0, .28);
+    -webkit-backdrop-filter: blur(9px);
+    backdrop-filter: blur(9px);
+}
+/* 顶栏长高了 1.3vh，对家那条带子跟着让位，牌河与左右两家的起点不动 */
+#game.t2 .t2-top { top: 7.9vh !important; height: 8.3vh !important; }
+html[data-lum-desk="mid"] #game.t2 .t2-hud {
+    background: linear-gradient(180deg, rgba(6, 18, 14, .84), rgba(6, 18, 14, .64)) !important;
+}
+html[data-lum-desk="light"] #game.t2 .t2-hud {
+    background: linear-gradient(180deg, rgba(7, 22, 17, .91), rgba(7, 22, 17, .76)) !important;
+    border-color: rgba(240, 214, 162, .34);
+    box-shadow: 0 .4vh 1.6vh rgba(0, 0, 0, .42);
+}
+
+#game.t2 .t2-hud .t2-round b,
+#game.t2 .t2-hud .t2-round > b#infoHand {
+    font-size: 3.2vh !important;
+    color: #fdf6e4 !important;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .6);
+}
+#game.t2 .t2-hud .t2-round span,
+#game.t2 .t2-hud .t2-round .t2-round-info {
+    font-size: 2.8vh !important;
+    color: rgba(240, 232, 208, .84) !important;
+}
+#game.t2 .t2-hud .t2-round em,
+#game.t2 .t2-hud .t2-round i { color: #f3dfae !important; }
+#game.t2 .t2-hud .t2-wall {
+    font-size: 2.7vh !important;
+    color: rgba(238, 230, 206, .88) !important;
+}
+#game.t2 .t2-hud .t2-wall b {
+    font-size: 3.2vh !important;
+    color: #ffe6b4 !important;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .55);
+}
+#game.t2 .t2-hud .t2-wall em { color: rgba(232, 222, 196, .74) !important; }
+#game.t2 .t2-hud .t2-wall .t2-bar { background: rgba(255, 255, 255, .2) !important; }
+
+/* 右上角菜单：☰ + 「菜单」 */
+#game.t2 .t2-ib.t2-more {
+    width: auto !important; min-width: 0 !important;
+    height: 5.6vh !important; min-height: 0 !important;
+    padding: 0 1.4vh !important;
+    display: inline-flex !important; align-items: center !important; justify-content: center !important;
+    gap: .6vh;
+    border-radius: 1.5vh !important;
+    background: linear-gradient(180deg, rgba(226, 190, 122, .34), rgba(150, 112, 48, .40)) !important;
+    border: 1px solid rgba(244, 214, 150, .72) !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .22) !important;
+}
+#game.t2 .t2-ib.t2-more .t2-more-ico {
+    font-size: 2.9vh; font-style: normal; line-height: 1; color: #ffeec4;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .5);
+}
+#game.t2 .t2-ib.t2-more .t2-more-txt {
+    font-size: 3.1vh; font-weight: 700; letter-spacing: .04em; line-height: 1;
+    color: #fff4d8; text-shadow: 0 1px 2px rgba(0, 0, 0, .55);
+}
+#game.t2 .t2-ib.t2-more:active { transform: scale(.94); }
+#game.t2 .t2-ib.t2-more .chat-dot { right: 3px !important; top: 3px !important; }
+
+/* 第一次进牌局的一句话说明 */
+#game.t2 .t2-tools { position: relative; }
+/* 第一次进牌局的一句话说明。
+   注意 redesign.css 里 `#game.t2 > *:not(.t2-bg)...` 给 #game 的每个直接子元素
+   都套了 position:relative + z-index:5，权重比这里高，所以必须 !important 抢回来 */
+#game.t2 > .t2-tip {
+    position: absolute !important; right: 1.6vw; top: 7.3vh; z-index: 45 !important;
+    display: flex; align-items: center; gap: .9vh;
+    padding: .7vh 1.3vh;
+    background: linear-gradient(180deg, rgba(10, 26, 20, .97), rgba(6, 18, 14, .97));
+    border: 1px solid rgba(240, 214, 162, .52);
+    border-radius: 1.2vh;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .55);
+    white-space: nowrap;
+    opacity: 0; transform: translateY(-6px); pointer-events: none;
+    transition: opacity .3s, transform .3s;
+}
+#game.t2 > .t2-tip::before {
+    content: ""; position: absolute; right: 4.6vh; top: -.52vh;
+    width: 1.2vh; height: 1.2vh; transform: rotate(45deg);
+    background: rgba(10, 26, 20, .97);
+    border-left: 1px solid rgba(240, 214, 162, .52);
+    border-top: 1px solid rgba(240, 214, 162, .52);
+}
+#game.t2 > .t2-tip.show { opacity: 1; transform: translateY(0); }
+#game.t2 > .t2-tip b { font-size: 3vh; color: #ffeec4; letter-spacing: .04em; }
+#game.t2 > .t2-tip span { font-size: 2.6vh; color: rgba(238, 230, 208, .82); }
+html.legacy #game.t2 > .t2-tip { display: none !important; }

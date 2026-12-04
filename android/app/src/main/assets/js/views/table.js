@@ -22,7 +22,10 @@ var VIEW_TABLE = `
             </div>
             <span class="pill event t2-event" id="infoEvent"></span>
             <div class="t2-tools">
-                <button class="t2-ib t2-more" id="btnGameMenu" title="对局菜单" type="button">⋯<i class="chat-dot hidden" id="menuDot"></i></button>
+                <button class="t2-ib t2-more" id="btnGameMenu" title="对局菜单：暂停 / 规则 / 记录 / 聊天 / 退出" type="button">
+                    <i class="t2-more-ico" aria-hidden="true">☰</i><span class="t2-more-txt">菜单</span>
+                    <i class="chat-dot hidden" id="menuDot"></i>
+                </button>
             </div>
         </header>
 
@@ -131,6 +134,12 @@ var VIEW_TABLE = `
         </div>
 
         <div class="dealer-say hidden" id="dealerSay" role="status" aria-live="polite"></div>
+    </div>
+
+    <!-- 菜单引导：挂在 #game 直下，脱离 .t2-hud 的 overflow:hidden，才不会被顶栏裁掉 -->
+    <div class="t2-tip" id="gameMenuTip" aria-hidden="true">
+        <b>暂停 · 规则 · 记录 · 聊天 · 退出</b>
+        <span>都在这里</span>
     </div>
 
     <!-- 日志抽屉 -->

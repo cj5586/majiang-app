@@ -356,6 +356,9 @@ function bindHome() {
             return;
         }
         function openMenu() {
+            if (typeof hideMenuTip === 'function') {
+                hideMenuTip();      // 已经把菜单点开了，那句话就别再杵着
+            }
             menu.classList.remove('hidden');
             menu.setAttribute('aria-hidden', 'false');
         }
