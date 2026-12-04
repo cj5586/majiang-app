@@ -614,6 +614,61 @@ public class Room {
     }
 
     /**
+     * BUG-070：托管只保到本局结束 —— 把「托管中还没回来」的座位清掉。
+     * <p>主动退出转成的电脑（{@code managed=false}）不动，那是他真走了、电脑顶上继续打。
+     *
+     * @return 清掉了几个座位
+     */
+    public synchronized int dropManagedSeats() {
+        int n = 0;
+        for (int i = 0; i < 4; i++) {
+            GamePlayer p = seats[i];
+            if (p == null || !p.isManaged()) {
+                continue;
+            }
+            lastEvent = p.getName() + " 托管到本局结束还没回来，座位空出来了";
+            boolean wasOwner = p.getReclaimToken() != null && p.getReclaimToken().equals(ownerToken);
+            seats[i] = null;
+            n++;
+            if (wasOwner) {
+                transferOwner();
+            }
+        }
+        if (n > 0) {
+            touch();
+        }
+        return n;
+    }
+
+    /** 还有没有空位（清掉托管座位后要靠它判断还开不开得了下一局） */
+    public synchronized boolean hasEmptySeat() {
+        for (GamePlayer p : seats) {
+            if (p == null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 人不够开下一局：退回等待房间，等房主拉人 / 补电脑。
+     */
+    private void resetToWaiting() {
+        status = Status.WAITING;
+        game = null;
+        awaitRoll = false;
+        for (GamePlayer p : seats) {
+            if (p != null && !p.isAi()) {
+                p.setReady(false);
+            }
+        }
+        if (lastEvent == null || !lastEvent.contains("座位空出来")) {
+            lastEvent = "有人没回来，座位空出来了，补齐再开下一局";
+        }
+        touch();
+    }
+
+    /**
      * BUG-070：引擎那只 3 分钟假死兜底到点了 —— 不是替他走一步，是整座转托管。
      */
     private void onIdleTakeover(int seat) {
@@ -1321,6 +1376,13 @@ public class Room {
     public synchronized String nextHand(String token) {
         if (status == Status.PLAYING) {
             return "本局还没结束";
+        }
+        // BUG-070 口径（爸爸 2026-12-04）：托管只保到本局结束。
+        // 这局打完了人还没回来，座位就收掉，别再让电脑替他打下一局——房主重新加人。
+        int dropped = dropManagedSeats();
+        if (dropped > 0 && hasEmptySeat()) {
+            resetToWaiting();
+            return null;
         }
         GamePlayer requester = findByToken(token);
         if (requester == null) {

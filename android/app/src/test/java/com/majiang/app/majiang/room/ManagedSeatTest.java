@@ -1,6 +1,8 @@
 package com.majiang.app.majiang.room;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -95,6 +97,35 @@ public class ManagedSeatTest {
     }
 
     @Test
+    public void 托管只保到本局结束_人没回来座位就收掉() throws Exception {
+        ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+        try {
+            Room room = new Room("r4", "测试房", new GameSettings(), false, scheduler, 0);
+            room.addHuman("甲", "t1");
+            room.addHuman("乙", "t2");
+            room.addAi();
+            room.addAi();
+            markPlaying(room);
+
+            GamePlayer jia = byName(room, "甲");
+            assertTrue(room.markManaged(jia.getSeat(), "掉线"));
+            // 本局打完（结算页）
+            Field f = Room.class.getDeclaredField("status");
+            f.setAccessible(true);
+            f.set(room, Room.Status.FINISHED);
+
+            // 乙点「继续」：甲还没回来 → 甲的座位直接空出，房间退回等待，等人补位
+            assertNull(room.nextHand("t2"));
+            assertNull("托管未归的座位要空出来", byName(room, "甲"));
+            assertTrue("人不够就回等待房间", room.getStatus() == Room.Status.WAITING);
+            assertTrue(room.hasEmptySeat());
+            assertNotNull("回来的那个还坐着", byName(room, "乙"));
+        } finally {
+            scheduler.shutdownNow();
+        }
+    }
+
+    @Test
     public void 托管期间电脑打的分不写回本人账本() throws Exception {
         File dir = Files.createTempDirectory("mj-managed").toFile();
         ScoreArchive archive = new ScoreArchive(dir, "test-key-only3");
@@ -125,3 +156,4 @@ public class ManagedSeatTest {
         }
     }
 }
+

@@ -47,3 +47,4 @@ imgtest*.html
 probe-temp.html
 # 轮询状态快照
 .test-report-snapshot.json
+.issue-snapshot-*.json
