@@ -2535,3 +2535,53 @@ O-32 里说的「四个字段前端 0 引用」已经不成立（2.0.127 的 BUG
 
 `versionCode 2000141` / `versionName "2.0.141"`、`APP_VERSION='2.0.141'`、资源串 57 处 `?v=20261204z39`。
 APK：23,352,408 B。
+
+## 第六十四节 2.0.142：结算补「实得」那一笔（O-12 续）
+
+真机第一局结算页上，张大伯那行写「胡 +4　屁胡 · 底 2 = 2 分」——两行数字不一样，玩家只会觉得算错了。
+
+**根因**：服务端 `ScoreBook.dealerDouble(base, payer, receiver, dealer)` 规定牵扯庄家那一笔再 ×2，
+`huPays` 里自摸三家各付、接炮只点炮者付，只要付款方或收款方是庄家就翻倍；
+前端 `rv-calc` 只把 `w.score`（牌型分）拼出来，没把翻倍算进去。
+
+**改法**（`js/screens/result.js`）：`hu` 与 `w.score` 不等时补「实得 N 分」/「实付 N 分」，
+并在 `w.seat === dealerSeat || w.fromSeat === dealerSeat` 时补「（庄家 ×2）」——
+一句话把翻倍是哪来的说清楚，不再让两行数字互相打架。
+
+## 第六十五节 2.0.143：投骰提示卡死（数到你了却没有按钮）
+
+**现象**（真机第二局，南一局，房 803100）：投骰遮罩停在「数到第 3 家 … 玩家 投下一把」，
+没有「投骰子」按钮，`抓 0 张 (0/16)` 不动；约 100 秒后弹回首页、积分 21→19。
+
+**根因**（`js/table/dice.js` 的 `showRollPrompt`）：提示用 `rollPromptShown + rollPromptKey` 去重，
+命中就直接 `return`，完全不管 DOM。服务端开门两把之间会落一次 `awaitRoll=false`、`rollKind` 回 `OPEN`，
+那一拍走「`rollPromptShown` 为真 → 置 false + `hide(btnRollDice)`」把按钮藏了；
+等 `awaitRoll` 再 true、`promptKey` 又和上次相同（同一手、同一 `rollKind`），直接 `return` ——
+按钮再也不会出现。这就是「话说轮到你投，却没有按钮」的死局。
+
+**改法**：
+- 缓存命中时再校验一次「真轮到我 + 按钮真的在」：`cachedMine = deal ? !rolled : view.rollSeat === view.mySeat`，
+  且 `#btnRollDice` 未隐藏；任一不满足就把 `rollPromptShown` 置 false，重走点亮按钮的流程。
+- `showHunRollPrompt` 同类早退补一句 `if (again.classList.contains('hidden')) show(again)`，
+  补播翻混动画把按钮藏了也能救回来。
+
+**真机验证**（2.0.144 装机，房 539159，第二局）：抓到
+`{awaitRoll:true, rollKind:'OPEN2', btnVis:true, btnDis:false, btnText:'投骰子', title:'请投骰子 · 数到你了'}`，
+点下去正常推进到「摇骰开门 · 第二把」，不再卡。
+
+## 第六十六节 2.0.144：结算页只算最后这一手（口径变更）
+
+爸爸口径：「扭花、开杠都是在局里直接扣分的，最后结算页不要体现相关的分数，
+只计算当前牌局中最后胜利者应该获取的分数，和每家要支付的分数。」
+
+**改法**（`js/screens/result.js` 的 `renderResult`）：
+- 删掉 `deltas / flowerD / gangD` 三个变量，明细行只取 `hu = huD[seat]`，
+  非 0 才输出「胡 ±X」；
+- 删掉「其他 ±N」对账兜底（那是为「三笔摊开要和总数对上」写的，现在不摊了，不需要）；
+- `deltaCell` 改成「荒庄 或 这一手没进出」一律显示「—」，有胡才按正负上色；
+- 胡牌那家的第二行 `.rv-calc`（牌型 · 底 base [×mult] = score 分 / 实得·实付 N 分（庄家 ×2））保留；
+- 顶部 `resultSummary` 仍由服务端 `payText` 拼（「张大伯：胡 王奶奶 的「3筒」，屁胡，庄家点炮，付 4 分」）。
+
+**真机验证**（房 539159，2.0.144 装机）：结算页四家分别是
+「玩家 一 总 32」「张大伯 +4 胡 +4 · 屁胡 · 底 2 = 2 分，实得 4 分（庄家 ×2） 总 21」
+「小豆子 一 总 22」「王奶奶 −4 胡 −4 总 20」——花、杠、「其他」全部不再出现，只剩最后这一手。

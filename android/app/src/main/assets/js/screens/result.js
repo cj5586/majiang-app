@@ -77,11 +77,9 @@ function renderResult(view) {
     // 顶上一行只放得下一行字：截断的部分挂在 title 上，长按/悬停还能看全
     $('resultSummary').title = summary;
 
-    // BUG-072：结算行的「我 ±X」以前只取 huDeltas（胡牌那一下），花分、杠分全丢，
-    // 跟同一行的「总 X」自相矛盾。服务端 deltas 才是全口径（deltas = flush + hu）。
-    var deltas = r.deltas || r.huDeltas || [];
-    var flowerD = r.flowerDeltas || [];
-    var gangD = r.gangDeltas || [];
+    // 2.0.144 口径（爸爸定）：花分、杠分在扭花 / 开杠那一下就已经当场结清了，
+    // 结算页不再摆这两笔——只交代「最后这一手」：赢家该拿多少、每家各付多少。
+    // 以前这里拿整局净变化 deltas 当「本局」，四行数字看着像花杠又被扣了一遍。
     var huD = r.huDeltas || [];
     // 谁分数见底要按「现在还剩多少」算：bankruptSeats 是结算那一刻的名单，
     // 看完广告借到分也还挂在上面，会让人以为只能退出去重开
@@ -151,28 +149,12 @@ function renderResult(view) {
             + '<span class="rv-name">' + escapeHtml(p.name) + '</span>'
             + '<i class="rv-role' + (isDealer ? ' dealer' : '') + '">' + (isDealer ? '庄' : '闲') + '</i>'
             + '</span>';
-        // 这家的进出和剩余总分，直接跟在牌面后面展示。
-        // BUG-078：服务端算好的花/杠/胡三笔分项以前一个字都没用，
-        // 玩家看到「胡了还减分」只能猜；这里把分项跟在总数下面。
-        var d = deltas[p.seat] || 0;
+        // 这一行只讲最后这一手：胡了多少 / 付了多少。花、杠局中已经结清，这里不再出现。
+        var hu = huD[p.seat] || 0;
         var left = balanceOf(p);
         var isBroke = left <= 0;
-        // O-32 / BUG-072：这一行要能自己解释自己。第一行小字把花、杠、胡三笔摊开，
-        // 三笔加起来必须正好等于上面那个 ±X（对不上就把差额单列成「其他」，绝不自相矛盾）；
-        // 胡牌那家再加第二行「牌型 · 底分 × 倍数 = 多少分」，翻倍是哪来的也就不用猜了。
-        var flower = flowerD[p.seat] || 0;
-        var gang = gangD[p.seat] || 0;
-        var hu = huD[p.seat] || 0;
-        var parts = [];
-        if (flower) { parts.push('花 ' + fmtScore(flower)); }
-        if (gang) { parts.push('杠 ' + fmtScore(gang)); }
-        if (hu) { parts.push('胡 ' + fmtScore(hu)); }
-        if (!r.drawGame && d && (flower + gang + hu) !== d) {
-            // 兜底：旧房间 / 散场结算可能有一笔没拆开，差额单列出来，别让四行数字互相打架
-            parts.push('其他 ' + fmtScore(d - flower - gang - hu));
-        }
-        var breakdown = parts.length
-            ? '<i class="rv-break">' + escapeHtml(parts.join(' · ')) + '</i>' : '';
+        var breakdown = (!r.drawGame && hu)
+            ? '<i class="rv-break">' + escapeHtml('胡 ' + fmtScore(hu)) + '</i>' : '';
         var w = winBySeat[p.seat];
         if (w) {
             var calc = (w.types || []).join(' + ') || '平胡';
@@ -182,11 +164,22 @@ function renderResult(view) {
                 calc += ' ×' + w.multiplier;
             }
             calc += ' = ' + (w.score || 0) + ' 分';
+            // 2.0.142：牵扯庄家那一笔还要再 ×2（ScoreBook.dealerDouble / huPays），
+            // 只写「牌型分 = 2 分」、上面那行却是「胡 +4」，两行就打架了。
+            // 实得（自摸是三家合计）跟牌型分不一样时，把这笔真金白银补在后面，并点明是庄家翻的倍。
+            if (hu && Math.abs(hu) !== (w.score || 0)) {
+                var byDealer = w.seat === dealerSeat || w.fromSeat === dealerSeat;
+                calc += hu > 0 ? '，实得 ' + hu + ' 分' : '，实付 ' + Math.abs(hu) + ' 分';
+                if (byDealer) {
+                    calc += '（庄家 ×2）';
+                }
+            }
             breakdown += '<i class="rv-break rv-calc">' + escapeHtml(calc) + '</i>';
         }
-        var deltaCell = r.drawGame
+        // 荒庄、或这一手没进出（没胡也没点炮）：不摆 0 分，留一横
+        var deltaCell = (r.drawGame || !hu)
             ? '<span class="left">—</span>'
-            : '<span class="' + (d >= 0 ? 'up' : 'down') + '">' + fmtScore(d) + '</span>';
+            : '<span class="' + (hu > 0 ? 'up' : 'down') + '">' + fmtScore(hu) + '</span>';
         handRows += '<div class="reveal-row' + (p.isMe ? ' me' : '') + (isWinner ? ' winner' : '')
             + (isDealer ? ' dealer' : '') + (isBroke ? ' broke' : '') + '">'
             + whoCell

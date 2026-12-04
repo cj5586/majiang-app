@@ -589,7 +589,19 @@ function showRollPrompt(view) {
     var promptKey = handKeyOf(view) + '|' + (view.rollKind || '') + (deal ? (rolled ? '|done' : '|wait') : '');
     diceBusy = false;
     diceBusyAt = 0;
-    if (rollPromptShown && rollPromptKey === promptKey) return;
+    if (rollPromptShown && rollPromptKey === promptKey) {
+        // 缓存命中也得确认按钮真的在。服务端「轮到你投」这一拍会先 true 再 false
+        // （开门两把之间要落一次结算，下一帧 rollKind 回到 OPEN），
+        // false 的那一下会走下面把按钮藏掉；只认缓存，等到再 true 就直接 return，
+        // 屏幕上就变成「话说轮到你投，却没有按钮」——2.0.142 真机第一局就卡在这里，
+        // 100 秒后房间按假死收走，还扣了 2 分。
+        var cachedMine = deal ? !rolled : view.rollSeat === view.mySeat;
+        var cachedBtn = $('btnRollDice');
+        if (!cachedMine || (cachedBtn && !cachedBtn.classList.contains('hidden'))) {
+            return;
+        }
+        rollPromptShown = false;
+    }
     rollPromptShown = true;
     rollPromptKey = promptKey;
     clearDiceTimers();
@@ -652,6 +664,8 @@ function showHunRollPrompt(view) {
     if (hunRollPromptShown && hunRollPromptKey === handKeyOf(view)) {
         var again = $('btnRollDice');
         if (again && again.disabled) { again.disabled = false; again.textContent = '摇骰子'; }
+        // 同上：补播动画可能把按钮藏了，缓存命中也要保证按钮真的在
+        if (again && again.classList.contains('hidden')) { show(again); }
         return;
     }
     hunRollPromptShown = true;
