@@ -314,6 +314,12 @@ function renderActions(view) {
         box.__html = html;
     }
     setHuBig(opts.indexOf('HU') >= 0);
+    // 这些按钮摆在这儿不会自己走：15 秒没人点，就过这一手并把整座交给电脑
+    // 只有「胡」没有「过」的时候 #actions 是空的，牌桌正中那颗大金按钮也算一次等待
+    var claiming = !!html || opts.indexOf('HU') >= 0;
+    startClaimClock(claiming
+        ? (html || 'hu') + '|' + (view.roomHandNo || 0) + '|' + (view.turnNo || 0)
+        : '');
 }
 
 /** 能胡就把牌桌正中的大金按钮亮出来，点一下就是胡 */

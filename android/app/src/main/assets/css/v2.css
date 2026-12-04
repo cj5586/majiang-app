@@ -5168,3 +5168,33 @@ html[data-font="big"] #game.t2 .t2-mb .mb-ico { font-size: 14px !important; }
 html[data-font="huge"] #game.t2 .t2-mb .mb-ico { font-size: 16px !important; }
 html[data-font="big"] #game.t2 .t2-menu-head { font-size: 18px !important; }
 html[data-font="huge"] #game.t2 .t2-menu-head { font-size: 20px !important; }
+
+/* ==========================================================================
+   2.0.152 · 吃 / 碰 / 杠 / 扭 的默认时间
+   爸爸：「牌桌上的吃，碰，杠，扭的这些按钮需要给一个默认时间，不能一直停在这，
+   如果没有人点，直接变成托管模式。」
+
+   按钮旁边浮一行小字倒数，到点先「过」掉这一手、再把整座交给电脑托管。
+   ========================================================================== */
+#game.t2 .t2-claim-clock {
+    position: absolute;
+    left: 50%;
+    bottom: 100%;
+    transform: translateX(-50%);
+    margin-bottom: .5vh;
+    padding: .35vh 1.3vh;
+    border-radius: 999px;
+    font-size: 2.2vh;
+    line-height: 1.3;
+    letter-spacing: .04em;
+    white-space: nowrap;
+    color: #ffe6b4;
+    background: rgba(6, 18, 14, .84);
+    border: 1px solid rgba(226, 196, 132, .42);
+    box-shadow: 0 .3vh 1.2vh rgba(0, 0, 0, .42);
+    pointer-events: none;
+    z-index: 2;
+}
+html[data-font="big"] #game.t2 .t2-claim-clock { font-size: 2.5vh; }
+html[data-font="huge"] #game.t2 .t2-claim-clock { font-size: 2.8vh; }
+html.legacy #game.t2 .t2-claim-clock { display: none !important; }

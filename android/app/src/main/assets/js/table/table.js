@@ -799,6 +799,116 @@ function renderGame(view) {
 }
 
 /* ------------------------------------------------------------------ */
+/* 吃 / 碰 / 杠 / 扭 的默认时间                                        */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 动作按钮摆出来之后，没人点就自己走。
+ *
+ * <p>吃 / 碰 / 杠 / 扭 / 不胡 这些按钮以前会一直挂在牌桌上，另外三家干等着。
+ * 现在给 15 秒：到点先把这一手「过」掉（能过就过），再把整座交给电脑托管，
+ * 后面摸什么打什么全由它替你出。想接回来点胶囊上的「托管中」，
+ * 走的就是 BUG-051 那一套 reclaim。
+ */
+var CLAIM_IDLE_MS = 15000;
+var claimClockKey = '';
+var claimClockTimer = null;
+var claimClockIv = 0;
+var claimClockAt = 0;
+
+function stopClaimClock() {
+    if (claimClockTimer) {
+        clearTimeout(claimClockTimer);
+        claimClockTimer = null;
+    }
+    if (claimClockIv) {
+        clearInterval(claimClockIv);
+        claimClockIv = 0;
+    }
+    claimClockKey = '';
+    claimClockAt = 0;
+    showClaimClock(false);
+}
+
+/** 按钮旁边那行小字：还剩几秒交给电脑 */
+function showClaimClock(on) {
+    var el = $('claimClock');
+    if (el) {
+        el.classList.toggle('hidden', !on);
+    }
+}
+
+function tickClaimClock() {
+    var el = $('claimClock');
+    if (!el) {
+        return;
+    }
+    var left = Math.max(0, Math.ceil((claimClockAt + CLAIM_IDLE_MS - Date.now()) / 1000));
+    el.textContent = left + ' 秒后交给电脑';
+}
+
+/**
+ * 有按钮就计时，没按钮就停表。
+ *
+ * @param key 这一次等待的标识（按钮内容 + 局号 + 手数）；换了等待就重新计
+ */
+function startClaimClock(key) {
+    if (!key) {
+        stopClaimClock();
+        return;
+    }
+    if (key === claimClockKey && claimClockTimer) {
+        return;
+    }
+    stopClaimClock();
+    claimClockKey = key;
+    claimClockAt = Date.now();
+    tickClaimClock();
+    showClaimClock(true);
+    claimClockIv = setInterval(tickClaimClock, 500);
+    claimClockTimer = setTimeout(onClaimIdle, CLAIM_IDLE_MS);
+}
+
+/** 到点了：先过这一手，再整座转托管 */
+async function onClaimIdle() {
+    stopClaimClock();
+    var box = $('actions');
+    var hu = $('huBig');
+    var stillWaiting = (box && box.children.length) || (hu && !hu.classList.contains('hidden'));
+    if (!S.roomId || !stillWaiting) {
+        return;                        // 这会儿已经点掉了，什么都不用做
+    }
+    if ($('game') && $('game').classList.contains('hidden')) {
+        return;                        // 已经离开牌桌了，别拿旧房间去托管
+    }
+    var pass = box ? box.querySelector('.act.pass') : null;
+    if (pass && !S.busy) {
+        S.busy = true;
+        S.busyAt = Date.now();
+        S.actSeq = (S.actSeq || 0) + 1;
+        try {
+            await api('/api/rooms/' + S.roomId + '/action', {
+                body: {token: S.token, ticket: S.ticket, type: 'PASS', seq: S.actSeq}
+            });
+        } catch (e) {
+            // 这一手本来就没得「过」（比如只能杠），接着转托管就行
+        } finally {
+            S.busy = false;
+            S.busyAt = 0;
+        }
+    }
+    try {
+        await api('/api/rooms/' + S.roomId + '/manage', {
+            body: {token: S.token, ticket: S.ticket}
+        });
+        toast('15 秒没动，这一座先交给电脑；点胶囊上的「托管中」就接回来');
+    } catch (e) {
+        // 托管没成功也别在牌桌上弹红条，下一次轮询还在
+    }
+    pollOnce();
+}
+
+/* ------------------------------------------------------------------ */
 /* 操作                                                                */
 /* ------------------------------------------------------------------ */
 

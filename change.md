@@ -2849,3 +2849,58 @@ APK：23,352,408 B。
 
 `versionCode 2000151` / `versionName "2.0.151"`、`APP_VERSION='2.0.151'`、`index.html` 57 处 `?v=20261204z56`。
 门禁 `releaseCheck OK: 2.0.151 (2000151), 缓存串 20261204z56`。
+## 第七十四节 2.0.152：吃碰杠扭摆在那儿没人点，15 秒后这一座交给电脑
+
+### 为什么
+
+牌桌上出了「碰」「吃」「杠」「扭」这些按钮以后，服务端是死等真人的：单机局里
+`AiFlow.scheduleTimeout()` 走 `waitingOnlyHuman()` 分支，故意把 `deadline` 清 0 不读秒，
+只留一只 3 分钟的假死兜底。结果就是——人放下手机走了，按钮能在那儿摆三分钟，
+牌局整个停住，AI 三家干等着，什么都不会发生。
+
+### 怎么改
+
+**服务端**：多一条主动买路。
+
+- `Room.manageByToken(token, reason)`：按 token 找到座位交出去，跳过 AI 座，内部还是走
+  `markManaged(seat, reason)`——也就是「断线托管」那一套，`reclaimToken` 记着原设备，
+  人一动手（或点胶囊）立刻原样还回来，不丢手牌、不影响积分。
+- `ApiRouter` 在 `/api/rooms/{id}/` 下多一个 `manage` op，和 `reclaim` 挨着；
+  缺 token 抛「缺少令牌」，成功后把这个房间的 state 广播一遍。
+
+**前端**：
+
+- `js/table/hand.js` 的 `renderActions` 末尾判断这一次渲染出来的东西是不是「在等真人表态」：
+  `#actions` 里有按钮（吃/碰/杠/扭/过）或者 `#huBig` 亮着，就算在等；
+  把「按钮内容 + 局号 + turnToken」当 key，交给 `startClaimClock()`。
+- `js/table/table.js` 新增一整块计时器：`CLAIM_IDLE_MS = 15000`，key 变了才重新起表，
+  起表同时挂 500ms 的刷新（写「N 秒后交给电脑」）和 15 秒的一次性超时。
+- 到点 `onClaimIdle()`：
+  1. 先停表；`#actions` 已经空了、`#game` 已经隐藏、没有 roomId 就什么都不做；
+  2. 有「过」就替人发一次 `PASS`（`S.busy` 互斥、`S.actSeq` 自增，规矩跟手点一致），
+     发失败也不管——本来就有「只能杠不能过」的局；
+  3. 再 `POST /api/rooms/{id}/manage`，成功后 toast 一句
+     「15 秒没动，这一座先交给电脑；点胶囊上的『托管中』就接回来」；
+  4. `pollOnce()` 收一下新状态。
+- 一有人动手就撤表：`tapAction()` 一进来先 `stopClaimClock()`，`#huBig` 点了也撤。
+  也就是说**倒计时只在「真的没人动」时才会走完**，平时一闪就没了。
+- 倒计时本身是一颗小胶囊 `#claimClock`，挂在 `#centerDock` 里 `#actions` 前面，
+  绝对定位在按钮上方一行，金色描边深底，`pointer-events:none` 不挡点击；
+  字号 2.2vh，大档 2.5vh、特大档 2.8vh，`html.legacy` 下整颗不显示。
+
+### 怎么验的
+
+真机上走了一遍：
+
+1. 进单机局，用 devtools 注入一段自动出牌（轮到自己就用最后一张出牌），把牌局推起来；
+2. 出现「吃 1筒,3筒 / 吃 3筒,4筒 / 过」的那一刻，`#claimClock` 的 class 从
+   `t2-claim-clock hidden` 变成 `t2-claim-clock`，文字是「15 秒后交给电脑」；
+3. 直接触发一次 `onClaimIdle()`（等价于 15 秒走完），3 秒后 `#meManaged` 渲染出
+   「托管中 · 点这里继续」并显示出来，牌局由电脑接着打，牌墙继续往下走；
+4. 平时（轮到自己出牌、`#actions` 里只有 DISCARD）`#claimClock` 一直是 `hidden`，
+   不会在正常出牌时乱弹。
+
+### 版本
+
+`versionCode 2000152` / `versionName "2.0.152"`、`APP_VERSION='2.0.152'`、`index.html` 57 处 `?v=20261204z57`。
+门禁 `releaseCheck OK: 2.0.152 (2000152), 缓存串 20261204z57`。

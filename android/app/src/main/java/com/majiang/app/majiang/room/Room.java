@@ -772,6 +772,33 @@ public class Room {
     }
 
     /**
+     * 前端超时把这一座交给电脑：吃 / 碰 / 杠 / 扭 那些按钮摆出来没人点，
+     * 客户端到点就调这里，不用等到引擎那 3 分钟假死兜底。
+     *
+     * <p>只认真人座位的设备 token；已经是电脑的座位原样返回 {@code false}，
+     * 免得把 ai-* 的 token 又托管一次、把 reclaimToken 覆盖掉。
+     *
+     * @param token  设备 token
+     * @param reason 提示语里的原因，可空
+     * @return 是否真的转成了托管
+     */
+    public synchronized boolean manageByToken(String token, String reason) {
+        if (token == null || token.trim().isEmpty()) {
+            return false;
+        }
+        for (GamePlayer p : seats) {
+            if (p == null || p.isAi()) {
+                continue;
+            }
+            if (!token.equals(p.getToken())) {
+                continue;
+            }
+            return markManaged(p.getSeat(), reason);
+        }
+        return false;
+    }
+
+    /**
      * BUG-051：托管的人回来了 —— 把座位还给他本人。
      * <p>只认「原设备 token」：掉线转电脑时 token 被换成 ai-*，
      * 靠 {@link GamePlayer#getReclaimToken()} 才认得出来是谁。

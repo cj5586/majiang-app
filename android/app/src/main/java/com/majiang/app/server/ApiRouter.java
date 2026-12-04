@@ -564,6 +564,10 @@ public class ApiRouter {
             if ("reclaim".equals(op)) {
                 return reclaimSeat(roomId, body);
             }
+            // 吃 / 碰 / 杠 / 扭 的按钮摆着没人点，前端到点直接把这一座交给电脑
+            if ("manage".equals(op)) {
+                return manageSeat(roomId, body);
+            }
             if ("leave".equals(op)) {
                 return leave(roomId, body);
             }
@@ -739,6 +743,24 @@ public class ApiRouter {
         if (err != null) {
             throw new ApiException(err);
         }
+        return broadcast(json(ok(state(room, token))), roomId);
+    }
+
+    /**
+     * 吃 / 碰 / 杠 / 扭 这些按钮摆出来以后一直没人点 —— 客户端到点调这里，
+     * 把这一座交给电脑接着打，另外三家不用干等。
+     *
+     * <p>和 {@link #reclaimSeat} 是一对：托管之后玩家点一下「托管中」的胶囊就收回来。
+     * 已经转成电脑了也不报错，直接把最新状态给他。
+     */
+    private Result manageSeat(String roomId, String body) {
+        TokenRequest req = parse(body, TokenRequest.class);
+        String token = req == null ? null : req.token;
+        Room room = gameService.require(roomId);
+        if (token == null || token.trim().isEmpty()) {
+            throw new ApiException("缺少令牌");
+        }
+        room.manageByToken(token, "按钮摆着没点");
         return broadcast(json(ok(state(room, token))), roomId);
     }
 

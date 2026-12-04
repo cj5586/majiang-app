@@ -224,6 +224,10 @@ function tapAction(btn) {
         return;
     }
     var type = btn.getAttribute('data-act');
+    // 人动了手就停表，别等到 15 秒把那一下刚点的操作又判成「没人管」
+    if (typeof stopClaimClock === 'function') {
+        stopClaimClock();
+    }
     if (type === 'CHI') {
         act('CHI', {chiIndex: parseInt(btn.getAttribute('data-idx'), 10)});
     } else if (type === 'AN_GANG' || type === 'BU_GANG' || type === 'NIU_MORE') {
@@ -262,6 +266,9 @@ function bindTable() {
             return;
         }
         btn.classList.add('hidden');
+        if (typeof stopClaimClock === 'function') {
+            stopClaimClock();
+        }
         if (!window.__legacyFx) {
             playFirework();
             S.fireworkUntil = Date.now() + 1400;

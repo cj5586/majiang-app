@@ -93,6 +93,7 @@ var VIEW_TABLE = `
 
         <!-- 操作条 + 胡牌大按钮（原型：胡在正中） -->
         <div class="t2-actions center-dock" id="centerDock">
+            <span class="t2-claim-clock hidden" id="claimClock">15 秒后交给电脑</span>
             <div class="actions t2-act" id="actions"></div>
             <button class="hu-big t2-hu hidden" id="huBig" type="button" aria-label="胡牌">
                 <i class="hu-ring"></i><i class="hu-ring"></i><i class="hu-ring"></i><i class="hu-ring"></i>
