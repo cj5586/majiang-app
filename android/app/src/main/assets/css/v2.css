@@ -4904,3 +4904,43 @@ html[data-font="huge"] #home .home-rules .chip { font-size: 17px !important; }
     word-break: break-all;
 }
 #lobby .room-card .room-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ================= 2.0.146 · 首页：标题要压得住，三个小钮要有底 =================
+   1) 「青岛麻将」原来被末尾那批 px 档位规则压到 18.8px（vh 写法全被盖掉），
+      爸爸说至少两倍——这里四档一起顶上去，5.6vh 在 1080 屏约 60px，是原来的三倍多，
+      还比「雀」印（8vh）小一圈，头重脚轻不了。 */
+html #home .home-top .brand h1,
+html[data-font="std"] #home .home-top .brand h1,
+html[data-font="big"] #home .home-top .brand h1,
+html[data-font="huge"] #home .home-top .brand h1 {
+    font-size: 5.6vh !important;
+    letter-spacing: .16em !important;
+    line-height: 1.04 !important;
+}
+html #home .home-top .brand .sub,
+html[data-font="std"] #home .home-top .brand .sub,
+html[data-font="big"] #home .home-top .brand .sub,
+html[data-font="huge"] #home .home-top .brand .sub {
+    font-size: 2vh !important;
+    margin-top: 1vh !important;
+}
+
+/* 2) 右上三个钮：以前只有 rgba(255,255,255,.06) 的底，压在栈桥夜景上等于没底。
+      照「玩家」那块的做法给同一套遮罩：深墨绿半透明 + 金边 + 投影，图标与文字一起提亮。 */
+#home .home-actions .ibtn {
+    background: rgba(8, 22, 18, .66) !important;
+    border: 1px solid rgba(240, 214, 162, .42) !important;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .12) !important;
+    color: #f2dfae !important;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+}
+#home .home-actions .ibtn:active { background: rgba(212, 175, 55, .28) !important; }
+#home .home-actions .ibtn em {
+    color: #f7efdc !important;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, .8) !important;
+}
+
+/* 3) 联机卡只剩三颗按钮了（房间号加入已撤），别再按 2×2 折行留下一格空 */
+#home #modeOnline .push { flex-wrap: nowrap !important; }
+#home #modeOnline .push .btn { flex: 1 1 0 !important; min-width: 0 !important; }
