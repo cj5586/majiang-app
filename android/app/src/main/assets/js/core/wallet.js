@@ -396,4 +396,60 @@ function bindWallet() {
             }
         });
     }
+    bindMigrate();
+}
+
+/**
+ * 换手机：旧机生成移机码，新机粘进来迁入（爸爸 2026-12-04 口径：只带积分）。
+ *
+ * <p>码是服务端签过名的，前端不用管怎么校验，只管把字符串递过去。
+ */
+function bindMigrate() {
+    var exp = $('btnMigExport');
+    var imp = $('btnMigImport');
+    var box = $('migCode');
+    if (exp) {
+        exp.addEventListener('click', async function () {
+            exp.disabled = true;
+            try {
+                var data = await api('/api/wallet/migrate?playerName='
+                    + encodeURIComponent(walletPlayerName()));
+                if (box) {
+                    box.textContent = data.code;
+                    box.classList.add('has-code');
+                }
+                if (navigator.clipboard) {
+                    navigator.clipboard.writeText(data.code).catch(function () { });
+                }
+                toast('移机码已生成（' + data.score + ' 分），已尝试复制');
+            } catch (e) {
+                toast(e.message || '生成移机码失败', true);
+            } finally {
+                exp.disabled = false;
+            }
+        });
+    }
+    if (imp) {
+        imp.addEventListener('click', async function () {
+            var input = $('migInput');
+            var code = input ? (input.value || '').trim() : '';
+            if (!code) {
+                toast('先把旧手机的移机码粘进来', true);
+                return;
+            }
+            imp.disabled = true;
+            try {
+                var data = await api('/api/wallet/migrate', {body: {code: code}});
+                toast(data.message || '迁入成功');
+                if (input) {
+                    input.value = '';
+                }
+                await refreshWallet(true);
+            } catch (e) {
+                toast(e.message || '迁入失败', true);
+            } finally {
+                imp.disabled = false;
+            }
+        });
+    }
 }

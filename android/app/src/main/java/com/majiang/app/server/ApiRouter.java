@@ -16,6 +16,7 @@ import com.majiang.app.majiang.room.ScoreArchive;
 import com.majiang.app.majiang.rule.GameSettings;
 import com.majiang.app.majiang.wallet.LedgerKey;
 import com.majiang.app.majiang.wallet.LinkGameStore;
+import com.majiang.app.majiang.wallet.MigrateCode;
 import com.majiang.app.majiang.wallet.OrderStore;
 import com.majiang.app.majiang.wallet.PayConfig;
 import com.majiang.app.majiang.wallet.PayOrder;
@@ -453,6 +454,13 @@ public class ApiRouter {
                     return json(fail("请用 POST 提交改名"));
                 }
                 return renameWallet(body);
+            }
+            // 换手机：只把积分带走（爸爸 2026-12-04 口径），战绩头像不迁
+            if (p.length == 4 && "migrate".equals(p[3])) {
+                if ("POST".equals(method)) {
+                    return importMigrate(body);
+                }
+                return exportMigrate(first(query, "playerName"));
             }
             return json(fail("接口不存在"));
         }
@@ -1167,6 +1175,62 @@ public class ApiRouter {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("playerName", to);
         data.put("balance", archivedBalance(localLedgerKey()));
+        return json(ok(data));
+    }
+
+    /**
+     * 换手机第一步：旧手机生成一张移机码，把「昵称 + 当前积分 + 时间」签名压成短码。
+     *
+     * <p>爸爸 2026-12-04 口径：换机不常见，换了只保留积分就行。
+     * 所以码里只有积分，不带战绩、头像、称号——那些在新手机上本来就是空的。
+     *
+     * @param playerName 昵称（只做显示，新机可以改）
+     * @return {code, name, score, message}
+     */
+    private Result exportMigrate(String playerName) {
+        String key = localLedgerKey();
+        int score = archivedBalance(key);
+        String name = WalletStore.cleanName(playerName);
+        String code = MigrateCode.encode(name, score, System.currentTimeMillis());
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("code", code);
+        data.put("name", name);
+        data.put("score", score);
+        data.put("message", "把下面这串码抄到新手机上（" + (MigrateCode.TTL_MS / 86400000) + " 天内有效）");
+        return json(ok(data));
+    }
+
+    /**
+     * 换手机第二步：新手机输入旧机那串移机码，把积分写进本机账本。
+     *
+     * <p>只往高里取（{@code max(本机, 码里)}）：迁入是来救分的，不该把新机上已经有的分改小。
+     * 钱包里「充了还没上桌」的余额不参与——那是另一笔账，跟着本机走。
+     *
+     * @param body {code}
+     * @return {name, score, balance, message}
+     */
+    private Result importMigrate(String body) {
+        Map<?, ?> m = parse(body, Map.class);
+        String code = m == null || m.get("code") == null ? null : String.valueOf(m.get("code"));
+        MigrateCode.Payload pl = MigrateCode.decode(code, System.currentTimeMillis());
+        if (pl == null) {
+            throw new ApiException("移机码不对或已经过期，请让旧手机重新生成一张");
+        }
+        String key = localLedgerKey();
+        ScoreArchive archive = gameService.scoreArchive();
+        int archived = archive == null ? -1 : archive.peek(key);
+        int base = archived >= 0 ? archived : WalletStore.OPENING_SCORE;
+        boolean taken = archive != null && pl.score > base;
+        if (taken) {
+            archiveScore(key, pl.score);
+        }
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("name", pl.name);
+        data.put("score", pl.score);
+        data.put("balance", archivedBalance(key));
+        data.put("message", taken
+                ? "已从旧手机迁入 " + pl.score + " 分"
+                : "旧手机那笔分不比本机多，保持本机 " + base + " 分不变");
         return json(ok(data));
     }
 

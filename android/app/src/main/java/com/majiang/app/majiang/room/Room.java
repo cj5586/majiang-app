@@ -57,14 +57,16 @@ public class Room {
     /** 每个座位当前有效的广告票：看完广告才拿它换分，前端跳过广告直接调接口也换不到 */
     private final String[] loanTickets = new String[4];
 
-    /** 本局每家已经借过几次分（开局清零） */
+    /** 本局每家已经借过几次分（开局清零）：只用于日志和提示，不再当成上限 */
     private final int[] loanUsed = new int[4];
 
     /** 每家上一条聊天的时间，用来限速（BUG-039） */
     private final long[] chatAt = new long[4];
 
-    /** BUG-029：一局最多借一次，别让人靠反复看广告把分数刷成负数黑洞 */
-    private static final int MAX_LOAN_PER_HAND = 1;
+    /**
+     * BUG-029 时代限过「一局只能借一次」，爸爸 2026-12-04 改了口径：
+     * 欠得多就多看几次广告，每看一段只给一份借分，所以这个上限作废。
+     */
     private final long[] loanTicketAt = new long[4];
     private final long[] loanTicketReadyAt = new long[4];
     private final boolean singlePlayer;
@@ -73,9 +75,20 @@ public class Room {
     private ScheduledExecutorService timerScheduler;
     private final long aiDelayMs;
 
+    /**
+     * 房间解散回调（爸爸 2026-12-04 口径）：只剩电脑、一个真人都不剩时，整间直接删掉。
+     * <p>由 {@code GameService} 注入，回调里把自己从房间表里摘掉。
+     */
+    private Runnable onDissolved;
+
     /** 由 GameService 注入判负/托管计时池（BUG-038） */
     public void setTimerScheduler(ScheduledExecutorService timerScheduler) {
         this.timerScheduler = timerScheduler;
+    }
+
+    /** 注入「房间已经解散，把我也从表里删掉」的回调 */
+    public void setOnDissolved(Runnable onDissolved) {
+        this.onDissolved = onDissolved;
     }
 
     private ScheduledExecutorService timers() {
@@ -797,6 +810,31 @@ public class Room {
     }
 
     /**
+     * 一个真人都不剩 → 整间删掉（爸爸 2026-12-04 口径：没真人了就别挂着，直接删房间）。
+     *
+     * <p>和 {@link #dropManagedSeats()} 的分工：那个只清「托管本局结束还没回来」的座位，
+     * 清完还剩真人就退回等待房间重新加人；这里管的是清完以后**一个真人都不剩**
+     * （单机房玩家掉线没回来、联机房最后一个人也走了）——这种房间没人会再来看，
+     * 留着只会在房间列表里挂着，所以按荒庄结一次账就删掉。
+     *
+     * <p>手上的牌先按 {@link #close()} 结掉再删：结算这一步落账，比分凭空消失强。
+     *
+     * @return 真的解散了返回 true
+     */
+    private boolean dissolveIfNoHuman() {
+        if (hasHuman()) {
+            return false;
+        }
+        lastEvent = "房间里没有真人了，房间解散";
+        close();
+        Runnable cb = onDissolved;
+        if (cb != null) {
+            cb.run();
+        }
+        return true;
+    }
+
+    /**
      * 牌桌聊一句：只认房里的座位令牌，最长 60 字。
      *
      * @param token 座位令牌
@@ -1010,10 +1048,10 @@ public class Room {
                 // 现在不给它借，带负分继续陪打，结算照实记账。
                 continue;
             } else if (p.getToken().equals(token)) {
-                return "你的分不够开局（要 " + settings.getInitialScore() + " 分，现在 "
-                        + p.getTotalScore() + " 分），看段广告借 " + settings.getLoanScore() + " 分，或者去充值";
+                return loanHint(p);
             } else {
-                return p.getName() + " 的分不够开局，需要先借分或充值";
+                return p.getName() + " 的分不够开局，还差 "
+                        + loanNeeded(p.getTotalScore()) + " 分，需要先借分或充值";
             }
         }
         startHand();
@@ -1381,6 +1419,10 @@ public class Room {
         // 这局打完了人还没回来，座位就收掉，别再让电脑替他打下一局——房主重新加人。
         int dropped = dropManagedSeats();
         if (dropped > 0 && hasEmptySeat()) {
+            // 清完一个真人都不剩（单机房玩家掉线没回来）：整间删掉，别挂着
+            if (dissolveIfNoHuman()) {
+                return null;
+            }
             resetToWaiting();
             return null;
         }
@@ -1401,9 +1443,10 @@ public class Room {
                 // 现在不给它借，带负分继续陪打，结算照实记账。
                 continue;
             } else if (p.getToken().equals(token)) {
-                return "你的分不够开局（要 " + settings.getInitialScore() + " 分），请先看广告借分或充值";
+                return loanHint(p);
             } else {
-                return "有玩家分不够开局，需要先借分或充值";
+                return "有玩家分不够开局，还差 " + loanNeeded(p.getTotalScore())
+                        + " 分，需要先借分或充值";
             }
         }
         if (tableOver) {
@@ -1515,6 +1558,40 @@ public class Room {
         }
     }
 
+    /**
+     * 还差多少分才够开局，还要看几次广告。
+     *
+     * <p>爸爸 2026-12-04 口径：广告一次只加 {@link GameSettings#getLoanScore()} 分（20），
+     * 分已经扣到 -40 多的话，最起码要看三次才够开局——所以「借分」不能是一次性的，
+     * 得能一段接一段看下去，直到分数够 20 为止。
+     *
+     * @param score 当前分
+     * @return 还差的分；已经够就是 0
+     */
+    public int loanNeeded(int score) {
+        return Math.max(0, settings.getInitialScore() - score);
+    }
+
+    /**
+     * 还要看几次广告才够开局（向上取整）。
+     *
+     * @param score 当前分
+     * @return 次数；已经够就是 0
+     */
+    public int loanAdCount(int score) {
+        int per = Math.max(1, settings.getLoanScore());
+        return (loanNeeded(score) + per - 1) / per;
+    }
+
+    /** 借分提示语：还差多少、要看几次，说清楚，别让人以为看一次就完事 */
+    private String loanHint(GamePlayer p) {
+        int need = loanNeeded(p.getTotalScore());
+        int ads = loanAdCount(p.getTotalScore());
+        return "你的分不够开局（要 " + settings.getInitialScore() + " 分，现在 " + p.getTotalScore()
+                + " 分），还差 " + need + " 分，要看 " + ads + " 次广告（每次 "
+                + settings.getLoanScore() + " 分），或者去充值";
+    }
+
     /** 开始看借分广告：发一张票，前端倒计时结束后拿它来换分 */
     public synchronized LoanAdTicket startLoanAd(String token) {
         GamePlayer p = findByToken(token);
@@ -1528,9 +1605,8 @@ public class Room {
         if (seat < 0 || seat >= seats.length) {
             return new LoanAdTicket(null, 0, "座位异常，请重新进桌");
         }
-        if (loanUsed[seat] >= MAX_LOAN_PER_HAND) {
-            return new LoanAdTicket(null, 0, "本局已经借过分了，下局再来");
-        }
+        // 爸爸 2026-12-04：不再限「一局只能借一次」——欠 40 分就老老实实看三次广告，
+        // 每看完一段拿到的票只换 20 分，够开局为止。
         long now = System.currentTimeMillis();
         String ticket = java.util.UUID.randomUUID().toString();
         loanTickets[seat] = ticket;
@@ -1571,6 +1647,14 @@ public class Room {
         lastEvent = p.getName() + " 借分 " + settings.getLoanScore();
         // BUG-036：借来的分不能等合并写，当场落
         persistScoresNow();
+        // 爸爸 2026-12-04：欠得多就一段一段看——这一笔还不够就别说「借分失败」，
+        // 前端按座位分自己判断还差几次，接着弹下一段广告
+        if (p.getTotalScore() < settings.getInitialScore()) {
+            lastEvent = p.getName() + " 借了 " + settings.getLoanScore() + " 分，还差 "
+                    + loanNeeded(p.getTotalScore()) + " 分（再看 "
+                    + loanAdCount(p.getTotalScore()) + " 次）";
+            return null;
+        }
         // 等待房间里本来就是「四家都准备好了、只差你这一分」，借完直接开局
         return startWhenAllReady(token);
     }
@@ -1754,6 +1838,9 @@ public class Room {
             status = Status.FINISHED;
             // 结算这一下落盘：玩家看完结算页直接关 App，分也不能丢
             persistScoresNow();
+            // 爸爸 2026-12-04：这局结束了人还没回来（座位都是 / 只剩电脑），房间到这里就结束，
+            // 直接删掉重新加人，别留着空转
+            dissolveIfNoHuman();
         }
     }
 

@@ -128,6 +128,10 @@ public class GameService {
         long now = System.currentTimeMillis();
         rooms.entrySet().removeIf(e -> {
             Room r = e.getValue();
+            // 爸爸 2026-12-04：一个真人都不剩的房间不用等一小时，直接删（托管清座后可能停在这里）
+            if (!r.hasHuman()) {
+                return true;
+            }
             boolean stale = now - r.getLastActive() > ROOM_TTL_MS;
             return stale && r.getStatus() != Room.Status.PLAYING;
         });
@@ -158,6 +162,8 @@ public class GameService {
         Room room = new Room(id, name, st, single, scheduler, single ? AI_DELAY_SINGLE_MS : AI_DELAY_MS);
         // BUG-038：判负 / 断线托管走独立计时池，别跟 AI 节奏抢那 8 个线程
         room.setTimerScheduler(timerScheduler);
+        // 爸爸 2026-12-04：房间里一个真人都不剩时，Room 自己结账并喊一声，这里把它从表里摘掉
+        room.setOnDissolved(() -> rooms.remove(id));
         // 账本要在 addHuman 之前挂上：入座那一下就要把上次的分读回来
         room.setScoreArchive(scoreArchive);
         GamePlayer host = room.addHuman(playerName, deviceToken);

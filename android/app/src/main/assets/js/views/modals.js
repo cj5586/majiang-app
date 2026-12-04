@@ -377,8 +377,19 @@ var VIEW_MODALS = `
                     <div class="wl-list" id="walletFlow">
                         <div class="wl-flow-empty">暂无充值记录（本机不存充值流水，展示最近对局输赢）</div>
                     </div>
-                    <div class="wl-tip">积分按昵称记账，换名字不会带走积分</div>
+                    <div class="wl-tip">积分按本机设备记账，换名字不会带走积分</div>
                     <div class="wl-tier" id="walletTiers"></div>
+
+                    <!-- 换手机（爸爸 2026-12-04 口径）：只把积分带过去，战绩头像不迁 -->
+                    <div class="wl-label">换 手 机</div>
+                    <div class="wl-mig">
+                        <div class="wl-mig-code" id="migCode">换手机只带积分：旧机点「生成移机码」，新机粘贴后点「迁入」</div>
+                        <div class="wl-mig-row">
+                            <button class="wl-mig-btn" id="btnMigExport" type="button">生成移机码</button>
+                            <input class="wl-mig-input" id="migInput" maxlength="120" placeholder="粘贴旧手机的移机码" />
+                            <button class="wl-mig-btn gold" id="btnMigImport" type="button">迁入</button>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>

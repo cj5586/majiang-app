@@ -382,7 +382,10 @@ function bindHome() {
             // 票是服务端发的：前端跳过广告直接调这个接口也换不到分
             await api('/api/rooms/' + S.roomId + '/loan', {body: {token: S.token, ticket: ticket}});
             stopRewardedAd();
-            toast('借分成功，可以继续了');
+            // 爸爸 2026-12-04：一次广告只加一份借分，欠得多就接着看下一段。
+            // 把这个标记清掉，等待房间一刷新发现还不够就会自动再拉一段广告
+            S.loanAdShown = false;
+            toast('借分 +' + (S.loanAmount || 20) + ' 分');
             pollOnce();
         } catch (e) {
             toast(e.message, true);

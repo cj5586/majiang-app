@@ -126,6 +126,37 @@ public class ManagedSeatTest {
     }
 
     @Test
+    public void 一个真人都不剩时房间直接解散不再挂着() throws Exception {
+        ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+        try {
+            // 单机：自己 + 三家电脑
+            Room room = new Room("r5", "单机房", new GameSettings(), true, scheduler, 0);
+            room.addHuman("甲", "t1");
+            room.addAi();
+            room.addAi();
+            room.addAi();
+            final boolean[] dissolved = {false};
+            room.setOnDissolved(() -> dissolved[0] = true);
+            markPlaying(room);
+
+            // 人掉线没回来，本局结束
+            GamePlayer jia = byName(room, "甲");
+            assertTrue(room.markManaged(jia.getSeat(), "掉线"));
+            Field f = Room.class.getDeclaredField("status");
+            f.setAccessible(true);
+            f.set(room, Room.Status.FINISHED);
+
+            // 清座以后一个真人都不剩：房间要结账并喊解散，不能留三家电脑空转
+            assertNull(room.nextHand("t1"));
+            assertTrue("没有真人必须解散", dissolved[0]);
+            assertFalse("解散后房间里不该还有真人", room.hasHuman());
+            assertNull("托管那一位的座位已经清掉", byName(room, "甲"));
+        } finally {
+            scheduler.shutdownNow();
+        }
+    }
+
+    @Test
     public void 托管期间电脑打的分不写回本人账本() throws Exception {
         File dir = Files.createTempDirectory("mj-managed").toFile();
         ScoreArchive archive = new ScoreArchive(dir, "test-key-only3");

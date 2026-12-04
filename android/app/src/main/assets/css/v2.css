@@ -4787,3 +4787,30 @@ html body[data-theme^="img-"] #overlay .res .panel .reveal-row .rv-delta .rv-bre
   50% { filter: brightness(1.18); }
 }
 
+
+/* ------------------- 钱包：换手机（移机码） ------------------- */
+/* 爸爸 2026-12-04：换机只带积分，一块小区域放旧机生成 / 新机迁入 */
+#walletModal .wl-mig { display: flex; flex-direction: column; gap: .6vh; margin-top: .4vh; }
+#walletModal .wl-mig-code {
+  font-size: clamp(10px, 1.1vh, 14px); line-height: 1.45; color: rgba(230, 226, 214, .72);
+  word-break: break-all; padding: .6vh .8vh; border-radius: 8px;
+  background: rgba(0, 0, 0, .22); max-height: 8vh; overflow: auto;
+}
+#walletModal .wl-mig-code.has-code { color: #ffe4ab; font-family: ui-monospace, Menlo, Consolas, monospace; }
+#walletModal .wl-mig-row { display: flex; gap: .6vh; align-items: stretch; }
+#walletModal .wl-mig-btn {
+  flex: 0 0 auto; min-width: 8em; padding: .7vh 1.1vh; border-radius: 8px; cursor: pointer;
+  font-size: clamp(11px, 1.2vh, 15px); font-weight: 700; color: #f3ecd8;
+  border: 1px solid rgba(255, 226, 170, .35); background: rgba(255, 255, 255, .08);
+}
+#walletModal .wl-mig-btn.gold {
+  color: #3a2a10; border-color: rgba(255, 222, 160, .6);
+  background: linear-gradient(180deg, #ffe4ab, #e8b552);
+}
+#walletModal .wl-mig-btn:disabled { opacity: .55; cursor: default; }
+#walletModal .wl-mig-input {
+  flex: 1 1 auto; min-width: 0; padding: .7vh 1vh; border-radius: 8px;
+  font-size: clamp(11px, 1.2vh, 15px); color: #f6f1e2;
+  border: 1px solid rgba(255, 255, 255, .18); background: rgba(0, 0, 0, .28);
+}
+#walletModal .wl-mig-input::placeholder { color: rgba(230, 226, 214, .45); }

@@ -181,15 +181,23 @@ function renderResult(view) {
 
     // BUG-076：不够开局分（默认 20）就算不能开下一局，不是 0 分才算
     var needScore = view.initialScore || 20;
-    var meBroke = balanceOf(playerBySeat(view, view.mySeat)) < needScore;
+    var meScore = balanceOf(playerBySeat(view, view.mySeat));
+    var meBroke = meScore < needScore;
     var loanAmount = view.loanScore || 20;
+    // 欠得多就得多看几次：每次只给 loanAmount 分，按钮上直接写清还差多少、还剩几次
+    var meLeft = meBroke ? (needScore - meScore) : 0;
+    var meAds = meBroke ? Math.max(1, Math.ceil(meLeft / loanAmount)) : 0;
     $('btnLoan').classList.toggle('hidden', !meBroke);
-    $('btnLoan').textContent = '看广告借 ' + loanAmount + ' 分';
+    $('btnLoan').textContent = meAds > 1
+        ? '还差 ' + meLeft + ' 分 · 还要看 ' + meAds + ' 次广告'
+        : '看广告借 ' + loanAmount + ' 分';
     $('btnNextHand').disabled = meBroke;
     $('btnNextHand').textContent = over ? '开新桌' : '继续';
     var hint = $('resultHint');
     if (meBroke) {
-        hint.textContent = '分数已经见底了，借分后可以继续，或者返回首页。';
+        hint.textContent = meAds > 1
+            ? '还差 ' + meLeft + ' 分：广告一次只给 ' + loanAmount + ' 分，要连看 ' + meAds + ' 次才够开局，也可以去充值。'
+            : '分数已经见底了，借分后可以继续，或者返回首页。';
         hint.classList.remove('hidden');
     } else if (anyBroke) {
         hint.textContent = '有玩家分数见底，需要先借分才能继续。';

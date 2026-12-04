@@ -156,10 +156,15 @@ function renderLobby(view) {
     // BUG-076：兜里的分不够一手开局分（默认 20）就不许开局，直接顶出借分入口
     var needScore = view.initialScore || 20;
     var meBroke = !!me && (me.totalScore || 0) < needScore;
+    // 还差多少分、要看几次广告：欠 40 多分就得连看三次，先说清楚别让人以为看一次就完事
+    var meLeft = meBroke ? (needScore - (me.totalScore || 0)) : 0;
+    var meAds = meBroke ? Math.max(1, Math.ceil(meLeft / loanAmount)) : 0;
     var allReady = !!view.allReady;
     $('lobbyLoanRow').classList.toggle('hidden', !meBroke);
     if (meBroke) {
-        $('btnLobbyLoan').textContent = '看广告借 ' + loanAmount + ' 分';
+        $('btnLobbyLoan').textContent = meAds > 1
+            ? '还差 ' + meLeft + ' 分 · 还要看 ' + meAds + ' 次广告'
+            : '看广告借 ' + loanAmount + ' 分';
     }
     // 自己那份准备：点过就锁住，等服务端把状态刷回来
     $('btnReady').textContent = me && me.ready ? '已准备' : '准备';
