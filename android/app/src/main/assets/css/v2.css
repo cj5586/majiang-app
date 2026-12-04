@@ -4814,3 +4814,13 @@ html body[data-theme^="img-"] #overlay .res .panel .reveal-row .rv-delta .rv-bre
   border: 1px solid rgba(255, 255, 255, .18); background: rgba(0, 0, 0, .28);
 }
 #walletModal .wl-mig-input::placeholder { color: rgba(230, 226, 214, .45); }
+
+/* ===== 2.0.140 · 结算行第二行小字：胡牌那家「牌型 · 底分 × 倍数 = 多少分」（O-12/O-32）=====
+   第一行是「花 +2 · 杠 +4 · 胡 -6」三笔明细，第二行才说这笔胡牌是怎么乘出来的。
+   两行都沿用 .rv-break 的块级小字，只把这行提亮一点，跟明细区分开。 */
+#overlay .res .panel .reveal-row .rv-delta .rv-calc {
+    color: #ffd873 !important;
+}
+html body[data-theme^="img-"] #overlay .res .panel .reveal-row .rv-delta .rv-calc {
+    color: #6a4a10 !important;
+}

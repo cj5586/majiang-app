@@ -95,6 +95,11 @@ function renderResult(view) {
     var winSeats = winners.map(function (w) {
         return w.seat;
     });
+    // 按座位查得主，结算行里那行「怎么算的」要用到 base / multiplier / score
+    var winBySeat = {};
+    winners.forEach(function (w) {
+        winBySeat[w.seat] = w;
+    });
 
     // 亮牌 + 算账合成一张表：每家的进出一眼跟在牌面后面，省掉上面那张独立算账表
     var handRows = '';
@@ -152,12 +157,33 @@ function renderResult(view) {
         var d = deltas[p.seat] || 0;
         var left = balanceOf(p);
         var isBroke = left <= 0;
+        // O-32 / BUG-072：这一行要能自己解释自己。第一行小字把花、杠、胡三笔摊开，
+        // 三笔加起来必须正好等于上面那个 ±X（对不上就把差额单列成「其他」，绝不自相矛盾）；
+        // 胡牌那家再加第二行「牌型 · 底分 × 倍数 = 多少分」，翻倍是哪来的也就不用猜了。
+        var flower = flowerD[p.seat] || 0;
+        var gang = gangD[p.seat] || 0;
+        var hu = huD[p.seat] || 0;
         var parts = [];
-        if (flowerD[p.seat]) { parts.push('花 ' + fmtScore(flowerD[p.seat])); }
-        if (gangD[p.seat]) { parts.push('杠 ' + fmtScore(gangD[p.seat])); }
-        if (huD[p.seat]) { parts.push('胡 ' + fmtScore(huD[p.seat])); }
-        var breakdown = parts.length > 1
-            ? '<i class="rv-break">' + parts.join(' · ') + '</i>' : '';
+        if (flower) { parts.push('花 ' + fmtScore(flower)); }
+        if (gang) { parts.push('杠 ' + fmtScore(gang)); }
+        if (hu) { parts.push('胡 ' + fmtScore(hu)); }
+        if (!r.drawGame && d && (flower + gang + hu) !== d) {
+            // 兜底：旧房间 / 散场结算可能有一笔没拆开，差额单列出来，别让四行数字互相打架
+            parts.push('其他 ' + fmtScore(d - flower - gang - hu));
+        }
+        var breakdown = parts.length
+            ? '<i class="rv-break">' + escapeHtml(parts.join(' · ')) + '</i>' : '';
+        var w = winBySeat[p.seat];
+        if (w) {
+            var calc = (w.types || []).join(' + ') || '平胡';
+            calc += ' · 底 ' + (w.base || 0);
+            if ((w.multiplier || 1) > 1) {
+                // types 里已经写着「扣听」「荒庄翻倍」这些加倍的来源，这里只补倍数本身
+                calc += ' ×' + w.multiplier;
+            }
+            calc += ' = ' + (w.score || 0) + ' 分';
+            breakdown += '<i class="rv-break rv-calc">' + escapeHtml(calc) + '</i>';
+        }
         var deltaCell = r.drawGame
             ? '<span class="left">—</span>'
             : '<span class="' + (d >= 0 ? 'up' : 'down') + '">' + fmtScore(d) + '</span>';
