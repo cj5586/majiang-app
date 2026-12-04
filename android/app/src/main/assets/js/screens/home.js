@@ -282,8 +282,17 @@ function bindHome() {
         startRewardedAd(S.loanAmount || 20);
     });
 
+    // O-18：等待房间里点「离开」直接散桌，老人手一抖就把一桌人散了，先问一句
     $('btnLeaveLobby').addEventListener('click', function () {
-        leaveToHome();
+        openConfirm({
+            title: '离开房间？',
+            text: '离开后这个座位就空出来了，房间里的人要重新等人。',
+            okText: '离开',
+            cancelText: '继续等',
+            onOk: function () {
+                leaveToHome();
+            }
+        });
     });
 
     // 右上角那个「⋯」：点开对局菜单，点空白处收起
@@ -362,8 +371,17 @@ function bindHome() {
     $('btnCloseDice').addEventListener('click', hideDice);
     $('btnRollDice').addEventListener('click', rollDiceNow);
 
+    // O-18：结算页「返回首页」也是一下就走，先确认；分已经记下了，走不走都不影响账
     $('btnResultExit').addEventListener('click', function () {
-        leaveToHome();
+        openConfirm({
+            title: '返回首页？',
+            text: '本局的分数已经记好了，回首页不影响。房间里的座位会空出来。',
+            okText: '回首页',
+            cancelText: '留在这桌',
+            onOk: function () {
+                leaveToHome();
+            }
+        });
     });
 
     // 借分：先放一段 30 秒的广告，看完了才给关闭按钮，点了才真正加分。

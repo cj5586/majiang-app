@@ -2,7 +2,7 @@
 'use strict';
 
 /* 版本号：每改一次就往上加一格，首页右下角显示，装完机一眼认出是不是新包 */
-var APP_VERSION = '2.0.134';
+var APP_VERSION = '2.0.135';
 
 /**
  * 初始化分步容错：某个模块在个别机型上抛错时，不能把后面的绑定一起带崩。
@@ -47,6 +47,12 @@ function init() {    // 内核太老的机器停在说明页，别再往破版�
     safeInit('showScreen', function () { showScreen('home'); });
     safeInit('initVersionDebug', initVersionDebug);
     safeInit('bindClickFallback', bindClickFallback);
+    // O-41：账本改按设备记账这件事，同一版本只告知一次，别让玩家以为分被吞了
+    safeInit('ledgerNotice', function () {
+        if (typeof maybeShowLedgerNotice === 'function') {
+            maybeShowLedgerNotice(APP_VERSION);
+        }
+    });
     // 如果上次是蓝牙加入者，杀进程后重启自动恢复
     safeInit('btAutoRestore', function () {
         if (typeof window.btAutoRestore === 'function') {

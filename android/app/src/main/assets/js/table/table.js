@@ -623,7 +623,46 @@ function renderSigOf(view) {
     return JSON.stringify(copy);
 }
 
+/* 轮到我这手牌是从什么时候开始不动的（O-16：兜底前给个预警，别让牌自己飞了） */
+var idleWarnKey = '';
+var idleWarnAt = 0;
+var idleWarned = false;
+/** 兜底前多久提醒：服务端 3 分钟整座托管，这里提前 30 秒说一句 */
+var IDLE_WARN_MS = 150000;
+
+/**
+ * O-16：轮到自己却一直不动，快到兜底时间时提前说一声。
+ *
+ * <p>服务端兜底是 3 分钟（`AiFlow.IDLE_FALLBACK_MS`），而且是静默的：
+ * 玩家接个电话回来只看到牌少了一张，以为「牌自己飞了」。这里在 2 分 30 秒时提一句，
+ * 让「替你走一步」变成一件他知道的事。
+ *
+ * @param {Object} view 房间视图
+ */
+function watchIdleFallback(view) {
+    if (!view || view.phase !== 'TURN' || view.currentSeat !== view.mySeat) {
+        idleWarnKey = '';
+        idleWarnAt = 0;
+        idleWarned = false;
+        return;
+    }
+    var key = 'h' + (view.roomHandNo || 0) + '-' + (view.turnNo || 0) + '-' + view.currentSeat;
+    var now = Date.now();
+    if (key !== idleWarnKey) {
+        idleWarnKey = key;
+        idleWarnAt = now;
+        idleWarned = false;
+        return;
+    }
+    if (idleWarned || now - idleWarnAt < IDLE_WARN_MS) {
+        return;
+    }
+    idleWarned = true;
+    toast('再不动 30 秒，电脑就替你打这一张了', true);
+}
+
 function renderGame(view) {
+    watchIdleFallback(view);
     // 轮询每 380ms 来一次，但绝大多数时候牌局根本没动过（等别人出牌、等响应）。
     // 以前每一轮都把整桌的 HTML 重拼一遍再逐块比对，老机器上主线程被占满，
     // 表现就是「一卡一卡的」。签名没变就只刷倒计时和骰子层，其它 DOM 一概不碰。

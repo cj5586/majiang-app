@@ -13,8 +13,8 @@ android {
         targetSdk = 34
         // 版本号规则：1.<小版本>.<构建号>，构建号 0-999，满 1000 进小版本；大改版才升 2.x
         // versionCode = 主*1000000 + 次*1000 + 构建号，保证单调递增且随进位自然增长
-        versionCode = 2000134
-        versionName = "2.0.134"
+        versionCode = 2000135
+        versionName = "2.0.135"
     }
 
     buildTypes {
@@ -93,6 +93,53 @@ tasks.register('checkAssets') {
     }
 }
 tasks.named('preBuild').configure { dependsOn 'checkAssets' }
+
+// O-42 发版门禁：版本号三处必须一致，缓存串也必须跟版本号对得上。
+// 以前全靠人记——手改 build.gradle 的 versionCode/versionName、main.js 的 APP_VERSION、
+// index.html 里 57 处 ?v=，漏一处就是「装了新版但界面没变」，或者包里的版本号和界面显示对不上。
+// 这里只校验「已经写下来的东西自相一致」，不做自动改号，构建时跑，很快。
+tasks.register('releaseCheck') {
+    group = 'verification'
+    description = '发版门禁：versionCode / versionName / APP_VERSION / index.html 缓存串四处一致'
+    doLast {
+        def buildFile = file('build.gradle').text
+        def code = (buildFile =~ /versionCode\s*=\s*(\d+)/)[0][1]
+        def name = (buildFile =~ /versionName\s*=\s*"([^"]+)"/)[0][1]
+        def mainJs = file('src/main/assets/js/main.js').text
+        def appVer = (mainJs =~ /APP_VERSION\s*=\s*'([^']+)'/)[0][1]
+        def html = file('src/main/assets/index.html').text
+        def tags = (html =~ /\?v=([0-9a-zA-Z]+)/).collect { it[1] } as Set
+
+        def bad = []
+        if (name != appVer) {
+            bad << "build.gradle versionName=${name} 与 main.js APP_VERSION=${appVer} 不一致"
+        }
+        // versionCode = 主*1000000 + 次*1000 + 构建号，跟 versionName 的前三段必须对得上
+        def m = (name =~ /^(\d+)\.(\d+)\.(\d+)$/)
+        if (!m.matches()) {
+            bad << "versionName=${name} 不是 x.y.z 格式"
+        } else {
+            def expect = m[0][1].toInteger() * 1000000 + m[0][2].toInteger() * 1000 + m[0][3].toInteger()
+            if (expect != code.toInteger()) {
+                bad << "versionCode=${code} 与 versionName=${name} 推出来的 ${expect} 不一致"
+            }
+        }
+        if (tags.size() != 1) {
+            bad << "index.html 缓存串不止一种：${tags}（发版必须整份替换，漏一处就是老 JS）"
+        } else {
+            def tag = tags.first()
+            // 约定是「日期 + z + 递增号」（如 20261204z32）；这里只卡形状，不卡具体日子
+            if (!(tag ==~ /\d{8}z\d+/)) {
+                bad << "index.html 缓存串 ?v=${tag} 形状不对，应为 20261204z32 这种「日期+z+序号」"
+            }
+        }
+        if (!bad.isEmpty()) {
+            throw new GradleException("发版门禁未通过：\n - " + bad.join("\n - "))
+        }
+        println "releaseCheck OK: ${name} (${code}), 缓存串 ${tags.first()}"
+    }
+}
+tasks.named('preBuild').configure { dependsOn 'releaseCheck' }
 
 // AI 强度回归台架（BUG-085）：
 // 三档难度「低→中有台阶、中→高没差」这种问题单测断言不出来，只能固定种子自战若干局看均分。

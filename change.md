@@ -2234,3 +2234,51 @@ BUG-052 把昵称从 5 字放宽到 8 字时，为了让老玩家别一升级就
 ### 6. 版本
 
 `versionCode 2000134` / `versionName "2.0.134"`、`APP_VERSION='2.0.134'`、资源串 57 处 `?v=20261204z32`。
+
+## 第五十七节 2.0.135：优化建议（02 页）第一批四条
+
+02 页 42 条按优先级过了一遍，这一版先落四条「改动小、见效直接、不动核心链路」的；
+性能类（O-01/02/03）、会话票据（O-06）这类要动架构的，留到爸爸拍板后再排。
+
+### 1. O-41 老账作废，只告知一次
+
+**原来**：2.0.129 起账本按「设备 token / 昵称」认人，老的无前缀账目全部作废。
+代码里安安静静地就不认了，玩家只看到「我的分没了」，没人解释一句。
+
+**改法**：
+- `js/views/modals.js` 加 `#ledgerNotice` 弹窗：标题「分数改按手机记」，两句说明（老存档里的分不再算、
+  新分跟着这台手机走，换手机请用钱包里的移机码），一个「知道了」。
+- 同文件加 `LEDGER_NOTICE_KEY = 'qingdao.mahjong.ledgerNotice'` 与 `maybeShowLedgerNotice(version)`：
+  标记里存的是版本号，同一个版本只弹一次，升级后可以再弹（避免刷屏，也不至于永远看不到）。
+- `js/main.js` 的 init 里 `safeInit('ledgerNotice', ...)`，把 `APP_VERSION` 传进去。
+
+### 2. O-18 补上剩下两处二次确认
+
+之前踢人、托管收回、扣听确认都走 `openConfirm`，但「离开房间」「结算返回首页」还是点了就走，
+一局打一半手滑点掉，分照扣、局照退，人懵。
+- `js/screens/home.js` 的 `btnLeaveLobby` → 「离开房间？」，两个按钮「离开 / 继续等」。
+- 同文件 `btnResultExit` → 「返回首页？」，两个按钮「回首页 / 留在这桌」。
+
+### 3. O-16 兜底前 30 秒，先吭一声
+
+服务端 3 分钟不动就替你托管出牌（`AiFlow.IDLE_FALLBACK_MS`），全程无声。
+玩家接个电话回来，牌少了一张，第一反应是「牌自己飞了」。
+- `js/table/table.js` 新增 `watchIdleFallback(view)`，`renderGame` 第一行调用；
+  `IDLE_WARN_MS = 150000`，轮到自己 2 分 30 秒没动就 `toast('再不动 30 秒，电脑就替你打这一张了')`。
+- 一手只提醒一次（`idleWarned`），非自己回合或相位不是 TURN 时全部重置；
+  联机局回合只有十几秒，根本走不到这条提醒，不影响正常节奏。
+
+### 4. O-42 发版门禁落到构建里
+
+版本号从来靠人记：`build.gradle` 两处、`main.js` 一处、`index.html` 57 处缓存串。
+漏一处就是「装了新版界面没变」，或者包里版本号和界面写的不一样（089 那次就踩过）。
+- `android/app/build.gradle` 新增 `releaseCheck` 任务，`preBuild.dependsOn 'releaseCheck'`：
+  ① `versionName` 必须等于 `main.js` 的 `APP_VERSION`；② `versionCode` 必须等于 versionName 前三段
+  按 `主*1000000+次*1000+构建号` 推出来的值；③ `index.html` 的 `?v=` 只能有一种取值，
+  且形状是「8 位日期 + z + 序号」。
+- 校验只卡「已经写下来的东西自相一致」，不自动改号；跑一次几毫秒。
+
+### 5. 版本
+
+`versionCode 2000135` / `versionName "2.0.135"`、`APP_VERSION='2.0.135'`、资源串 57 处 `?v=20261204z33`。
+`assembleDebug` 过，门禁输出 `releaseCheck OK: 2.0.135 (2000135)`；`testDebugUnitTest` 92 条仍全绿。
