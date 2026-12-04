@@ -829,14 +829,23 @@ async function act(type, extra, retry) {
     }
     S.busy = true;
     S.busyAt = Date.now();
+    // O-07：这一手带一个只增不减的序号。网络一抖、回包丢了，玩家再点一次时
+    // 带的还是同一个号，服务端认出来只执行一遍——不会出现「牌打出去又弹回来」。
+    var actKey = type + '|' + (extra ? JSON.stringify(extra) : '');
+    if (!S.actSeq || S.actKey !== actKey) {
+        S.actSeq = (S.actSeq || 0) + 1;
+        S.actKey = actKey;
+    }
     try {
-        var body = {token: S.token, type: type};
+        var body = {token: S.token, type: type, seq: S.actSeq};
         if (extra) {
             for (var k in extra) {
                 body[k] = extra[k];
             }
         }
         await api('/api/rooms/' + S.roomId + '/action', {body: body});
+        // 这一手服务端已经收下了，下一个动作换新号；失败时保留，重试带同一个号
+        S.actKey = '';
         if (type === 'DISCARD' || type === 'TING') {
             S.selectedId = null;
         }

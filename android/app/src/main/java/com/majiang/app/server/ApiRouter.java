@@ -58,6 +58,12 @@ import java.util.regex.Pattern;
 public class ApiRouter {
 
     private static final String TAG = "ApiRouter";
+    /** O-06 限流窗口：10 秒 */
+    private static final long ACTION_WINDOW_MS = 10000L;
+    /** O-06 限流额度：一个座位 10 秒最多 60 个动作 */
+    private static final int ACTION_LIMIT = 60;
+    /** 座位 token → {窗口起点, 窗口内动作数}，只在内存里，重启即清 */
+    private final Map<String, long[]> actionWindow = new java.util.concurrent.ConcurrentHashMap<>();
     /** 充值比例：1 元 = 20 分，跟网页版 WalletController 保持一致 */
     private static final int POINTS_PER_YUAN = 20;
     /**
@@ -306,6 +312,11 @@ public class ApiRouter {
         public Integer tileId;
         public Integer tileCode;
         public Integer chiIndex;
+        /**
+         * O-07：这一手的序号，前端按座位只增不减。
+         * 弱网重发时带同一个号，服务端认出来就不再执行第二遍；老客户端不带（null）照旧。
+         */
+        public Integer seq;
     }
 
     public static class RenameRequest {
@@ -1429,11 +1440,45 @@ public class ApiRouter {
         }
         // BUG-051 / BUG-070：人一动手，托管的座位立刻还给他（这一手算他自己的）
         room.reclaim(req.token, true);
+        int seq = req.seq == null ? 0 : req.seq;
+        if (room.isReplayAction(req.token, seq)) {
+            // O-07：同一个 seq 又来了一遍（上一次其实已经执行，只是回包丢了）。
+            // 不再执行，直接把当前快照回给他，前端看到的就是「打出去了」。
+            Log.i(TAG, "重复动作，直接回快照：room=" + roomId + " seq=" + seq);
+            return broadcast(json(ok(state(room, req.token))), roomId);
+        }
+        if (tooManyActions(req.token)) {
+            throw new ApiException("操作太频繁，缓一下再点");
+        }
         String err = room.act(req.token, action);
         if (err != null) {
             throw new ApiException(err);
         }
+        room.markActionSeq(req.token, seq);
         return broadcast(json(ok(state(room, req.token))), roomId);
+    }
+
+    /**
+     * O-06 粗限流：同一个座位 10 秒内最多 60 个动作。
+     *
+     * <p>正常打牌一秒最多两三手，60 是给「碰完立刻打」这种连招留的余量；
+     * 超过这个数不是脚本就是有东西在死循环重发。
+     *
+     * @param token 座位凭据
+     * @return 超了给 true
+     */
+    private boolean tooManyActions(String token) {
+        if (token == null || token.isEmpty()) {
+            return false;
+        }
+        long now = System.currentTimeMillis();
+        long[] slot = actionWindow.get(token);
+        if (slot == null || now - slot[0] > ACTION_WINDOW_MS) {
+            actionWindow.put(token, new long[]{now, 1});
+            return false;
+        }
+        slot[1]++;
+        return slot[1] > ACTION_LIMIT;
     }
 
     private Result state(String roomId, String token) {

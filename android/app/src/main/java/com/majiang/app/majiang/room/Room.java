@@ -163,6 +163,46 @@ public class Room {
             java.util.Collections.synchronizedMap(new java.util.HashMap<>());
 
     /**
+     * 每个座位「最后处理过的动作序号」（O-07 动作幂等）。
+     *
+     * <p>弱网下一个动作发出去没收到回包，玩家会再点一次；以前服务端老老实实执行第二遍，
+     * 表现就是「一张牌打出去又弹回来」「碰了两次」。现在前端每手带一个只增不减的 {@code seq}，
+     * 服务端见过更大的就记下，来了不更新的直接当重复请求，回当前快照，不重复执行。
+     *
+     * <p>键是 token（换设备/重连换了 token 就是另一个序列，互不干扰），值为最后处理的 seq。
+     */
+    private final java.util.Map<String, Integer> lastActionSeq =
+            java.util.Collections.synchronizedMap(new java.util.HashMap<>());
+
+    /**
+     * 这个 seq 是不是已经处理过（或者比处理过的还旧）。
+     *
+     * @param token 座位凭据
+     * @param seq   前端带上来的动作序号，0 / 负数表示老客户端不带序号
+     * @return 重复请求给 true，应当直接跳过不执行
+     */
+    public boolean isReplayAction(String token, int seq) {
+        if (token == null || seq <= 0) {
+            return false;
+        }
+        Integer last = lastActionSeq.get(token);
+        return last != null && seq <= last;
+    }
+
+    /**
+     * 记下已经执行过的动作序号。
+     *
+     * @param token 座位凭据
+     * @param seq   动作序号；0 / 负数不记
+     */
+    public void markActionSeq(String token, int seq) {
+        if (token == null || seq <= 0) {
+            return;
+        }
+        lastActionSeq.put(token, seq);
+    }
+
+    /**
      * 记一位玩家的档案摘要，只用于显示。
      *
      * @param seat   座位号
