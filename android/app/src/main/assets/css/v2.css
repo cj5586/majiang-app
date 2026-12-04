@@ -4944,3 +4944,68 @@ html[data-font="huge"] #home .home-top .brand .sub {
 /* 3) 联机卡只剩三颗按钮了（房间号加入已撤），别再按 2×2 折行留下一格空 */
 #home #modeOnline .push { flex-wrap: nowrap !important; }
 #home #modeOnline .push .btn { flex: 1 1 0 !important; min-width: 0 !important; }
+
+/* ================= 2.0.147 · 首页换特效：别再到处扫光 =================
+   爸爸：「这个特效不要都是扫光，按钮上已经用过了，别的地方换个特效吧。」
+   原来标题、印章「雀」、三张入口卡各有一道斜扫光，和主按钮是同一种动作，看多了腻。
+   这里三处各换成一种完全不同的动静：标题金线脉冲 / 印章轻浮 / 卡片暖光漂移。
+   仍然只动 transform 与 opacity，老机不重绘。 */
+
+/* 1) 标题：扫光条撤掉 —— 金色渐变字，底下一道金线从中间撑开再收回 */
+#home .home-top .brand h1 {
+    position: relative;
+    /* 扫光那条走掉之后就不用再裁了；金线画在字框下沿，裁着就看不见 */
+    overflow: visible !important;
+    background-image: linear-gradient(180deg, #fffdf6 0%, #f8e6bc 46%, #dcb570 100%);
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 3px 10px rgba(0, 0, 0, .55));
+}
+#home .home-top .brand h1::after {
+    content: '' !important;
+    top: auto !important; left: 2% !important; right: 2% !important;
+    bottom: -.55vh !important;
+    width: auto !important; height: .5vh !important;
+    background: linear-gradient(90deg, rgba(240,214,162,0) 0%, rgba(240,214,162,.85) 22%, #fff3d2 50%, rgba(240,214,162,.85) 78%, rgba(240,214,162,0) 100%) !important;
+    /* 浅底皮肤（仙门神话这类）上一条金线太淡，压一层暖光晕、再垫一道暗影才立得住 */
+    box-shadow: 0 0 10px rgba(255, 232, 180, .9), 0 1px 3px rgba(110, 66, 12, .45);
+    border-radius: 999px;
+    transform: scaleX(.55);
+    animation: mjTitleLine 5.4s ease-in-out infinite !important;
+    pointer-events: none;
+    will-change: transform, opacity;
+}
+@keyframes mjTitleLine {
+    0%, 100% { transform: scaleX(.6); opacity: .6; }
+    50%      { transform: scaleX(1);  opacity: 1; }
+}
+
+/* 2) 「雀」印：扫光撤掉 —— 改成轻轻浮一下，像搁在桌沿上被风托着 */
+#home .brand .seal::after,
+#home .seal::after { display: none !important; animation: none !important; }
+#home .brand .seal {
+    animation: mjSealFloat 5.2s ease-in-out infinite;
+    will-change: transform;
+}
+@keyframes mjSealFloat {
+    0%, 100% { transform: rotate(-3deg) translateY(0); }
+    50%      { transform: rotate(-2.2deg) translateY(-.7vh); }
+}
+
+/* 3) 三张卡：斜扫光撤掉 —— 换成一团暖光在卡面慢慢漂，像头顶灯晃了一下 */
+#home .mode::before {
+    content: '' !important;
+    top: -18% !important; bottom: auto !important; left: -12% !important;
+    width: 80% !important; height: 130% !important;
+    background: radial-gradient(closest-side, rgba(255, 232, 180, .22) 0%, rgba(255, 232, 180, .09) 55%, rgba(255, 232, 180, 0) 100%) !important;
+    transform: none !important;
+    animation: mjCardGlowDrift 9s ease-in-out infinite !important;
+    pointer-events: none; z-index: 2;
+    will-change: transform, opacity;
+}
+#home .mode:nth-of-type(2)::before { animation-delay: -3s !important; }
+#home .mode:nth-of-type(3)::before { animation-delay: -6s !important; }
+@keyframes mjCardGlowDrift {
+    0%, 100% { transform: translate3d(-14%, 2%, 0) scale(1);    opacity: .5; }
+    50%      { transform: translate3d(22%, -4%, 0) scale(1.18); opacity: .95; }
+}

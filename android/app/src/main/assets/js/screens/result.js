@@ -155,27 +155,9 @@ function renderResult(view) {
         var isBroke = left <= 0;
         var breakdown = (!r.drawGame && hu)
             ? '<i class="rv-break">' + escapeHtml('胡 ' + fmtScore(hu)) + '</i>' : '';
-        var w = winBySeat[p.seat];
-        if (w) {
-            var calc = (w.types || []).join(' + ') || '平胡';
-            calc += ' · 底 ' + (w.base || 0);
-            if ((w.multiplier || 1) > 1) {
-                // types 里已经写着「扣听」「荒庄翻倍」这些加倍的来源，这里只补倍数本身
-                calc += ' ×' + w.multiplier;
-            }
-            calc += ' = ' + (w.score || 0) + ' 分';
-            // 2.0.142：牵扯庄家那一笔还要再 ×2（ScoreBook.dealerDouble / huPays），
-            // 只写「牌型分 = 2 分」、上面那行却是「胡 +4」，两行就打架了。
-            // 实得（自摸是三家合计）跟牌型分不一样时，把这笔真金白银补在后面，并点明是庄家翻的倍。
-            if (hu && Math.abs(hu) !== (w.score || 0)) {
-                var byDealer = w.seat === dealerSeat || w.fromSeat === dealerSeat;
-                calc += hu > 0 ? '，实得 ' + hu + ' 分' : '，实付 ' + Math.abs(hu) + ' 分';
-                if (byDealer) {
-                    calc += '（庄家 ×2）';
-                }
-            }
-            breakdown += '<i class="rv-break rv-calc">' + escapeHtml(calc) + '</i>';
-        }
+        // 2.0.147：不再补第二行解释。顶上 resultSummary 已经把「谁胡谁的什么牌、什么牌型、
+        // 谁点炮、付几分」说全了，这里再写「屁胡 · 底 2 = 2 分，实得 4 分（庄家 ×2）」
+        // 等于同一件事说两遍，爸爸要求去掉，行上只留「胡 ±X」。
         // 荒庄、或这一手没进出（没胡也没点炮）：不摆 0 分，留一横
         var deltaCell = (r.drawGame || !hu)
             ? '<span class="left">—</span>'
