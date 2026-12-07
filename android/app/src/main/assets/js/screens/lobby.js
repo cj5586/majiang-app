@@ -97,7 +97,9 @@ function renderLobby(view) {
         var ip = S.lanIp || '';
         var port = S.lanPort || 8888;
         if (ip) {
-            conn.textContent = '地址 ' + ip + ':' + port + ' · 房间号 ' + view.roomId;
+            // OO-02：写成「地址 房号」一整行，跟「复制地址」复制出去的内容一模一样，
+            // 对方在「搜索加入」里粘贴就能进，不用再拆成两项来回问
+            conn.textContent = '进房填：' + ip + ':' + port + ' ' + view.roomId;
             conn.classList.remove('hidden');
             if (copyConn) {
                 copyConn.classList.remove('hidden');

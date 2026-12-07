@@ -3681,3 +3681,182 @@ RunLog 早就有（O-29 那次做的，500 条内存 + 512KB 磁盘轮转、设�
 - BUG-108 / BUG-118 已在清单原位回写「已解决 · 2.0.169」+ 解决方案，复核结论与日期等测试回填。
 - BUG-119 是我自查发现的，没往 01 页加行（01 页按规矩只放未解决），记在 00 页结论摘要与本节。
   若测试想单独立案，按「kick 传数字座位号报错」复现即可。
+
+## 第九十二节 2.0.170：带房号直连一直是坏的（BUG-121）· 房间列表接口下线（OO-02）
+
+> 这一版不是从清单上摘的：本轮清单（`麻将App_问题清单_20261207.xlsx`）在 Canvas 里，
+> 走 lark-cli 连续四次 `+workbook-info` / `+csv-get` / `+revision-get` 都回 `504 network timeout`
+> （log_id 202609...），云端测试新填的内容读不到；本地 xlsx 还是 2.0.169 回写那一版。
+> 于是按爸爸定的「先自查真机回归」走，在小米 13 上把建房、借分、开局、托管、收回、结算整条链跑了一遍。
+
+### 一、BUG-121（P2·联机/进房）带房号直连注定失败：前端调的接口服务端没有
+
+`home.js` 的 `joinByAddress()` 带房号时先探一下这间房在不在：
+
+```js
+var info = await api('/api/rooms/' + encodeURIComponent(roomId));
+if (!info || !info.exists) { throw new Error('房主这台机器上没有房间 ' + roomId + '…'); }
+```
+
+可 `ApiRouter.handle()` 里 `/api/rooms` 只有三条路：`p.length==3`（POST 建房 / GET 列表）、
+`p.length==5 && "exists"`（`/api/rooms/{id}/exists`）、`p.length==5 && 其它 op`。
+`/api/rooms/{id}` 是 `p.length==4`，前面没有分支接，直接落到最后一句 `return json(fail("接口不存在"))`。
+
+结果：**房间号填对了也一律报「房主这台机器上没有房间 XXX」**，带房号直连这条路（跨网段、
+路由器拦广播时唯一能用的一条）从上线起就没成功过一次。测试之前没跑到这条，是因为同一 WiFi
+下 UDP 广播能扫到，走的不是这条路。
+
+修：`p.length==4`（除 `/join` 外）接上 `exists(roomId)`。
+
+### 二、OO-02 收口：房间列表下线，存在性只回一个字
+
+真机实测确认了两个口子（用 CDP 直接打接口）：
+
+- `GET /api/rooms` 回 `{"success":true,"data":[{"roomId":"347377","players":4,"status":"PLAYING"},…]}` ——
+  局域网里任何一台设备扫一遍，就知道这一网段开着哪几桌、坐了几个人；
+- `GET /api/rooms/{id}/exists` 还回 `name` / `players` / `status` —— BUG-040 只砍了列表里的房名，
+  这里漏着，枚举房号照样能把房名和人数读出来。
+
+改了三处：
+
+1. `GET /api/rooms` 下线，回「房间列表已下线，请用房号加入」（建房仍走 `POST /api/rooms`）；
+2. `exists()` 只回 `{"exists":true|false}`，房名 / 人数 / 开局状态全去掉；
+3. 查不存在的房号算一次撞号，和 `join` 共用 OO-13 那个窗口计数（60 秒 10 次），
+   扫房号的会被 `JoinThrottle` 拦住并写一条 `RunLog.w("JOIN", …)`。
+
+前端跟着改：
+
+- 「搜索加入」扫不到房间时，手动连接改成填 **「IP:端口 房号」** 一整行（`joinByAddress` 用空格或斜杠切）；
+  没带房号直接提示「还差房号」，不再退到「连上就进第一间」——那条正是靠列表接口实现的；
+- 大厅「复制地址」复制的是 `192.168.1.5:8888 482913` 这样一整行，对方原样粘贴就能进，不用再问房号；
+- 大厅那一行提示同步改成 `进房填：192.168.1.5:8888 482913`，跟复制出去的内容逐字一致。
+
+### 三、真机自查记录（2.0.169 上跑的，结论沿用）
+
+| 链路 | 做法 | 结果 |
+| --- | --- | --- |
+| 撞号限频（OO-13） | 连打 12 次不存在的房号 | 前 10 次「房间不存在或已解散」，第 11 次起「试得太频繁了，等一分钟再试」，`RunLog` 有 `W/JOIN` 一条 |
+| 借分（adStart → loan） | 分 18 开不了局，领票后等 30 秒再拿票换分 | 领票返 `{ticket, seconds:30}`；立刻换分回「请先看完广告再领取」，等满 30 秒换分成功 +20，且四家齐了直接自动开局 |
+| 托管扣分 | 局中调 `manage` | 总分 36 → 34，`lastEvent`「按中途退出扣 2 分（回来再退）」，`players[0].ai=true/managed=true` |
+| 收回托管 | 调 `reclaim` | 总分 34 → 36 退回，`ai=false/managed=false`，文案「扣的 2 分已退回，接着自己打」 |
+| 托管打完一局 | 托管到本局结束 | `op=settle diff=3` → `op=dissolve human=false` → `op=purge reason=no-human`（这是 change.md 第三节 3395 行写定的口径：托管等于跑了，本局结束就散房，不是本轮新问题） |
+
+顺带确认：`GameView` 只把 `token` 发给本人那一座（BUG-001 那道判断没被后人改坏），
+所以 `state.players[]` 里出现 `token` 字段不是泄露，是「我自己那一条」。
+
+### 四、验证
+
+- `releaseCheck OK: 2.0.170 (2000170), 缓存串 20261207z170, 番型表 30 项对得上`；
+- 单测 **147 条全绿**（`build/test-results/testDebugUnitTest` 汇总 tests=147 / failures=0 / errors=0，
+  本轮没加新测试：改动集中在 `ApiRouter` 的路由分支和前端进房路径，`ApiRouter` 构造要 `Context`，台架上测不了，
+  限频本身已被 `JoinThrottleTest` 4 条覆盖）；
+- 真机：构建完成后设备（40a77941）从 adb 掉线，静置数分钟未恢复，本轮真机复验未完成 ——
+  2.0.170 的接口改动按代码推演为准，装回设备后需复验这三条：
+  `GET /api/rooms` 回「已下线」、`GET /api/rooms/{真实房号}` 回 `{"exists":true}`、
+  `GET /api/rooms/999999` 连打 11 次后开始被限频。
+
+### 五、留给测试的
+
+- BUG-121 建议在 01 页单独立案：同一 WiFi 下用「搜索加入」扫不到时填「房主地址 + 房号」，
+  2.0.169 及以前必报「房主这台机器上没有房间」，2.0.170 起能进；
+- OO-02 的「举报入口」还没做（要新 UI），这一版只做了接口侧收口；
+- 清单仍待重新读取（lark-cli 504），00 / 01 页尚未按 2.0.170 回写。
+
+
+---
+
+## iOS 分支（apple/）：结构、同步桥与 iPhone 适配
+
+> 本轮不动安卓包，版本号仍是 2.0.169；`apple/` 是新增分支，安卓侧零改动。
+
+### 一、目录怎么落的
+
+`apple/` 与 `android/` 平级，里面是一个能直接 Run 的 Xcode 工程加一份独立的前端副本：
+
+- `Majiang.xcodeproj`：手写工程文件（含共享 scheme），打开就能 Run，只需在 Signing 里选 Team；
+- `Majiang/*.swift`：AppDelegate / SceneDelegate / WebViewController / LocalHTTPServer / NativeBridge /
+  LanScanner / DeviceIdentity / Log，共 8 个文件；
+- `Majiang/www/`：从 `android/app/src/main/assets` 整份复制（617 个文件、17.7 MB）；
+- `tools/`：`convert-voices.ps1`（ogg→m4a）、`sync-www.ps1`（安卓改动同步过来）。
+
+按爸爸的要求「复制一份、独立维护」，两份 `www` 不做构建期合并。用 MD5 逐个比对过，
+**除了下面三处，其余文件与安卓逐字节相同**：
+
+| 文件 | 改了什么 |
+| --- | --- |
+| `index.html` | viewport 加 `viewport-fit=cover`；补 apple-mobile-web-app / format-detection / theme-color 四条 meta；多引 `css/ios.css`、`js/core/ios-bridge.js`；标题那串乱码顺手写成「青岛麻将」 |
+| `css/ios.css` | 新增。只处理行为差异：点击高亮、长按菜单、双击缩放、横屏字号自膨胀、边缘回弹；不写任何尺寸，避免两边各维护一套布局 |
+| `js/core/ios-bridge.js` | 新增。把 `window.MajiangNative` 接到本机 HTTP 的 `/__native` 上 |
+
+`CHANGELOG.md`、`RULES.md` 没进包（开发文档，装在手机上没用）。
+
+### 二、桥为什么不能照抄
+
+安卓是 `addJavascriptInterface`，18 个 `@JavascriptInterface` 方法直接 `return` JSON 字符串，
+前端拿到的就是**同步结果**（`var res = bridge.startLan(id)`）。WKWebView 只有 `postMessage`，
+异步、没有返回值。前端这类同步调用有 40 多处，分布在 `net.js / bt.js / history.js / nav.js / home.js`，
+全改 async 等于把轮询、开房、分享的时序全部重排。
+
+改成走页面自己的来源：页面本来就从 `http://127.0.0.1:port` 加载，那桥也走这个服务。
+`ios-bridge.js` 用**同步 XHR** POST `/__native/<method>`，`LocalHTTPServer` 认出前缀后交给
+`NativeBridge.handle()`，返回的字符串原样回去。前端一行没改，语义与安卓一致。
+
+顺带解决的两个边角：
+
+- 桥对象只在原生注入的 `window.__IOS_APP__` 为真时才挂到 `window` 上，
+  这样拿 Safari 直接开 `www/index.html` 调试时，`history.js` 里「浏览器退回 `<a download>`」还在；
+- 原生主动推的事件（`__btEvent` / `__btDisconnected`）不走 HTTP，Swift 侧直接 `evaluateJavaScript`，
+  与安卓 `webView.evaluateJavascript` 完全一致。
+
+18 个方法里，**不依赖牌局引擎的 7 个已经真实现**：
+
+- `getLocalIp`：`getifaddrs` 取 en0 私网地址；
+- `getDeviceToken`：UserDefaults 持久化，算法照抄安卓（IP 四段十六进制 + 36 进制时间戳 + 6 位随机）；
+- `scanLan`：UDP 8890 收 `MAJIA:ip:httpPort:wsPort:roomId:ts`，字段与安卓一一对应，
+  陈旧阈值从 4 秒放宽到 10 秒（两台手机时钟可能差几秒，卡 4 秒会把真房间滤掉）；
+- `saveImage`：`PHPhotoLibrary` 只申请 addOnly 权限，写进「相册/青岛麻将」；
+- `shareImage`：临时文件 + `UIActivityViewController`；
+- `openWebViewUpdate`：iOS 没有独立可更新的 WebView，跳 App 设置页；
+- `stopLan / stopLanQuiet / btStopAll`：回 `{"ok":true}`。**这里与安卓有意不同**：
+  安卓 `stopLan` 会 `finishAndRemoveTask` + `killProcess`，iOS 不允许 App 自杀，只能停服务、留在首页。
+
+### 三、iPhone 上的具体适配
+
+- **横屏**：安卓 `screenOrientation="sensorLandscape"`，iOS 在 Info.plist 只放 Landscape Left/Right，
+  `supportedInterfaceOrientations` 再锁一道，状态栏隐藏；
+- **整页缩放**：照搬 `applyPageScale()` —— 牌桌要 580px 高，按 `屏幕高×100/580` 算百分比（限 50~100），
+  用 `WKWebView.pageZoom`。iPhone 横屏 390~430pt，落在 67%~74%，与安卓同机型的比例一致。
+  不用 CSS `zoom`：那是「按钮看得见、点不动」的老坑；而且 pageZoom 会把布局视口一起放大
+  （等价 `setInitialScale`），CSS zoom 只缩绘制不改坐标；
+- **安全区**：WebView 的 frame 收进 `safeAreaLayoutGuide`，刘海和 Home 条都不压牌桌，
+  露出的空白是启动底色 `#12161C`；`ios.css` 另把 `env(safe-area-inset-*)` 曝成变量备用；
+- **媒体自动播放**：`mediaTypesRequiringUserActionForPlayback = []`，对应安卓
+  `setMediaPlaybackRequiresUserGesture(false)`，开局语音不用先点屏幕；
+- **ATS**：页面 `http://127.0.0.1`、联机 `http://192.168.x.x`，Info.plist 开
+  `NSAllowsArbitraryLoads` + `NSAllowsLocalNetworking`；App 不访问任何公网 http；
+- **本地网络**：加了 `NSLocalNetworkUsageDescription`，第一次扫房间会弹授权，拒绝后只能扫到空数组；
+- **前后台**：`sceneWillResignActive` → `appPause()`，`sceneDidBecomeActive` → `appResume()`，
+  与安卓 `onPause/onResume` 对齐。
+
+### 四、还差的两块（都已写进 apple/README.md）
+
+1. **牌局引擎没移植**。`startSoloPush / startLan / btHostStart / btConnect / btInfo / btBind`
+   现在统一回 `{"ok":false,"msg":"iOS 版牌局引擎尚未接入"}`，前端照常弹提示，不白屏不报错。
+   缺的是 `engine/**`（约 20 个类）、`rule/**`、`Room.java`（9 万字符）、`ApiRouter.java`（12 万字符）
+   和 `LocalServer/WsServer` 那一层。这不是适配，是一次后端重写，量级与安卓主体相当。
+   `LocalHTTPServer` 里已留好 `/api/**` 的拦截点，接口搬过来直接挂。
+2. **语音包要转码**。iOS 的 WKWebView 不支持 Ogg Vorbis，`voices/**` 那 423 条 `.ogg` 在 iPhone 上全静音
+   （BGM 是 mp3、特效是 avc1 的 mp4，这两个实测没问题）。`tools/convert-voices.ps1` 会转 AAC 单声道 64k、
+   删原文件、并把 `voice-pack.js / deal-voice.js / audio.js` 里的 `.ogg` 换成 `.m4a`。
+   **本机没装 ffmpeg，这一步还没跑**，所以现在装到 iPhone 上是没语音的。
+
+### 五、验证
+
+- `index.html` 引用的 15 个 css、40 个 js 全部在 `apple/www` 里存在；
+- `Info.plist` XML 合法（46 项）、`project.pbxproj` 37 个对象引用闭环、花括号 46/46 配对；
+- `ios-bridge.js` 过 `node --check`；
+- 两份 `www` 的 MD5 全量比对：仅 `index.html` 内容不同，另有两个新增文件；
+- `fx/*.mp4` 抽查 6 个，编码串均为 `avc1`（H.264），iOS 可播。
+
+**留给下一步**：先在 Mac 上 `xcodebuild` 跑通一次编译（Windows 上没法验 Swift 编译），
+再按 `rule → engine → room → server` 的顺序迁引擎；语音转码随手跑一次脚本就补上了。

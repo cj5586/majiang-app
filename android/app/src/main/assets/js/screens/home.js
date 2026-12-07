@@ -116,11 +116,18 @@ function bindHome() {
     // 直连房主：模拟器 / 跨网段时 UDP 广播过不去，直接按 IP:端口 加入
     // O-35：带上房间号时只认这一个房间；不带就退到「连上以后进第一个等待中的房」老行为
     async function joinByAddress(addr, roomId) {
-        addr = String(addr).replace(/^https?:\/\//, '').replace(/\/+$/, '');
+        addr = String(addr).trim().replace(/^https?:\/\//, '').replace(/\/+$/, '');
+        // OO-02：房间列表接口下线后，光填地址已经不知道要进哪一间。
+        // 允许一次填「IP:端口 房号」（房主「复制地址」复制出来就是这个格式），空格或斜杠隔开都认。
+        var parts = addr.split(/[\s/]+/);
+        if (!roomId && parts.length > 1) {
+            roomId = parts[1].replace(/\D/g, '');
+            addr = parts[0];
+        }
         var host = addr.split(':')[0];
         var port = parseInt(addr.split(':')[1] || '8888', 10);
         if (!host || isNaN(port)) {
-            throw new Error('地址格式不对，应为 IP:端口，例如 10.0.2.2:18888');
+            throw new Error('地址格式不对，应为 IP:端口 房号，例如 10.0.2.2:18888 482913');
         }
         try { localStorage.setItem('manualHost', addr); } catch (e) {}
         $('homeMsg').textContent = '连接 ' + host + ':' + port + ' 中...';
@@ -136,11 +143,9 @@ function bindHome() {
                 }
                 target = {roomId: roomId, ip: host, port: port};
             } else {
-                var rooms = await api('/api/rooms');
-                if (!rooms || !rooms.length) {
-                    throw new Error('连上了房主，但对方还没创建房间');
-                }
-                target = rooms[0];
+                // OO-02：房间列表下线了，不再「连上就进第一间」——那等于让房主把
+                // 这一网段所有房号都报出来，谁扫一遍都知道有哪几桌。没房号就明说要房号。
+                throw new Error('还差房号：填成「' + host + ':' + port + ' 房号」再试');
             }
             var name = ($('inputName').value || '').trim().slice(0, 8) || '玩家';
             $('inputName').value = name;
@@ -236,9 +241,9 @@ function bindHome() {
                     try { remember = localStorage.getItem('manualHost') || ''; } catch (e) {}
                     var addr = await openPrompt({
                         title: '手动连接房主',
-                        text: '没搜到附近的房间。可以让房主在大厅点「复制地址」，把那一串 IP:端口 发给你，填在这里直连（跨网段、路由器拦广播时用这条）。',
+                        text: '没搜到附近的房间。让房主在大厅点「复制地址」，把那一整行（IP:端口 房号）发给你，原样填在这里就能直连（跨网段、路由器拦广播时用这条）。',
                         value: remember || '',
-                        placeholder: '192.168.1.5:8888'
+                        placeholder: '192.168.1.5:8888 482913'
                     });
                     if (addr) {
                         await joinByAddress(addr);
@@ -278,6 +283,11 @@ function bindHome() {
             if (!S.lanIp) {
                 toast('这一桌没有对外地址（加入者视角不用复制）', true);
                 return;
+            }
+            // OO-02：连房号一起复制，对方在「搜索加入」里一次粘贴就能进，不用再来回问房间号
+            var code = ($('lobbyCode') ? $('lobbyCode').textContent : '').trim();
+            if (code && /^\d+$/.test(code)) {
+                addr = addr + ' ' + code;
             }
             if (navigator.clipboard) {
                 navigator.clipboard.writeText(addr).then(function () {

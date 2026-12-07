@@ -604,7 +604,16 @@ public class ApiRouter {
             if ("POST".equals(method)) {
                 return createRoom(body);
             }
-            return listRooms();
+            // OO-02：房间列表下线。以前 GET /api/rooms 把这一网段所有开着的房间
+            // （房号 + 人数 + 状态）一次吐出来，谁都能扫一遍就知道有哪几桌。
+            // 加入只认房号：房主念号，或者扫二维码里带地址的那串，不再靠「第一间」瞎蒙。
+            return json(fail("房间列表已下线，请用房号加入"));
+        }
+        if (p.length == 4 && !"join".equals(p[3])) {
+            // BUG-121：前端「带房号直连」一直在调 GET /api/rooms/{id}，服务端以前
+            // 没有这条路由，回的是「接口不存在」，于是房号填对了也报
+            // 「房主这台机器上没有房间 XXX」。这里补上，只回存在与否。
+            return exists(p[3]);
         }
 
         /* ---------------------- /api/rooms/join ----------------------- */
@@ -736,32 +745,20 @@ public class ApiRouter {
         return GameView.build(room, me);
     }
 
-    private Result listRooms() {
-        List<Map<String, Object>> list = new ArrayList<>();
-        for (Room r : gameService.rooms().values()) {
-            if (r.getStatus() == Room.Status.PLAYING) {
-                continue;
-            }
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("roomId", r.getId());
-            // BUG-040：不再回房间名。局域网里任何设备都能列出「谁在开什么房」，
-            // 属于没必要的暴露；加入只认房间号，列表留「房间号 + 人数 + 状态」就够看。
-            m.put("players", r.playerCount());
-            m.put("status", r.getStatus().name());
-            list.add(m);
-        }
-        return json(ok(list));
-    }
-
     private Result exists(String roomId) {
+        // OO-02：只回「有没有」。房名、人数、开没开局都是别人局里的信息，
+        // 不能让局域网里随便一台设备靠枚举房号看出来（BUG-040 那次只砍了列表，这里漏着）。
+        String ip = REMOTE_IP.get();
         Room room = gameService.find(roomId);
+        if (room == null) {
+            // 查一间不存在的房 = 撞号，和 join 共用同一个窗口计数，扫房号的照样被拦
+            if (!joinAllowed(ip)) {
+                throw new ApiException("试得太频繁了，等一分钟再试");
+            }
+            noteJoinMiss(ip, roomId);
+        }
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("exists", room != null);
-        if (room != null) {
-            data.put("status", room.getStatus().name());
-            data.put("players", room.playerCount());
-            data.put("name", room.getName());
-        }
         return json(ok(data));
     }
 
