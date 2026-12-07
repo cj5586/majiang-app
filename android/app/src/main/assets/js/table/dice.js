@@ -1,4 +1,4 @@
-/* 青岛麻将 · 摇骰：定庄骰、翻混骰的过场动画 */
+﻿/* 青岛麻将 · 摇骰：定庄骰、翻混骰的过场动画 */
 'use strict';
 
 var PIPS = {
@@ -597,7 +597,17 @@ function showRollPrompt(view) {
         // 100 秒后房间按假死收走，还扣了 2 分。
         var cachedMine = deal ? !rolled : view.rollSeat === view.mySeat;
         var cachedBtn = $('btnRollDice');
-        if (!cachedMine || (cachedBtn && !cachedBtn.classList.contains('hidden'))) {
+        if (!cachedMine) {
+            return;
+        }
+        if (cachedBtn && !cachedBtn.classList.contains('hidden')) {
+            // 2.0.160：按钮还在，但可能被上一拍点成了「摇骰子中…」。
+            // 服务端在「点了也不算错」的那一拍会原样返回、rolled 没变，缓存命中就 return，
+            // 按钮永远置灰 —— 玩家看到的就是骰子界面点不动。这里把它恢复成能点。
+            if (cachedBtn.disabled) {
+                cachedBtn.disabled = false;
+                cachedBtn.textContent = '投骰子';
+            }
             return;
         }
         rollPromptShown = false;
@@ -705,7 +715,14 @@ function rollDiceNow() {
     if (!S.roomId || !S.token) return;
     btn.disabled = true; btn.textContent = '摇骰子中…';
     api('/api/rooms/' + S.roomId + '/roll', {body: {token: S.token}})
-        .then(function (view) { if (view && view.phase) render(view); })
+        .then(function (view) {
+            if (view && view.phase) { render(view); }
+            // 2.0.160：服务端没推进（点了也不算错）时把按钮还原，别让它一直转「摇骰子中…」
+            var b2 = $('btnRollDice');
+            if (b2 && b2.disabled && view && view.awaitRoll) {
+                b2.disabled = false; b2.textContent = '投骰子';
+            }
+        })
         .catch(function (err) { btn.disabled = false; btn.textContent = '投骰子'; toast(err && err.message ? err.message : '投骰失败'); });
 }
 
@@ -736,8 +753,17 @@ function syncDice(view) {
 
     // --- 补播都播完了（或不需要补播），再处理当前阶段的按钮提示 ---
     if (diceBusy) {
-        if (!diceBusyAt || Date.now() - diceBusyAt < 15000) return;
-        diceBusy = false; diceBusyAt = 0; hideDice();
+        // 2.0.160：已经轮到「我该投」时不能再拿动画忙当挡箭牌——动画回调一旦被打断，
+        // 按钮就永远不出现，骰子界面停在那儿不动。
+        var mineNow = view.awaitRoll
+            && (view.rollKind === 'DEALER' ? !view.myRolled : view.rollSeat === view.mySeat);
+        if (mineNow) {
+            diceBusy = false; diceBusyAt = 0;
+        } else if (!diceBusyAt || Date.now() - diceBusyAt < 15000) {
+            return;
+        } else {
+            diceBusy = false; diceBusyAt = 0; hideDice();
+        }
     }
 
     if (view.awaitRoll) { showRollPrompt(view); return; }

@@ -317,9 +317,16 @@ function renderActions(view) {
     // 这些按钮摆在这儿不会自己走：15 秒没人点，就过这一手并把整座交给电脑
     // 只有「胡」没有「过」的时候 #actions 是空的，牌桌正中那颗大金按钮也算一次等待
     var claiming = !!html || opts.indexOf('HU') >= 0;
+    // 2.0.160：桌上只剩自己一个真人（单机）时不排 15 秒托管。
+    // 服务端对这种局面本来就是「不催你，最多 3 分钟兜底」，前端却 15 秒抢先把座位交给电脑，
+    // 玩家抬头就看到「托管中」，点牌没反应 —— 看着就是牌局卡死、没法继续。
+    var humansNow = 0;
+    (view.players || []).forEach(function (p) {
+        if (p && !p.empty && !p.ai) { humansNow++; }
+    });
     // 键 = 按钮串 | 本局第几手 | 这一手第几手牌。服务端下发的是 roomHandNo / handNo，
     // 原先这里读的 view.turnNo 从来没下发过（老代码残留），恒为 0，等于少一层区分。
-    startClaimClock(claiming
+    startClaimClock(claiming && humansNow > 1
         ? (html || 'hu') + '|' + (view.roomHandNo || 0) + '|' + (view.handNo || 0)
         : '');
 }

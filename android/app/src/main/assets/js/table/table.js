@@ -1,4 +1,4 @@
-/* 青岛麻将 · 牌桌：对手区、牌河、回合文案、计时条、整桌渲染 */
+﻿/* 青岛麻将 · 牌桌：对手区、牌河、回合文案、计时条、整桌渲染 */
 'use strict';
 
 var SEAT_COLORS = ['#e3c37b', '#7fd0a8', '#8fb8e8', '#e8a48f'];
@@ -902,6 +902,11 @@ function startClaimClock(key) {
 /** 到点了：先过这一手，再整座转托管 */
 async function onClaimIdle() {
     stopClaimClock();
+    // 2.0.160：骰子阶段不托管。骰子层没有「过」可点，一旦托管，牌局就停在骰子界面，
+    // 玩家点哪儿都推不动 —— 真机上看到的就是「摇骰子卡死」。
+    if (S.view && S.view.awaitRoll) {
+        return;
+    }
     var box = $('actions');
     var hu = $('huBig');
     var stillWaiting = (box && box.children.length) || (hu && !hu.classList.contains('hidden'));
