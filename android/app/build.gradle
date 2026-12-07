@@ -13,8 +13,8 @@ android {
         targetSdk = 34
         // 版本号规则：1.<小版本>.<构建号>，构建号 0-999，满 1000 进小版本；大改版才升 2.x
         // versionCode = 主*1000000 + 次*1000 + 构建号，保证单调递增且随进位自然增长
-        versionCode = 2000166
-        versionName = "2.0.166"
+        versionCode = 2000167
+        versionName = "2.0.167"
     }
 
     buildTypes {
@@ -193,6 +193,27 @@ tasks.register('releaseCheck') {
         println "releaseCheck OK: ${name} (${code}), 缓存串 ${tags.first()}, 番型表 ${fans.size()} 项对得上"
     }
 }
+// OO-03：缓存串自动生成。以前 57 处 ?v= 全靠人手整份替换，漏一处就是「装了新版界面没变」；
+// 现在按「当天日期 + z + versionName 的构建号」回写，releaseCheck 只负责卡形状和一致性。
+// 已经是目标串就不动文件，免得每次构建都把 index.html 改一遍。
+tasks.register('stampCacheBust') {
+    group = 'build'
+    description = 'OO-03：把 index.html 的 ?v= 刷成「当天日期 + z + 构建号」'
+    doLast {
+        def buildFile = file('build.gradle').text
+        def name = (buildFile =~ /versionName\s*=\s*"([^"]+)"/)[0][1]
+        def buildNo = (name =~ /\.(\d+)$/)[0][1]
+        def stamp = new Date().format('yyyyMMdd') + 'z' + buildNo
+        def f = file('src/main/assets/index.html')
+        def html = f.text
+        def updated = html.replaceAll(/\?v=[0-9a-zA-Z]+/, '?v=' + stamp)
+        if (updated != html) {
+            f.text = updated
+            println "缓存串已刷新：?v=${stamp}"
+        }
+    }
+}
+tasks.named('releaseCheck').configure { dependsOn 'stampCacheBust' }
 tasks.named('preBuild').configure { dependsOn 'releaseCheck' }
 
 // AI 强度回归台架（BUG-085）：

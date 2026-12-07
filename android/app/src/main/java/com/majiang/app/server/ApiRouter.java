@@ -991,7 +991,18 @@ public class ApiRouter {
         data.put("cleared", cleared);
         data.put("highRisk", !reasons.isEmpty());
         data.put("reasons", reasons);
-        if (!logs.isEmpty()) {
+        // OO-08：账目自检 —— 托管差额的实际账与影子账必须相等，不等就是账面被改过/裁过
+        int ledgerDiff = 0;
+        if (gameService != null && gameService.scoreArchive() != null) {
+            ledgerDiff = gameService.scoreArchive()
+                    .auditTwoBook(Room.MANAGED_POOL_KEY, Room.MANAGED_RAW_KEY);
+        }
+        data.put("ledgerDiff", ledgerDiff);
+        data.put("ledgerOk", ledgerDiff == 0);
+        if (ledgerDiff != 0) {
+            data.put("message", "账本异常：托管差额两本账差 " + ledgerDiff
+                    + " 分，账目可能被改动或裁掉，已留运行日志");
+        } else if (!logs.isEmpty()) {
             data.put("message", "数据异常：" + TamperLog.lastTime(dir) + " 检测到存档被改动，已回滚到上一次正常值");
         } else if (!writeErrors.isEmpty()) {
             data.put("message", "存档写入失败：" + ArchiveHealth.lastTime(dir) + " "

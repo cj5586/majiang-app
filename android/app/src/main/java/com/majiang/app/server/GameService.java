@@ -97,6 +97,13 @@ public class GameService {
             return t;
         });
         cleanupScheduler.scheduleWithFixedDelay(this::cleanupSafe, 5, 5, TimeUnit.MINUTES);
+        // OO-08：启动自检 —— 托管差额的实际账和影子账对一下，不平就留痕（设置页也会看到）
+        if (scoreArchive != null) {
+            int diff = scoreArchive.auditTwoBook(Room.MANAGED_POOL_KEY, Room.MANAGED_RAW_KEY);
+            if (diff != 0) {
+                android.util.Log.w("LEDGER", "账本自检不平：托管差额两本账差 " + diff + " 分");
+            }
+        }
     }
 
     /** 周期任务吞掉异常：一次清理炸了不能把后面的回收全停掉 */

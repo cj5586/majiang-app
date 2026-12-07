@@ -52,6 +52,13 @@ public class Room {
      * 但账本必须仍然平，这笔差额就记在这里，不摊给其他三家。
      */
     public static final String MANAGED_POOL_KEY = LedgerKey.ofSystem("managed-diff");
+    /**
+     * OO-08：托管差额的「影子账」—— 每次散场把 -diff 原样累加，不读现值、不做任何处理。
+     *
+     * <p>和 {@link #MANAGED_POOL_KEY} 那一本必须恒等。两本对不上，就说明中间有人钳位、覆盖，
+     * 或者账被裁掉了一条 —— 这正是 BUG-113 那种「账悄悄被划平」的形态。
+     */
+    public static final String MANAGED_RAW_KEY = LedgerKey.ofSystem("managed-diff-raw");
     /** 广告票有效期：领了票一直不用（中途退桌又回来）就作废，得重新看 */
     private static final long LOAN_TICKET_TTL_MS = 10 * 60 * 1000L;
 
@@ -2070,11 +2077,16 @@ public class Room {
             // BUG-113：peek 的 -1 是「没记过」的哨兵，不能当余额；记过就原样取（允许为负）。
             // 以前写的是 (pool < 0 ? 0 : pool)，把「记过的负数余额」也当成 0 —— 托管者先输后赢时
             // 那笔欠账就被悄悄划平，账本合计比真实分多出 |pool|。
+            // OO-08：两本账的现值必须在同一批写之前读完 —— peek 会按磁盘回灌内存，
+            // 先写一本再 peek 另一本，会把刚写还没落盘的那一本冲掉。
             int pool = scoreArchive.has(MANAGED_POOL_KEY) ? scoreArchive.peek(MANAGED_POOL_KEY) : 0;
+            int raw = scoreArchive.has(MANAGED_RAW_KEY) ? scoreArchive.peek(MANAGED_RAW_KEY) : 0;
             // 记的是「本该记到他头上、但不记了」的那部分：玩家账本合计 + 这个科目 == 实际合计
             // BUG-113：以前写的是 (pool < 0 ? 0 : pool)，托管者先输后赢时上一次欠的负数被当成 0
             // 再接新差额 —— 等于把那笔欠账悄悄划平，账本合计比真实分多出 |pool|。公共科目允许为负，原样累加。
             scoreArchive.putDeferred(MANAGED_POOL_KEY, pool - diff);
+            // OO-08：影子账按 -diff 原样累加（不读现值），给启动自检留一份可比对的依据
+            scoreArchive.putDeferred(MANAGED_RAW_KEY, raw - diff);
         }
         // 散场这一笔必须当场落（BUG-036）：房间马上要没了，等合并写就等于不写
         scoreArchive.flushNow();

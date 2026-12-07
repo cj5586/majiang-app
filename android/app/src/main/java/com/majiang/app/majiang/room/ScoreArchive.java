@@ -158,6 +158,39 @@ public class ScoreArchive {
     }
 
     /**
+     * OO-08：两本账对一下 —— 实际余额和影子账的差。
+     *
+     * <p>只验「托管差额」这一对：{@code s:managed-diff}（实际写进账本的值）和
+     * {@code s:managed-diff-raw}（每次散场按 -diff 原样累加的值）。两者必须恒等；
+     * 不等就说明中间有钳位 / 覆盖 / 条目被裁。
+     *
+     * <p>为什么不做「玩家合计 + 科目合计 == 真实合计」那条：那个式子在代码里是恒等的，
+     * 落账写错也照样成立，验不出任何东西。真正会出错的是「账面和该记的差了一份」，
+     * 所以拿两本独立累加的账来对。
+     *
+     * <p>老数据（这一版之前落过账）没有影子账，第一次用实际余额当起点，差记 0。
+     *
+     * @param bookedKey 实际科目键
+     * @param rawKey    影子账键
+     * @return 两本账的差；0 = 平
+     */
+    public synchronized int auditTwoBook(String bookedKey, String rawKey) {
+        syncFromDisk();
+        Integer b = scores.get(bookedKey);
+        Integer r = scores.get(rawKey);
+        if (r == null) {
+            if (b == null) {
+                return 0;
+            }
+            // 老账本：从这一版开始记影子账
+            scores.put(rawKey, b);
+            dirty = true;
+            return 0;
+        }
+        return (b == null ? 0 : b) - r;
+    }
+
+    /**
      * 记一笔分并立刻落盘。
      *
      * @param ledgerKey 账本键

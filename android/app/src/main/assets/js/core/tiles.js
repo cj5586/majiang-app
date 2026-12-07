@@ -183,7 +183,7 @@ function repaintFaces() {
     renderWalls(view);
     renderHand(view);
     renderRivers(view);
-    // 侧栏那套 renderMeldSides 是老布局，会把 renderOpp 画好的 meldLeft/meldRight
+    // 侧栏那套 renderMeldSides 是老布局（2.0.167 已整段删掉），它会把 renderOpp 画好的 meldLeft/meldRight
     // 改写成「上家+我」，牌面预计算完那一拍桌上会闪一下错位，别调它
     renderHunPile(view);
     var meSeat = view.mySeat || 0;
