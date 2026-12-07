@@ -32,6 +32,7 @@ public final class NiuRules {
     /** 中 发 白 */
     public static final int[] ZFB = {31, 32, 33};
 
+    /** 工具类，禁止实例化。 */
     private NiuRules() {
     }
 

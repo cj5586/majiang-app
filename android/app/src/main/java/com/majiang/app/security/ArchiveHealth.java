@@ -83,6 +83,8 @@ public final class ArchiveHealth {
      */
     private static volatile Listener listener;
 
+    /** 工具类，禁止实例化。 */
+    /** 工具类，禁止实例化。 */
     private ArchiveHealth() {
     }
 
@@ -269,6 +271,18 @@ public final class ArchiveHealth {
         return lastOutstanding(dir) != null;
     }
 
+    /**
+     * 找目录里最后一条「还没被服务端确认」的记录，用来判断要不要补传。
+     *
+     * @param dir 账本目录
+     * @return 最后一条待确认记录，没有则返回 null
+     */
+    /**
+     * 找目录里最后一条「还没被服务端确认」的记录，用来判断要不要补传。
+     *
+     * @param dir 账本目录
+     * @return 最后一条待确认记录，没有则返回 null
+     */
     private static Entry lastOutstanding(File dir) {
         if (dir == null) {
             return null;
@@ -302,6 +316,20 @@ public final class ArchiveHealth {
         return out;
     }
 
+    /**
+     * 在一份账本行里找某个牌友最后一条记录。
+     *
+     * @param lines 账本文本行
+     * @param name  牌友昵称
+     * @return 该牌友的最后一条记录，没有则返回 null
+     */
+    /**
+     * 在一份账本行里找某个牌友最后一条记录。
+     *
+     * @param lines 账本文本行
+     * @param name  牌友昵称
+     * @return 该牌友的最后一条记录，没有则返回 null
+     */
     private static Entry lastEntryFor(List<String> lines, String name) {
         Entry last = null;
         for (String line : lines) {
@@ -313,6 +341,20 @@ public final class ArchiveHealth {
         return last;
     }
 
+    /**
+     * 把某个牌友的账本标记为「已校验通过」。
+     * <p>调用前必须已经持有该目录的锁，方法名里的 Locked 就是指这个前提。
+     *
+     * @param dir  账本目录
+     * @param name 牌友昵称
+     */
+    /**
+     * 把某个牌友的账本标记为「已校验通过」。
+     * <p>调用前必须已经持有该目录的锁，方法名里的 Locked 就是指这个前提。
+     *
+     * @param dir  账本目录
+     * @param name 牌友昵称
+     */
     private static void markHealthyLocked(File dir, String name) {
         try {
             List<String> lines = readLines(dir);
@@ -329,12 +371,32 @@ public final class ArchiveHealth {
         }
     }
 
+    /**
+     * 账本长了就裁掉最老的若干行，防止文件无限膨胀。
+     *
+     * @param lines 账本文本行，就地裁剪
+     */
+    /**
+     * 账本长了就裁掉最老的若干行，防止文件无限膨胀。
+     *
+     * @param lines 账本文本行，就地裁剪
+     */
     private static void trim(List<String> lines) {
         while (lines.size() > KEEP) {
             lines.remove(0);
         }
     }
 
+    /**
+     * 取当前时间的时间戳文本（账本里记时间用）。
+     *
+     * @return 时间戳字符串
+     */
+    /**
+     * 取当前时间的时间戳文本（账本里记时间用）。
+     *
+     * @return 时间戳字符串
+     */
     private static String now() {
         return new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.CHINA).format(new Date());
     }
@@ -361,23 +423,23 @@ public final class ArchiveHealth {
      * 「还有没有没恢复的失败」由按新格式写出的行负责。
      */
     private static Entry parse(String line) {
-        int a = line.indexOf('|');
-        if (a < 0) {
+        int firstPipe = line.indexOf('|');
+        if (firstPipe < 0) {
             String legacy = line.trim();
             return new Entry("", true, legacy, line, keyOfLegacy(legacy));
         }
-        String time = line.substring(0, a).trim();
-        String rest = line.substring(a + 1);
-        int b = rest.indexOf('|');
-        if (b > 0) {
-            String state = rest.substring(0, b).trim();
+        String time = line.substring(0, firstPipe).trim();
+        String rest = line.substring(firstPipe + 1);
+        int secondPipe = rest.indexOf('|');
+        if (secondPipe > 0) {
+            String state = rest.substring(0, secondPipe).trim();
             if (STATE_FAIL.equalsIgnoreCase(state) || STATE_OK.equalsIgnoreCase(state)) {
                 boolean fail = STATE_FAIL.equalsIgnoreCase(state);
-                String payload = rest.substring(b + 1);
-                int c = payload.indexOf('|');
-                if (c >= 0) {
-                    String name = payload.substring(0, c).trim();
-                    String reason = payload.substring(c + 1).trim();
+                String payload = rest.substring(secondPipe + 1);
+                int thirdPipe = payload.indexOf('|');
+                if (thirdPipe >= 0) {
+                    String name = payload.substring(0, thirdPipe).trim();
+                    String reason = payload.substring(thirdPipe + 1).trim();
                     String body = name.isEmpty() || reason.isEmpty()
                             ? name + reason : name + " " + reason;
                     return new Entry(time, fail, body, line, name);
@@ -417,6 +479,18 @@ public final class ArchiveHealth {
         }
     }
 
+    /**
+     * 把一个目录下的账本读成文本行。
+     *
+     * @param dir 账本目录
+     * @return 文本行，读不到时返回空列表
+     */
+    /**
+     * 把一个目录下的账本读成文本行。
+     *
+     * @param dir 账本目录
+     * @return 文本行，读不到时返回空列表
+     */
     private static List<String> readLines(File dir) {
         List<String> out = new ArrayList<>();
         File file = new File(dir, FILE_NAME);
@@ -436,11 +510,23 @@ public final class ArchiveHealth {
         } catch (Exception e) {
             // 读不出来就当没有记录
         } finally {
-            close(reader);
+            IoUtil.closeQuietly(reader);
         }
         return out;
     }
 
+    /**
+     * 把文本行写回账本（先写临时文件再改名，避免写一半坏掉）。
+     *
+     * @param dir   账本目录
+     * @param lines 要写入的文本行
+     */
+    /**
+     * 把文本行写回账本（先写临时文件再改名，避免写一半坏掉）。
+     *
+     * @param dir   账本目录
+     * @param lines 要写入的文本行
+     */
     private static void writeLines(File dir, List<String> lines) {
         File file = new File(dir, FILE_NAME);
         Writer writer = null;
@@ -454,18 +540,8 @@ public final class ArchiveHealth {
         } catch (Exception e) {
             // 同上：记录写不进去不影响主流程
         } finally {
-            close(writer);
+            IoUtil.closeQuietly(writer);
         }
     }
 
-    private static void close(java.io.Closeable c) {
-        if (c == null) {
-            return;
-        }
-        try {
-            c.close();
-        } catch (Exception ignored) {
-            // 关闭失败没有补救手段，忽略
-        }
-    }
 }

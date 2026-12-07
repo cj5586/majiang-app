@@ -41,7 +41,7 @@ public final class HmacSigner implements ArchiveSigner {
             Mac mac = Mac.getInstance("HmacSHA256");
             mac.init(new SecretKeySpec(key.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
             byte[] raw = mac.doFinal((payload == null ? "" : payload).getBytes(StandardCharsets.UTF_8));
-            return hex(raw);
+            return IoUtil.hex(raw);
         } catch (Exception e) {
             return null;
         }
@@ -57,14 +57,12 @@ public final class HmacSigner implements ArchiveSigner {
         return now != null && sig.equalsIgnoreCase(now);
     }
 
-    private static String hex(byte[] raw) {
-        StringBuilder sb = new StringBuilder(raw.length * 2);
-        for (byte b : raw) {
-            sb.append(Character.forDigit((b >> 4) & 0xF, 16));
-            sb.append(Character.forDigit(b & 0xF, 16));
-        }
-        return sb.toString();
-    }
+    /**
+     * 字节数组转小写十六进制字符串。
+     *
+     * @param raw 原始字节
+     * @return 十六进制文本
+     */
 
     /**
      * 密钥的短指纹：日志里只出现指纹，不出现密钥
@@ -74,9 +72,9 @@ public final class HmacSigner implements ArchiveSigner {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
             byte[] raw = md.digest(text.getBytes(StandardCharsets.UTF_8));
             StringBuilder sb = new StringBuilder(8);
-            for (int i = 0; i < 4; i++) {
-                sb.append(Character.forDigit((raw[i] >> 4) & 0xF, 16));
-                sb.append(Character.forDigit(raw[i] & 0xF, 16));
+            for (int seatIndex = 0; seatIndex < 4; seatIndex++) {
+                sb.append(Character.forDigit((raw[seatIndex] >> 4) & 0xF, 16));
+                sb.append(Character.forDigit(raw[seatIndex] & 0xF, 16));
             }
             return sb.toString();
         } catch (Exception e) {

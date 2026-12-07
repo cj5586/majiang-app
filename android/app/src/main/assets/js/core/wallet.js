@@ -94,8 +94,8 @@ async function refreshWallet(silent) {
  * @returns {number} 分数；没记过就是 0
  */
 function cachedBalance() {
-    var v = readStore(WALLET_CACHE_KEY);
-    return typeof v === 'number' ? v : 0;
+    var value = readStore(WALLET_CACHE_KEY);
+    return typeof value === 'number' ? v : 0;
 }
 
 /**
@@ -105,9 +105,9 @@ function cachedBalance() {
  * 所以占位留 "--"，这里用本机缓存先顶一下，等接口回来再覆盖成真数。
  */
 function paintCachedBalance() {
-    var v = readStore(WALLET_CACHE_KEY);
-    if (typeof v === 'number') {
-        renderWalletBalance(v);
+    var value = readStore(WALLET_CACHE_KEY);
+    if (typeof value === 'number') {
+        renderWalletBalance(value);
     }
 }
 
@@ -136,8 +136,8 @@ async function renameWallet(from, to) {
  * @param {number} balance 分数
  */
 function walletBalance() {
-    var v = readStore(WALLET_CACHE_KEY);
-    return typeof v === 'number' ? v : 0;
+    var value = readStore(WALLET_CACHE_KEY);
+    return typeof value === 'number' ? v : 0;
 }
 
 function renderWalletBalance(balance) {
@@ -169,9 +169,9 @@ function walletYuan() {
  */
 function walletPointsFor(yuan) {
     var mult = 1;
-    for (var i = 0; i < WALLET_BONUS_TIERS.length; i++) {
-        if (yuan >= WALLET_BONUS_TIERS[i].min) {
-            mult = WALLET_BONUS_TIERS[i].mult;
+    for (var index = 0; index < WALLET_BONUS_TIERS.length; index++) {
+        if (yuan >= WALLET_BONUS_TIERS[index].min) {
+            mult = WALLET_BONUS_TIERS[index].mult;
             break;
         }
     }
@@ -187,8 +187,8 @@ function renderWalletPicks() {
     var box = $('walletPicks');
     if (!box) return;
     var html = '';
-    for (var i = 0; i < WALLET_PICK_YUAN.length; i++) {
-        var yuan = WALLET_PICK_YUAN[i];
+    for (var index = 0; index < WALLET_PICK_YUAN.length; index++) {
+        var yuan = WALLET_PICK_YUAN[index];
         var base = yuan * WALLET_RATE;
         var points = walletPointsFor(yuan);
         var bonus = points > base ? '多送 ' + (points - base) : '';
@@ -212,11 +212,11 @@ function renderWalletTiers() {
         return;
     }
     var html = '';
-    for (var i = WALLET_BONUS_TIERS.length - 1; i >= 0; i--) {
-        var t = WALLET_BONUS_TIERS[i];
-        var current = walletYuanVal >= t.min;
+    for (var index = WALLET_BONUS_TIERS.length - 1; index >= 0; index--) {
+        var value = WALLET_BONUS_TIERS[index];
+        var current = walletYuanVal >= value.min;
         html += '<div class="wl-tier-item' + (current ? ' current' : '') + '">'
-            + '<b>满 ' + t.min + ' 元</b><u>×' + t.mult.toFixed(1) + '</u>'
+            + '<b>满 ' + value.min + ' 元</b><u>×' + value.mult.toFixed(1) + '</u>'
             + '</div>';
     }
     box.innerHTML = html;
@@ -237,8 +237,8 @@ function syncWalletPreview() {
         yuanHint.textContent = Math.floor(walletBalance() / WALLET_RATE);
     }
     var picks = document.querySelectorAll('#walletPicks button');
-    for (var i = 0; i < picks.length; i++) {
-        picks[i].classList.toggle('active', parseInt(picks[i].getAttribute('data-yuan'), 10) === yuan);
+    for (var index = 0; index < picks.length; index++) {
+        picks[index].classList.toggle('active', parseInt(picks[index].getAttribute('data-yuan'), 10) === yuan);
     }
     renderWalletTiers();
 }
@@ -381,18 +381,18 @@ function bindWallet() {
     $('btnWalletCancel').addEventListener('click', closeWallet);
     $('btnWalletPay').addEventListener('click', submitRecharge);
     var picks = document.querySelectorAll('#walletPicks button');
-    for (var i = 0; i < picks.length; i++) {
-        picks[i].addEventListener('click', function () {
+    for (var index = 0; index < picks.length; index++) {
+        picks[index].addEventListener('click', function () {
             walletYuanVal = parseInt(this.getAttribute('data-yuan'), 10) || 1;
             syncWalletPreview();
         });
     }
     var channels = document.querySelectorAll('#walletModal .wl-ch .wl-cht');
-    for (var j = 0; j < channels.length; j++) {
-        channels[j].addEventListener('click', function () {
+    for (var index = 0; index < channels.length; index++) {
+        channels[index].addEventListener('click', function () {
             walletChannel = this.getAttribute('data-channel');
-            for (var k = 0; k < channels.length; k++) {
-                channels[k].classList.toggle('active', channels[k] === this);
+            for (var index = 0; index < channels.length; index++) {
+                channels[index].classList.toggle('active', channels[index] === this);
             }
         });
     }

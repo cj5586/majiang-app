@@ -2,6 +2,7 @@ package com.majiang.app.majiang.room;
 
 import android.util.Log;
 
+import com.majiang.app.majiang.engine.Action;
 import com.majiang.app.majiang.engine.Game;
 import com.majiang.app.majiang.engine.GamePlayer;
 import com.majiang.app.majiang.engine.GameResult;
@@ -9,6 +10,7 @@ import com.majiang.app.majiang.rule.GameSettings;
 import com.majiang.app.majiang.rule.Meld;
 import com.majiang.app.majiang.rule.TileItem;
 
+import com.majiang.app.majiang.rule.Wall;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -63,7 +65,7 @@ public final class RoomSnapshot {
     public boolean singlePlayer;
 
     /** 最近聊天（≤60 条）与已用到的 seq：接管后聊天抽屉不能变空、seq 不能回零（BUG-077） */
-    public List<java.util.Map<String, Object>> chats = new ArrayList<>();
+    public List<Map<String, Object>> chats = new ArrayList<>();
     public int chatSeq;
 
     /** 座位档案摘要：{头像引用, 称号, VIP}，接管后别人的头像/称号还在（BUG-073） */
@@ -255,7 +257,7 @@ public final class RoomSnapshot {
         s.winTiles = new LinkedHashMap<>(g.winTiles);
 
         // Wall
-        com.majiang.app.majiang.rule.Wall w = g.getWall();
+        Wall w = g.getWall();
         if (w != null) {
             WallSnap ws = new WallSnap();
             ws.tiles = new ArrayList<>(w.getTiles());
@@ -351,11 +353,16 @@ public final class RoomSnapshot {
         return room;
     }
 
+    /**
+     * 用快照里的数据把牌局恢复出来（进程被杀后重进房间用）。
+     *
+     * @param room 要恢复的房间
+     */
     private void restoreGame(Room room) {
         // GamePlayer 列表用 Room 里已经入座的那几个（seatPlayer 已经填进 room.seats 了）
         List<GamePlayer> playerList = new ArrayList<>();
-        for (int i = 0; i < 4; i++) {
-            GamePlayer p = room.getSeats()[i];
+        for (int seatIndex = 0; seatIndex < 4; seatIndex++) {
+            GamePlayer p = room.getSeats()[seatIndex];
             if (p != null) playerList.add(p);
         }
         // 造一个带 Wall 的 Game — 先用正常构造，再手动塞 Wall 和各字段
@@ -413,7 +420,7 @@ public final class RoomSnapshot {
 
         // Pending 恢复 — 房主在 RESPONSE 阶段被杀的话，pending 里记着谁出牌、等谁响应
         if (pending != null) {
-            com.majiang.app.majiang.engine.Game.Pending np = new com.majiang.app.majiang.engine.Game.Pending();
+            Game.Pending np = new Game.Pending();
             np.discardSeat = pending.discardSeat;
             np.tile = pending.tile;
             np.options = new LinkedHashMap<>(pending.options);
@@ -429,11 +436,11 @@ public final class RoomSnapshot {
         // （老版 SettleFlow.finish 里 phase 先设 FINISHED，result 最后才设，
         //  中间 30 行代码窗口房主被杀 → 加入者 restore 后卡死在"本局结束"）
         // 这种情况把 phase 回退到 RESPONSE，让加入者能继续正常交互。
-        if (g.getPhase() == com.majiang.app.majiang.engine.Game.Phase.FINISHED
+        if (g.getPhase() == Game.Phase.FINISHED
                 && g.getResult() == null) {
             Log.w(TAG, "restore 发现 phase=FINISHED 但 result=null（历史脏快照），"
                     + "回退到 RESPONSE 避免卡死");
-            g.setPhase(com.majiang.app.majiang.engine.Game.Phase.RESPONSE);
+            g.setPhase(Game.Phase.RESPONSE);
         }
 
         room.setGame(g);
@@ -488,8 +495,8 @@ public final class RoomSnapshot {
     public static class PendingSnap {
         public int discardSeat;
         public TileItem tile;
-        public Map<Integer, Set<com.majiang.app.majiang.engine.Action.Type>> options = new LinkedHashMap<>();
-        public Map<Integer, com.majiang.app.majiang.engine.Action.Type> responses = new LinkedHashMap<>();
+        public Map<Integer, Set<Action.Type>> options = new LinkedHashMap<>();
+        public Map<Integer, Action.Type> responses = new LinkedHashMap<>();
         public Map<Integer, Integer> chiChoices = new LinkedHashMap<>();
         public boolean qiangGang;
         public int gangSeat = -1;

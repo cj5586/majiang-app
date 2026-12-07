@@ -28,6 +28,7 @@ public final class HandAnalyzer {
     private static final int PAIR_FLOWER = -2;
     private static final int PAIR_WILD = -1;
 
+    /** 工具类，禁止实例化。 */
     private HandAnalyzer() {
     }
 
@@ -74,8 +75,8 @@ public final class HandAnalyzer {
         int needMelds = 4 - meldCount;
         // 花牌不计入手牌张数：普通牌 14-3n 张；若两张花牌作将，则普通牌 12-3n 张
         int normalCount = 0;
-        for (int v : ctx.getCounts()) {
-            normalCount += v;
+        for (int tileCount : ctx.getCounts()) {
+            normalCount += tileCount;
         }
         normalCount += hun;
         if (ctx.getFlowerCount() == 0) {
@@ -108,23 +109,23 @@ public final class HandAnalyzer {
         }
         int[] suitCount = new int[3];
         boolean hasHonor = false;
-        for (int i = 0; i < Tile.KIND_COUNT; i++) {
-            if (all[i] == 0) {
+        for (int index = 0; index < Tile.KIND_COUNT; index++) {
+            if (all[index] == 0) {
                 continue;
             }
-            if (i < 27) {
-                suitCount[i / 9] += all[i];
+            if (index < 27) {
+                suitCount[index / 9] += all[index];
             } else {
                 hasHonor = true;
             }
         }
         int usedSuit = 0;
         int maxSuitCount = 0;
-        for (int s = 0; s < 3; s++) {
-            if (suitCount[s] > 0) {
+        for (int index2 = 0; index2 < 3; index2++) {
+            if (suitCount[index2] > 0) {
                 usedSuit++;
             }
-            maxSuitCount = Math.max(maxSuitCount, suitCount[s]);
+            maxSuitCount = Math.max(maxSuitCount, suitCount[index2]);
         }
         boolean honorOnly = usedSuit == 0 && hasHonor;
         boolean pureSuit = usedSuit == 1 && !hasHonor;
@@ -147,12 +148,12 @@ public final class HandAnalyzer {
             int pairs = 0;
             int singles = 0;
             int kongs = 0;
-            for (int i = 0; i < Tile.KIND_COUNT; i++) {
-                pairs += c[i] / 2;
-                if (c[i] % 2 == 1) {
+            for (int index3 = 0; index3 < Tile.KIND_COUNT; index3++) {
+                pairs += c[index3] / 2;
+                if (c[index3] % 2 == 1) {
                     singles++;
                 }
-                if (c[i] == 4) {
+                if (c[index3] == 4) {
                     kongs++;
                 }
             }
@@ -207,20 +208,20 @@ public final class HandAnalyzer {
             best = better(best, enumeratePair(c, hun, needMelds, PAIR_FLOWER, false, true, false,
                     melds, pureSuit, mixedSuit, honorOnly, ctx, anyShape));
         } else {
-            for (int p = 0; p < Tile.KIND_COUNT; p++) {
-                if (c[p] >= 2) {
-                    c[p] -= 2;
-                    best = better(best, enumeratePair(c, hun, needMelds, p, Tile.is258(p), false, false,
+            for (int index4 = 0; index4 < Tile.KIND_COUNT; index4++) {
+                if (c[index4] >= 2) {
+                    c[index4] -= 2;
+                    best = better(best, enumeratePair(c, hun, needMelds, index4, Tile.is258(index4), false, false,
                             melds, pureSuit, mixedSuit, honorOnly, ctx, anyShape));
-                    c[p] += 2;
+                    c[index4] += 2;
                 }
-                if (c[p] >= 1 && hun >= 1) {
+                if (c[index4] >= 1 && hun >= 1) {
                     // 混牌是万能牌，配一张普通牌作将时不能再按 258 卡：
                     // 手把一最后只剩一张混，摸到非 2/5/8 的牌也应该能胡
-                    c[p] -= 1;
-                    best = better(best, enumeratePair(c, hun - 1, needMelds, p, true, false, true,
+                    c[index4] -= 1;
+                    best = better(best, enumeratePair(c, hun - 1, needMelds, index4, true, false, true,
                             melds, pureSuit, mixedSuit, honorOnly, ctx, anyShape));
-                    c[p] += 1;
+                    c[index4] += 1;
                 }
             }
             if (hun >= 2) {
@@ -285,6 +286,16 @@ public final class HandAnalyzer {
         void accept(List<SetUnit> sets);
     }
 
+    /**
+     * 枚举「把哪两张当将」的所有拆法。
+     *
+     * @param c        牌计数
+     * @param hun      混牌张数
+     * @param needed   还需要凑几副面子
+     * @param pairCode 指定用哪个牌点做将，-1 表示任意
+     * @param pair2    是否允许再来一对
+     * @return 拆牌结果，凑不成返回 null
+     */
     private static Candidate enumeratePair(int[] c, int hun, int needed, int pairCode, boolean pair258,
                                            boolean flowerPair, boolean hunPair, List<Meld> melds,
                                            boolean pureSuit, boolean mixedSuit, boolean honorOnly,
@@ -311,26 +322,26 @@ public final class HandAnalyzer {
             if (hun != 0) {
                 return;
             }
-            for (int i = start; i < Tile.KIND_COUNT; i++) {
-                if (c[i] > 0) {
+            for (int index5 = start; index5 < Tile.KIND_COUNT; index5++) {
+                if (c[index5] > 0) {
                     return;
                 }
             }
             sink.accept(new ArrayList<>(acc));
             return;
         }
-        int i = start;
-        while (i < Tile.KIND_COUNT && c[i] == 0) {
-            i++;
+        int cursorIndex = start;
+        while (cursorIndex < Tile.KIND_COUNT && c[cursorIndex] == 0) {
+            cursorIndex++;
         }
-        if (i >= Tile.KIND_COUNT) {
+        if (cursorIndex >= Tile.KIND_COUNT) {
             // 只剩混牌：每副当万能刻子补上
             if (hun >= needed * 3) {
-                for (int k = 0; k < needed; k++) {
+                for (int index6 = 0; index6 < needed; index6++) {
                     acc.add(new SetUnit(SET_TRIPLET, PAIR_WILD, 3));
                 }
                 sink.accept(new ArrayList<>(acc));
-                for (int k = 0; k < needed; k++) {
+                for (int index7 = 0; index7 < needed; index7++) {
                     acc.remove(acc.size() - 1);
                 }
             }
@@ -339,24 +350,24 @@ public final class HandAnalyzer {
         // 三张混牌也能单独凑成一坎（混符 +10）：即使手里还有普通牌，也允许这么拆
         if (hun >= 3) {
             acc.add(new SetUnit(SET_TRIPLET, PAIR_WILD, 3));
-            enumerateSets(c, hun - 3, needed - 1, i, acc, sink);
+            enumerateSets(c, hun - 3, needed - 1, cursorIndex, acc, sink);
             acc.remove(acc.size() - 1);
         }
         // 刻子
-        int use = Math.min(3, c[i]);
+        int use = Math.min(3, c[cursorIndex]);
         int need = 3 - use;
         if (need <= hun) {
-            c[i] -= use;
-            acc.add(new SetUnit(SET_TRIPLET, i, need));
-            enumerateSets(c, hun - need, needed - 1, i, acc, sink);
+            c[cursorIndex] -= use;
+            acc.add(new SetUnit(SET_TRIPLET, cursorIndex, need));
+            enumerateSets(c, hun - need, needed - 1, cursorIndex, acc, sink);
             acc.remove(acc.size() - 1);
-            c[i] += use;
+            c[cursorIndex] += use;
         }
         // 顺子：i 可以当顺子里的任意一张（缺的位置用混牌补）
-        if (i < 27) {
-            int suitStart = (i / 9) * 9;
-            for (int t = 0; t <= 2; t++) {
-                int base = i - t;
+        if (cursorIndex < 27) {
+            int suitStart = (cursorIndex / 9) * 9;
+            for (int index8 = 0; index8 <= 2; index8++) {
+                int base = cursorIndex - index8;
                 if (base < suitStart || base % 9 > 6) {
                     continue;
                 }
@@ -416,7 +427,7 @@ public final class HandAnalyzer {
                 hunFu++;
             }
         }
-        for (int i = 0; i < hunFu; i++) {
+        for (int count2 = 0; count2 < hunFu; count2++) {
             addStructural(cand, FanScore.HUN_FU);
         }
 
@@ -723,26 +734,34 @@ public final class HandAnalyzer {
         }
     }
 
+    /**
+     * 判十三幺（青岛麻将里的七星不靠类牌型）。
+     *
+     * @param c       牌计数
+     * @param hun     混牌张数
+     * @param flowers 花牌张数
+     * @return 是十三幺返回 true
+     */
     private static boolean isThirteenOrphans(int[] c, int hun, int flowers) {
         if (flowers > 0) {
             return false;
         }
         boolean[] orphan = new boolean[Tile.KIND_COUNT];
-        for (int k : ORPHANS) {
-            orphan[k] = true;
+        for (int orphanCode : ORPHANS) {
+            orphan[orphanCode] = true;
         }
-        for (int i = 0; i < Tile.KIND_COUNT; i++) {
-            if (c[i] > 0 && !orphan[i]) {
+        for (int count3 = 0; count3 < Tile.KIND_COUNT; count3++) {
+            if (c[count3] > 0 && !orphan[count3]) {
                 return false;
             }
         }
         int present = 0;
         int extra = 0;
-        for (int k : ORPHANS) {
-            if (c[k] > 0) {
+        for (int orphanCode : ORPHANS) {
+            if (c[orphanCode] > 0) {
                 present++;
             }
-            extra += Math.max(0, c[k] - 1);
+            extra += Math.max(0, c[orphanCode] - 1);
         }
         int missing = 13 - present;
         if (hun < missing) {
@@ -762,34 +781,34 @@ public final class HandAnalyzer {
             return false;
         }
         int real = 0;
-        for (int i = 0; i < Tile.KIND_COUNT; i++) {
-            if (c[i] > 1) {
+        for (int count4 = 0; count4 < Tile.KIND_COUNT; count4++) {
+            if (c[count4] > 1) {
                 return false;
             }
-            real += c[i];
+            real += c[count4];
         }
         if (real + hun != 14) {
             return false;
         }
-        for (int s = 0; s < 3; s++) {
+        for (int count5 = 0; count5 < 3; count5++) {
             int last = -100;
-            for (int r = 0; r < 9; r++) {
-                if (c[s * 9 + r] > 0) {
-                    if (r - last < 3) {
+            for (int count6 = 0; count6 < 9; count6++) {
+                if (c[count5 * 9 + count6] > 0) {
+                    if (count6 - last < 3) {
                         return false;
                     }
-                    last = r;
+                    last = count6;
                 }
             }
         }
         // 混牌能补的位置：数牌每门最多还能塞几张（跟真牌至少隔两张），字牌一个坑一张
         int room = 0;
-        for (int s = 0; s < 3; s++) {
-            room += maxFillInSuit(c, s * 9);
+        for (int count7 = 0; count7 < 3; count7++) {
+            room += maxFillInSuit(c, count7 * 9);
         }
         int honorUsed = 0;
-        for (int i = 27; i < Tile.KIND_COUNT; i++) {
-            if (c[i] > 0) {
+        for (int honorIndex = 27; honorIndex < Tile.KIND_COUNT; honorIndex++) {
+            if (c[honorIndex] > 0) {
                 honorUsed++;
             }
         }
@@ -804,30 +823,30 @@ public final class HandAnalyzer {
     private static int maxFillInSuit(int[] c, int base) {
         int count = 0;
         int last = -3;
-        for (int r = 0; r < 9; r++) {
-            if (c[base + r] > 0) {
+        for (int count8 = 0; count8 < 9; count8++) {
+            if (c[base + count8] > 0) {
                 continue;
             }
             boolean blocked = false;
-            for (int d = -2; d <= 2; d++) {
-                int rr = r + d;
+            for (int neighborOffset = -2; neighborOffset <= 2; neighborOffset++) {
+                int rr = count8 + neighborOffset;
                 if (rr >= 0 && rr < 9 && c[base + rr] > 0) {
                     blocked = true;
                     break;
                 }
             }
-            if (blocked || r - last < 3) {
+            if (blocked || count8 - last < 3) {
                 continue;
             }
             count++;
-            last = r;
+            last = count8;
         }
         return count;
     }
 
     /** 听牌列表（严格遵守当前规则，含 258 将等）。flowers 为手持花牌数（0 或 2） */
     public static List<Integer> tingTiles(int[] counts, int flowers, List<Meld> melds, int hun, GameSettings settings) {
-        List<Integer> result = new java.util.ArrayList<>(8);
+        List<Integer> result = new ArrayList<>(8);
         for (int code = 0; code < Tile.KIND_COUNT; code++) {
             if (counts[code] >= 4) {
                 continue;
@@ -862,15 +881,15 @@ public final class HandAnalyzer {
                                           GameSettings settings, boolean selfDraw) {
         WinContext ctx = new WinContext();
         ctx.setSettings(settings);
-        ctx.setMelds(new java.util.ArrayList<>(melds));
+        ctx.setMelds(new ArrayList<>(melds));
         ctx.setSelfDraw(selfDraw);
         int hunCode = settings.getHunCode();
-        for (int i = 0; i < Tile.KIND_COUNT; i++) {
-            for (int n = 0; n < counts[i]; n++) {
-                if (settings.isHunEnabled() && i == hunCode) {
+        for (int tileIndex = 0; tileIndex < Tile.KIND_COUNT; tileIndex++) {
+            for (int copyIndex = 0; copyIndex < counts[tileIndex]; copyIndex++) {
+                if (settings.isHunEnabled() && tileIndex == hunCode) {
                     ctx.setHunCount(ctx.getHunCount() + 1);
                 } else {
-                    ctx.getCounts()[i]++;
+                    ctx.getCounts()[tileIndex]++;
                 }
             }
         }

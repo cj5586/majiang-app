@@ -1,5 +1,6 @@
 package com.majiang.app.server;
 
+import android.util.Log;
 import com.majiang.app.majiang.engine.GamePlayer;
 import com.majiang.app.majiang.room.ApiException;
 import com.majiang.app.majiang.room.Room;
@@ -102,7 +103,7 @@ public class GameService {
         if (scoreArchive != null) {
             int diff = scoreArchive.auditTwoBook(Room.MANAGED_POOL_KEY, Room.MANAGED_RAW_KEY);
             if (diff != 0) {
-                android.util.Log.w("LEDGER", "账本自检不平：托管差额两本账差 " + diff + " 分");
+                Log.w("LEDGER", "账本自检不平：托管差额两本账差 " + diff + " 分");
             }
         }
     }
@@ -112,7 +113,7 @@ public class GameService {
         try {
             cleanup();
         } catch (Throwable t) {
-            android.util.Log.w("GameService", "房间回收失败，下一轮再试", t);
+            Log.w("GameService", "房间回收失败，下一轮再试", t);
         }
     }
 
@@ -167,7 +168,7 @@ public class GameService {
             roomPools.put(id, pair);
             return pair;
         } catch (Throwable t) {
-            android.util.Log.w("GameService", "房间 " + id + " 建独立调度线程失败，退回共享池", t);
+            Log.w("GameService", "房间 " + id + " 建独立调度线程失败，退回共享池", t);
             return null;
         }
     }
@@ -204,6 +205,9 @@ public class GameService {
         return timerScheduler != null ? timerScheduler : scheduler;
     }
 
+    /**
+     * 定期清理：把长时间没人、也没打完的房间收掉，防止内存越攒越多。
+     */
     private void cleanup() {
         long now = System.currentTimeMillis();
         for (Map.Entry<String, Room> e : new ArrayList<>(rooms.entrySet())) {
@@ -220,7 +224,7 @@ public class GameService {
             try {
                 r.close();
             } catch (Throwable t) {
-                android.util.Log.w("GameService", "房间 " + e.getKey() + " 关闭落账失败", t);
+                Log.w("GameService", "房间 " + e.getKey() + " 关闭落账失败", t);
             }
             RunLog.i("ROOM", "room=" + e.getKey() + " op=purge reason="
                     + (noHuman ? "no-human" : "idle-1h"));
@@ -345,8 +349,13 @@ public class GameService {
         return rooms;
     }
 
+    /**
+     * 生成一个没被占用的 6 位房号（撞了就重试）。
+     *
+     * @return 新房号
+     */
     private String newRoomId() {
-        for (int i = 0; i < 500; i++) {
+        for (int index = 0; index < 500; index++) {
             String id = String.valueOf(100000 + random.nextInt(900000));
             if (!rooms.containsKey(id)) {
                 return id;

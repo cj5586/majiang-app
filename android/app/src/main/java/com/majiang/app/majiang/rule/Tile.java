@@ -27,6 +27,7 @@ public final class Tile {
     private static final String[] HONOR_NAME = {"东", "南", "西", "北", "中", "发", "白"};
     private static final String[] FLOWER_NAME = {"春", "夏"};
 
+    /** 工具类，禁止实例化。 */
     private Tile() {
     }
 
@@ -65,8 +66,8 @@ public final class Tile {
         if (!isNumber(code)) {
             return false;
         }
-        int r = rank(code);
-        return r == 2 || r == 5 || r == 8;
+        int tileRank = rank(code);
+        return tileRank == 2 || tileRank == 5 || tileRank == 8;
     }
 
     public static String name(int code) {

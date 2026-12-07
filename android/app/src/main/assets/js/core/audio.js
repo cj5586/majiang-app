@@ -204,8 +204,8 @@ function trackVolumeOf(raw, dft, legacy) {
     if (raw === false) {
         return 0;
     }
-    var n = Number(raw);
-    return isNaN(n) ? dft : Math.max(0, Math.min(100, Math.round(n)));
+    var numberValue = Number(raw);
+    return isNaN(numberValue) ? dft : Math.max(0, Math.min(100, Math.round(numberValue)));
 }
 
 /**
@@ -254,13 +254,13 @@ function applySoundVolume() {
     if (!ctx) {
         return;
     }
-    var t = ctx.currentTime;
+    var currentTime = ctx.currentTime;
     if (SoundBox.sfxBus) {
-        SoundBox.sfxBus.gain.setValueAtTime(trackLevel('sfx'), t);
+        SoundBox.sfxBus.gain.setValueAtTime(trackLevel('sfx'), currentTime);
     }
     if (SoundBox.musicBus && SoundBox.bgmOn) {
         // 没在放音乐时 musicBus 是 0.0001，这里别去动它
-        SoundBox.musicBus.gain.setValueAtTime(MUSIC_TRIM * trackLevel('music'), t);
+        SoundBox.musicBus.gain.setValueAtTime(MUSIC_TRIM * trackLevel('music'), currentTime);
     }
 }
 
@@ -324,18 +324,18 @@ function unlockAudio() {
 function toneAt(when, freq, dur, type, gain, to, bus) {
     var ctx = SoundBox.ctx;
     var osc = ctx.createOscillator();
-    var g = ctx.createGain();
+    var gainNode = ctx.createGain();
     osc.type = type || 'triangle';
     osc.frequency.setValueAtTime(freq, when);
     if (to) {
         osc.frequency.exponentialRampToValueAtTime(to, when + dur);
     }
     // 极短的上坡代替「咔」的破音，再指数衰减，听着像敲一下木头
-    g.gain.setValueAtTime(0.0001, when);
-    g.gain.exponentialRampToValueAtTime(gain, when + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
-    osc.connect(g);
-    g.connect(bus || SoundBox.sfxBus);
+    gainNode.gain.setValueAtTime(0.0001, when);
+    gainNode.gain.exponentialRampToValueAtTime(gain, when + 0.012);
+    gainNode.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+    osc.connect(gainNode);
+    gainNode.connect(bus || SoundBox.sfxBus);
     osc.start(when);
     osc.stop(when + dur + 0.03);
 }
@@ -354,9 +354,9 @@ function noiseAt(when, dur, gain, freq, bus) {
     var len = Math.max(1, Math.floor(ctx.sampleRate * dur));
     var buffer = ctx.createBuffer(1, len, ctx.sampleRate);
     var data = buffer.getChannelData(0);
-    for (var i = 0; i < len; i++) {
+    for (var index = 0; index < len; index++) {
         // 越往后越小，听感是「啪」不是「嘶」
-        data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+        data[index] = (Math.random() * 2 - 1) * (1 - index / len);
     }
     var src = ctx.createBufferSource();
     src.buffer = buffer;
@@ -364,11 +364,11 @@ function noiseAt(when, dur, gain, freq, bus) {
     filter.type = 'bandpass';
     filter.frequency.value = freq || 2000;
     filter.Q.value = 1.1;
-    var g = ctx.createGain();
-    g.gain.value = gain;
+    var gainNode = ctx.createGain();
+    gainNode.gain.value = gain;
     src.connect(filter);
-    filter.connect(g);
-    g.connect(bus || SoundBox.sfxBus);
+    filter.connect(gainNode);
+    gainNode.connect(bus || SoundBox.sfxBus);
     src.start(when);
 }
 
@@ -414,9 +414,9 @@ var SFX = {
         toneAt(t + 0.13, 659.25, 0.22, 'sine', 0.10);
     },
     hu: function (t) {
-        var n = [523.25, 587.33, 659.25, 783.99, 880];
-        for (var i = 0; i < n.length; i++) {
-            toneAt(t + i * 0.09, n[i], 0.22, 'triangle', 0.10);
+        var list = [523.25, 587.33, 659.25, 783.99, 880];
+        for (var index = 0; index < list.length; index++) {
+            toneAt(t + index * 0.09, list[index], 0.22, 'triangle', 0.10);
         }
         toneAt(t + 0.46, 1046.5, 0.42, 'triangle', 0.09);
         toneAt(t + 0.46, 523.25, 0.42, 'sine', 0.07);
@@ -561,22 +561,22 @@ function scheduleBar() {
     for (var bar = 0; bar < BGM_MELODY.length; bar++) {
         var notes = BGM_MELODY[bar];
         var base = t0 + bar * 8 * step;
-        for (var i = 0; i < notes.length; i++) {
-            if (!notes[i]) {
+        for (var index = 0; index < notes.length; index++) {
+            if (!notes[index]) {
                 continue;
             }
-            var when = base + i * step;
-            toneAt(when, notes[i], step * 0.9, 'triangle', 0.048, 0, SoundBox.musicBus);
+            var when = base + index * step;
+            toneAt(when, notes[index], step * 0.9, 'triangle', 0.048, 0, SoundBox.musicBus);
             // 高八度垫一层很轻的正弦，像八音盒的泛音，单音才不至于发干
-            toneAt(when, notes[i] * 2, step * 0.45, 'sine', 0.012, 0, SoundBox.musicBus);
+            toneAt(when, notes[index] * 2, step * 0.45, 'sine', 0.012, 0, SoundBox.musicBus);
         }
         // 低音：头拍和第三拍各一下，把节拍撑住
         toneAt(base, BGM_BASS[bar], step * 1.7, 'sine', 0.075, 0, SoundBox.musicBus);
         toneAt(base + 4 * step, BGM_BASS[bar], step * 1.7, 'sine', 0.068, 0, SoundBox.musicBus);
         // 鼓：一三拍低鼓、二四拍沙锤，就是「嘭-恰-嘭-恰」
-        for (var k = 0; k < 4; k++) {
-            var beat = base + k * 2 * step;
-            if (k % 2 === 0) {
+        for (var seatIndex = 0; seatIndex < 4; seatIndex++) {
+            var beat = base + seatIndex * 2 * step;
+            if (seatIndex % 2 === 0) {
                 toneAt(beat, 150, 0.11, 'sine', 0.085, 55, SoundBox.musicBus);
             } else {
                 noiseAt(beat, 0.06, 0.028, 2600, SoundBox.musicBus);
@@ -607,9 +607,9 @@ function startBgm() {
         // 这里不能同步调 unlockAudio：它会回头调 startBgm，而 resume 是异步的，
         // 同步互配异步就成了死循环，所以只能在 then 里重来一次。
         if (ctx.resume) {
-            var p = ctx.resume();
-            if (p && p.then) {
-                p.then(function () {
+            var resumePromise = ctx.resume();
+            if (resumePromise && resumePromise.then) {
+                resumePromise.then(function () {
                     if (SoundBox.wantBgm && SoundBox.ctx && SoundBox.ctx.state !== 'suspended') {
                         startBgm();
                     }
@@ -660,18 +660,18 @@ function playBgmFile() {
         resumeBgmFile();
         return true;
     }
-    var a;
+    var bgmAudio;
     try {
-        a = new Audio(BGM_FILE);
+        bgmAudio = new Audio(BGM_FILE);
     } catch (e) {
         SoundBox.bgmBroken = true;
         return false;
     }
     // 循环播放：一曲放完从头接上，牌桌上一坐一下午也不会没声
-    a.loop = true;
-    a.preload = 'auto';
-    a.volume = bgmFileLevel();
-    a.addEventListener('error', function () {
+    bgmAudio.loop = true;
+    bgmAudio.preload = 'auto';
+    bgmAudio.volume = bgmFileLevel();
+    bgmAudio.addEventListener('error', function () {
         // 文件不在、或者这个浏览器解不了：改用合成曲，并把这条路记死
         SoundBox.bgmBroken = true;
         SoundBox.bgmAudio = null;
@@ -680,11 +680,11 @@ function playBgmFile() {
             startBgm();
         }
     });
-    SoundBox.bgmAudio = a;
+    SoundBox.bgmAudio = bgmAudio;
     try {
-        var p = a.play();
-        if (p && p.catch) {
-            p.catch(function () {
+        var playPromise = bgmAudio.play();
+        if (playPromise && playPromise.catch) {
+            playPromise.catch(function () {
                 // 自动播放被拦（还没人点过页面）：不算坏，等解锁那次再来
                 SoundBox.bgmAudio = null;
                 SoundBox.bgmOn = false;
@@ -704,14 +704,14 @@ function playBgmFile() {
  * <p>自动播放策略可能拒绝恢复，那就把播放器留着，下一轮 startBgm 再试。
  */
 function resumeBgmFile() {
-    var a = SoundBox.bgmAudio;
-    if (!a) {
+    var bgmAudio = SoundBox.bgmAudio;
+    if (!bgmAudio) {
         return;
     }
     try {
-        var p = a.play();
-        if (p && p.catch) {
-            p.catch(function () {
+        var playPromise = bgmAudio.play();
+        if (playPromise && playPromise.catch) {
+            playPromise.catch(function () {
                 // 没手势，等下次
             });
         }
@@ -761,9 +761,9 @@ function zhVoiceFrom(list) {
     if (!list) {
         return null;
     }
-    for (var i = 0; i < list.length; i++) {
-        if (/^zh/i.test(list[i].lang || '')) {
-            return list[i];
+    for (var index = 0; index < list.length; index++) {
+        if (/^zh/i.test(list[index].lang || '')) {
+            return list[index];
         }
     }
     return null;
@@ -813,8 +813,8 @@ function readVoiceSettings() {
     // 默认每张都念：出牌报牌是牌桌上最基本的声音，缺了就打不明白
     var mode = REPORT_MODES.indexOf(saved.mode) >= 0 ? saved.mode : 'all';
     var tone = 'plain';
-    for (var i = 0; i < VOICE_TONES.length; i++) {
-        if (VOICE_TONES[i].key === saved.tone) {
+    for (var index = 0; index < VOICE_TONES.length; index++) {
+        if (VOICE_TONES[index].key === saved.tone) {
             tone = saved.tone;
         }
     }
@@ -843,10 +843,10 @@ function saveVoiceSettings(patch) {
 
 /** 把存档里的音色、角色和报牌档位推进 SoundBox，供朗读时取用 */
 function applyVoiceSettings() {
-    var s = readVoiceSettings();
-    SoundBox.voiceName = s.name;
-    SoundBox.reportMode = s.mode;
-    SoundBox.voiceTone = s.tone;
+    var voiceSettings = readVoiceSettings();
+    SoundBox.voiceName = voiceSettings.name;
+    SoundBox.reportMode = voiceSettings.mode;
+    SoundBox.voiceTone = voiceSettings.tone;
 }
 
 /**
@@ -857,9 +857,9 @@ function applyVoiceSettings() {
  */
 function toneOf(key) {
     var want = key || SoundBox.voiceTone;
-    for (var i = 0; i < VOICE_TONES.length; i++) {
-        if (VOICE_TONES[i].key === want) {
-            return VOICE_TONES[i];
+    for (var index = 0; index < VOICE_TONES.length; index++) {
+        if (VOICE_TONES[index].key === want) {
+            return VOICE_TONES[index];
         }
     }
     return VOICE_TONES[0];
@@ -876,9 +876,9 @@ function aiPersona(name) {
     if (!want) {
         return null;
     }
-    for (var i = 0; i < AI_PERSONAS.length; i++) {
-        if (AI_PERSONAS[i].name === want) {
-            return AI_PERSONAS[i];
+    for (var index = 0; index < AI_PERSONAS.length; index++) {
+        if (AI_PERSONAS[index].name === want) {
+            return AI_PERSONAS[index];
         }
     }
     return null;
@@ -901,17 +901,17 @@ function personaOf(name) {
     if (typeof SELF_PERSONA !== 'undefined' && SELF_PERSONA && SELF_PERSONA.name === want) {
         return SELF_PERSONA;
     }
-    var p = aiPersona(want);
-    if (p) {
-        return p;
+    var value = aiPersona(want);
+    if (value) {
+        return value;
     }
     // 电脑被踢掉再补回来时，服务端会退回「电脑N」这种老名字（见 Room.aiNickname），
     // 语音包里没有这副嗓子，查不到就只剩系统朗读——机器上没装中文引擎的话，
     // 这一家从头到尾一声不吭。按名字末尾的数字稳定地借一副，至少还是一桌四个人在说话
-    var m = /^电脑(\d+)$/.exec(want);
-    if (m) {
-        var k = (parseInt(m[1], 10) || 1) - 1;
-        return AI_PERSONAS[k % AI_PERSONAS.length];
+    var matched = /^电脑(\d+)$/.exec(want);
+    if (matched) {
+        var value = (parseInt(matched[1], 10) || 1) - 1;
+        return AI_PERSONAS[value % AI_PERSONAS.length];
     }
     return null;
 }
@@ -930,9 +930,9 @@ function voiceNameForSex(sex) {
         return '';
     }
     var zh = listZhVoices();
-    for (var i = 0; i < zh.length; i++) {
-        if (zh[i].sex === sex) {
-            return zh[i].name;
+    for (var index = 0; index < zh.length; index++) {
+        if (zh[index].sex === sex) {
+            return zh[index].name;
         }
     }
     return '';
@@ -951,8 +951,8 @@ function voiceNameForSex(sex) {
  * @returns {{tone: string, voice: string}|null}
  */
 function voiceSpec(speaker) {
-    var p = personaOf(speaker);
-    return p ? {tone: p.tone, voice: voiceNameForSex(p.sex)} : null;
+    var value = personaOf(speaker);
+    return value ? {tone: value.tone, voice: voiceNameForSex(value.sex)} : null;
 }
 
 /**
@@ -991,9 +991,9 @@ function pickVoice() {
     }
     var want = SoundBox.voiceName;
     if (want) {
-        for (var i = 0; i < list.length; i++) {
-            if (list[i].name === want) {
-                return list[i];
+        for (var index = 0; index < list.length; index++) {
+            if (list[index].name === want) {
+                return list[index];
             }
         }
     }
@@ -1020,9 +1020,9 @@ function voiceByName(name) {
     } catch (e) {
         return null;
     }
-    for (var i = 0; i < list.length; i++) {
-        if (list[i].name === name) {
-            return list[i];
+    for (var index = 0; index < list.length; index++) {
+        if (list[index].name === name) {
+            return list[index];
         }
     }
     return null;
@@ -1039,17 +1039,17 @@ function voiceByName(name) {
  * @returns {string} '男' / '女' / ''
  */
 function voiceSex(name) {
-    var n = String(name || '');
-    if (/female|woman|女/i.test(n)) {
+    var value = String(name || '');
+    if (/female|woman|女/i.test(value)) {
         return '女';
     }
-    if (/male|man|男/i.test(n)) {
+    if (/male|man|男/i.test(value)) {
         return '男';
     }
-    if (/kangkang|yunxi|yunyang|yunjian|yunfeng|yunhao|yunye|liang|zhiwei/i.test(n)) {
+    if (/kangkang|yunxi|yunyang|yunjian|yunfeng|yunhao|yunye|liang|zhiwei/i.test(value)) {
         return '男';
     }
-    if (/huihui|yaoyao|xiaoxiao|xiaoyi|yunxia|yunning|lili|meijia/i.test(n)) {
+    if (/huihui|yaoyao|xiaoxiao|xiaoyi|yunxia|yunning|lili|meijia/i.test(value)) {
         return '女';
     }
     return '';
@@ -1084,9 +1084,9 @@ function listVoices(keep) {
     } catch (e) {
         return out;
     }
-    for (var i = 0; i < list.length; i++) {
-        if (keep(list[i])) {
-            out.push({name: list[i].name, lang: list[i].lang || '', sex: voiceSex(list[i].name)});
+    for (var index = 0; index < list.length; index++) {
+        if (keep(list[index])) {
+            out.push({name: list[index].name, lang: list[index].lang || '', sex: voiceSex(list[index].name)});
         }
     }
     return out;
@@ -1130,13 +1130,13 @@ var VoiceClip = {audio: null, priority: 0, at: 0, onStop: null};
  * @returns {string} 音频地址；没这份录音给空串
  */
 function voiceClipUrl(speaker, text) {
-    var p = personaOf(speaker);
-    if (!p || !text) {
+    var value = personaOf(speaker);
+    if (!value || !text) {
         return '';
     }
     // 认的是「借哪副嗓子」（pack），不是人设名字：语音包只有三副嗓子，
     // 四个人是「三副嗓子 + 不同的播放速率」凑出来的，靠变速变调分开
-    var which = p.pack || p.name;
+    var which = value.pack || value.name;
     var pack = window.VOICE_PACK;
     var entry = pack ? pack[which] : null;
     var file = entry && entry.clips ? entry.clips[text] : '';
@@ -1199,20 +1199,20 @@ function tailClip(clips, text) {
  * <p>切后台、把音量拉到 0、或者换成系统朗读时都要先闭嘴，</p>
  */
 function stopVoiceClip() {
-    var a = VoiceClip.audio;
+    var audio = VoiceClip.audio;
     var kill = VoiceClip.onStop;
     VoiceClip.audio = null;
     VoiceClip.priority = 0;
     VoiceClip.onStop = null;
-    if (!a) {
+    if (!audio) {
         return;
     }
     try {
-        a.pause();
+        audio.pause();
     } catch (e) {
         // 老 WebView 暂停一个没加载完的元素会抛，忽略
     }
-    releaseClip(a);
+    releaseClip(audio);
     // 掐掉的那句也得算「说完了」：队伍正等着它的回调，不交出去就永远停在这句上，
     // 后面的牌一张都不念。以前这里直接返回，断声就是这么来的
     if (kill) {
@@ -1276,12 +1276,12 @@ function playerClipSpeaker() {
  *                再按人设降速就糊了（安卓 WebView 降速是直接重采样，音高和齿音一起掉）
  */
 function applyPersonaTune(a, speaker, noTune) {
-    var p = personaOf(speaker);
-    if (!a || noTune || !p || !p.rate || p.rate === 1) {
+    var value = personaOf(speaker);
+    if (!a || noTune || !value || !value.rate || value.rate === 1) {
         return;
     }
     try {
-        a.playbackRate = p.rate;
+        a.playbackRate = value.rate;
         a.preservesPitch = false;
         a.mozPreservesPitch = false;
         a.webkitPreservesPitch = false;
@@ -1312,9 +1312,9 @@ function playVoiceClip(speaker, text, priority, level, done, noTune) {
     }
     var lv = priority || 0;
     var now = Date.now();
-    var a;
+    var sfxAudio;
     try {
-        a = new Audio(url);
+        sfxAudio = new Audio(url);
     } catch (e) {
         return false;
     }
@@ -1331,9 +1331,9 @@ function playVoiceClip(speaker, text, priority, level, done, noTune) {
         }
         releaseClip(prev);
     }
-    a.volume = level === undefined ? 1 : Math.max(0, Math.min(1, level));
-    applyPersonaTune(a, speaker, noTune);
-    VoiceClip.audio = a;
+    sfxAudio.volume = level === undefined ? 1 : Math.max(0, Math.min(1, level));
+    applyPersonaTune(sfxAudio, speaker, noTune);
+    VoiceClip.audio = sfxAudio;
     VoiceClip.priority = lv;
     VoiceClip.at = now;
     // 让 speak/stopSpeech 那套「有没有人在说话」的判断把录音也算进去
@@ -1344,12 +1344,12 @@ function playVoiceClip(speaker, text, priority, level, done, noTune) {
     // 放完（或被掐掉）就把话让给下一句：录音和朗读共用一条队，见 pumpSay
     var finished = function () {
         clearTimeout(watchdog);
-        if (VoiceClip.audio === a) {
+        if (VoiceClip.audio === sfxAudio) {
             VoiceClip.audio = null;
             VoiceClip.onStop = null;
             SoundBox.speaking = false;
         }
-        releaseClip(a);
+        releaseClip(sfxAudio);
         if (done) {
             done();
         }
@@ -1363,31 +1363,31 @@ function playVoiceClip(speaker, text, priority, level, done, noTune) {
     // 保险：录音卡住不动（网络断了、解码器抽风、播放被系统拦下）时，
     // 别让整条队堵死在这一句上——一堵，听感就是「念着念着没人说话了」
     armWatch(6000);
-    a.onended = finished;
-    a.onerror = finished;
-    a.onloadedmetadata = function () {
+    sfxAudio.onended = finished;
+    sfxAudio.onerror = finished;
+    sfxAudio.onloadedmetadata = function () {
         // 知道真实时长了就按它算：长句别被提前掐断，短句别白等六秒
-        if (a.duration && isFinite(a.duration)) {
-            armWatch(Math.max(2000, a.duration * 1500 + 1500));
+        if (sfxAudio.duration && isFinite(sfxAudio.duration)) {
+            armWatch(Math.max(2000, sfxAudio.duration * 1500 + 1500));
         }
     };
     try {
-        var p = a.play();
+        var playPromise = sfxAudio.play();
         // 新版浏览器 play() 返回 Promise，自动播放被拦时不能算「念过了」。
         // 安卓 WebView 里偶发被系统拦一下，直接跳过就是「一会有一会没有」——
         // 这里不再立刻放弃，而是等玩家下一次点屏幕补放一次，补不上才往下走
-        if (p && p.catch) {
-            p.catch(function () {
-                if (VoiceClip.audio !== a) {
+        if (playPromise && playPromise.catch) {
+            playPromise.catch(function () {
+                if (VoiceClip.audio !== sfxAudio) {
                     return;
                 }
                 var retry = function () {
                     document.removeEventListener('pointerdown', retry, true);
-                    if (VoiceClip.audio !== a) {
+                    if (VoiceClip.audio !== sfxAudio) {
                         return;
                     }
                     try {
-                        var p2 = a.play();
+                        var p2 = sfxAudio.play();
                         if (p2 && p2.catch) {
                             p2.catch(finished);
                         }
@@ -1459,24 +1459,24 @@ function speak(text, priority, opts, level, urgent) {
         pumpSay();
         return true;
     }
-    var q = SoundBox.sayQueue;
+    var sayQueue = SoundBox.sayQueue;
     // 从队尾往前找第一个比自己优先级低的，插在它前面；同级之间保持先来后到
-    var at = q.length;
-    while (at > 0 && q[at - 1].priority < item.priority) {
+    var at = sayQueue.length;
+    while (at > 0 && sayQueue[at - 1].priority < item.priority) {
         at--;
     }
-    q.splice(at, 0, item);
-    while (q.length > SAY_QUEUE_MAX) {
+    sayQueue.splice(at, 0, item);
+    while (sayQueue.length > SAY_QUEUE_MAX) {
         // 排队满了丢最早的一句（优先丢最低优先级），保住刚打出来的这张牌。
         // 以前 q.pop() 丢的正是刚进来的这句：一局打到后面出牌快，队伍一直满，
         // 新打出的牌反而不念，听感就是「念牌一会有一会没有」
         var drop = 0;
-        for (var d = 1; d < q.length - 1; d++) {
-            if (q[d].priority < q[drop].priority) {
-                drop = d;
+        for (var index = 1; index < sayQueue.length - 1; index++) {
+            if (sayQueue[index].priority < sayQueue[drop].priority) {
+                drop = index;
             }
         }
-        q.splice(drop, 1);
+        sayQueue.splice(drop, 1);
     }
     pumpSay();
     return true;
@@ -1513,8 +1513,8 @@ function pumpSay() {
         }
         return;
     }
-    var q = SoundBox.sayQueue;
-    if (!q.length) {
+    var sayQueue = SoundBox.sayQueue;
+    if (!sayQueue.length) {
         return;
     }
     // 刚掐过话：Chrome 在 cancel 之后紧接着 speak 会把新的一句吞掉（而且之后整条
@@ -1525,7 +1525,7 @@ function pumpSay() {
         SoundBox.speakTimer = setTimeout(pumpSay, 90 - since);
         return;
     }
-    var item = q.shift();
+    var shiftedItem = sayQueue.shift();
     SoundBox.sayBusy = true;
     // 这一句开口的时刻：卡死自愈拿它算「等了多久」（见函数开头）
     SoundBox.sayAt = Date.now();
@@ -1541,10 +1541,10 @@ function pumpSay() {
         pumpSay();
     };
     // 电脑牌搭子有自己的录音，就放录音；没有这份录音才落到系统合成
-    if (item.tune && item.tune.speaker && playVoiceClip(item.tune.speaker, item.text, item.priority, item.level, done, item.tune.noTune)) {
+    if (shiftedItem.tune && shiftedItem.tune.speaker && playVoiceClip(shiftedItem.tune.speaker, shiftedItem.text, shiftedItem.priority, shiftedItem.level, done, shiftedItem.tune.noTune)) {
         return;
     }
-    utter(item.text, item.tune, item.level, done);
+    utter(shiftedItem.text, shiftedItem.tune, shiftedItem.level, done);
 }
 
 /**
@@ -1572,26 +1572,26 @@ function utter(text, tune, level, done) {
     // 轮到系统朗读了，先把可能还在放的录音掐掉，免得两个人同时开口
     stopVoiceClip();
     try {
-        var u = new SpeechSynthesisUtterance(text);
+        var utterance = new SpeechSynthesisUtterance(text);
         // 指定了嗓子（电脑牌搭子）就用它，没指定才跟面板里挑的音色
-        var v = voiceByName(tune.voice) || pickVoice();
-        if (v) {
-            u.voice = v;
+        var value2 = voiceByName(tune.voice) || pickVoice();
+        if (value2) {
+            utterance.voice = value2;
         }
-        u.lang = 'zh-CN';
+        utterance.lang = 'zh-CN';
         // 角色的语速音高是倍数：各处原来的快慢（喊牌比说话快）是基准，角色在上面缩放
         var tone = toneOf(tune.tone);
-        u.rate = clampNum((tune.rate || 1.05) * tone.rate, 0.5, 2.5);
-        u.pitch = clampNum((tune.pitch || 1.05) * tone.pitch, 0, 2);
-        u.volume = level === undefined ? 1 : Math.max(0, Math.min(1, level));
-        u.onstart = function () {
+        utterance.rate = clampNum((tune.rate || 1.05) * tone.rate, 0.5, 2.5);
+        utterance.pitch = clampNum((tune.pitch || 1.05) * tone.pitch, 0, 2);
+        utterance.volume = level === undefined ? 1 : Math.max(0, Math.min(1, level));
+        utterance.onstart = function () {
             SoundBox.speaking = true;
             SoundBox.speechAt = Date.now();
             clearTimeout(SoundBox.speakWatch);
         };
-        u.onend = function () {
+        utterance.onend = function () {
             SoundBox.speaking = false;
-            if (SoundBox.utterNow === u) {
+            if (SoundBox.utterNow === utterance) {
                 SoundBox.utterNow = null;
             }
             // 这一句说完了，队列可以往下走了（见 pumpSay）
@@ -1599,9 +1599,9 @@ function utter(text, tune, level, done) {
                 done();
             }
         };
-        u.onerror = function (e) {
+        utterance.onerror = function (e) {
             SoundBox.speaking = false;
-            if (SoundBox.utterNow === u) {
+            if (SoundBox.utterNow === utterance) {
                 SoundBox.utterNow = null;
             }
             // 被打断不是故障：换页、试听、把音量拉到 0 都会 cancel 掉正在说的那句，
@@ -1630,8 +1630,8 @@ function utter(text, tune, level, done) {
             SoundBox.sayCancelAt = Date.now();
             synth.cancel();
         }
-        SoundBox.utterNow = u;
-        synth.speak(u);
+        SoundBox.utterNow = utterance;
+        synth.speak(utterance);
         clearTimeout(SoundBox.speakWatch);
         SoundBox.speakWatch = setTimeout(function () {
             if (!SoundBox.speaking) {
@@ -1692,10 +1692,10 @@ function stopSpeech() {
  * <p>摘掉也能顺带解掉事件对闭包的引用，长局下来不至于攒一堆没人管的回调。
  */
 function muteUtter() {
-    var u = SoundBox.utterNow;
+    var utterNow = SoundBox.utterNow;
     SoundBox.utterNow = null;
-    if (u) {
-        u.onerror = null;
+    if (utterNow) {
+        utterNow.onerror = null;
     }
 }
 
@@ -1750,8 +1750,8 @@ function sayDealRhyme(text, speaker, dice) {
     // 刚开口的「六」当场被后面的「五」掐掉，只剩最后半句
     var parts = dealSpeakParts(dice, text);
     var ok = false;
-    for (var i = 0; i < parts.length; i++) {
-        if (speak(parts[i], 3, opts, level)) {
+    for (var index = 0; index < parts.length; index++) {
+        if (speak(parts[index], 3, opts, level)) {
             ok = true;
         }
     }
@@ -1785,28 +1785,28 @@ var DEAL_PAUSE = '、';
 function dealSpeakParts(dice, text) {
     var nums = [];
     if (dice && dice.length) {
-        for (var i = 0; i < dice.length; i++) {
-            if (dice[i]) {
-                nums.push(dice[i]);
+        for (var index = 0; index < dice.length; index++) {
+            if (dice[index]) {
+                nums.push(dice[index]);
             }
         }
     }
     // 两把都是单位数（「六五」）就紧挨着念；有一把是两位数（「十、七」）得垫一下，
     // 否则「十」+「七」听起来是「十七」，后面还接着「十五，抱着一头哭」，整句就串了
     var gap = false;
-    for (var j = 0; j < nums.length; j++) {
+    for (var index = 0; index < nums.length; index++) {
         // 「十」「十一」「十二」都是两位数：单看字数是 1、2、2，「十」会被当成单位数，
         // 跟后面的 7 连读成「十七」，后面还接着「十五，抱着一头哭」，整句就串了
-        if (nums[j].length > 1 || nums[j].charAt(0) === '十') {
+        if (nums[index].length > 1 || nums[index].charAt(0) === '十') {
             gap = true;
         }
     }
     var parts = [];
-    for (var k = 0; k < nums.length; k++) {
-        if (gap && k > 0) {
+    for (var index = 0; index < nums.length; index++) {
+        if (gap && index > 0) {
             parts.push(DEAL_PAUSE);
         }
-        parts.push(nums[k]);
+        parts.push(nums[index]);
     }
     // 数字和口诀之间也留一小段空，念的节奏才跟纸上那句「十、七，十五…」对得上
     if (gap && nums.length) {
@@ -1869,8 +1869,8 @@ function plainTileName(raw) {
     if (SAY_HONOR[raw]) {
         return SAY_HONOR[raw];
     }
-    var m = /^([1-9])([万条筒])$/.exec(raw);
-    return m ? SAY_NUM[Number(m[1])] + m[2] : raw;
+    var matched = /^([1-9])([万条筒])$/.exec(raw);
+    return matched ? SAY_NUM[Number(matched[1])] + matched[2] : raw;
 }
 
 /**
@@ -1990,19 +1990,19 @@ function keyTile(raw) {
  * @returns {string} 电脑牌搭子的昵称；认不出给空串
  */
 function speakerOfLine(line) {
-    var m = /^([^\s：:]{1,12})\s/.exec(String(line || ''));
-    if (!m || !aiPersona(m[1])) {
+    var matched = /^([^\s：:]{1,12})\s/.exec(String(line || ''));
+    if (!matched || !aiPersona(matched[1])) {
         return '';
     }
     var list = (window.S && window.S.view && window.S.view.players) || [];
-    for (var i = 0; i < list.length; i++) {
-        if (list[i] && list[i].name === m[1]) {
+    for (var index = 0; index < list.length; index++) {
+        if (list[index] && list[index].name === matched[1]) {
             // 座位表说得清：不是电脑就是真人借了这名字
-            return list[i].ai ? m[1] : '';
+            return list[index].ai ? matched[1] : '';
         }
     }
     // 座位表里查不到（刚坐下、日志还没跟上）：名字对得上就当牌搭子
-    return m[1];
+    return matched[1];
 }
 
 /**
@@ -2147,7 +2147,7 @@ var REPORT_LABELS = {key: '关键牌', all: '每张都念', off: '不念'};
 
 /** 把三路滑杆、音色、报牌档位刷成存档里的值 */
 function syncSoundControls() {
-    var s = soundSettings();
+    var value = soundSettings();
     for (var id in SOUND_SLIDERS) {
         if (!SOUND_SLIDERS.hasOwnProperty(id)) {
             continue;
@@ -2155,9 +2155,9 @@ function syncSoundControls() {
         var kind = SOUND_SLIDERS[id];
         var el = $(id);
         if (el) {
-            el.value = s[kind];
+            el.value = value[kind];
         }
-        showVolumePercent(kind, s[kind]);
+        showVolumePercent(kind, value[kind]);
     }
     syncVoiceControls();
 }
@@ -2190,9 +2190,9 @@ function syncVoiceControls() {
     var toneSel = $('setVoiceTone');
     if (toneSel) {
         var toneHtml = '';
-        for (var t = 0; t < VOICE_TONES.length; t++) {
-            toneHtml += '<option value="' + escapeHtml(VOICE_TONES[t].key) + '">'
-                + escapeHtml(VOICE_TONES[t].label) + '</option>';
+        for (var index = 0; index < VOICE_TONES.length; index++) {
+            toneHtml += '<option value="' + escapeHtml(VOICE_TONES[index].key) + '">'
+                + escapeHtml(VOICE_TONES[index].label) + '</option>';
         }
         toneSel.innerHTML = toneHtml;
         toneSel.value = toneOf().key;
@@ -2208,10 +2208,10 @@ function syncVoiceControls() {
         var html = list.length
             ? '<option value="">跟随系统</option>'
             : '<option value="">没找到语音包</option>';
-        for (var i = 0; i < list.length; i++) {
-            var tag = list[i].sex ? langLabel(list[i].lang) + '·' + list[i].sex : langLabel(list[i].lang);
-            html += '<option value="' + escapeHtml(list[i].name) + '">'
-                + escapeHtml(list[i].name) + '（' + escapeHtml(tag) + '）</option>';
+        for (var index = 0; index < list.length; index++) {
+            var tag = list[index].sex ? langLabel(list[index].lang) + '·' + list[index].sex : langLabel(list[index].lang);
+            html += '<option value="' + escapeHtml(list[index].name) + '">'
+                + escapeHtml(list[index].name) + '（' + escapeHtml(tag) + '）</option>';
         }
         sel.innerHTML = html;
         sel.value = SoundBox.voiceName || '';
@@ -2256,11 +2256,11 @@ function renderAiVoices() {
         return;
     }
     var html = '';
-    for (var i = 0; i < AI_PERSONAS.length; i++) {
-        var p = AI_PERSONAS[i];
-        html += '<button type="button" class="ai-voice" data-ai="' + escapeHtml(p.name) + '">'
-            + '<b>' + escapeHtml(p.name) + '</b>'
-            + '<span>' + escapeHtml(toneOf(p.tone).label) + '</span>'
+    for (var index = 0; index < AI_PERSONAS.length; index++) {
+        var value = AI_PERSONAS[index];
+        html += '<button type="button" class="ai-voice" data-ai="' + escapeHtml(value.name) + '">'
+            + '<b>' + escapeHtml(value.name) + '</b>'
+            + '<span>' + escapeHtml(toneOf(value.tone).label) + '</span>'
             + '</button>';
     }
     box.innerHTML = html;
@@ -2302,11 +2302,11 @@ function showVolumePercent(kind, percent) {
     if (!label) {
         return;
     }
-    var v = Number(percent);
-    if (isNaN(v)) {
-        v = SOUND_DEFAULTS[kind];
+    var numberValue = Number(percent);
+    if (isNaN(numberValue)) {
+        numberValue = SOUND_DEFAULTS[kind];
     }
-    label.textContent = Math.round(Math.max(0, Math.min(100, v))) + '%';
+    label.textContent = Math.round(Math.max(0, Math.min(100, numberValue))) + '%';
 }
 
 /**
@@ -2319,23 +2319,23 @@ function showVolumePercent(kind, percent) {
  * @param percent 0~100
  */
 function previewVolume(kind, percent) {
-    var n = Number(percent);
-    if (isNaN(n)) {
-        n = SOUND_DEFAULTS[kind];
+    var numberValue = Number(percent);
+    if (isNaN(numberValue)) {
+        numberValue = SOUND_DEFAULTS[kind];
     }
-    n = Math.max(0, Math.min(100, n));
-    showVolumePercent(kind, n);
+    numberValue = Math.max(0, Math.min(100, numberValue));
+    showVolumePercent(kind, numberValue);
     var ctx = SoundBox.ctx;
     if (!ctx) {
         return;
     }
-    var t = ctx.currentTime;
+    var currentTime = ctx.currentTime;
     if (kind === 'music' && SoundBox.musicBus && SoundBox.bgmOn) {
-        SoundBox.musicBus.gain.setValueAtTime(MUSIC_TRIM * n / 100, t);
+        SoundBox.musicBus.gain.setValueAtTime(MUSIC_TRIM * numberValue / 100, currentTime);
     } else if (kind === 'sfx' && SoundBox.sfxBus) {
-        SoundBox.sfxBus.gain.setValueAtTime(n / 100, t);
+        SoundBox.sfxBus.gain.setValueAtTime(numberValue / 100, currentTime);
         // 播报没有持续的声源，不滴一声就不知道调到多大了
-        previewTick(n);
+        previewTick(numberValue);
     }
     // 人声走系统朗读，下一句才会用上新音量，这里没什么可预览的
 }

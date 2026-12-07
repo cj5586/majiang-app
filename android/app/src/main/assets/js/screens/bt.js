@@ -151,17 +151,17 @@ function btJoinFlow() {
     // 多台已配对 —— 让用户选
     var box = $('btDevices');
     var html = '<p class="bt-device-tip">选择房主的手机（共 ' + devices.length + ' 台已配对）：</p>';
-    for (var i = 0; i < devices.length; i++) {
-        html += '<button class="bt-device" type="button" data-addr="' + escapeHtml(devices[i].address) + '">'
-            + '<b>' + escapeHtml(devices[i].name || '未知设备') + '</b>'
-            + '<span>' + escapeHtml(devices[i].address || '') + '</span>'
+    for (var index = 0; index < devices.length; index++) {
+        html += '<button class="bt-device" type="button" data-addr="' + escapeHtml(devices[index].address) + '">'
+            + '<b>' + escapeHtml(devices[index].name || '未知设备') + '</b>'
+            + '<span>' + escapeHtml(devices[index].address || '') + '</span>'
             + '</button>';
     }
     box.innerHTML = html;
     show(box);
     var btns = box.querySelectorAll('.bt-device');
-    for (var k = 0; k < btns.length; k++) {
-        btns[k].addEventListener('click', function () {
+    for (var index = 0; index < btns.length; index++) {
+        btns[index].addEventListener('click', function () {
             btConnectAndJoin(this.getAttribute('data-addr'), this.querySelector('b').textContent);
         });
     }
@@ -176,8 +176,8 @@ async function btConnectAndJoin(address, name) {
     }
     btBusy = true;
     var btns = document.querySelectorAll('#btDevices .bt-device');
-    for (var i = 0; i < btns.length; i++) {
-        btns[i].disabled = true;
+    for (var index = 0; index < btns.length; index++) {
+        btns[index].disabled = true;
     }
     $('btHint').textContent = '正在连接 ' + (name || address) + '...';
     try {
@@ -234,8 +234,8 @@ async function btConnectAndJoin(address, name) {
             }
         }
         $('btHint').textContent = (e && e.message) ? e.message : '蓝牙加入失败';
-        for (var j = 0; j < btns.length; j++) {
-            btns[j].disabled = false;
+        for (var index = 0; index < btns.length; index++) {
+            btns[index].disabled = false;
         }
     } finally {
         btBusy = false;

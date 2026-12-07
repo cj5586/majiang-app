@@ -107,17 +107,17 @@ function openNameSetting(firstTime) {
 }
 
 function restoreProfile() {
-    var p = readStore(PROFILE_KEY) || {};
-    if (typeof p.name === 'string' && p.name) {
-        $('inputName').value = p.name;
+    var value = readStore(PROFILE_KEY) || {};
+    if (typeof value.name === 'string' && value.name) {
+        $('inputName').value = value.name;
     }
     // 房间名输入框只在上线版本的首页里存在，安卓这项是空的：有元素才回填、才挂事件，
     // 不然这里抛 TypeError，init 后面的 bindHome 直接跳过，首页按钮全部按不动
     var roomEl = $('inputRoomName');
-    if (roomEl && typeof p.roomName === 'string' && p.roomName) {
-        roomEl.value = p.roomName;
+    if (roomEl && typeof value.roomName === 'string' && value.roomName) {
+        roomEl.value = value.roomName;
     }
-    selectMode(p.mode === 'online' ? 'online' : 'single');
+    selectMode(value.mode === 'online' ? 'online' : 'single');
     syncPlayerLabel();
     // 认下「我是谁」：之后首页查分、开桌、充值都按这个名字，不再临时去读输入框
     rememberPlayerName(($('inputName').value || '').trim());
@@ -128,7 +128,7 @@ function restoreProfile() {
     }
 
     // 第一次玩：直接弹设置，把昵称填了再开局
-    if (!(typeof p.name === 'string' && p.name.trim())) {
+    if (!(typeof value.name === 'string' && value.name.trim())) {
         openNameSetting(true);
     }
     // 名字定了再查分：反过来的话，首页会先拿浏览器恢复出来的表单值查一次
@@ -144,8 +144,8 @@ function loadSettings() {
         writeStore(STORE_KEY, saved);
     }
     var out = {};
-    for (var k in DEFAULTS) {
-        out[k] = saved[k] === undefined ? DEFAULTS[k] : saved[k];
+    for (var propertyName in DEFAULTS) {
+        out[propertyName] = saved[propertyName] === undefined ? DEFAULTS[propertyName] : saved[propertyName];
     }
     return out;
 }
@@ -201,8 +201,8 @@ function settingsFromForm() {
         vibrate: $('setVibrate') ? $('setVibrate').checked : true,
         turnSeconds: Math.max(5, Math.min(60, parseInt($('setTurnSeconds').value, 10) || 15)),
         aiLevel: (function () {
-            var r = document.querySelector('input[name="setAiLevel"]:checked');
-            return r ? r.value : 'mid';
+            var element = document.querySelector('input[name="setAiLevel"]:checked');
+            return element ? element.value : 'mid';
         })()
     };
 }
@@ -241,8 +241,8 @@ function applySkin(kind, value, persist) {
     }
     var list = document.querySelectorAll('#' + group.grid + ' .skin-card');
     var skin = knownSkin(list, kind, value) ? value : group.fallback;
-    for (var i = 0; i < list.length; i++) {
-        list[i].classList.toggle('active', list[i].getAttribute('data-' + kind) === skin);
+    for (var index = 0; index < list.length; index++) {
+        list[index].classList.toggle('active', list[index].getAttribute('data-' + kind) === skin);
     }
     document.body.setAttribute(group.attr, skin);
     writeStore(group.key, skin);
@@ -283,8 +283,8 @@ function applyDeskLumTier(tier) {
 
 /** 从 css background-image 里抠出第一张图的地址 */
 function firstBgUrl(cssBg) {
-    var m = /url\(["']?([^"')]+)["']?\)/.exec(cssBg || '');
-    return m ? m[1].replace(/^\.\.\//, '') : '';
+    var matched = /url\(["']?([^"')]+)["']?\)/.exec(cssBg || '');
+    return matched ? matched[1].replace(/^\.\.\//, '') : '';
 }
 
 /** 把一张图缩到 6×6 取平均亮度，换算成 light/mid/dark 交给 done；量不出来用 fallback */
@@ -296,22 +296,22 @@ function measureLum(src, fallback, done) {
     var img = new Image();
     img.onload = function () {
         try {
-            var c = document.createElement('canvas');
-            c.width = 6;
-            c.height = 6;
-            var ctx = c.getContext('2d');
+            var elementNode = document.createElement('canvas');
+            elementNode.width = 6;
+            elementNode.height = 6;
+            var ctx = elementNode.getContext('2d');
             // 只量图片顶部这一条：顶栏和首页标题都压在上面，全图均值会被下半截带偏
-            var w = img.naturalWidth || img.width || 6;
-            var h = img.naturalHeight || img.height || 6;
-            ctx.drawImage(img, 0, 0, w, Math.max(1, Math.round(h * 0.28)), 0, 0, 6, 6);
-            var d = ctx.getImageData(0, 0, 6, 6).data;
+            var value2 = img.naturalWidth || img.width || 6;
+            var value3 = img.naturalHeight || img.height || 6;
+            ctx.drawImage(img, 0, 0, value2, Math.max(1, Math.round(value3 * 0.28)), 0, 0, 6, 6);
+            var value4 = ctx.getImageData(0, 0, 6, 6).data;
             var sum = 0;
-            var n = 0;
-            for (var i = 0; i < d.length; i += 4) {
-                sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-                n++;
+            var count = 0;
+            for (var byteIndex = 0; byteIndex < value4.length; byteIndex += 4) {
+                sum += 0.299 * value4[byteIndex] + 0.587 * value4[byteIndex + 1] + 0.114 * value4[byteIndex + 2];
+                count++;
             }
-            var lum = sum / (n || 1);
+            var lum = sum / (count || 1);
             done(lum > 150 ? 'light' : (lum > 95 ? 'mid' : 'dark'));
         } catch (e) {
             done(fallback);
@@ -358,7 +358,7 @@ function applyTone(tone) {
 
 /** WCAG 相对亮度，0~1 */
 function relLum(r, g, b) {
-    var f = function (v) {
+    var value = function (v) {
         v = v / 255;
         return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
     };
@@ -380,19 +380,19 @@ function measureTone(src, fallback, done) {
     var img = new Image();
     img.onload = function () {
         try {
-            var c = document.createElement('canvas');
-            c.width = 8;
-            c.height = 8;
-            var ctx = c.getContext('2d');
+            var elementNode = document.createElement('canvas');
+            elementNode.width = 8;
+            elementNode.height = 8;
+            var ctx = elementNode.getContext('2d');
             ctx.drawImage(img, 0, 0, 8, 8);
-            var d = ctx.getImageData(0, 0, 8, 8).data;
+            var value2 = ctx.getImageData(0, 0, 8, 8).data;
             var white = 0;
             var ink = 0;
-            for (var i = 0; i < d.length; i += 4) {
-                var L = relLum(d[i], d[i + 1], d[i + 2]);
+            for (var byteIndex = 0; byteIndex < value2.length; byteIndex += 4) {
+                var elementNode = relLum(value2[byteIndex], value2[byteIndex + 1], value2[byteIndex + 2]);
                 // 白字 #fdf3e2 相对亮度约 0.90，墨字 #2a1c0c 约 0.014
-                white += (0.90 + 0.05) / (L + 0.05);
-                ink += (L + 0.05) / (0.014 + 0.05);
+                white += (0.90 + 0.05) / (elementNode + 0.05);
+                ink += (elementNode + 0.05) / (0.014 + 0.05);
             }
             done(ink > white ? 'light' : 'dark');
         } catch (e) {
@@ -464,10 +464,10 @@ var THEME_NAMES = {
 function homeSkinTitle() {
     var prefix = (typeof SKIN_SET_PREFIX === 'string') ? SKIN_SET_PREFIX : 'img-';
     var order = [SKINS.face, SKINS.desk, SKINS.theme];
-    for (var i = 0; i < order.length; i++) {
-        var v = readStore(order[i].key) || order[i].fallback;
-        if (typeof v === 'string' && v.indexOf(prefix) === 0) {
-            return v.slice(prefix.length);
+    for (var index = 0; index < order.length; index++) {
+        var value = readStore(order[index].key) || order[index].fallback;
+        if (typeof value === 'string' && value.indexOf(prefix) === 0) {
+            return value.slice(prefix.length);
         }
     }
     var theme = readStore(SKINS.theme.key) || SKINS.theme.fallback;
@@ -511,8 +511,8 @@ function knownSkin(list, kind, value) {
         if (!SKIN_SETS_LOADED) {
             return true;
         }
-        for (var s = 0; s < SKIN_SETS.length; s++) {
-            if (skinSetValue(SKIN_SETS[s].id) === value) {
+        for (var index = 0; index < SKIN_SETS.length; index++) {
+            if (skinSetValue(SKIN_SETS[index].id) === value) {
                 return true;
             }
         }
@@ -521,8 +521,8 @@ function knownSkin(list, kind, value) {
     if (!list || list.length === 0) {
         return true;
     }
-    for (var i = 0; i < list.length; i++) {
-        if (list[i].getAttribute('data-' + kind) === value) {
+    for (var index = 0; index < list.length; index++) {
+        if (list[index].getAttribute('data-' + kind) === value) {
             return true;
         }
     }
@@ -604,17 +604,17 @@ function switchSettingsTab(name) {
     settingsTab = name;
     // 旧 .set-tab（隐藏的）
     var tabs = document.querySelectorAll('#setTabs .set-tab');
-    for (var i = 0; i < tabs.length; i++) {
-        tabs[i].classList.toggle('active', tabs[i].getAttribute('data-tab') === name);
+    for (var index = 0; index < tabs.length; index++) {
+        tabs[index].classList.toggle('active', tabs[index].getAttribute('data-tab') === name);
     }
     // 原型 .st-tabs button
     var stTabs = document.querySelectorAll('#settingsModal .st-tabs button');
-    for (var s = 0; s < stTabs.length; s++) {
-        stTabs[s].classList.toggle('on', stTabs[s].getAttribute('data-tab') === name);
+    for (var index = 0; index < stTabs.length; index++) {
+        stTabs[index].classList.toggle('on', stTabs[index].getAttribute('data-tab') === name);
     }
     var panels = document.querySelectorAll('#settingsModal .set-panel');
-    for (var j = 0; j < panels.length; j++) {
-        panels[j].classList.toggle('hidden', panels[j].getAttribute('data-tab') !== name);
+    for (var index = 0; index < panels.length; index++) {
+        panels[index].classList.toggle('hidden', panels[index].getAttribute('data-tab') !== name);
     }
 }
 
@@ -623,12 +623,12 @@ function bindSettingsTabs() {
     var allTabs = [];
     // 旧 .set-tab
     var tabs = document.querySelectorAll('#setTabs .set-tab');
-    for (var i = 0; i < tabs.length; i++) allTabs.push(tabs[i]);
+    for (var index = 0; index < tabs.length; index++) allTabs.push(tabs[index]);
     // 原型 .st-tabs button
     var stTabs = document.querySelectorAll('#settingsModal .st-tabs button');
-    for (var s = 0; s < stTabs.length; s++) allTabs.push(stTabs[s]);
-    for (var t = 0; t < allTabs.length; t++) {
-        allTabs[t].addEventListener('click', function () {
+    for (var index = 0; index < stTabs.length; index++) allTabs.push(stTabs[index]);
+    for (var index = 0; index < allTabs.length; index++) {
+        allTabs[index].addEventListener('click', function () {
             switchSettingsTab(this.getAttribute('data-tab'));
         });
     }
@@ -639,8 +639,8 @@ function bindSkinGrids() {
     Object.keys(SKINS).forEach(function (kind) {
         var group = SKINS[kind];
         var cards = document.querySelectorAll('#' + group.grid + ' .skin-card');
-        for (var i = 0; i < cards.length; i++) {
-            cards[i].addEventListener('click', function () {
+        for (var index = 0; index < cards.length; index++) {
+            cards[index].addEventListener('click', function () {
                 applySkin(kind, this.getAttribute('data-' + kind));
             });
         }
@@ -648,8 +648,8 @@ function bindSkinGrids() {
 
     // 每组标题旁的小按钮：只把这一组退回默认，另外两层保持玩家挑好的样子
     var resets = document.querySelectorAll('[data-reset-skin]');
-    for (var r = 0; r < resets.length; r++) {
-        resets[r].addEventListener('click', function () {
+    for (var index = 0; index < resets.length; index++) {
+        resets[index].addEventListener('click', function () {
             var kind = this.getAttribute('data-reset-skin');
             if (!SKINS[kind]) {
                 return;
@@ -685,22 +685,22 @@ var FONT_TIERS = ['std', 'big', 'huge'];
  * @param {boolean} persist 是否记到本机；启动时读回来的那份不用再写一遍
  */
 function applyFont(tier, persist) {
-    var t = FONT_TIERS.indexOf(tier) >= 0 ? tier : 'std';
-    document.documentElement.setAttribute('data-font', t);
+    var value = FONT_TIERS.indexOf(tier) >= 0 ? tier : 'std';
+    document.documentElement.setAttribute('data-font', value);
     var btns = document.querySelectorAll('#setFontRow .font-tier');
-    for (var i = 0; i < btns.length; i++) {
-        btns[i].classList.toggle('active', btns[i].getAttribute('data-font') === t);
+    for (var index = 0; index < btns.length; index++) {
+        btns[index].classList.toggle('active', btns[index].getAttribute('data-font') === value);
     }
     if (persist !== false) {
-        writeStore(FONT_KEY, t);
+        writeStore(FONT_KEY, value);
     }
 }
 
 /** 设置页那三颗字号按钮：点一下立刻生效，不用等「保存」——字大不大得亲眼看着调 */
 function bindFontRow() {
     var btns = document.querySelectorAll('#setFontRow .font-tier');
-    for (var i = 0; i < btns.length; i++) {
-        btns[i].addEventListener('click', function () {
+    for (var index = 0; index < btns.length; index++) {
+        btns[index].addEventListener('click', function () {
             applyFont(this.getAttribute('data-font'));
         });
     }
@@ -784,22 +784,22 @@ async function refreshBackupStatus() {
         return;
     }
     try {
-        var d = await api('/api/local/backup');
+        var response = await api('/api/local/backup');
         var parts = [];
-        if (d && d.settings && d.settings.bak) {
-            parts.push('设置 ' + d.settings.bak);
+        if (response && response.settings && response.settings.bak) {
+            parts.push('设置 ' + response.settings.bak);
         }
-        if (d && d.skins && d.skins.bak) {
-            parts.push('皮肤 ' + d.skins.bak);
+        if (response && response.skins && response.skins.bak) {
+            parts.push('皮肤 ' + response.skins.bak);
         }
-        if (d && d.history && d.history.bak) {
-            parts.push('战绩 ' + d.history.bak);
+        if (response && response.history && response.history.bak) {
+            parts.push('战绩 ' + response.history.bak);
         }
         el.textContent = parts.length
             ? '自动备份：' + parts.join(' · ') + '。每次保存前都会留一份，主存档读不出来时自动从这份恢复，不用手动导出。'
             : '自动备份：还没有备份，改一次设置就会自动生成，不用手动导出。';
-        if (d && d.restored) {
-            toast(d.restored);
+        if (response && response.restored) {
+            toast(response.restored);
         }
     } catch (e) {
         el.textContent = '';
@@ -843,8 +843,8 @@ function initSettings() {
             }
             exportLog.disabled = true;
             try {
-                var d = await api('/api/log/export');
-                toast('日志已存到 ' + (d && d.where ? d.where : '下载/麻将App'));
+                var response = await api('/api/log/export');
+                toast('日志已存到 ' + (response && response.where ? response.where : '下载/麻将App'));
             } catch (e) {
                 toast('导出失败，稍后再试');
             } finally {
@@ -864,9 +864,9 @@ function initSettings() {
         });
     }
     $('btnSaveSettings').addEventListener('click', function () {
-        var s = settingsFromForm();
-        s.__v = SETTINGS_VERSION;
-        writeStore(STORE_KEY, s);
+        var value = settingsFromForm();
+        value.__v = SETTINGS_VERSION;
+        writeStore(STORE_KEY, value);
         if (!($('inputName').value || '').trim()) {
             $('inputName').value = '玩家';
         }

@@ -18,11 +18,11 @@
     var FREE_INITIAL_SCORE = 500;
     var origLoadSettings = loadSettings;
     loadSettings = function () {
-        var s = origLoadSettings();
-        s.initialScore = FREE_INITIAL_SCORE;
+        var value = origLoadSettings();
+        value.initialScore = FREE_INITIAL_SCORE;
         // 服务端看到 freeMode 就不卡「借分」：见底直接补分（老昵称记着负分也能开局）
-        s.freeMode = true;
-        return s;
+        value.freeMode = true;
+        return value;
     };
 
     // 钱包、广告、借分整条链路都不走：这些接口在免费部署里没有，界面也用不上

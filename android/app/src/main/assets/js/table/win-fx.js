@@ -53,9 +53,9 @@ function fadeOutAndStop(a, ms) {
     var from = a.volume;
     var t0 = Date.now();
     var timer = setInterval(function () {
-        var k = Math.min(1, (Date.now() - t0) / ms);
-        a.volume = Math.max(0, from * (1 - k));
-        if (k >= 1) {
+        var value = Math.min(1, (Date.now() - t0) / ms);
+        a.volume = Math.max(0, from * (1 - value));
+        if (value >= 1) {
             clearInterval(timer);
             try {
                 a.pause();
@@ -89,37 +89,37 @@ function startHuMusic() {
     if (!huMusicAllowed()) {
         return;
     }
-    var a;
+    var animation;
     try {
-        a = new Audio(HU_MUSIC_SRC);
+        animation = new Audio(HU_MUSIC_SRC);
     } catch (e) {
         return;
     }
-    a.preload = 'auto';
-    a.volume = 0;
-    a.loop = false;
-    huMusicAudio = a;
+    animation.preload = 'auto';
+    animation.volume = 0;
+    animation.loop = false;
+    huMusicAudio = animation;
 
     function done() {
-        if (huMusicAudio !== a) {
+        if (huMusicAudio !== animation) {
             return;
         }
         huMusicAudio = null;
         try {
-            a.pause();
+            animation.pause();
         } catch (e) {
             // 忽略
         }
         resumeBgmAfterHu();
     }
 
-    a.addEventListener('loadedmetadata', function () {
-        if (huMusicAudio !== a) {
+    animation.addEventListener('loadedmetadata', function () {
+        if (huMusicAudio !== animation) {
             return;
         }
-        var p = a.play();
-        if (p && p.catch) {
-            p.catch(function () {
+        var playPromise = animation.play();
+        if (playPromise && playPromise.catch) {
+            playPromise.catch(function () {
                 // 没手势/放不了：安静收掉，别耽误牌局
                 done();
             });
@@ -128,32 +128,32 @@ function startHuMusic() {
         var target = Math.max(0.05, huMusicLevel());
         var t0 = Date.now();
         var ramp = setInterval(function () {
-            if (huMusicAudio !== a) {
+            if (huMusicAudio !== animation) {
                 clearInterval(ramp);
                 return;
             }
-            var k = Math.min(1, (Date.now() - t0) / 260);
-            a.volume = target * k;
-            if (k >= 1) {
+            var playPromise = Math.min(1, (Date.now() - t0) / 260);
+            animation.volume = target * playPromise;
+            if (playPromise >= 1) {
                 clearInterval(ramp);
             }
         }, 24);
     });
-    a.addEventListener('timeupdate', function () {
+    animation.addEventListener('timeupdate', function () {
         // 片段本身有淡出，稍微提前一点收，别留个突兀的尾巴
-        if (huMusicAudio === a && a.duration && a.currentTime >= a.duration - 0.25) {
+        if (huMusicAudio === animation && animation.duration && animation.currentTime >= animation.duration - 0.25) {
             done();
         }
     });
-    a.addEventListener('ended', done);
-    a.addEventListener('error', function () {
-        if (huMusicAudio === a) {
+    animation.addEventListener('ended', done);
+    animation.addEventListener('error', function () {
+        if (huMusicAudio === animation) {
             done();
         }
     });
 
     duckBgmForHu();
-    a.load();
+    animation.load();
 }
 
 /**
@@ -162,8 +162,8 @@ function startHuMusic() {
  * @param keepTail true = 动画被跳过，让这段曲子自己放完（放到段尾再收、再恢复 BGM）
  */
 function stopHuMusic(keepTail) {
-    var a = huMusicAudio;
-    if (!a) {
+    var value = huMusicAudio;
+    if (!value) {
         resumeBgmAfterHu();
         return;
     }
@@ -171,7 +171,7 @@ function stopHuMusic(keepTail) {
         return;
     }
     huMusicAudio = null;
-    fadeOutAndStop(a, 220);
+    fadeOutAndStop(value, 220);
     resumeBgmAfterHu();
 }
 
@@ -187,16 +187,16 @@ function pickTopWin(winners) {
         return null;
     }
     var top = winners[0];
-    for (var i = 1; i < winners.length; i++) {
-        if ((winners[i].score || 0) > (top.score || 0)) {
-            top = winners[i];
+    for (var index = 1; index < winners.length; index++) {
+        if ((winners[index].score || 0) > (top.score || 0)) {
+            top = winners[index];
         }
     }
     var typeText = (top.types || []).join(' ');
     var src = WIN_FX_DEFAULT;
-    for (var j = 0; j < WIN_FX_BY_TYPE.length; j++) {
-        if (WIN_FX_BY_TYPE[j].re.test(typeText)) {
-            src = WIN_FX_BY_TYPE[j].src;
+    for (var index = 0; index < WIN_FX_BY_TYPE.length; index++) {
+        if (WIN_FX_BY_TYPE[index].re.test(typeText)) {
+            src = WIN_FX_BY_TYPE[index].src;
             break;
         }
     }
@@ -216,9 +216,9 @@ function winFxGate(view) {
     if (window.__legacyFx) {
         return false;
     }
-    var r = view.result || {};
-    var winners = r.winners || [];
-    if (r.drawGame || !winners.length) {
+    var value = view.result || {};
+    var winners = value.winners || [];
+    if (value.drawGame || !winners.length) {
         return false;
     }
     var sig = String(view.roomId || '') + '#' + (view.handNo == null ? 0 : view.handNo);
@@ -246,10 +246,10 @@ function playWinFx(top) {
         S.winFxSig = null;
         return;
     }
-    var w = top.winner || {};
-    var types = (w.types || []).join(' + ') || '平胡';
+    var value = top.winner || {};
+    var types = (value.types || []).join(' + ') || '平胡';
     if (caption) {
-        caption.textContent = (w.name || '') + ' · ' + types;
+        caption.textContent = (value.name || '') + ' · ' + types;
     }
     var skip = winFxPart('btnWinFxSkip');
     if (skip && !skip.__bound) {
@@ -293,9 +293,9 @@ function startWinFxVideo(src) {
     try {
         video.src = src;
         video.load();
-        var p = video.play();
-        if (p && p.then) {
-            p.then(null, function () {
+        var playPromise = video.play();
+        if (playPromise && playPromise.then) {
+            playPromise.then(null, function () {
                 onWinFxVideoFail(gen);
             });
         }

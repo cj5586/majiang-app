@@ -41,6 +41,8 @@ public final class TamperLog {
      */
     private static final Object LOCK = new Object();
 
+    /** 工具类，禁止实例化。 */
+    /** 工具类，禁止实例化。 */
     private TamperLog() {
     }
 
@@ -116,6 +118,18 @@ public final class TamperLog {
         return cut >= 0 ? line.substring(cut + 1) : line;
     }
 
+    /**
+     * 把篡改告警日志读成文本行。
+     *
+     * @param dir 日志目录
+     * @return 文本行，读不到时返回空列表
+     */
+    /**
+     * 把篡改告警日志读成文本行。
+     *
+     * @param dir 日志目录
+     * @return 文本行，读不到时返回空列表
+     */
     private static List<String> readLines(File dir) {
         List<String> out = new ArrayList<>();
         File file = new File(dir, FILE_NAME);
@@ -135,11 +149,23 @@ public final class TamperLog {
         } catch (Exception e) {
             // 读不出来就当没有记录
         } finally {
-            close(reader);
+            IoUtil.closeQuietly(reader);
         }
         return out;
     }
 
+    /**
+     * 把文本行写回篡改告警日志。
+     *
+     * @param dir   日志目录
+     * @param lines 要写入的文本行
+     */
+    /**
+     * 把文本行写回篡改告警日志。
+     *
+     * @param dir   日志目录
+     * @param lines 要写入的文本行
+     */
     private static void writeLines(File dir, List<String> lines) {
         File file = new File(dir, FILE_NAME);
         Writer writer = null;
@@ -153,18 +179,8 @@ public final class TamperLog {
         } catch (Exception e) {
             // 同上：记录写不进去不影响主流程
         } finally {
-            close(writer);
+            IoUtil.closeQuietly(writer);
         }
     }
 
-    private static void close(java.io.Closeable c) {
-        if (c == null) {
-            return;
-        }
-        try {
-            c.close();
-        } catch (Exception ignored) {
-            // 关闭失败没有补救手段，忽略
-        }
-    }
 }

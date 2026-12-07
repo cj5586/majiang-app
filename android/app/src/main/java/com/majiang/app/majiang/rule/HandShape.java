@@ -1,11 +1,15 @@
 package com.majiang.app.majiang.rule;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * 手牌结构算法：面子拆解、向听数、听牌。全部为纯函数，方便单元测试。
  * @author PC
  */
 public final class HandShape {
 
+    /** 工具类，禁止实例化。 */
     private HandShape() {
     }
 
@@ -15,36 +19,36 @@ public final class HandShape {
             if (hun != 0) {
                 return false;
             }
-            for (int i = start; i < Tile.KIND_COUNT; i++) {
-                if (c[i] > 0) {
+            for (int index = start; index < Tile.KIND_COUNT; index++) {
+                if (c[index] > 0) {
                     return false;
                 }
             }
             return true;
         }
-        int i = start;
-        while (i < Tile.KIND_COUNT && c[i] == 0) {
-            i++;
+        int cursorIndex = start;
+        while (cursorIndex < Tile.KIND_COUNT && c[cursorIndex] == 0) {
+            cursorIndex++;
         }
-        if (i >= Tile.KIND_COUNT) {
+        if (cursorIndex >= Tile.KIND_COUNT) {
             return hun >= needed * 3;
         }
         // 刻子
-        int use = Math.min(3, c[i]);
+        int use = Math.min(3, c[cursorIndex]);
         int need = 3 - use;
         if (need <= hun) {
-            c[i] -= use;
-            boolean ok = canFormMeldsFrom(c, i, needed - 1, hun - need);
-            c[i] += use;
+            c[cursorIndex] -= use;
+            boolean ok = canFormMeldsFrom(c, cursorIndex, needed - 1, hun - need);
+            c[cursorIndex] += use;
             if (ok) {
                 return true;
             }
         }
         // 顺子：i 可以当顺子里的任意一张（缺的位置用混牌补），例如 8筒9筒 + 混 能组成 789筒
-        if (i < 27) {
-            int suitStart = (i / 9) * 9;
-            for (int t = 0; t <= 2; t++) {
-                int base = i - t;
+        if (cursorIndex < 27) {
+            int suitStart = (cursorIndex / 9) * 9;
+            for (int index2 = 0; index2 <= 2; index2++) {
+                int base = cursorIndex - index2;
                 if (base < suitStart || base % 9 > 6) {
                     continue;
                 }
@@ -73,28 +77,28 @@ public final class HandShape {
             if (hun != 0) {
                 return false;
             }
-            for (int i = start; i < Tile.KIND_COUNT; i++) {
-                if (c[i] > 0) {
+            for (int index3 = start; index3 < Tile.KIND_COUNT; index3++) {
+                if (c[index3] > 0) {
                     return false;
                 }
             }
             return true;
         }
-        int i = start;
-        while (i < Tile.KIND_COUNT && c[i] == 0) {
-            i++;
+        int cursorIndex = start;
+        while (cursorIndex < Tile.KIND_COUNT && c[cursorIndex] == 0) {
+            cursorIndex++;
         }
-        if (i >= Tile.KIND_COUNT) {
+        if (cursorIndex >= Tile.KIND_COUNT) {
             return hun >= needed * 3;
         }
-        int use = Math.min(3, c[i]);
+        int use = Math.min(3, c[cursorIndex]);
         int need = 3 - use;
         if (need > hun) {
             return false;
         }
-        c[i] -= use;
-        boolean ok = canFormTripletsFrom(c, i, needed - 1, hun - need);
-        c[i] += use;
+        c[cursorIndex] -= use;
+        boolean ok = canFormTripletsFrom(c, cursorIndex, needed - 1, hun - need);
+        c[cursorIndex] += use;
         return ok;
     }
 
@@ -108,8 +112,8 @@ public final class HandShape {
         int[] c = counts.clone();
         // 七对
         int pairs = 0;
-        for (int i = 0; i < Tile.KIND_COUNT; i++) {
-            pairs += c[i] / 2;
+        for (int index4 = 0; index4 < Tile.KIND_COUNT; index4++) {
+            pairs += c[index4] / 2;
         }
         int seven = 6 - Math.min(7, pairs + hun);
         int result = Math.min(std, seven);
@@ -180,50 +184,68 @@ public final class HandShape {
         return Math.max(-1, 13 - maxUnrelatedKept(counts) - hun);
     }
 
+    /**
+     * 算整手牌最多能留下几张互不相干的散牌（散牌越少牌越好）。
+     *
+     * @param counts 牌计数
+     * @return 最多保留的散牌张数
+     */
     private static int maxUnrelatedKept(int[] counts) {
         int kept = 0;
         for (int suit = 0; suit < 3; suit++) {
             kept += bestUnrelatedInSuit(counts, suit);
         }
-        for (int i = 27; i < Tile.KIND_COUNT; i++) {
-            if (counts[i] > 0) {
+        for (int index5 = 27; index5 < Tile.KIND_COUNT; index5++) {
+            if (counts[index5] > 0) {
                 kept++;
             }
         }
         return kept;
     }
 
+    /**
+     * 只看一个花色，最多能留几张互不相干的牌。
+     *
+     * @param counts 牌计数
+     * @param suit   花色下标
+     * @return 该花色最多保留的牌数
+     */
     private static int bestUnrelatedInSuit(int[] counts, int suit) {
         int best = 0;
         for (int mask = 0; mask < 512; mask++) {
             if (!UNRELATED_MASK_OK[mask]) {
                 continue;
             }
-            int n = 0;
-            for (int r = 0; r < 9; r++) {
-                if ((mask & (1 << r)) != 0 && counts[suit * 9 + r] > 0) {
-                    n++;
+            int count = 0;
+            for (int index6 = 0; index6 < 9; index6++) {
+                if ((mask & (1 << index6)) != 0 && counts[suit * 9 + index6] > 0) {
+                    count++;
                 }
             }
-            if (n > best) {
-                best = n;
+            if (count > best) {
+                best = count;
             }
         }
         return best;
     }
 
+    /**
+     * 预计算「哪几张牌放一起算互不相干」的查表掩码，避免每次现算。
+     *
+     * @return 查表用的布尔数组
+     */
     private static boolean[] buildUnrelatedMaskOk() {
         boolean[] ok = new boolean[512];
         for (int mask = 0; mask < 512; mask++) {
             int last = -10;
             boolean good = true;
-            for (int r = 0; r < 9; r++) {
-                if ((mask & (1 << r)) != 0) {
-                    if (r - last < 3) {
+            for (int index7 = 0; index7 < 9; index7++) {
+                if ((mask & (1 << index7)) != 0) {
+                    if (index7 - last < 3) {
                         good = false;
                         break;
                     }
-                    last = r;
+                    last = index7;
                 }
             }
             ok[mask] = good;
@@ -231,15 +253,25 @@ public final class HandShape {
         return ok;
     }
 
+    /**
+     * 深度优先搜最优拆牌：从第 start 个牌点往后，尝试凑面子 / 搭子 / 对子。
+     *
+     * @param c       牌计数（搜索过程中会被改写再还原）
+     * @param start   从哪个牌点开始搜
+     * @param melds   已经凑好的面子数
+     * @param taatsu  已经凑好的搭子数
+     * @param pair    是否已经有将
+     * @param best    当前找到的最优解，搜索过程中原地更新
+     */
     private static void dfs(int[] c, int start, int melds, int taatsu, int pair, int[] best) {
         if (melds + taatsu > 4) {
             return;
         }
-        int i = start;
-        while (i < Tile.KIND_COUNT && c[i] == 0) {
-            i++;
+        int cursorIndex = start;
+        while (cursorIndex < Tile.KIND_COUNT && c[cursorIndex] == 0) {
+            cursorIndex++;
         }
-        if (i >= Tile.KIND_COUNT) {
+        if (cursorIndex >= Tile.KIND_COUNT) {
             int value = 2 * melds + taatsu + pair;
             if (value > best[0]) {
                 best[0] = value;
@@ -247,52 +279,52 @@ public final class HandShape {
             return;
         }
         // 孤张
-        c[i]--;
-        dfs(c, i, melds, taatsu, pair, best);
-        c[i]++;
+        c[cursorIndex]--;
+        dfs(c, cursorIndex, melds, taatsu, pair, best);
+        c[cursorIndex]++;
         // 刻子
-        if (c[i] >= 3) {
-            c[i] -= 3;
-            dfs(c, i, melds + 1, taatsu, pair, best);
-            c[i] += 3;
+        if (c[cursorIndex] >= 3) {
+            c[cursorIndex] -= 3;
+            dfs(c, cursorIndex, melds + 1, taatsu, pair, best);
+            c[cursorIndex] += 3;
         }
         // 顺子
-        if (i < 27 && i % 9 <= 6 && c[i + 1] > 0 && c[i + 2] > 0) {
-            c[i]--;
-            c[i + 1]--;
-            c[i + 2]--;
-            dfs(c, i, melds + 1, taatsu, pair, best);
-            c[i]++;
-            c[i + 1]++;
-            c[i + 2]++;
+        if (cursorIndex < 27 && cursorIndex % 9 <= 6 && c[cursorIndex + 1] > 0 && c[cursorIndex + 2] > 0) {
+            c[cursorIndex]--;
+            c[cursorIndex + 1]--;
+            c[cursorIndex + 2]--;
+            dfs(c, cursorIndex, melds + 1, taatsu, pair, best);
+            c[cursorIndex]++;
+            c[cursorIndex + 1]++;
+            c[cursorIndex + 2]++;
         }
         // 将（对子）
-        if (pair == 0 && c[i] >= 2) {
-            c[i] -= 2;
-            dfs(c, i, melds, taatsu, pair + 1, best);
-            c[i] += 2;
+        if (pair == 0 && c[cursorIndex] >= 2) {
+            c[cursorIndex] -= 2;
+            dfs(c, cursorIndex, melds, taatsu, pair + 1, best);
+            c[cursorIndex] += 2;
         }
         // 搭子：对子
-        if (c[i] >= 2) {
-            c[i] -= 2;
-            dfs(c, i, melds, taatsu + 1, pair, best);
-            c[i] += 2;
+        if (c[cursorIndex] >= 2) {
+            c[cursorIndex] -= 2;
+            dfs(c, cursorIndex, melds, taatsu + 1, pair, best);
+            c[cursorIndex] += 2;
         }
         // 搭子：两面 / 坎张
-        if (i < 27) {
-            if (i % 9 <= 7 && c[i + 1] > 0) {
-                c[i]--;
-                c[i + 1]--;
-                dfs(c, i, melds, taatsu + 1, pair, best);
-                c[i]++;
-                c[i + 1]++;
+        if (cursorIndex < 27) {
+            if (cursorIndex % 9 <= 7 && c[cursorIndex + 1] > 0) {
+                c[cursorIndex]--;
+                c[cursorIndex + 1]--;
+                dfs(c, cursorIndex, melds, taatsu + 1, pair, best);
+                c[cursorIndex]++;
+                c[cursorIndex + 1]++;
             }
-            if (i % 9 <= 6 && c[i + 2] > 0) {
-                c[i]--;
-                c[i + 2]--;
-                dfs(c, i, melds, taatsu + 1, pair, best);
-                c[i]++;
-                c[i + 2]++;
+            if (cursorIndex % 9 <= 6 && c[cursorIndex + 2] > 0) {
+                c[cursorIndex]--;
+                c[cursorIndex + 2]--;
+                dfs(c, cursorIndex, melds, taatsu + 1, pair, best);
+                c[cursorIndex]++;
+                c[cursorIndex + 2]++;
             }
         }
     }
@@ -302,8 +334,8 @@ public final class HandShape {
     /* ------------------------------------------------------------------ */
 
     /** 手牌（3n+1 张）能胡哪些牌 */
-    public static java.util.List<Integer> winningTiles(int[] counts, int meldCount, int hun) {
-        java.util.List<Integer> result = new java.util.ArrayList<>(8);
+    public static List<Integer> winningTiles(int[] counts, int meldCount, int hun) {
+        List<Integer> result = new ArrayList<>(8);
         for (int code = 0; code < Tile.KIND_COUNT; code++) {
             if (counts[code] >= 4) {
                 continue;
@@ -325,26 +357,26 @@ public final class HandShape {
             return false;
         }
         int total = hun;
-        for (int v : counts) {
-            total += v;
+        for (int tileCount : counts) {
+            total += tileCount;
         }
         if (total != 3 * need + 2) {
             return false;
         }
         int[] c = counts.clone();
-        for (int p = 0; p < Tile.KIND_COUNT; p++) {
-            if (c[p] >= 2) {
-                c[p] -= 2;
+        for (int index8 = 0; index8 < Tile.KIND_COUNT; index8++) {
+            if (c[index8] >= 2) {
+                c[index8] -= 2;
                 boolean ok = canFormMeldsFrom(c, 0, need, hun);
-                c[p] += 2;
+                c[index8] += 2;
                 if (ok) {
                     return true;
                 }
             }
-            if (c[p] >= 1 && hun >= 1) {
-                c[p]--;
+            if (c[index8] >= 1 && hun >= 1) {
+                c[index8]--;
                 boolean ok = canFormMeldsFrom(c, 0, need, hun - 1);
-                c[p]++;
+                c[index8]++;
                 if (ok) {
                     return true;
                 }
@@ -358,9 +390,9 @@ public final class HandShape {
             int pairs = 0;
             int singles = 0;
             int hunLeft = hun;
-            for (int i = 0; i < Tile.KIND_COUNT; i++) {
-                pairs += c[i] / 2;
-                if (c[i] % 2 == 1) {
+            for (int count2 = 0; count2 < Tile.KIND_COUNT; count2++) {
+                pairs += c[count2] / 2;
+                if (c[count2] % 2 == 1) {
                     singles++;
                 }
             }
@@ -384,9 +416,9 @@ public final class HandShape {
                 continue;
             }
             counts[code]++;
-            int s = shanten(counts, meldCount, hun);
+            int shantenValue = shanten(counts, meldCount, hun);
             counts[code]--;
-            if (s < base) {
+            if (shantenValue < base) {
                 total += left;
             }
         }
@@ -394,17 +426,17 @@ public final class HandShape {
     }
 
     /** 返回可以吃的组合（手牌中两张牌的编码对） */
-    public static java.util.List<int[]> chiCombinations(int[] counts, int code) {
-        java.util.List<int[]> result = new java.util.ArrayList<>(3);
+    public static List<int[]> chiCombinations(int[] counts, int code) {
+        List<int[]> result = new ArrayList<>(3);
         if (!Tile.isNumber(code)) {
             return result;
         }
-        int r = Tile.rank(code);
-        int base = code - (r - 1);
+        int tileRank = Tile.rank(code);
+        int base = code - (tileRank - 1);
         int[][] patterns = {{-2, -1}, {-1, 1}, {1, 2}};
         for (int[] p : patterns) {
-            int r1 = r + p[0];
-            int r2 = r + p[1];
+            int r1 = tileRank + p[0];
+            int r2 = tileRank + p[1];
             if (r1 < 1 || r1 > 9 || r2 < 1 || r2 > 9) {
                 continue;
             }

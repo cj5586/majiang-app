@@ -133,13 +133,13 @@ class DealFlow {
         // 座次是逆时针（庄家→下家→对家→上家），牌墙却是顺时针被吃掉的，两者反着来
         StringBuilder cw = new StringBuilder();
         StringBuilder ccw = new StringBuilder();
-        for (int k = 0; k < 4; k++) {
-            if (k > 0) {
+        for (int seatIndex = 0; seatIndex < 4; seatIndex++) {
+            if (seatIndex > 0) {
                 cw.append(" → ");
                 ccw.append(" → ");
             }
-            cw.append(g.players.get(((g.openSeat - k) % 4 + 4) % 4).getName());
-            ccw.append(g.players.get(((g.dealerSeat + k) % 4 + 4) % 4).getName());
+            cw.append(g.players.get(((g.openSeat - seatIndex) % 4 + 4) % 4).getName());
+            ccw.append(g.players.get(((g.dealerSeat + seatIndex) % 4 + 4) % 4).getName());
         }
         g.log("牌墙走向：从 " + g.players.get(g.openSeat).getName() + " 的墙开门，顺时针依次 " + cw
                 + "；抓牌顺序是逆时针 " + ccw);
@@ -157,8 +157,8 @@ class DealFlow {
     void buildDealPlan() {
         g.dealPlan.clear();
         for (int round = 0; round < 3; round++) {
-            for (int i = 0; i < 4; i++) {
-                g.dealPlan.add(new int[]{(g.dealerSeat + i) % 4, 4, 0});
+            for (int seatIndex = 0; seatIndex < 4; seatIndex++) {
+                g.dealPlan.add(new int[]{(g.dealerSeat + seatIndex) % 4, 4, 0});
             }
         }
         g.dealPlan.add(new int[]{g.dealerSeat, 2, 1});
@@ -181,8 +181,8 @@ class DealFlow {
         // 中间那叠一张不动——牌墙上会留下一个洞，闲家照样一张一张接着摸
         boolean jump = batch[2] == 1 && batch[1] > 1;
         int got = 0;
-        for (int k = 0; k < batch[1]; k++) {
-            TileItem t = jump && k == batch[1] - 1 ? g.wall.drawJump() : g.wall.draw();
+        for (int index = 0; index < batch[1]; index++) {
+            TileItem t = jump && index == batch[1] - 1 ? g.wall.drawJump() : g.wall.draw();
             if (t == null) {
                 break;
             }

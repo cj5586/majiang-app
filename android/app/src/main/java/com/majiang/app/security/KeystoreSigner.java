@@ -3,6 +3,7 @@ package com.majiang.app.security;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 
+import android.util.Log;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
@@ -46,6 +47,18 @@ public final class KeystoreSigner implements ArchiveSigner {
     private final PrivateKey priv;
     private final PublicKey pub;
 
+    /**
+     * 用系统密钥库里的一对公私钥建签名器，外部只能走工厂方法拿实例。
+     *
+     * @param priv 私钥（签名用）
+     * @param pub  公钥（校验用）
+     */
+    /**
+     * 用系统密钥库里的一对公私钥建签名器，外部只能走工厂方法拿实例。
+     *
+     * @param priv 私钥（签名用）
+     * @param pub  公钥（校验用）
+     */
     private KeystoreSigner(PrivateKey priv, PublicKey pub) {
         this.priv = priv;
         this.pub = pub;
@@ -84,7 +97,7 @@ public final class KeystoreSigner implements ArchiveSigner {
             }
             return signer;
         } catch (Throwable t) {
-            android.util.Log.w("KeystoreSigner", "create failed: " + t);
+            Log.w("KeystoreSigner", "create failed: " + t);
             return null;
         }
     }
@@ -102,13 +115,13 @@ public final class KeystoreSigner implements ArchiveSigner {
             s.update((payload == null ? "" : payload).getBytes(StandardCharsets.UTF_8));
             byte[] raw = s.sign();
             StringBuilder sb = new StringBuilder(raw.length * 2);
-            for (byte b : raw) {
-                sb.append(Character.forDigit((b >> 4) & 0xF, 16));
-                sb.append(Character.forDigit(b & 0xF, 16));
+            for (byte dataByte : raw) {
+                sb.append(Character.forDigit((dataByte >> 4) & 0xF, 16));
+                sb.append(Character.forDigit(dataByte & 0xF, 16));
             }
             return sb.toString();
         } catch (Throwable t) {
-            android.util.Log.w("KeystoreSigner", "sign failed: " + t);
+            Log.w("KeystoreSigner", "sign failed: " + t);
             return null;
         }
     }
@@ -120,8 +133,8 @@ public final class KeystoreSigner implements ArchiveSigner {
         }
         try {
             byte[] raw = new byte[sig.length() / 2];
-            for (int i = 0; i < raw.length; i++) {
-                raw[i] = (byte) Integer.parseInt(sig.substring(i * 2, i * 2 + 2), 16);
+            for (int index = 0; index < raw.length; index++) {
+                raw[index] = (byte) Integer.parseInt(sig.substring(index * 2, index * 2 + 2), 16);
             }
             Signature s = Signature.getInstance(ALG);
             s.initVerify(pub);

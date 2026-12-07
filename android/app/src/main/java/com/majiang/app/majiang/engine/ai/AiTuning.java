@@ -26,6 +26,7 @@ package com.majiang.app.majiang.engine.ai;
  */
 public final class AiTuning {
 
+    /** 工具类，禁止实例化。 */
     private AiTuning() {
     }
 

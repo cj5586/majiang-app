@@ -2,6 +2,7 @@ package com.majiang.app.server;
 
 import android.util.Log;
 
+import com.majiang.app.security.IoUtil;
 import java.io.IOException;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
@@ -10,6 +11,7 @@ import java.net.InetAddress;
 import java.net.NetworkInterface;
 import java.net.SocketException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.List;
@@ -29,6 +31,12 @@ public class LanDiscovery {
     /** 过期阈值：时间戳差超过 TTL 毫秒的广播视为陈旧 */
     private static final long TTL_MS = 4_000L;
 
+    /**
+     * 解析局域网广播里的一行房间信息。
+     *
+     * @param msg 广播文本
+     * @return 解析出的房间信息，格式不对时返回 null
+     */
     private static RoomInfo parse(String msg) {
         if (msg == null || !msg.startsWith(PREFIX)) return null;
         String[] parts = msg.substring(PREFIX.length()).split(":");
@@ -176,7 +184,7 @@ public class LanDiscovery {
             }
             running = true;
             // 同时发全局广播和网段广播：部分路由器会拦 255.255.255.255，但放行 x.x.x.255
-            final java.util.List<InetAddress> targets = new java.util.ArrayList<>();
+            final List<InetAddress> targets = new ArrayList<>();
             try {
                 targets.add(InetAddress.getByName("255.255.255.255"));
                 String[] pa = bindIp.split("\\.");
@@ -207,11 +215,10 @@ public class LanDiscovery {
 
         public synchronized void stop() {
             running = false;
-            closeQuietly(socket); socket = null;
+            IoUtil.closeQuietly(socket); socket = null;
         }
 
         public void updateRoomId(String id) { roomId = id; }
     }
 
-    private static void closeQuietly(AutoCloseable c) { if (c != null) { try { c.close(); } catch (Throwable ignored) {} } }
 }

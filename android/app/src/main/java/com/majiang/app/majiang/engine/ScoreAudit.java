@@ -35,6 +35,7 @@ public final class ScoreAudit {
      */
     public static final int MAX_HAND_DELTA = 600;
 
+    /** 工具类，禁止实例化。 */
     private ScoreAudit() {
     }
 
@@ -65,8 +66,8 @@ public final class ScoreAudit {
             return "对账异常：本局分数快照不完整";
         }
         int sum = 0;
-        for (int d : deltas) {
-            sum += d;
+        for (int delta : deltas) {
+            sum += delta;
         }
         if (sum != 0) {
             return "对账异常：四家净变化合计 " + sum + " 分（应为 0），疑似重复落账或漏记";

@@ -56,27 +56,27 @@ function hideTutorial() {
  */
 function showTutorial(step) {
     hideTutorial();
-    var i = Math.max(0, Math.min(TUTORIAL_STEPS.length - 1, step | 0));
+    var value = Math.max(0, Math.min(TUTORIAL_STEPS.length - 1, step | 0));
     var mask = document.createElement('div');
     mask.className = 'tutorial-mask';
     mask.id = 'tutorialMask';
 
     var card = document.createElement('div');
     card.className = 'tutorial-card';
-    card.innerHTML = '<div class="tutorial-step">第 <b>' + (i + 1) + '</b> / ' + TUTORIAL_STEPS.length + ' 步</div>'
-        + '<div class="tutorial-title">' + TUTORIAL_STEPS[i].title + '</div>'
-        + '<p class="tutorial-text">' + TUTORIAL_STEPS[i].text + '</p>'
+    card.innerHTML = '<div class="tutorial-step">第 <b>' + (value + 1) + '</b> / ' + TUTORIAL_STEPS.length + ' 步</div>'
+        + '<div class="tutorial-title">' + TUTORIAL_STEPS[value].title + '</div>'
+        + '<p class="tutorial-text">' + TUTORIAL_STEPS[value].text + '</p>'
         + '<div class="tutorial-dots"></div>'
         + '<div class="tutorial-actions">'
         + '<button class="btn ghost" id="btnTutorialSkip" type="button">跳过</button>'
         + '<button class="btn gold" id="btnTutorialNext" type="button">'
-        + (i === TUTORIAL_STEPS.length - 1 ? '开始打牌' : '下一步') + '</button>'
+        + (value === TUTORIAL_STEPS.length - 1 ? '开始打牌' : '下一步') + '</button>'
         + '</div>';
 
     var dots = card.querySelector('.tutorial-dots');
-    for (var d = 0; d < TUTORIAL_STEPS.length; d++) {
+    for (var index = 0; index < TUTORIAL_STEPS.length; index++) {
         var dot = document.createElement('i');
-        dot.className = 'tutorial-dot' + (d === i ? ' on' : '');
+        dot.className = 'tutorial-dot' + (index === value ? ' on' : '');
         dots.appendChild(dot);
     }
     mask.appendChild(card);
@@ -89,11 +89,11 @@ function showTutorial(step) {
         hideTutorial();
     });
     next.addEventListener('click', function () {
-        if (i >= TUTORIAL_STEPS.length - 1) {
+        if (value >= TUTORIAL_STEPS.length - 1) {
             markTutorialDone();
             hideTutorial();
         } else {
-            showTutorial(i + 1);
+            showTutorial(value + 1);
         }
     });
 }

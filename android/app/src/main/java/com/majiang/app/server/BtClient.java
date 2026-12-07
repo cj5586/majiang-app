@@ -62,13 +62,20 @@ public class BtClient {
         this.listener = l;
     }
 
+    /**
+     * 从蓝牙连接上一个字节一个字节读出一整帧（长度头 + 载荷）。
+     *
+     * @param in 输入流
+     * @return 读到的帧，对端已断开时返回 null
+     * @throws IOException 读的过程中连接出错
+     */
     private static Frame readFrame(InputStream in) throws IOException {
         if (in == null) {
             return null;
         }
         byte[] hdr = new byte[5];
-        int n = readFully(in, hdr);
-        if (n < 5) {
+        int headerBytes = readFully(in, hdr);
+        if (headerBytes < 5) {
             return null;
         }
         byte type = hdr[0];
@@ -77,25 +84,40 @@ public class BtClient {
             return null;
         }
         byte[] payload = new byte[len];
-        int r = readFully(in, payload);
-        if (r < len) {
+        int payloadBytes = readFully(in, payload);
+        if (payloadBytes < len) {
             return null;
         }
         return new Frame(type, payload);
     }
 
+    /**
+     * 把缓冲区读满才返回（普通 read 可能只读一半）。
+     *
+     * @param in  输入流
+     * @param buf 目标缓冲区
+     * @return 实际读到的字节数，对端提前关流时小于 buf.length
+     * @throws IOException 读取出错
+     */
     private static int readFully(InputStream in, byte[] buf) throws IOException {
         int total = 0;
         while (total < buf.length) {
-            int r = in.read(buf, total, buf.length - total);
-            if (r < 0) {
+            int readBytes = in.read(buf, total, buf.length - total);
+            if (readBytes < 0) {
                 return total;
             }
-            total += r;
+            total += readBytes;
         }
         return total;
     }
 
+    /**
+     * 按协议把类型和载荷打包成一帧。
+     *
+     * @param type    帧类型
+     * @param payload 帧内容
+     * @return 可发送的字节
+     */
     private static byte[] encode(byte type, byte[] payload) {
         ByteBuffer bb = ByteBuffer.allocate(5 + payload.length).order(ByteOrder.BIG_ENDIAN);
         bb.put(type);
@@ -229,6 +251,9 @@ public class BtClient {
         closeQuietly();
     }
 
+    /**
+     * 关掉蓝牙 socket：出错也不往外抛，避免关连接时的异常盖住真正的错误。
+     */
     private void closeQuietly() {
         if (socket != null) {
             try {
@@ -242,6 +267,12 @@ public class BtClient {
         in = null;
     }
 
+    /**
+     * 把一帧写进蓝牙连接。
+     *
+     * @param frame 已编码好的帧
+     * @throws IOException 写出错
+     */
     private void send(byte[] frame) throws IOException {
         synchronized (writeLock) {
             OutputStream os = out;
@@ -253,6 +284,14 @@ public class BtClient {
         }
     }
 
+    /**
+     * 等一个异步结果回来，超时就判失败（蓝牙这条链不能无限等）。
+     *
+     * @param future 要等的结果
+     * @param http   是不是 HTTP 场景，用于挑不同的超时和错误文案
+     * @return 结果文本
+     * @throws IOException 超时或对端报错
+     */
     private String await(CompletableFuture<String> future, boolean http) throws IOException {
         try {
             return future.get(REQ_TIMEOUT_MS, TimeUnit.MILLISECONDS);
@@ -380,9 +419,9 @@ public class BtClient {
         final byte type;
         final byte[] payload;
 
-        Frame(byte t, byte[] p) {
-            type = t;
-            payload = p;
+        Frame(byte typeCode, byte[] payloadBytes) {
+            type = typeCode;
+            payload = payloadBytes;
         }
     }
 }

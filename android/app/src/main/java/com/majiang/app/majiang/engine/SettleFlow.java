@@ -42,12 +42,12 @@ class SettleFlow {
     /** 局末还没扭的花牌：自动按明花结算，分不能漏（口径跟手动扭花一致：gain 是每家付多少） */
     void settleLeftFlowers() {
         for (GamePlayer p : g.players) {
-            int n = p.getFlowers().size();
-            if (n <= 0) {
+            int flowerCount = p.getFlowers().size();
+            if (flowerCount <= 0) {
                 continue;
             }
             // 一张算明花、两张及以上一起算暗花；per 是「每家」付的分，不是单价
-            int per = n >= 2 ? NiuRules.DARK_FLOWER_PER : NiuRules.FLOWER_PER;
+            int per = flowerCount >= 2 ? NiuRules.DARK_FLOWER_PER : NiuRules.FLOWER_PER;
             int gain = per;
             for (GamePlayer other : g.players) {
                 if (other.getSeat() != p.getSeat()) {
@@ -58,7 +58,7 @@ class SettleFlow {
                     p.setFlowerScore(p.getFlowerScore() + pay);
                 }
             }
-            g.log(p.getName() + " 局末清花 " + n + " 张，"
+            g.log(p.getName() + " 局末清花 " + flowerCount + " 张，"
                     + (per >= NiuRules.DARK_FLOWER_PER ? "暗花，" : "明花，")
                     + (p.getSeat() == g.dealerSeat
                         ? "庄家收，三家各付 " + gain * 2 + " 分"
@@ -77,10 +77,10 @@ class SettleFlow {
         GameResult res = new GameResult();
         // 先按手里的牌判定胡牌（春夏两张花可以做将，清花会把手里的花拿走，所以必须判在前面）
         Map<Integer, WinInfo> winInfos = new LinkedHashMap<>();
-        for (int w : winners) {
-            WinInfo info = g.checkWinWith(w, winTile, fromSeat < 0, qiangGang);
+        for (int winnerSeat : winners) {
+            WinInfo info = g.checkWinWith(winnerSeat, winTile, fromSeat < 0, qiangGang);
             if (info.isWin()) {
-                winInfos.put(w, info);
+                winInfos.put(winnerSeat, info);
             }
         }
         settleLeftFlowers();
@@ -90,14 +90,14 @@ class SettleFlow {
             deltas[p.getSeat()] += p.getScore();
         }
         StringBuilder sb = new StringBuilder();
-        for (int w : winners) {
-            WinInfo info = winInfos.get(w);
+        for (int winnerSeat : winners) {
+            WinInfo info = winInfos.get(winnerSeat);
             if (info == null) {
                 continue;
             }
-            GamePlayer wp = g.players.get(w);
-            int s = info.getScore();
-            int[] pays = ScoreBook.huPays(s, w, fromSeat, g.dealerSeat);
+            GamePlayer wp = g.players.get(winnerSeat);
+            int score = info.getScore();
+            int[] pays = ScoreBook.huPays(score, winnerSeat, fromSeat, g.dealerSeat);
             StringBuilder whoPays = new StringBuilder();
             int income = 0;
             for (GamePlayer o : g.players) {
@@ -112,18 +112,18 @@ class SettleFlow {
                 }
                 whoPays.append(o.getSeat() == g.dealerSeat ? "庄家" : o.getName()).append(" ").append(pay);
             }
-            deltas[w] += income;
+            deltas[winnerSeat] += income;
             String payText = fromSeat < 0
                     ? "自摸，各家付 " + whoPays + "，共进 " + income + " 分"
                     : (fromSeat == g.dealerSeat ? "庄家点炮" : g.players.get(fromSeat).getName() + " 点炮")
                     + "，付 " + income + " 分";
             GameResult.Winner win = new GameResult.Winner();
-            win.setSeat(w);
+            win.setSeat(winnerSeat);
             win.setName(wp.getName());
             win.setTypes(new ArrayList<>(info.getTypes()));
             win.setBase(info.getBase());
             win.setMultiplier(info.getMultiplier());
-            win.setScore(s);
+            win.setScore(score);
             win.setSelfDraw(fromSeat < 0);
             win.setFromSeat(fromSeat);
             win.setFromName(fromSeat < 0 ? "自摸" : g.players.get(fromSeat).getName());
@@ -137,7 +137,7 @@ class SettleFlow {
             res.getWinners().add(win);
             // 接炮胡的那张牌不在手里，亮牌时补上
             if (fromSeat >= 0 && winTile != null) {
-                g.winTiles.put(w, winTile);
+                g.winTiles.put(winnerSeat, winTile);
             }
             sb.append(wp.getName()).append("：").append(payText)
                     .append("，牌型：").append(joinTypes(info.getTypes()))
@@ -199,6 +199,11 @@ class SettleFlow {
         settleDraw(summary);
     }
 
+    /**
+     * 荒庄结算：没人胡牌时按听牌 / 花牌等规则算分并收尾。
+     *
+     * @param summary 这一局的结束说明，写进牌谱和结算页
+     */
     private void settleDraw(String summary) {
         GameResult res = new GameResult();
         res.setDrawGame(true);

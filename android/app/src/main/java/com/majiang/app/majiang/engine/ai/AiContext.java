@@ -78,6 +78,13 @@ public final class AiContext {
      */
     public final int discardCount;
 
+    /**
+     * 为某一座位建一份「出牌时能看到什么」的只读视图，电脑只看这份数据做决定。
+     *
+     * @param game       当前牌局
+     * @param seat       要做决定的座位号
+     * @param opts       这一手允许的动作
+     */
     private AiContext(Game game, int seat, Set<Action.Type> opts) {
         this.game = game;
         this.me = game.playerOf(seat);
@@ -93,11 +100,11 @@ public final class AiContext {
         this.hun = hunCode >= 0 ? me.hunCount(hunCode) : 0;
         this.flowers = me.getFlowers().size();
         this.wallLeft = game.getWall() == null ? 0 : game.getWall().remaining();
-        int n = 0;
+        int count = 0;
         for (GamePlayer p : game.getPlayers()) {
-            n += p.getDiscards().size();
+            count += p.getDiscards().size();
         }
-        this.discardCount = n;
+        this.discardCount = count;
     }
 
     public static AiContext of(Game game, int seat, Set<Action.Type> opts) {

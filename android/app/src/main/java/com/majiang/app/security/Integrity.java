@@ -6,6 +6,7 @@ import android.content.pm.PackageManager;
 import android.content.pm.Signature;
 import android.provider.Settings;
 
+import android.util.Log;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
@@ -40,6 +41,8 @@ public final class Integrity {
      */
     private static volatile ArchiveSigner cachedSigner;
 
+    /** 工具类，禁止实例化。 */
+    /** 工具类，禁止实例化。 */
     private Integrity() {
     }
 
@@ -63,7 +66,7 @@ public final class Integrity {
         s = ks != null ? ks : new HmacSigner(key(context));
         cachedSigner = s;
         // 现场排查用：一眼看出这台机器用的是 Keystore 密钥还是退回旧推导密钥
-        android.util.Log.i("Integrity", "signer=" + s.id() + " legacy="
+        Log.i("Integrity", "signer=" + s.id() + " legacy="
                 + (legacySigner0(context) != null ? legacySigner0(context).id() : "none"));
         return s;
     }
@@ -78,6 +81,18 @@ public final class Integrity {
         return legacySigner0(context);
     }
 
+    /**
+     * 取 0 号历史签名器，用来校验老版本写下的账本（换签名方案后仍要能读旧数据）。
+     *
+     * @param context 上下文
+     * @return 老版本使用的签名器
+     */
+    /**
+     * 取 0 号历史签名器，用来校验老版本写下的账本（换签名方案后仍要能读旧数据）。
+     *
+     * @param context 上下文
+     * @return 老版本使用的签名器
+     */
     private static ArchiveSigner legacySigner0(Context context) {
         return cachedSigner instanceof HmacSigner ? null : new HmacSigner(key(context));
     }
@@ -89,9 +104,9 @@ public final class Integrity {
      * @return 十六进制 SHA-256；取不到证书时用兜底串，仍能算出稳定的密钥
      */
     public static String key(Context context) {
-        String k = cached;
-        if (k != null) {
-            return k;
+        String cachedKey = cached;
+        if (cachedKey != null) {
+            return cachedKey;
         }
         String cert = certSha256(context);
         String device = deviceId(context);
@@ -110,7 +125,7 @@ public final class Integrity {
             if (info != null && info.signatures != null && info.signatures.length > 0) {
                 Signature sig = info.signatures[0];
                 MessageDigest md = MessageDigest.getInstance("SHA-256");
-                return hex(md.digest(sig.toByteArray()));
+                return IoUtil.hex(md.digest(sig.toByteArray()));
             }
         } catch (Exception e) {
             // 取不到就走兜底
@@ -131,22 +146,32 @@ public final class Integrity {
         }
     }
 
+    /**
+     * 对文本做 SHA-256，返回十六进制摘要。
+     *
+     * @param text 原文
+     * @return 十六进制摘要
+     */
+    /**
+     * 对文本做 SHA-256，返回十六进制摘要。
+     *
+     * @param text 原文
+     * @return 十六进制摘要
+     */
     private static String sha256Hex(String text) {
         try {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
-            return hex(md.digest(text.getBytes(StandardCharsets.UTF_8)));
+            return IoUtil.hex(md.digest(text.getBytes(StandardCharsets.UTF_8)));
         } catch (Exception e) {
             // SHA-256 一定存在；真取不到就退化成明文，至少别崩
             return text;
         }
     }
 
-    private static String hex(byte[] raw) {
-        StringBuilder sb = new StringBuilder(raw.length * 2);
-        for (byte b : raw) {
-            sb.append(Character.forDigit((b >> 4) & 0xF, 16));
-            sb.append(Character.forDigit(b & 0xF, 16));
-        }
-        return sb.toString();
-    }
+    /**
+     * 字节数组转小写十六进制字符串。
+     *
+     * @param raw 原始字节
+     * @return 十六进制文本
+     */
 }

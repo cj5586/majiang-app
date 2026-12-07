@@ -17,24 +17,24 @@ function inlineMarkdown(text) {
 }
 
 function splitTableRow(row) {
-    var s = row.trim().replace(/^\|/, '').replace(/\|$/, '');
-    var cells = s.split('|');
-    for (var i = 0; i < cells.length; i++) {
-        cells[i] = cells[i].trim();
+    var value = row.trim().replace(/^\|/, '').replace(/\|$/, '');
+    var cells = value.split('|');
+    for (var index = 0; index < cells.length; index++) {
+        cells[index] = cells[index].trim();
     }
     return cells;
 }
 
 function tableHtml(head, rows) {
     var out = ['<table><thead><tr>'];
-    for (var i = 0; i < head.length; i++) {
-        out.push('<th>' + inlineMarkdown(head[i]) + '</th>');
+    for (var index = 0; index < head.length; index++) {
+        out.push('<th>' + inlineMarkdown(head[index]) + '</th>');
     }
     out.push('</tr></thead><tbody>');
-    for (var r = 0; r < rows.length; r++) {
+    for (var index = 0; index < rows.length; index++) {
         out.push('<tr>');
-        for (var c = 0; c < rows[r].length; c++) {
-            out.push('<td>' + inlineMarkdown(rows[r][c]) + '</td>');
+        for (var index2 = 0; index2 < rows[index].length; index2++) {
+            out.push('<td>' + inlineMarkdown(rows[index][index2]) + '</td>');
         }
         out.push('</tr>');
     }
@@ -46,30 +46,30 @@ function tableHtml(head, rows) {
 function renderMarkdown(md) {
     var lines = md.replace(/\r\n?/g, '\n').split('\n');
     var html = [];
-    var i = 0;
+    var count = 0;
 
     function isListLine(text) {
         return /^\s*([-*]|\d+\.)\s+/.test(text);
     }
 
     function isSpecial(text) {
-        var t = text.trim();
-        return !t || /^#{1,6}\s/.test(t) || t.charAt(0) === '|' || t.charAt(0) === '>'
-            || isListLine(text) || /^(-{3,}|\*{3,}|_{3,})$/.test(t);
+        var value = text.trim();
+        return !value || /^#{1,6}\s/.test(value) || value.charAt(0) === '|' || value.charAt(0) === '>'
+            || isListLine(text) || /^(-{3,}|\*{3,}|_{3,})$/.test(value);
     }
 
-    while (i < lines.length) {
-        var line = lines[i];
+    while (count < lines.length) {
+        var line = lines[count];
         var trimmed = line.trim();
 
         if (!trimmed) {
-            i++;
+            count++;
             continue;
         }
 
         if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
             html.push('<hr/>');
-            i++;
+            count++;
             continue;
         }
 
@@ -77,19 +77,19 @@ function renderMarkdown(md) {
         if (head) {
             var level = head[1].length;
             html.push('<h' + level + '>' + inlineMarkdown(head[2]) + '</h' + level + '>');
-            i++;
+            count++;
             continue;
         }
 
-        if (trimmed.charAt(0) === '|' && i + 1 < lines.length
-            && /^\|?[\s:|-]+\|?$/.test(lines[i + 1].trim())
-            && lines[i + 1].indexOf('-') >= 0) {
+        if (trimmed.charAt(0) === '|' && count + 1 < lines.length
+            && /^\|?[\s:|-]+\|?$/.test(lines[count + 1].trim())
+            && lines[count + 1].indexOf('-') >= 0) {
             var header = splitTableRow(trimmed);
-            i += 2;
+            count += 2;
             var rows = [];
-            while (i < lines.length && lines[i].trim().charAt(0) === '|') {
-                rows.push(splitTableRow(lines[i].trim()));
-                i++;
+            while (count < lines.length && lines[count].trim().charAt(0) === '|') {
+                rows.push(splitTableRow(lines[count].trim()));
+                count++;
             }
             html.push(tableHtml(header, rows));
             continue;
@@ -97,9 +97,9 @@ function renderMarkdown(md) {
 
         if (trimmed.charAt(0) === '>') {
             var quote = [];
-            while (i < lines.length && lines[i].trim().charAt(0) === '>') {
-                quote.push(lines[i].trim().replace(/^>\s?/, ''));
-                i++;
+            while (count < lines.length && lines[count].trim().charAt(0) === '>') {
+                quote.push(lines[count].trim().replace(/^>\s?/, ''));
+                count++;
             }
             html.push('<blockquote>' + inlineMarkdown(quote.join(' ')) + '</blockquote>');
             continue;
@@ -108,20 +108,20 @@ function renderMarkdown(md) {
         if (isListLine(line)) {
             var ordered = /^\s*\d+\./.test(line);
             var items = [];
-            while (i < lines.length) {
-                var lm = /^(\s*)([-*]|\d+\.)\s+(.*)$/.exec(lines[i]);
+            while (count < lines.length) {
+                var lm = /^(\s*)([-*]|\d+\.)\s+(.*)$/.exec(lines[count]);
                 if (!lm) {
                     break;
                 }
                 var indent = lm[1].replace(/\t/g, '    ').length;
                 items.push('<li' + (indent >= 2 ? ' class="sub"' : '') + '>'
                     + inlineMarkdown(lm[3]) + '</li>');
-                i++;
+                count++;
                 // 列表项下的续行（说明文字）并回上一项
-                while (i < lines.length && !isSpecial(lines[i])) {
+                while (count < lines.length && !isSpecial(lines[count])) {
                     items[items.length - 1] = items[items.length - 1]
-                        .replace(/<\/li>$/, ' ' + inlineMarkdown(lines[i].trim()) + '</li>');
-                    i++;
+                        .replace(/<\/li>$/, ' ' + inlineMarkdown(lines[count].trim()) + '</li>');
+                    count++;
                 }
             }
             var tag = ordered ? 'ol' : 'ul';
@@ -130,9 +130,9 @@ function renderMarkdown(md) {
         }
 
         var para = [];
-        while (i < lines.length && !isSpecial(lines[i])) {
-            para.push(lines[i].trim());
-            i++;
+        while (count < lines.length && !isSpecial(lines[count])) {
+            para.push(lines[count].trim());
+            count++;
         }
         if (para.length) {
             html.push('<p>' + para.map(inlineMarkdown).join('<br/>') + '</p>');
@@ -204,8 +204,8 @@ async function loadChangelog() {
 
 function bindRules() {
     var openers = ['btnOpenRules', 'btnOpenRulesLobby', 'btnOpenRulesGame'];
-    for (var i = 0; i < openers.length; i++) {
-        var btn = $(openers[i]);
+    for (var index = 0; index < openers.length; index++) {
+        var btn = $(openers[index]);
         if (btn) {
             btn.addEventListener('click', openRules);
         }

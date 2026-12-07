@@ -8,6 +8,13 @@ import android.content.Context;
 import android.content.Intent;
 import android.util.Log;
 
+import com.majiang.app.majiang.room.Room;
+import com.majiang.app.security.IoUtil;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -114,9 +121,9 @@ public class BtRelay {
 
     public synchronized void stop() {
         running = false;
-        for (Session s : sessions) s.close();
+        for (Session session : sessions) session.close();
         sessions.clear();
-        closeQuietly(serverSocket); serverSocket = null;
+        IoUtil.closeQuietly(serverSocket); serverSocket = null;
     }
 
     public void setWsServer(WsServer ws) { this.wsServerRef = ws; }
@@ -127,6 +134,9 @@ public class BtRelay {
         for (Session s : sessions) s.sendRaw(frame);
     }
 
+    /**
+     * 蓝牙服务端的接收循环：来一个连接就交给单独线程处理，主循环继续接下一个。
+     */
     private void acceptLoop() {
         int seq = 0;
         try {
@@ -138,7 +148,7 @@ public class BtRelay {
                 sessions.add(s);
                 new Thread(() -> s.run(), "bt-handle-" + seq).start();
             }
-        } catch (Throwable t) { Log.e(TAG, "acceptLoop 崩溃", t); }
+        } catch (Throwable type2) { Log.e(TAG, "acceptLoop 崩溃", type2); }
     }
 
     public Set<Session> sessions() {
@@ -173,8 +183,8 @@ public class BtRelay {
                     if (f == null) break;
                     handleFrame(f);
                 }
-            } catch (Throwable t) {
-                Log.w(TAG, "session " + id + " 崩溃: " + t.getMessage());
+            } catch (Throwable type2) {
+                Log.w(TAG, "session " + id + " 崩溃: " + type2.getMessage());
             } finally {
                 alive = false;
                 // 蓝牙一断就把这个座位标记掉线：和 WebSocket 掉线走同一条路，超时后 AI 接管
@@ -186,6 +196,11 @@ public class BtRelay {
             }
         }
 
+        /**
+         * 处理收到的一帧：按类型分发给对应的处理逻辑。
+         *
+         * @param f 收到的帧
+         */
         private void handleFrame(Frame f) {
             byte[] pl = f.payload;
             try {
@@ -209,7 +224,7 @@ public class BtRelay {
                         this.token = req.optString("token");
                         // 如果之前掉线 → markReconnected
                         try {
-                            com.majiang.app.majiang.room.Room room = gameService.find(roomId);
+                            Room room = gameService.find(roomId);
                             if (room != null) room.markReconnected(token);
                         } catch (Exception ignored) {}
                         break;
@@ -223,7 +238,7 @@ public class BtRelay {
                         JSONObject info = new JSONObject();
                         info.put("roomId", hostRoomId);
                         try {
-                            com.majiang.app.majiang.room.Room room = gameService.find(hostRoomId);
+                            Room room = gameService.find(hostRoomId);
                             if (room != null) {
                                 info.put("name", room.getName());
                                 info.put("players", room.playerCount());
@@ -249,13 +264,13 @@ public class BtRelay {
             } catch (IOException e) { alive = false; close(); sessions.remove(this); }
         }
 
-        void close() { closeQuietly(socket); }
+        void close() { IoUtil.closeQuietly(socket); }
     }
 
     /** 加入者掉线：房主在蓝牙断开时调用 */
     public void handleDisconnect(String roomId, String token) {
         try {
-            com.majiang.app.majiang.room.Room room = gameService.find(roomId);
+            Room room = gameService.find(roomId);
             if (room != null) {
                 // 蓝牙断开是明确信号，不是超时巡检 → AI 5 秒接手，别让另一个人干等
                 room.markDisconnected(token, true);
@@ -273,47 +288,74 @@ public class BtRelay {
 
     /* ----------------------- 协议帧 ----------------------- */
 
-    private static class Frame { byte type; byte[] payload; Frame(byte t, byte[] p) { type = t; payload = p; } }
+    private static class Frame { byte type; byte[] payload; Frame(byte typeCode, byte[] payloadBytes) { type = typeCode; payload = payloadBytes; } }
 
+    /**
+     * 从连接上读一整帧（长度头 + 载荷）。
+     *
+     * @param in 输入流
+     * @return 读到的帧，对端已断开时返回 null
+     * @throws IOException 读取出错
+     */
     private Frame readFrame(InputStream in) throws IOException {
         byte[] hdr = new byte[5];
-        int n = readFully(in, hdr);
-        if (n < 5) return null;
+        int headerBytes = readFully(in, hdr);
+        if (headerBytes < 5) return null;
         byte type = hdr[0];
         int len = ByteBuffer.wrap(hdr, 1, 4).order(ByteOrder.BIG_ENDIAN).getInt();
         if (len < 0 || len > 8 * 1024 * 1024) return null;
         byte[] payload = new byte[len];
-        int r = readFully(in, payload);
-        if (r < len) return null;
+        int payloadBytes = readFully(in, payload);
+        if (payloadBytes < len) return null;
         return new Frame(type, payload);
     }
 
+    /**
+     * 把缓冲区读满才返回。
+     *
+     * @param in  输入流
+     * @param buf 目标缓冲区
+     * @return 实际读到的字节数
+     * @throws IOException 读取出错
+     */
     private static int readFully(InputStream in, byte[] buf) throws IOException {
         int total = 0;
         while (total < buf.length) {
-            int r = in.read(buf, total, buf.length - total);
-            if (r < 0) return total;
-            total += r;
+            int readBytes = in.read(buf, total, buf.length - total);
+            if (readBytes < 0) return total;
+            total += readBytes;
         }
         return total;
     }
 
+    /**
+     * 按协议把类型和载荷打包成一帧。
+     *
+     * @param type    帧类型
+     * @param payload 帧内容
+     * @return 可发送的字节
+     */
     private static byte[] encode(byte type, byte[] payload) {
         ByteBuffer bb = ByteBuffer.allocate(5 + payload.length).order(ByteOrder.BIG_ENDIAN);
         bb.put(type); bb.putInt(payload.length); bb.put(payload);
         return bb.array();
     }
 
-    private static java.util.Map<String, java.util.List<String>> toMap(JSONObject o) {
-        java.util.Map<String, java.util.List<String>> out = new java.util.HashMap<>();
+    /**
+     * 把 JSON 对象转成「字符串 → 字符串列表」的映射，方便前端直接遍历。
+     *
+     * @param o 源 JSON 对象
+     * @return 转换后的映射，入参为 null 时返回空映射
+     */
+    private static Map<String, List<String>> toMap(JSONObject o) {
+        Map<String, List<String>> out = new HashMap<>();
         if (o == null) return out;
-        java.util.Iterator<String> keys = o.keys();
+        Iterator<String> keys = o.keys();
         while (keys.hasNext()) {
-            String k = keys.next();
-            out.put(k, java.util.Collections.singletonList(o.optString(k)));
+            String key = keys.next();
+            out.put(key, Collections.singletonList(o.optString(key)));
         }
         return out;
     }
 
-    private static void closeQuietly(AutoCloseable c) { if (c != null) { try { c.close(); } catch (Throwable ignored) {} } }
 }

@@ -67,8 +67,8 @@ public class WinContext {
 
     public int totalTiles() {
         int sum = flowerCount + hunCount;
-        for (int c : counts) {
-            sum += c;
+        for (int tileCount : counts) {
+            sum += tileCount;
         }
         return sum;
     }

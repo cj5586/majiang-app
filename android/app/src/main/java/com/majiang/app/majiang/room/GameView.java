@@ -10,6 +10,7 @@ import com.majiang.app.majiang.rule.Tile;
 import com.majiang.app.majiang.rule.TileItem;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,6 +35,7 @@ public final class GameView {
         return Math.max(0, Math.min(Game.WALL_TOTAL_STACKS, (remain + 1) / 2));
     }
 
+    /** 工具类，禁止实例化。 */
     private GameView() {
     }
 
@@ -54,14 +56,14 @@ public final class GameView {
         dealerDice.put("total", room.getDealerDiceA() + room.getDealerDiceB());
         view.put("dealerDice", dealerDice);
         List<Map<String, Object>> rolls = new ArrayList<>();
-        for (int i = 0; i < 4; i++) {
-            GamePlayer p = room.getSeats()[i];
+        for (int seatIndex = 0; seatIndex < 4; seatIndex++) {
+            GamePlayer p = room.getSeats()[seatIndex];
             Map<String, Object> r = new LinkedHashMap<>();
-            r.put("seat", i);
+            r.put("seat", seatIndex);
             r.put("name", p == null ? "空位" : p.getName());
-            r.put("a", room.getDiceA()[i]);
-            r.put("b", room.getDiceB()[i]);
-            r.put("total", room.diceTotal(i));
+            r.put("a", room.getDiceA()[seatIndex]);
+            r.put("b", room.getDiceB()[seatIndex]);
+            r.put("total", room.diceTotal(seatIndex));
             rolls.add(r);
         }
         view.put("diceRolls", rolls);
@@ -83,9 +85,9 @@ public final class GameView {
         view.put("myRolled", stage == 1 && room.hasDealerRolled(me.getSeat()));
         List<Integer> rolledSeats = new ArrayList<>();
         if (stage == 1) {
-            for (int i = 0; i < 4; i++) {
-                if (room.hasDealerRolled(i)) {
-                    rolledSeats.add(i);
+            for (int seatIndex2 = 0; seatIndex2 < 4; seatIndex2++) {
+                if (room.hasDealerRolled(seatIndex2)) {
+                    rolledSeats.add(seatIndex2);
                 }
             }
         }
@@ -114,11 +116,11 @@ public final class GameView {
         view.put("settings", settingsView(room));
 
         List<Map<String, Object>> players = new ArrayList<>();
-        for (int i = 0; i < 4; i++) {
+        for (int seatIndex3 = 0; seatIndex3 < 4; seatIndex3++) {
             Map<String, Object> pv = new LinkedHashMap<>();
-            GamePlayer p = room.getSeats()[i];
-            pv.put("seat", i);
-            pv.put("wind", WINDS[(i - room.getDealerSeat() + 4) % 4]);
+            GamePlayer p = room.getSeats()[seatIndex3];
+            pv.put("seat", seatIndex3);
+            pv.put("wind", WINDS[(seatIndex3 - room.getDealerSeat() + 4) % 4]);
             if (p == null) {
                 pv.put("empty", true);
                 pv.put("name", "空位");
@@ -130,7 +132,7 @@ public final class GameView {
             // BUG-073：头像 / 称号 / VIP 以前后端一个都不下发，前端只能编（称号「牌友」、
             // VIP 随机、头像只有自己是真的）。这里按座位把入座时上报的档案摘要带下去：
             // 头像是引用（a1~a12 或 blob:xxx），不把 data URL 塞进每帧状态里。
-            String[] profile = room.seatProfile(i);
+            String[] profile = room.seatProfile(seatIndex3);
             if (profile[0] != null) {
                 pv.put("avatar", profile[0]);
             }
@@ -164,7 +166,7 @@ public final class GameView {
                 pv.put("discards", tileList(p.getDiscards()));
                 pv.put("ting", p.isTing());
                 // 一局结束（胡牌 / 荒庄）后四家亮牌，前端把牌背换成真实牌面
-                List<TileItem> reveal = game.revealHandOf(i);
+                List<TileItem> reveal = game.revealHandOf(seatIndex3);
                 if (reveal != null) {
                     pv.put("hand", tileList(reveal));
                 }
@@ -223,7 +225,7 @@ public final class GameView {
         view.put("wallTailTaken", game.getWall() == null ? 0 : game.getWall().getTailTaken());
         // 庄家跳牌隔开的那几叠（0 基叠序号）：那一叠少了上面一张，前端画成半叠
         view.put("wallHoleStacks", game.getWall() == null
-                ? java.util.Collections.emptyList() : game.getWall().getHoleStacks());
+                ? Collections.emptyList() : game.getWall().getHoleStacks());
         view.put("hunSlot", game.getHunSlot());
         view.put("hunCode", game.getHunCode());
         view.put("hunName", game.getHunCode() < 0 ? null : Tile.name(game.getHunCode()));
@@ -323,6 +325,12 @@ public final class GameView {
         return list;
     }
 
+    /**
+     * 把房间的规则设置整理成前端直接能用的字段。
+     *
+     * @param room 房间
+     * @return 规则设置视图
+     */
     private static Map<String, Object> settingsView(Room room) {
         Map<String, Object> s = new LinkedHashMap<>();
         s.put("require258", room.getSettings().isRequire258());
@@ -367,31 +375,31 @@ public final class GameView {
         }
         r.put("winners", winners);
         List<Integer> deltas = new ArrayList<>();
-        for (int d : result.getDeltas()) {
-            deltas.add(d);
+        for (int delta : result.getDeltas()) {
+            deltas.add(delta);
         }
         r.put("deltas", deltas);
         // 本局拆账：花杠当场结清的那部分 / 胡牌这一下的进出
         List<Integer> flush = new ArrayList<>();
         List<Integer> hu = new ArrayList<>();
-        for (int i = 0; i < 4; i++) {
-            flush.add(result.getFlushDeltas()[i]);
-            hu.add(result.getHuDeltas()[i]);
+        for (int seatIndex4 = 0; seatIndex4 < 4; seatIndex4++) {
+            flush.add(result.getFlushDeltas()[seatIndex4]);
+            hu.add(result.getHuDeltas()[seatIndex4]);
         }
         r.put("flushDeltas", flush);
         r.put("huDeltas", hu);
         // 花分 / 杠分再拆一层：结算面板要把「那几张花牌值多少分」交代清楚
         List<Integer> flowerD = new ArrayList<>();
         List<Integer> gangD = new ArrayList<>();
-        for (int i = 0; i < 4; i++) {
-            flowerD.add(result.getFlowerDeltas()[i]);
-            gangD.add(result.getGangDeltas()[i]);
+        for (int seatIndex5 = 0; seatIndex5 < 4; seatIndex5++) {
+            flowerD.add(result.getFlowerDeltas()[seatIndex5]);
+            gangD.add(result.getGangDeltas()[seatIndex5]);
         }
         r.put("flowerDeltas", flowerD);
         r.put("gangDeltas", gangD);
         // 第 X 手：4 家各一个，结算面板和战绩里要显示
         List<Integer> hts = new ArrayList<>();
-        for (int i = 0; i < 4; i++) hts.add(result.getHandTurns()[i]);
+        for (int seatIndex6 = 0; seatIndex6 < 4; seatIndex6++) hts.add(result.getHandTurns()[seatIndex6]);
         r.put("handTurns", hts);
         List<Integer> broke = new ArrayList<>(result.getBankruptSeats());
         r.put("bankruptSeats", broke);

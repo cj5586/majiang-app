@@ -49,13 +49,13 @@ function wallSideOf(slot, view) {
     var seat = start;
     var acc = 0;
     var owner = start;
-    for (var i = 0; i < 4; i++) {
-        var n = wallStacksOfSeat(seat, view);
-        if (slot < acc + n) {
+    for (var seatIndex = 0; seatIndex < 4; seatIndex++) {
+        var value = wallStacksOfSeat(seat, view);
+        if (slot < acc + value) {
             owner = seat;
             break;
         }
-        acc += n;
+        acc += value;
         // 顺时针：开门那家之后轮到上家（座位号 -1），不是下家
         seat = (seat + 3) % 4;
     }
@@ -73,7 +73,7 @@ function fitWalls(view) {
     if (!pool) {
         return;
     }
-    var n = Math.max(wallPerSide(view), wallDealerStacks(view));
+    var value = Math.max(wallPerSide(view), wallDealerStacks(view));
     var gap = 3;
     var margin = 10;
     var headroom = 76;                      // 顶栏、内边距和几段墙之间的空档
@@ -81,17 +81,17 @@ function fitWalls(view) {
     var availW = pool.clientWidth - margin * 2;
     var availH = pool.clientHeight - headroom;
     // 左右两段的长度受牌池高度限制，上下两段受宽度限制
-    var fitByH = (availH - (n - 1) * gap) / (n + 2 * ratio);
-    var fitByW = (availW - (n - 1) * gap) / n;
+    var fitByH = (availH - (value - 1) * gap) / (value + 2 * ratio);
+    var fitByW = (availW - (value - 1) * gap) / value;
     // 牌墙放大：以前压到 0.95 再封顶 20px，横屏上看牌墙跟一条线似的；
     // 既然 fitByH/fitByW 已经保证 18 叠画得下，就顶满不缩，上限也放宽
-    var w = Math.min(fitByH, fitByW);
-    w = Math.max(10, Math.min(26, w));      // 牌宽：太小看不清，太大又抢地方
-    var len = w * ratio;                    // 牌长
-    pool.style.setProperty('--wall-row-w', w.toFixed(1) + 'px');
+    var value2 = Math.min(fitByH, fitByW);
+    value2 = Math.max(10, Math.min(26, value2));      // 牌宽：太小看不清，太大又抢地方
+    var len = value2 * ratio;                    // 牌长
+    pool.style.setProperty('--wall-row-w', value2.toFixed(1) + 'px');
     pool.style.setProperty('--wall-row-h', len.toFixed(1) + 'px');
     pool.style.setProperty('--wall-col-w', len.toFixed(1) + 'px');
-    pool.style.setProperty('--wall-col-h', w.toFixed(1) + 'px');
+    pool.style.setProperty('--wall-col-h', value2.toFixed(1) + 'px');
     pool.style.setProperty('--wall-scale-row', '1');
     pool.style.setProperty('--wall-scale-col', '1');
 }
@@ -111,9 +111,9 @@ function renderHunPile(view) {
         return;
     }
     var hd = view.hunDice || {};
-    var a = hd.a | 0;
-    var b = hd.b | 0;
-    var steps = a + b;
+    var value = hd.a | 0;
+    var value2 = hd.b | 0;
+    var steps = value + value2;
     var rerolls = hd.rerolls | 0;
     // 只摆「翻开的这张」——混牌是它往后数一张推出来的，画出来容易被当成手里真有一张混，
     // 名字写在旁边就够了
@@ -123,7 +123,7 @@ function renderHunPile(view) {
             + tileHTML(view.hunIndicatorCode, {size: 'mini'}) + '<i class="hun-flag">翻</i></span>';
     }
     html += '<span class="hun-note"><b>混 ' + escapeHtml(tileName(view.hunCode)) + '</b>'
-        + (steps > 0 ? '<i>骰 ' + a + '+' + b + '=' + steps + '</i>' : '')
+        + (steps > 0 ? '<i>骰 ' + value + '+' + value2 + '=' + steps + '</i>' : '')
         + (rerolls > 0 ? '<i>重摇 ' + rerolls + ' 次</i>' : '')
         + '</span>';
     // 翻混这块内容一局只变几次，没变就不重画
@@ -165,10 +165,10 @@ function renderWalls(view) {
     }
     var posOf = skip === 0
         ? function (slot) { return slot; }
-        : function (slot) { var p = slot - skip; return p < 0 ? p + total : p; };
+        : function (slot) { var wrappedSlot = slot - skip; return wrappedSlot < 0 ? wrappedSlot + total : wrappedSlot; };
     var slotOf = skip === 0
-        ? function (p) { return p; }
-        : function (p) { var s = p + skip; return s >= total ? s - total : s; };
+        ? function (wrappedSlot) { return wrappedSlot; }
+        : function (wrappedSlot) { var wrappedNext = wrappedSlot + skip; return wrappedNext >= total ? wrappedNext - total : wrappedNext; };
     // 上一帧的牌墙位置：用来找出「这一帧刚被摸走」的槽位，给它们演一下消失动画
     var prevFrontOff = wallPrevFrontOff;
     var prevTailFrom = wallPrevTailFrom;
@@ -193,24 +193,24 @@ function renderWalls(view) {
     }
 
     var slots = {};
-    for (var s = 0; s < WALL_SIDES.length; s++) {
-        slots[WALL_SIDES[s]] = [];
+    for (var index = 0; index < WALL_SIDES.length; index++) {
+        slots[WALL_SIDES[index]] = [];
     }
-    for (var n = 0; n < total; n++) {
-        slots[wallSideOf(n, view)].push(n);
+    for (var index = 0; index < total; index++) {
+        slots[wallSideOf(index, view)].push(index);
     }
 
     // 这一帧牌墙有没有真的变：没变就别重算尺寸（见函数末尾）
     var wallChanged = false;
-    for (var k = 0; k < WALL_SIDES.length; k++) {
-        var side = WALL_SIDES[k];
+    for (var index = 0; index < WALL_SIDES.length; index++) {
+        var side = WALL_SIDES[index];
         var list = slots[side];
         // 摸牌顺时针推进：底从右到左、左从下到上、顶从左到右、右从上到下，
         // 底和左两边的 DOM 顺序与摸牌顺序相反，这里反过来摆
         var domOrder = (side === 'wallBottom' || side === 'wallLeft') ? list.slice().reverse() : list;
         var html = '';
-        for (var i = 0; i < domOrder.length; i++) {
-            var slot = domOrder[i];
+        for (var index = 0; index < domOrder.length; index++) {
+            var slot = domOrder[index];
             var pos = posOf(slot);
             var cls = 'wally';
             var style = '';
@@ -295,19 +295,19 @@ function trackDraw(view) {
     }
     var grown = -1;
     var count = 0;
-    for (var i = 0; i < list.length; i++) {
-        var p = list[i];
-        if (!p || typeof p.seat !== 'number') {
+    for (var index = 0; index < list.length; index++) {
+        var value = list[index];
+        if (!value || typeof value.seat !== 'number') {
             continue;
         }
-        var n = typeof p.handCount === 'number' ? p.handCount : -1;
-        var prev = handSeen[p.seat];
-        if (n >= 0 && typeof prev === 'number' && n === prev + 1) {
-            grown = p.seat;
+        var value2 = typeof value.handCount === 'number' ? value.handCount : -1;
+        var prev = handSeen[value.seat];
+        if (value2 >= 0 && typeof prev === 'number' && value2 === prev + 1) {
+            grown = value.seat;
             count++;
         }
-        if (n >= 0) {
-            handSeen[p.seat] = n;
+        if (value2 >= 0) {
+            handSeen[value.seat] = value2;
         }
     }
     // 只有一家多牌才算「摸牌」；起手发牌、重连（几家一起变）退回轮到谁就飞给谁
@@ -328,29 +328,29 @@ function flyWallTile(slot, view) {
     if (!fromEl || !toEl) {
         return;
     }
-    var a = fromEl.getBoundingClientRect();
-    var b = toEl.getBoundingClientRect();
-    if (!(a.width > 0) || !(b.width > 0)) {
+    var value = fromEl.getBoundingClientRect();
+    var value2 = toEl.getBoundingClientRect();
+    if (!(value.width > 0) || !(value2.width > 0)) {
         return;
     }
-    var f = document.createElement('i');
-    f.className = 'fly-tile';
-    f.style.left = a.left + 'px';
-    f.style.top = a.top + 'px';
-    f.style.width = a.width + 'px';
-    f.style.height = a.height + 'px';
-    document.body.appendChild(f);
-    var tx = (b.left + b.width / 2) - (a.left + a.width / 2);
-    var ty = (b.top + b.height / 2) - (a.top + a.height / 2);
-    var anim = f.animate([
+    var elementNode = document.createElement('i');
+    elementNode.className = 'fly-tile';
+    elementNode.style.left = value.left + 'px';
+    elementNode.style.top = value.top + 'px';
+    elementNode.style.width = value.width + 'px';
+    elementNode.style.height = value.height + 'px';
+    document.body.appendChild(elementNode);
+    var tx = (value2.left + value2.width / 2) - (value.left + value.width / 2);
+    var ty = (value2.top + value2.height / 2) - (value.top + value.height / 2);
+    var anim = elementNode.animate([
         { transform: 'translate(0, 0) scale(1)', opacity: 1 },
         { transform: 'translate(' + (tx * 0.62).toFixed(1) + 'px, '
             + (ty * 0.62).toFixed(1) + 'px) scale(1.45)', opacity: 1, offset: 0.62 },
         { transform: 'translate(' + tx.toFixed(1) + 'px, ' + ty.toFixed(1) + 'px) scale(.55)', opacity: 0 }
     ], { duration: 420, easing: 'cubic-bezier(.3,.9,.3,1)' });
     var done = function () {
-        if (f.parentNode) {
-            f.parentNode.removeChild(f);
+        if (elementNode.parentNode) {
+            elementNode.parentNode.removeChild(elementNode);
         }
     };
     anim.onfinish = done;

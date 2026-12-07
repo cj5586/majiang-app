@@ -1,5 +1,7 @@
 package com.majiang.app.majiang.engine.ai;
 
+import com.majiang.app.majiang.rule.Tile;
+
 /**
  * 中级电脑：会算牌效、记得 258 将，也会看下家。
  * <p>
@@ -58,9 +60,9 @@ public class MidAiStrategy extends BaseAiStrategy {
         if (c.isDealer()) {
             return true;
         }
-        boolean middle = com.majiang.app.majiang.rule.Tile.isNumber(code)
-                && com.majiang.app.majiang.rule.Tile.rank(code) >= 3
-                && com.majiang.app.majiang.rule.Tile.rank(code) <= 7;
+        boolean middle = Tile.isNumber(code)
+                && Tile.rank(code) >= 3
+                && Tile.rank(code) <= 7;
         return !(middle && c.shanten() <= 1);
     }
 }

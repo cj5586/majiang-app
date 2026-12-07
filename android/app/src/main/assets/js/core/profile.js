@@ -84,9 +84,9 @@ function profileName() {
 
 /** 按头像 id 找 emoji，找不到退回第一个 */
 function avatarFace(id) {
-    for (var i = 0; i < AVATARS.length; i++) {
-        if (AVATARS[i].id === id) {
-            return AVATARS[i].face;
+    for (var index = 0; index < AVATARS.length; index++) {
+        if (AVATARS[index].id === id) {
+            return AVATARS[index].face;
         }
     }
     return AVATARS[0].face;
@@ -351,11 +351,11 @@ function currentTitle() {
  * @returns {{avatar:string,title:string,vip:number}}
  */
 function myProfileBrief() {
-    var d = PROFILE.data || {};
+    var value = PROFILE.data || {};
     return {
-        avatar: d.avatar || 'a1',
-        title: d.title || '',
-        vip: d.vip || 0
+        avatar: value.avatar || 'a1',
+        title: value.title || '',
+        vip: value.vip || 0
     };
 }
 
@@ -382,8 +382,8 @@ async function profileStats() {
     list = list || [];
     var played = list.length;
     var wins = 0;
-    for (var i = 0; i < played; i++) {
-        if (typeof histWin === 'function' ? histWin(list[i]) : false) { wins++; }
+    for (var index = 0; index < played; index++) {
+        if (typeof histWin === 'function' ? histWin(list[index]) : false) { wins++; }
     }
     return {
         played: played, wins: wins, winRate: played ? wins / played : 0,
@@ -522,15 +522,15 @@ function fillProfileStats() {
  */
 function pointsLine(points, rechargeYuan) {
     var text = '身份分 ' + points;
-    for (var i = 0; i < IDENTITY_STEPS.length; i++) {
-        if (points < IDENTITY_STEPS[i].need) {
-            text += ' · 再 ' + (IDENTITY_STEPS[i].need - points) + ' 分升' + IDENTITY_STEPS[i].name;
+    for (var index = 0; index < IDENTITY_STEPS.length; index++) {
+        if (points < IDENTITY_STEPS[index].need) {
+            text += ' · 再 ' + (IDENTITY_STEPS[index].need - points) + ' 分升' + IDENTITY_STEPS[index].name;
             break;
         }
     }
-    for (var v = 0; v < VIP_STEPS.length; v++) {
-        if (rechargeYuan < VIP_STEPS[v]) {
-            text += ' · 再充 ' + (VIP_STEPS[v] - rechargeYuan) + ' 元升 VIP' + (v + 1);
+    for (var index = 0; index < VIP_STEPS.length; index++) {
+        if (rechargeYuan < VIP_STEPS[index]) {
+            text += ' · 再充 ' + (VIP_STEPS[index] - rechargeYuan) + ' 元升 VIP' + (index + 1);
             break;
         }
     }
@@ -566,11 +566,11 @@ function toggleAvatarGrid() {
     }
     var current = (PROFILE.data || {}).avatar || 'a1';
     var html = '';
-    for (var i = 0; i < AVATARS.length; i++) {
-        var a = AVATARS[i];
+    for (var index = 0; index < AVATARS.length; index++) {
+        var value = AVATARS[index];
         html += '<button type="button" class="avatar-cell'
-            + (a.id === current ? ' active' : '')
-            + '" data-avatar="' + a.id + '">' + a.face + '</button>';
+            + (value.id === current ? ' active' : '')
+            + '" data-avatar="' + value.id + '">' + value.face + '</button>';
     }
     // 最后一个格子去相册选图：选完裁成 48×48，跟内置头像一样大
     html += '<button type="button" class="avatar-cell upload'
@@ -598,15 +598,15 @@ async function toggleTitleList() {
     var stats = await profileStats();
     var wearing = currentTitle();
     var html = '';
-    for (var i = 0; i < TITLES.length; i++) {
-        var t = TITLES[i];
-        var unlocked = t.need(stats);
+    for (var index = 0; index < TITLES.length; index++) {
+        var value = TITLES[index];
+        var unlocked = value.need(stats);
         html += '<div class="title-row' + (unlocked ? '' : ' locked') + '">'
-            + '<div class="title-info"><b>' + t.name + '</b><span>' + t.desc + '</span></div>'
+            + '<div class="title-info"><b>' + value.name + '</b><span>' + value.desc + '</span></div>'
             + (unlocked
-                ? '<button type="button" class="btn small' + (wearing === t.name ? ' ghost' : '') + '"'
-                    + ' data-title="' + t.name + '"' + (wearing === t.name ? ' disabled' : '') + '>'
-                    + (wearing === t.name ? '佩戴中' : '领取佩戴') + '</button>'
+                ? '<button type="button" class="btn small' + (wearing === value.name ? ' ghost' : '') + '"'
+                    + ' data-title="' + value.name + '"' + (wearing === value.name ? ' disabled' : '') + '>'
+                    + (wearing === value.name ? '佩戴中' : '领取佩戴') + '</button>'
                 : '<span class="title-lock">未达成</span>')
             + '</div>';
     }
@@ -708,8 +708,8 @@ function initProfile() {
             }
         });
         nameInput.addEventListener('change', function () {
-            var v = (nameInput.value || '').trim();
-            nameInput.value = v.slice(0, 8);
+            var value = (nameInput.value || '').trim();
+            nameInput.value = value.slice(0, 8);
             loadPlayerProfile(true);
         });
     }

@@ -1,7 +1,9 @@
 package com.majiang.app.majiang.rule;
 
+import com.majiang.app.majiang.room.RoomSnapshot;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
@@ -25,9 +27,9 @@ public class Wall {
      * 已经从正面取走、但不在牌头连续前缀里的位置（庄家跳牌留下的洞）。
      * 摸牌走到这些位置直接跳过，牌墙剩余张数才不会被多算。
      */
-    private final java.util.Set<Integer> takenPos = new java.util.HashSet<>();
+    private final Set<Integer> takenPos = new HashSet<>();
     /** 跳牌让哪几叠少了一张（0 基叠序号）：前端据此把这一叠画成半叠 */
-    private final java.util.List<Integer> holeStacks = new java.util.ArrayList<>();
+    private final List<Integer> holeStacks = new ArrayList<>();
 
     /** 从牌墙尾部取走的张数（杠补牌、四风扭补牌） */
     private int tailTaken;
@@ -48,11 +50,14 @@ public class Wall {
         shuffle();
     }
 
+    /**
+     * 码牌墙：按规则把整副牌洗好、切好，各花色的位置也一并算出来。
+     */
     private void build() {
         tiles.clear();
         int id = 0;
         for (int code = 0; code < Tile.KIND_COUNT; code++) {
-            for (int n = 0; n < 4; n++) {
+            for (int seatIndex = 0; seatIndex < 4; seatIndex++) {
                 tiles.add(new TileItem(id++, code));
             }
         }
@@ -146,8 +151,8 @@ public class Wall {
     /** 剩余可摸张数（不含翻开的查混牌） */
     public int remaining() {
         int left = tiles.size() - index;
-        for (int i = index; i < tiles.size(); i++) {
-            if (takenPos.contains(i)) {
+        for (int index2 = index; index2 < tiles.size(); index2++) {
+            if (takenPos.contains(index2)) {
                 left--;
             }
         }
@@ -178,9 +183,9 @@ public class Wall {
             flippedPos--;
         }
         if (!takenPos.isEmpty()) {
-            java.util.Set<Integer> shifted = new java.util.HashSet<>();
-            for (int p : takenPos) {
-                shifted.add(p > pos ? p - 1 : p);
+            Set<Integer> shifted = new HashSet<>();
+            for (int takenIndex : takenPos) {
+                shifted.add(takenIndex > pos ? takenIndex - 1 : takenIndex);
             }
             takenPos.clear();
             takenPos.addAll(shifted);
@@ -189,7 +194,7 @@ public class Wall {
     }
 
     /** 跳牌留下的半叠（0 基叠序号）：前端把这些叠画成只剩一张 */
-    public java.util.List<Integer> getHoleStacks() {
+    public List<Integer> getHoleStacks() {
         return holeStacks;
     }
 
@@ -253,9 +258,9 @@ public class Wall {
 
     public List<TileItem> remainingTiles() {
         List<TileItem> list = new ArrayList<>(tiles.size());
-        for (int i = index; i < tiles.size(); i++) {
-            if (i != flippedPos && !takenPos.contains(i)) {
-                list.add(tiles.get(i));
+        for (int index3 = index; index3 < tiles.size(); index3++) {
+            if (index3 != flippedPos && !takenPos.contains(index3)) {
+                list.add(tiles.get(index3));
             }
         }
         return list;
@@ -302,7 +307,7 @@ public class Wall {
      * <p>直接把传入的快照字段逐格塞进来，构造函数/洗牌/开门的逻辑全部跳过，
      * 因为快照里这些早就做完了。
      */
-    public void restoreFrom(com.majiang.app.majiang.room.RoomSnapshot.WallSnap snap) {
+    public void restoreFrom(RoomSnapshot.WallSnap snap) {
         tiles.clear();
         tiles.addAll(snap.tiles);
         index = snap.index;

@@ -12,6 +12,7 @@ import com.majiang.app.majiang.rule.WinContext;
 import com.majiang.app.majiang.rule.WinInfo;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -19,6 +20,7 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.function.IntConsumer;
 
 import lombok.Getter;
 import lombok.Setter;
@@ -292,7 +294,7 @@ public class Game {
      * 卡一整局。现在只负责喊一声，托管、扣分口径、收回都由 Room 管。
      * 没接这个回调（单测里直接开 Game）时仍退回原来的随机打一张。
      */
-    public java.util.function.IntConsumer idleTakeover;
+    public IntConsumer idleTakeover;
     /** 是否为开局第一巡（用于天胡判定） */
     boolean firstTurnOfGame;
 
@@ -657,13 +659,13 @@ public class Game {
             }
         }
         int[] suitCount = new int[3];
-        for (int i = 0; i < 27; i++) {
-            suitCount[i / 9] += all[i];
+        for (int tileKindIndex = 0; tileKindIndex < 27; tileKindIndex++) {
+            suitCount[tileKindIndex / 9] += all[tileKindIndex];
         }
         int best = 0;
-        for (int s = 1; s < 3; s++) {
-            if (suitCount[s] > suitCount[best]) {
-                best = s;
+        for (int diceNo = 1; diceNo < 3; diceNo++) {
+            if (suitCount[diceNo] > suitCount[best]) {
+                best = diceNo;
             }
         }
         int most = suitCount[best] + p.hunCount(hunExcludeCode());
@@ -1124,6 +1126,12 @@ public class Game {
         snapshot(text, "LOG");
     }
 
+    /**
+     * 拍一张四家手牌快照写进牌谱，供战绩里的回放逐步对比。
+     *
+     * @param text 这一步的说明文字
+     * @param kind 这一步的类别（LOG / ACTION 等），前端据此决定怎么展示
+     */
     private void snapshot(String text, String kind) {
         ReplayStep step = new ReplayStep(text, kind);
         for (GamePlayer p : players) {
@@ -1131,7 +1139,7 @@ public class Game {
             for (TileItem t : p.getHand()) {
                 hand.add(t.getCode());
             }
-            java.util.Collections.sort(hand);
+            Collections.sort(hand);
             step.hands.add(hand);
             List<Integer> meldCodes = new ArrayList<>();
             for (Meld m : p.getMelds()) {

@@ -28,6 +28,7 @@ public final class Ai {
     private static final AiStrategy MID = new MidAiStrategy();
     private static final AiStrategy HIGH = new HighAiStrategy();
 
+    /** 工具类，禁止实例化。 */
     private Ai() {
     }
 
@@ -62,6 +63,12 @@ public final class Ai {
         return strategy.decideResponse(context);
     }
 
+    /**
+     * 按难度档位取对应的出牌策略实现。
+     *
+     * @param level 难度档位（0 简单 / 1 普通 / 2 困难）
+     * @return 该档位使用的策略对象
+     */
     private static AiStrategy strategyOf(int level) {
         if (level == AiContext.LEVEL_LOW) {
             return LOW;

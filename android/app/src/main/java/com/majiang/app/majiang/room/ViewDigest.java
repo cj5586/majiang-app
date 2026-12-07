@@ -17,6 +17,7 @@ import java.util.Map;
  */
 public final class ViewDigest {
 
+    /** 工具类，禁止实例化。 */
     private ViewDigest() {
     }
 
@@ -30,33 +31,40 @@ public final class ViewDigest {
         return mix(17, view);
     }
 
-    private static int mix(int h, Object v) {
-        if (v == null) {
-            return h * 31 + 7;
+    /**
+     * 把一个字段的哈希混进种子，逐步累加出整个视图的指纹。
+     *
+     * @param seed  当前的指纹
+     * @param value 要混进来的字段
+     * @return 混入后的新指纹
+     */
+    private static int mix(int seed, Object value) {
+        if (value == null) {
+            return seed * 31 + 7;
         }
-        if (v instanceof Map) {
-            Map<?, ?> m = (Map<?, ?>) v;
-            int out = h * 31 + m.size();
+        if (value instanceof Map) {
+            Map<?, ?> m = (Map<?, ?>) value;
+            int out = seed * 31 + m.size();
             for (Map.Entry<?, ?> e : m.entrySet()) {
                 out = mix(out, e.getKey());
                 out = mix(out, e.getValue());
             }
             return out;
         }
-        if (v instanceof List) {
-            List<?> l = (List<?>) v;
-            int out = h * 31 + l.size();
-            for (Object o : l) {
-                out = mix(out, o);
+        if (value instanceof List) {
+            List<?> l = (List<?>) value;
+            int out = seed * 31 + l.size();
+            for (Object item : l) {
+                out = mix(out, item);
             }
             return out;
         }
-        if (v instanceof Number) {
-            return h * 31 + ((Number) v).hashCode();
+        if (value instanceof Number) {
+            return seed * 31 + ((Number) value).hashCode();
         }
-        if (v instanceof Boolean) {
-            return h * 31 + (((Boolean) v) ? 1231 : 1237);
+        if (value instanceof Boolean) {
+            return seed * 31 + (((Boolean) value) ? 1231 : 1237);
         }
-        return h * 31 + v.toString().hashCode();
+        return seed * 31 + value.toString().hashCode();
     }
 }

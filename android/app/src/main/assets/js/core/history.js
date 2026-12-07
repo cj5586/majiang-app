@@ -41,16 +41,16 @@ async function loadHistory() {
  */
 async function loadHistorySummary() {
     try {
-        var s = await api(HISTORY_API + '/summary');
-        if (s && s.played != null) {
-            var played = Number(s.played) || 0;
-            var wins = Number(s.wins) || 0;
+        var response = await api(HISTORY_API + '/summary');
+        if (response && response.played != null) {
+            var played = Number(response.played) || 0;
+            var wins = Number(response.wins) || 0;
             return {
                 played: played,
                 wins: wins,
                 winRate: played ? wins / played : 0,
-                recentPlayed: s.recentPlayed == null ? played : Number(s.recentPlayed),
-                recentWins: s.recentWins == null ? wins : Number(s.recentWins),
+                recentPlayed: response.recentPlayed == null ? played : Number(response.recentPlayed),
+                recentWins: response.recentWins == null ? wins : Number(response.recentWins),
                 cumulative: true
             };
         }
@@ -63,14 +63,14 @@ async function loadHistorySummary() {
     } catch (e2) {
         list = [];
     }
-    var n = list.length;
-    var w = 0;
-    for (var i = 0; i < n; i++) {
-        if (histWin(list[i])) { w++; }
+    var itemCount = list.length;
+    var count = 0;
+    for (var index = 0; index < itemCount; index++) {
+        if (histWin(list[index])) { count++; }
     }
     return {
-        played: n, wins: w, winRate: n ? w / n : 0,
-        recentPlayed: n, recentWins: w, cumulative: false
+        played: itemCount, wins: count, winRate: itemCount ? count / n : 0,
+        recentPlayed: itemCount, recentWins: count, cumulative: false
     };
 }
 
@@ -81,8 +81,8 @@ async function loadHistorySummary() {
 function histWin(h) {
     if (!h) { return false; }
     var winners = h.winners || [];
-    for (var j = 0; j < winners.length; j++) {
-        if (winners[j].seat === h.mySeat) { return true; }
+    for (var index = 0; index < winners.length; index++) {
+        if (winners[index].seat === h.mySeat) { return true; }
     }
     return (h.myDelta || 0) > 0;
 }
@@ -97,9 +97,9 @@ function saveHistory(list) {
         try {
             var slim = trimmed.map(function (h) {
                 var copy = {};
-                for (var k in h) {
-                    if (h.hasOwnProperty(k) && k !== 'steps' && k !== 'logs') {
-                        copy[k] = h[k];
+                for (var propertyName in h) {
+                    if (h.hasOwnProperty(propertyName) && propertyName !== 'steps' && propertyName !== 'logs') {
+                        copy[propertyName] = h[propertyName];
                     }
                 }
                 return copy;
@@ -122,7 +122,7 @@ async function recordResult(view) {
     if (!view || view.phase !== 'FINISHED' || !view.result) {
         return;
     }
-    var r = view.result;
+    var result = view.result;
     var sig = String(view.roomId || S.roomId || '') + '#'
         + (view.tableNo == null ? 1 : view.tableNo) + '#'
         + (view.handNo == null ? 0 : view.handNo);
@@ -135,7 +135,7 @@ async function recordResult(view) {
     if (list.length && list[0] && list[0].sig === sig) {
         return;
     }
-    var winners = (r.winners || []).map(function (w) {
+    var winners = (result.winners || []).map(function (w) {
         return {
             seat: w.seat,
             name: w.name,
@@ -149,8 +149,8 @@ async function recordResult(view) {
     // 记录我这桌的第 X 手胡（不是总第几局）：后端算好 handTurns 直接拿，
     // 没有就退回用 melds + discards + 1 在前端算
     var myHandTurn = 1;
-    if (r.handTurns && r.handTurns[mySeat] > 0) {
-        myHandTurn = r.handTurns[mySeat];
+    if (result.handTurns && result.handTurns[mySeat] > 0) {
+        myHandTurn = result.handTurns[mySeat];
     } else {
         var me = playerBySeat(view, mySeat);
         if (me) {
@@ -161,16 +161,16 @@ async function recordResult(view) {
     // BUG-072：「我 ±X」以前只取 huDeltas（胡牌那一下），花分、杠分全丢了，
     // 跟同一行的「总 X」对不上，赢输判据 / 胜率 / 场均 / 走势也一起失真。
     // 服务端 deltas 本来就是全口径（GameResult：deltas = flush + hu），这里改取它。
-    var myDelta = ((r.deltas || r.huDeltas || [])[mySeat]) || 0;
+    var myDelta = ((result.deltas || result.huDeltas || [])[mySeat]) || 0;
     // BUG-074：战绩落库时没写番数与牌型，展示端读 h.fan / h.huTypeName 永远是空。
     // 番数口径跟结算一致：base × multiplier，取这一手最大的那个赢家
     var fan = 0;
     var huTypeName = '';
-    for (var wi = 0; wi < (r.winners || []).length; wi++) {
-        var w = r.winners[wi];
-        var f = (w.base || 0) * (w.multiplier || 1);
-        if (f > fan) { fan = f; }
-        if (!huTypeName && w.types && w.types.length) { huTypeName = w.types.join(' + '); }
+    for (var wi = 0; wi < (result.winners || []).length; wi++) {
+        var value2 = result.winners[wi];
+        var value3 = (value2.base || 0) * (value2.multiplier || 1);
+        if (value3 > fan) { fan = value3; }
+        if (!huTypeName && value2.types && value2.types.length) { huTypeName = value2.types.join(' + '); }
     }
     // 牌谱：服务端结算后会给一份结构化快照（每步四家手牌），回放时能看清每家有什么牌；
     // 旧版本没有这份数据，就退回文字日志
@@ -188,7 +188,7 @@ async function recordResult(view) {
         // 规则快照：以后改规则，老战绩也解释得清当时按什么规则打的（O-33 / D-05）
         rules: view.settings && typeof rulesSummary === 'function' ? rulesSummary(view.settings) : '',
         handNo: myHandTurn,
-        draw: !!r.drawGame,
+        draw: !!result.drawGame,
         winners: winners,
         mySeat: mySeat,
         myDelta: myDelta,
@@ -219,12 +219,12 @@ async function recordResult(view) {
 }
 
 function historyTime(t) {
-    var d = new Date(t);
+    var dateValue = new Date(t);
     function pad(n) {
         return n < 10 ? '0' + n : String(n);
     }
-    return pad(d.getMonth() + 1) + '-' + pad(d.getDate())
-        + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+    return pad(dateValue.getMonth() + 1) + '-' + pad(dateValue.getDate())
+        + ' ' + pad(dateValue.getHours()) + ':' + pad(dateValue.getMinutes());
 }
 
 /** 打开「最近战绩」：时间倒序，一条一局 */
@@ -248,9 +248,9 @@ var HIST_ROW = -1;
 function histKind(h) {
     if (!h) { return 'huang'; }
     if (h.huang || h.draw || h.kind === 'huang') { return 'huang'; }
-    var d = h.myDelta || 0;
-    if (d > 0) { return 'win'; }
-    if (d < 0) { return 'lose'; }
+    var value = h.myDelta || 0;
+    if (value > 0) { return 'win'; }
+    if (value < 0) { return 'lose'; }
     return 'huang';
 }
 
@@ -262,31 +262,31 @@ function histFiltered() {
 
 /** 把筛选后的牌局算成四张统计 */
 function histSummary(list) {
-    var n = list.length, wins = 0, net = 0, best = 0, cur = 0, maxFan = 0;
-    for (var i = 0; i < n; i++) {
-        var h = list[i], d = h.myDelta || 0;
+    var value = list.length, wins = 0, net = 0, best = 0, cur = 0, maxFan = 0;
+    for (var index = 0; index < value; index++) {
+        var value2 = list[index], d = value2.myDelta || 0;
         if (d > 0) { wins++; cur++; if (cur > best) { best = cur; } } else { cur = 0; }
         net += d;
-        var f = h.fan || h.maxFan || 0;
-        if (f > maxFan) { maxFan = f; }
+        var value3 = value2.fan || value2.maxFan || 0;
+        if (value3 > maxFan) { maxFan = value3; }
     }
     return {
-        n: n, wins: wins, net: net, best: best, maxFan: maxFan,
-        rate: n ? Math.round(wins * 100 / n) : 0,
-        avg: n ? Math.round(net / n) : 0
+        n: value, wins: wins, net: net, best: best, maxFan: maxFan,
+        rate: value ? Math.round(wins * 100 / value) : 0,
+        avg: value ? Math.round(net / value) : 0
     };
 }
 
 /** 选中某一条：行高亮 + 右侧详情跟着变 */
 function selectHistRow(list, idx) {
     var rows = document.querySelectorAll('#historyBody .history-row');
-    for (var i = 0; i < rows.length; i++) {
-        if (i === idx) { rows[i].classList.add('on'); } else { rows[i].classList.remove('on'); }
+    for (var index = 0; index < rows.length; index++) {
+        if (index === idx) { rows[index].classList.add('on'); } else { rows[index].classList.remove('on'); }
     }
     HIST_ROW = idx;
-    var h = list[idx];
+    var value = list[idx];
     var title = $('hsDetailTitle'), hint = $('hsDetailHint'), fans = $('hsFans'), bar = $('hsChartPath');
-    if (!h) {
+    if (!value) {
         if (title) { title.textContent = '这一手没有记录'; }
         if (hint) { hint.textContent = '换个筛选条件试试'; }
         if (fans) { fans.innerHTML = ''; }
@@ -294,16 +294,16 @@ function selectHistRow(list, idx) {
         return;
     }
     if (title) {
-        title.textContent = (h.handNo ? '第 ' + h.handNo + ' 手 · ' : '')
-            + historyWhoText(h) + ' · 我 ' + fmtScore(h.myDelta || 0);
+        title.textContent = (value.handNo ? '第 ' + value.handNo + ' 手 · ' : '')
+            + historyWhoText(value) + ' · 我 ' + fmtScore(value.myDelta || 0);
     }
     if (hint) {
-        hint.textContent = historyTime(h.t) + ' · 这一手总分 ' + (h.myScore || 0);
+        hint.textContent = historyTime(value.t) + ' · 这一手总分 ' + (value.myScore || 0);
     }
-    var kind = histKind(h);
+    var kind = histKind(value);
     var tags = [];
-    if (h.fan) { tags.push('最高番 ' + h.fan); }
-    if (h.huTypeName) { tags.push(h.huTypeName); }
+    if (value.fan) { tags.push('最高番 ' + value.fan); }
+    if (value.huTypeName) { tags.push(value.huTypeName); }
     tags.push(kind === 'win' ? '本手赢' : (kind === 'lose' ? '本手输' : '荒庄'));
     if (fans) {
         fans.innerHTML = tags.map(function (t) { return '<span class="hf-chip">' + escapeHtml(t) + '</span>'; }).join('');
@@ -311,13 +311,13 @@ function selectHistRow(list, idx) {
     // 走势线：把筛选后的净积分累计画出来，看一眼就知道最近输赢
     if (bar) {
         var list2 = list, acc = 0, pts = [];
-        for (var k = 0; k < list2.length; k++) { acc += (list2[k].myDelta || 0); pts.push(acc); }
+        for (var index = 0; index < list2.length; index++) { acc += (list2[index].myDelta || 0); pts.push(acc); }
         var maxV = 1, minV = -1;
         pts.forEach(function (v) { if (v > maxV) { maxV = v; } if (v < minV) { minV = v; } });
-        var d = pts.map(function (v, k) {
-            var x = pts.length > 1 ? (k * 240 / (pts.length - 1)) : 0;
-            var y = 78 - ((v - minV) / (maxV - minV)) * 72;
-            return (k ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1);
+        var value = pts.map(function (v, k) {
+            var value2 = pts.length > 1 ? (k * 240 / (pts.length - 1)) : 0;
+            var value3 = 78 - ((v - minV) / (maxV - minV)) * 72;
+            return (k ? 'L' : 'M') + value2.toFixed(1) + ' ' + value3.toFixed(1);
         }).join(' ');
         bar.setAttribute('d', d);
     }
@@ -329,12 +329,12 @@ function renderHistoryPanel(selectIdx) {
     var list = histFiltered();
     var sum = histSummary(list);
 
-    function put(id, v) { var e = $(id); if (e) { e.textContent = v; } }
+    function put(elementId, textValue) { var element = $(elementId); if (element) { element.textContent = textValue; } }
     var allSum = histSummary(all);
     var winN = 0, loseN = 0, huangN = 0;
     all.forEach(function (h) {
-        var k = histKind(h);
-        if (k === 'win') { winN++; } else if (k === 'lose') { loseN++; } else { huangN++; }
+        var value = histKind(h);
+        if (value === 'win') { winN++; } else if (value === 'lose') { loseN++; } else { huangN++; }
     });
     put('hsCountAll', all.length);
     put('hsCountWin', winN);
@@ -385,8 +385,8 @@ function bindHistControls() {
             if (!btn) { return; }
             HIST_FILTER = btn.getAttribute('data-filter');
             var btns = filter.querySelectorAll('button');
-            for (var i = 0; i < btns.length; i++) {
-                btns[i].classList.toggle('u', btns[i] === btn);
+            for (var index = 0; index < btns.length; index++) {
+                btns[index].classList.toggle('u', btns[index] === btn);
             }
             renderHistoryPanel(0);
         });
@@ -405,10 +405,10 @@ function bindHistControls() {
         sumBtn.dataset.bound = '1';
         sumBtn.addEventListener('click', function () {
             var list = histFiltered();
-            var h = list[HIST_ROW];
-            if (!h) { toast('先点左边一条战绩'); return; }
+            var value = list[HIST_ROW];
+            if (!value) { toast('先点左边一条战绩'); return; }
             if (typeof openHandReplay === 'function') {
-                openHandReplay(h);
+                openHandReplay(value);
             } else {
                 toast('这一手没有存档的牌谱');
             }
@@ -437,17 +437,17 @@ var replayState = {
  */
 function replayCodeDiff(cur, minus) {
     var rest = {};
-    var i;
-    for (i = 0; i < minus.length; i++) {
-        rest[minus[i]] = (rest[minus[i]] || 0) + 1;
+    var index;
+    for (index = 0; index < minus.length; index++) {
+        rest[minus[index]] = (rest[minus[index]] || 0) + 1;
     }
     var out = [];
-    for (i = 0; i < cur.length; i++) {
-        var c = cur[i];
-        if (rest[c]) {
-            rest[c]--;
+    for (index = 0; index < cur.length; index++) {
+        var value = cur[index];
+        if (rest[value]) {
+            rest[value]--;
         } else {
-            out.push(c);
+            out.push(value);
         }
     }
     out.sort(function (a, b) {
@@ -460,17 +460,17 @@ function replayCodeDiff(cur, minus) {
 function buildReplaySnaps(steps) {
     var snaps = [];
     var prev = null;
-    for (var i = 0; i < steps.length; i++) {
-        var hands = steps[i].h || [];
+    for (var index = 0; index < steps.length; index++) {
+        var hands = steps[index].h || [];
         var add = [];
         var del = [];
-        for (var s = 0; s < 4; s++) {
-            var cur = hands[s] || [];
-            var old = prev ? (prev[s] || []) : [];
+        for (var seatIndex = 0; seatIndex < 4; seatIndex++) {
+            var cur = hands[seatIndex] || [];
+            var old = prev ? (prev[seatIndex] || []) : [];
             add.push(replayCodeDiff(cur, old));
             del.push(replayCodeDiff(old, cur));
         }
-        snaps.push({hands: hands, melds: steps[i].m || [], add: add, del: del});
+        snaps.push({hands: hands, melds: steps[index].m || [], add: add, del: del});
         prev = hands;
     }
     return snaps;
@@ -502,33 +502,33 @@ function renderReplaySeats(snap) {
         return;
     }
     var html = '';
-    for (var s = 0; s < 4; s++) {
-        var hand = (snap.hands[s] || []).slice();
-        var melds = snap.melds[s] || [];
+    for (var seatIndex = 0; seatIndex < 4; seatIndex++) {
+        var hand = (snap.hands[seatIndex] || []).slice();
+        var melds = snap.melds[seatIndex] || [];
         var tiles = '';
-        var i;
-        for (i = 0; i < hand.length; i++) {
-            tiles += replayTileHTML(hand[i]);
+        var index;
+        for (index = 0; index < hand.length; index++) {
+            tiles += replayTileHTML(hand[index]);
         }
         if (melds.length) {
             tiles += '<span class="rs-split">副露</span>';
-            for (i = 0; i < melds.length; i++) {
-                tiles += replayTileHTML(melds[i]).replace('rs-tile', 'rs-tile meld');
+            for (index = 0; index < melds.length; index++) {
+                tiles += replayTileHTML(melds[index]).replace('rs-tile', 'rs-tile meld');
             }
         }
         // 这一步的进出：摸了哪些、打了哪些（碰吃杠拿走的那张也算「少掉」）
         var act = '';
-        var add = snap.add[s] || [];
-        var del = snap.del[s] || [];
-        for (i = 0; i < add.length; i++) {
-            act += '<b class="rs-in">摸</b>' + replayTileHTML(add[i]);
+        var add = snap.add[seatIndex] || [];
+        var del = snap.del[seatIndex] || [];
+        for (index = 0; index < add.length; index++) {
+            act += '<b class="rs-in">摸</b>' + replayTileHTML(add[index]);
         }
-        for (i = 0; i < del.length; i++) {
-            act += '<b class="rs-out">出</b>' + replayTileHTML(del[i]);
+        for (index = 0; index < del.length; index++) {
+            act += '<b class="rs-out">出</b>' + replayTileHTML(del[index]);
         }
-        var name = replayState.names[s] || ('座位 ' + (s + 1));
-        html += '<div class="replay-seat' + (s === replayState.mySeat ? ' me' : '') + '">'
-            + '<span class="rs-name">' + escapeHtml(replaySeatLabel(s))
+        var name = replayState.names[seatIndex] || ('座位 ' + (seatIndex + 1));
+        html += '<div class="replay-seat' + (seatIndex === replayState.mySeat ? ' me' : '') + '">'
+            + '<span class="rs-name">' + escapeHtml(replaySeatLabel(seatIndex))
             + '<em>' + escapeHtml(name) + '</em></span>'
             + '<span class="rs-hand">' + (tiles || '<i class="rs-tile empty">—</i>') + '</span>'
             + (act ? '<span class="rs-act">' + act + '</span>' : '')
@@ -585,14 +585,14 @@ function replayStartIndex(steps) {
     if (!structured) {
         return 0;
     }
-    for (var i = 0; i < steps.length; i++) {
-        if (steps[i] && steps[i].k === 'DISCARD') {
-            return i;
+    for (var index = 0; index < steps.length; index++) {
+        if (steps[index] && steps[index].k === 'DISCARD') {
+            return index;
         }
     }
-    for (var j = 0; j < steps.length; j++) {
-        if (steps[j] && !steps[j].k && /打出/.test(steps[j].t || '')) {
-            return j;
+    for (var index = 0; index < steps.length; index++) {
+        if (steps[index] && !steps[index].k && /打出/.test(steps[index].t || '')) {
+            return index;
         }
     }
     return 0;
@@ -623,9 +623,9 @@ function openHandReplay(h) {
         + ' · ' + historyTime(h.t);
     $('replaySeats').classList.toggle('hidden', !structured);
     var html = '';
-    for (var i = 0; i < steps.length; i++) {
-        html += '<div class="replay-step" data-step="' + i + '">'
-            + escapeHtml(structured ? steps[i].t : steps[i]) + '</div>';
+    for (var index = 0; index < steps.length; index++) {
+        html += '<div class="replay-step" data-step="' + index + '">'
+            + escapeHtml(structured ? steps[index].t : steps[index]) + '</div>';
     }
     $('replayBody').innerHTML = html;
     show($('replayModal'));
@@ -647,9 +647,9 @@ function replayGo(i, silent) {
     replayState.idx = i;
     var body = $('replayBody');
     var nodes = body.children;
-    for (var k = 0; k < nodes.length; k++) {
-        nodes[k].className = 'replay-step'
-            + (k < i ? ' done' : (k === i ? ' now' : ''));
+    for (var index = 0; index < nodes.length; index++) {
+        nodes[index].className = 'replay-step'
+            + (index < i ? ' done' : (index === i ? ' now' : ''));
     }
     var cur = nodes[i];
     if (cur) {
@@ -705,8 +705,8 @@ function closeReplay() {
 
 function initHistory() {
     var openers = ['btnOpenHistory', 'btnOpenHistoryFromSettings'];
-    for (var i = 0; i < openers.length; i++) {
-        var btn = $(openers[i]);
+    for (var index = 0; index < openers.length; index++) {
+        var btn = $(openers[index]);
         if (btn) {
             btn.addEventListener('click', openHistory);
         }
@@ -750,14 +750,14 @@ var shareImageData = '';
 
 /** canvas 没有 text-overflow，超出宽度只能自己截断加省略号 */
 function shareClipText(ctx, text, maxWidth) {
-    var s = String(text == null ? '' : text);
-    if (ctx.measureText(s).width <= maxWidth) {
-        return s;
+    var value = String(text == null ? '' : text);
+    if (ctx.measureText(value).width <= maxWidth) {
+        return value;
     }
-    while (s.length > 1 && ctx.measureText(s + '…').width > maxWidth) {
-        s = s.slice(0, -1);
+    while (value.length > 1 && ctx.measureText(value + '…').width > maxWidth) {
+        value = value.slice(0, -1);
     }
-    return s + '…';
+    return value + '…';
 }
 
 /** 圆角矩形：老内核没有 ctx.roundRect，自己描一圈 */
@@ -778,11 +778,11 @@ function shareRoundRect(ctx, x, y, w, h, r) {
 
 /** 标题用的金字：上浅下深的一道渐变，比纯色更像金属 */
 function shareGoldText(ctx, text, x, y, size) {
-    var g = ctx.createLinearGradient(0, y - size, 0, y + size * 0.2);
-    g.addColorStop(0, '#fbeec2');
-    g.addColorStop(0.55, '#e3c37b');
-    g.addColorStop(1, '#b8941f');
-    ctx.fillStyle = g;
+    var linearGradientNode = ctx.createLinearGradient(0, y - size, 0, y + size * 0.2);
+    linearGradientNode.addColorStop(0, '#fbeec2');
+    linearGradientNode.addColorStop(0.55, '#e3c37b');
+    linearGradientNode.addColorStop(1, '#b8941f');
+    ctx.fillStyle = linearGradientNode;
     ctx.font = 'bold ' + size + 'px sans-serif';
     ctx.fillText(text, x, y);
 }
@@ -805,55 +805,55 @@ function buildShareCard(list) {
     var wins = 0;
     var sum = 0;
     var best = 0;
-    var i;
-    for (i = 0; i < list.length; i++) {
-        var d = list[i].myDelta || 0;
-        sum += d;
-        if (d > 0) {
+    var index;
+    for (index = 0; index < list.length; index++) {
+        var value = list[index].myDelta || 0;
+        sum += value;
+        if (value > 0) {
             wins++;
         }
-        if (d > best) {
-            best = d;
+        if (value > best) {
+            best = value;
         }
     }
     var rate = total ? Math.round(wins * 100 / total) : 0;
 
-    var W = 720;
+    var value2 = 720;
     var PAD = 46;
     var rowH = 66;
     var headH = 372;
     var footH = 92;
-    var H = headH + rows.length * rowH + footH;
+    var value3 = headH + rows.length * rowH + footH;
     var canvas = document.createElement('canvas');
-    canvas.width = W;
-    canvas.height = H;
+    canvas.width = value2;
+    canvas.height = value3;
     var ctx = canvas.getContext('2d');
 
     /* ---- 绒面底色：中间亮、四角压黑 ---- */
-    var bg = ctx.createLinearGradient(0, 0, W * 0.35, H);
+    var bg = ctx.createLinearGradient(0, 0, value2 * 0.35, value3);
     bg.addColorStop(0, '#123a2c');
     bg.addColorStop(0.5, '#0b241b');
     bg.addColorStop(1, '#05100c');
     ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
-    var glow = ctx.createRadialGradient(W / 2, 150, 20, W / 2, 150, W * 0.8);
+    ctx.fillRect(0, 0, value2, value3);
+    var glow = ctx.createRadialGradient(value2 / 2, 150, 20, value2 / 2, 150, value2 * 0.8);
     glow.addColorStop(0, 'rgba(212,175,55,.10)');
     glow.addColorStop(1, 'rgba(212,175,55,0)');
     ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(0, 0, value2, value3);
 
     /* ---- 金线双框 + 四角小方块 ---- */
     ctx.strokeStyle = 'rgba(212,175,55,.55)';
     ctx.lineWidth = 2;
-    ctx.strokeRect(18, 18, W - 36, H - 36);
+    ctx.strokeRect(18, 18, value2 - 36, value3 - 36);
     ctx.strokeStyle = 'rgba(212,175,55,.16)';
     ctx.lineWidth = 1;
-    ctx.strokeRect(28, 28, W - 56, H - 56);
+    ctx.strokeRect(28, 28, value2 - 56, value3 - 56);
     ctx.fillStyle = 'rgba(212,175,55,.75)';
-    var corners = [[18, 18], [W - 18, 18], [18, H - 18], [W - 18, H - 18]];
-    for (i = 0; i < corners.length; i++) {
+    var corners = [[18, 18], [value2 - 18, 18], [18, value3 - 18], [value2 - 18, value3 - 18]];
+    for (index = 0; index < corners.length; index++) {
         ctx.beginPath();
-        ctx.arc(corners[i][0], corners[i][1], 3.5, 0, Math.PI * 2);
+        ctx.arc(corners[index][0], corners[index][1], 3.5, 0, Math.PI * 2);
         ctx.fill();
     }
 
@@ -886,10 +886,10 @@ function buildShareCard(list) {
     ctx.textAlign = 'right';
     ctx.font = 'bold 20px sans-serif';
     ctx.fillStyle = 'rgba(240,220,168,.9)';
-    ctx.fillText('战 绩 单', W - PAD, 98);
+    ctx.fillText('战 绩 单', value2 - PAD, 98);
     ctx.font = '13px sans-serif';
     ctx.fillStyle = 'rgba(255,255,255,.38)';
-    ctx.fillText('本机记录 · 打完自动记一手', W - PAD, 124);
+    ctx.fillText('本机记录 · 打完自动记一手', value2 - PAD, 124);
 
     /* ---- 分隔线：中间一颗菱形 ---- */
     var lineY = 162;
@@ -897,12 +897,12 @@ function buildShareCard(list) {
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(PAD, lineY);
-    ctx.lineTo(W / 2 - 14, lineY);
-    ctx.moveTo(W / 2 + 14, lineY);
-    ctx.lineTo(W - PAD, lineY);
+    ctx.lineTo(value2 / 2 - 14, lineY);
+    ctx.moveTo(value2 / 2 + 14, lineY);
+    ctx.lineTo(value2 - PAD, lineY);
     ctx.stroke();
     ctx.save();
-    ctx.translate(W / 2, lineY);
+    ctx.translate(value2 / 2, lineY);
     ctx.rotate(Math.PI / 4);
     ctx.fillStyle = 'rgba(212,175,55,.8)';
     ctx.fillRect(-4.5, -4.5, 9, 9);
@@ -918,12 +918,12 @@ function buildShareCard(list) {
     ctx.fillStyle = 'rgba(255,255,255,.5)';
     var last = list[list.length - 1];
     var since = last && last.t ? historyTime(last.t) : '';
-    ctx.fillText('最近 ' + total + ' 局' + (since ? ' · 自 ' + since : ''), W - PAD, 202);
+    ctx.fillText('最近 ' + total + ' 局' + (since ? ' · 自 ' + since : ''), value2 - PAD, 202);
 
     /* ---- 四格数据：一块横向卡片，竖线隔开 ---- */
     var bandX = PAD;
     var bandY = 226;
-    var bandW = W - PAD * 2;
+    var bandW = value2 - PAD * 2;
     var bandH = 104;
     shareRoundRect(ctx, bandX, bandY, bandW, bandH, 14);
     ctx.fillStyle = 'rgba(255,255,255,.045)';
@@ -939,22 +939,22 @@ function buildShareCard(list) {
         {label: '单局最佳', value: best > 0 ? '+' + best : '—', color: '#e3c37b'}
     ];
     var colW = bandW / stats.length;
-    for (i = 0; i < stats.length; i++) {
-        var cx = bandX + colW * i + colW / 2;
-        if (i) {
+    for (index = 0; index < stats.length; index++) {
+        var cx = bandX + colW * index + colW / 2;
+        if (index) {
             ctx.strokeStyle = 'rgba(212,175,55,.14)';
             ctx.beginPath();
-            ctx.moveTo(bandX + colW * i, bandY + 20);
-            ctx.lineTo(bandX + colW * i, bandY + bandH - 20);
+            ctx.moveTo(bandX + colW * index, bandY + 20);
+            ctx.lineTo(bandX + colW * index, bandY + bandH - 20);
             ctx.stroke();
         }
         ctx.textAlign = 'center';
         ctx.font = 'bold 34px sans-serif';
-        ctx.fillStyle = stats[i].color;
-        ctx.fillText(stats[i].value, cx, bandY + 58);
+        ctx.fillStyle = stats[index].color;
+        ctx.fillText(stats[index].value, cx, bandY + 58);
         ctx.font = '13px sans-serif';
         ctx.fillStyle = 'rgba(255,255,255,.45)';
-        ctx.fillText(stats[i].label, cx, bandY + 84);
+        ctx.fillText(stats[index].label, cx, bandY + 84);
     }
 
     /* ---- 明细：表头一行，往下每局一条 ---- */
@@ -965,66 +965,66 @@ function buildShareCard(list) {
     ctx.fillText('手 数', PAD + 8, headRowY);
     ctx.fillText('结 果', PAD + 130, headRowY);
     ctx.textAlign = 'right';
-    ctx.fillText('我 的 得 失', W - PAD - 10, headRowY);
+    ctx.fillText('我 的 得 失', value2 - PAD - 10, headRowY);
     ctx.strokeStyle = 'rgba(212,175,55,.22)';
     ctx.beginPath();
     ctx.moveTo(PAD, headRowY + 10);
-    ctx.lineTo(W - PAD, headRowY + 10);
+    ctx.lineTo(value2 - PAD, headRowY + 10);
     ctx.stroke();
 
-    for (i = 0; i < rows.length; i++) {
-        var h = rows[i];
-        var y = headH + i * rowH;
+    for (index = 0; index < rows.length; index++) {
+        var value = rows[index];
+        var value3 = headH + index * rowH;
         var who;
         var fans;
-        if (h.draw || h.huang) {
+        if (value.draw || value.huang) {
             who = '荒庄';
             fans = '本局流局';
-        } else if (h.winners && h.winners.length) {
-            who = h.winners.map(function (w) {
+        } else if (value.winners && value.winners.length) {
+            who = value.winners.map(function (w) {
                 return w.name + (w.selfDraw ? ' 自摸' : ' 胡');
             }).join('、');
-            fans = h.winners.map(function (w) {
+            fans = value.winners.map(function (w) {
                 return (w.types || []).join('+') || '平胡';
             }).join('、');
         } else {
             who = '本局结束';
             fans = '';
         }
-        var delta = h.myDelta || 0;
+        var delta = value.myDelta || 0;
 
-        if (i % 2 === 1) {
-            shareRoundRect(ctx, PAD - 4, y + 3, W - PAD * 2 + 8, rowH - 6, 10);
+        if (index % 2 === 1) {
+            shareRoundRect(ctx, PAD - 4, value3 + 3, value2 - PAD * 2 + 8, rowH - 6, 10);
             ctx.fillStyle = 'rgba(255,255,255,.03)';
             ctx.fill();
         }
         ctx.textAlign = 'left';
         ctx.font = '15px sans-serif';
         ctx.fillStyle = 'rgba(240,220,168,.85)';
-        ctx.fillText(h.handNo ? '第 ' + h.handNo + ' 手' : '—', PAD + 8, y + 28);
+        ctx.fillText(value.handNo ? '第 ' + value.handNo + ' 手' : '—', PAD + 8, value3 + 28);
         ctx.font = '12px sans-serif';
         ctx.fillStyle = 'rgba(255,255,255,.38)';
-        ctx.fillText(historyTime(h.t), PAD + 8, y + 49);
+        ctx.fillText(historyTime(value.t), PAD + 8, value3 + 49);
 
         ctx.font = 'bold 18px sans-serif';
         ctx.fillStyle = '#f2e8d2';
-        ctx.fillText(shareClipText(ctx, who, 300), PAD + 130, y + 28);
+        ctx.fillText(shareClipText(ctx, who, 300), PAD + 130, value3 + 28);
         ctx.font = '13px sans-serif';
         ctx.fillStyle = 'rgba(212,175,55,.8)';
-        ctx.fillText(shareClipText(ctx, fans, 300), PAD + 130, y + 49);
+        ctx.fillText(shareClipText(ctx, fans, 300), PAD + 130, value3 + 49);
 
         ctx.textAlign = 'right';
         ctx.font = 'bold 27px sans-serif';
         ctx.fillStyle = delta < 0 ? '#e0917c' : (delta > 0 ? '#7fc8a0' : 'rgba(255,255,255,.55)');
-        ctx.fillText(fmtScore(delta), W - PAD - 10, y + 36);
+        ctx.fillText(fmtScore(delta), value2 - PAD - 10, value3 + 36);
         ctx.font = '12px sans-serif';
         ctx.fillStyle = 'rgba(255,255,255,.36)';
-        ctx.fillText('总 ' + (h.myScore || 0), W - PAD - 10, y + 55);
+        ctx.fillText('总 ' + (value.myScore || 0), value2 - PAD - 10, value3 + 55);
 
         ctx.strokeStyle = 'rgba(255,255,255,.07)';
         ctx.beginPath();
-        ctx.moveTo(PAD, y + rowH - 1);
-        ctx.lineTo(W - PAD, y + rowH - 1);
+        ctx.moveTo(PAD, value3 + rowH - 1);
+        ctx.lineTo(value2 - PAD, value3 + rowH - 1);
         ctx.stroke();
     }
 
@@ -1039,7 +1039,7 @@ function buildShareCard(list) {
     ctx.textAlign = 'center';
     ctx.font = '13px sans-serif';
     ctx.fillStyle = 'rgba(212,175,55,.55)';
-    ctx.fillText('青 岛 麻 将 · 本 机 实 时 记 录', W / 2, H - 42);
+    ctx.fillText('青 岛 麻 将 · 本 机 实 时 记 录', value2 / 2, value3 - 42);
     return canvas;
 }
 
@@ -1103,10 +1103,10 @@ function sendShareCard(action) {
     var name = 'majiang-history-' + Date.now() + '.png';
     var bridge = window.MajiangNative;
     if (!bridge || !bridge[action]) {
-        var a = document.createElement('a');
-        a.href = shareImageData;
-        a.download = name;
-        a.click();
+        var elementNode = document.createElement('a');
+        elementNode.href = shareImageData;
+        elementNode.download = name;
+        elementNode.click();
         toast('已保存图片');
         return;
     }

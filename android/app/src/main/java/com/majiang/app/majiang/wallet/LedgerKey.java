@@ -30,6 +30,7 @@ public final class LedgerKey {
      */
     private static final String SYSTEM = "s:";
 
+    /** 工具类，禁止实例化。 */
     private LedgerKey() {
     }
 
@@ -40,8 +41,8 @@ public final class LedgerKey {
      * @return 键；token 为空时返回 null（调用方应改用 {@link #ofName(String)}）
      */
     public static String ofDevice(String token) {
-        String t = token == null ? "" : token.trim();
-        return t.isEmpty() ? null : DEVICE + t;
+        String trimmedToken = token == null ? "" : token.trim();
+        return trimmedToken.isEmpty() ? null : DEVICE + trimmedToken;
     }
 
     /**

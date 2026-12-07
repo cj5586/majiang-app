@@ -51,6 +51,8 @@ public final class RunLog {
 
     private static volatile boolean started;
 
+    /** 工具类，禁止实例化。 */
+    /** 工具类，禁止实例化。 */
     private RunLog() {
     }
 
@@ -185,8 +187,8 @@ public final class RunLog {
         if (lines.isEmpty()) {
             sb.append("（暂时没有记录到异常；正常打牌不写日志，出问题时才会在这里留下现场）\n");
         } else {
-            for (String l : lines) {
-                sb.append(l).append('\n');
+            for (String line : lines) {
+                sb.append(line).append('\n');
             }
         }
         return sb.toString();
@@ -200,9 +202,9 @@ public final class RunLog {
         }
         try (BufferedReader r = new BufferedReader(new InputStreamReader(
                 new FileInputStream(f), StandardCharsets.UTF_8))) {
-            String l;
-            while ((l = r.readLine()) != null) {
-                out.add(l);
+            String line;
+            while ((line = r.readLine()) != null) {
+                out.add(line);
             }
             if (out.size() > MAX_LINES) {
                 return out.subList(out.size() - MAX_LINES, out.size());

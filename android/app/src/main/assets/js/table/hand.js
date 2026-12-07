@@ -87,18 +87,18 @@ function fitHandSize(box) {
     if (avail <= 0) {
         return;
     }
-    var w = (avail - gap * gapCount - HAND_DRAWN_GAP) / HAND_FIT_SLOTS;
+    var value = (avail - gap * gapCount - HAND_DRAWN_GAP) / HAND_FIT_SLOTS;
     // 2.0.0：牌高上限从「屏幕三成 / 100px」放到「屏幕 34% / 150px」，
     // 13 张手牌在手机横屏上能铺满整屏宽，老人隔远也认得出牌面。
-    w = Math.min(w, (window.innerHeight || 0) * 0.34 / 1.42, 150);
-    w = Math.max(w, 30);
-    w = Math.floor(w * 10) / 10;
-    if (w === handFitW) {
+    value = Math.min(value, (window.innerHeight || 0) * 0.34 / 1.42, 150);
+    value = Math.max(value, 30);
+    value = Math.floor(value * 10) / 10;
+    if (value === handFitW) {
         return;
     }
-    handFitW = w;
-    box.style.setProperty('--hand-w', w + 'px');
-    box.style.setProperty('--w', w + 'px');
+    handFitW = value;
+    box.style.setProperty('--hand-w', value + 'px');
+    box.style.setProperty('--w', value + 'px');
 
     if (box.__baseH == null) {
         var h0 = box.getBoundingClientRect().height;
@@ -106,7 +106,7 @@ function fitHandSize(box) {
             box.__baseH = h0;
         }
     }
-    var need = Math.ceil(w * 1.42 + padT + padB) + 2;
+    var need = Math.ceil(value * 1.42 + padT + padB) + 2;
     if (box.__baseH != null && need > box.__baseH) {
         var rowGap = parseFloat(getComputedStyle(box.parentNode).rowGap);
         if (!(rowGap >= 0)) {
@@ -139,12 +139,12 @@ function renderHand(view) {
     var list = (view.myHand || []).slice();
     var drawn = null;
     if (view.drawnTileId >= 0) {
-        for (var i = list.length - 1; i >= 0; i--) {
-            if (list[i].id === view.drawnTileId) {
+        for (var index = list.length - 1; index >= 0; index--) {
+            if (list[index].id === view.drawnTileId) {
                 // 刚摸到的牌一律单独抽出来摆最右边，混牌也不例外：
                 // 服务端摸牌（正面摸、杠后从牌尾补、扭牌补牌）都会把这张记成 drawnTileId，
                 // 打完这张 draftedId 就没了，整手回到 sortHand 的顺序
-                drawn = list.splice(i, 1)[0];
+                drawn = list.splice(index, 1)[0];
                 break;
             }
         }
@@ -166,8 +166,8 @@ function renderHand(view) {
     }
     var tingMap = {};
     var hints = hintOn ? (view.tingHints || []) : [];
-    for (var h = 0; h < hints.length; h++) {
-        tingMap[hints[h].tileId] = hints[h];
+    for (var index = 0; index < hints.length; index++) {
+        tingMap[hints[index].tileId] = hints[index];
     }
     // 只有轮到自己、服务端也把出牌权交出来了，手牌才画成可点：
     // 定庄、摇骰、定混、等别人出牌这些时候牌是「死」的，不留手型光标，
@@ -175,23 +175,23 @@ function renderHand(view) {
     var touchCls = (view.phase === 'TURN' && view.currentSeat === view.mySeat)
         ? ' clickable' : '';
     var html = '';
-    for (var j = 0; j < list.length; j++) {
-        var t = list[j];
+    for (var index = 0; index < list.length; index++) {
+        var value = list[index];
         if (handDown) {
             // 扣倒的牌只画个牌背，连自己都看不出是什么
             html += '<i class="back in-hand-back"></i>';
             continue;
         }
-        var isTing = tingIds.indexOf(t.id) >= 0;
-        var hint = tingMap[t.id];
-        html += tileHTML(t.code, {
-            id: t.id,
-            cls: (touchCls || '') + (t.code >= 34 ? ' in-hand-flower' : '')
+        var isTing = tingIds.indexOf(value.id) >= 0;
+        var hint = tingMap[value.id];
+        html += tileHTML(value.code, {
+            id: value.id,
+            cls: (touchCls || '') + (value.code >= 34 ? ' in-hand-flower' : '')
                 + (isTing ? ' can-ting' : ''),
-            title: t.code >= 34 ? '花牌，点一下扭花'
+            title: value.code >= 34 ? '花牌，点一下扭花'
                 : (isTing && hint
                     ? '打这张扣听，听 ' + hint.names.join('、') + '（' + hint.count + ' 张）'
-                    : (t.name || tileName(t.code))),
+                    : (value.name || tileName(value.code))),
             attrs: isTing && hint ? ' data-ting="听' + hint.count + '"' : ''
         });
     }
@@ -260,23 +260,23 @@ function renderActions(view) {
     }
     if (has('CHI')) {
         var chis = view.chiOptions || [];
-        for (var i = 0; i < chis.length; i++) {
-            html += '<button class="act chi" data-act="CHI" data-idx="' + i + '">吃 '
-                + escapeHtml(chis[i].names) + '</button>';
+        for (var index = 0; index < chis.length; index++) {
+            html += '<button class="act chi" data-act="CHI" data-idx="' + index + '">吃 '
+                + escapeHtml(chis[index].names) + '</button>';
         }
     }
     if (has('AN_GANG')) {
         var list = view.anGangCodes || [];
-        for (var j = 0; j < list.length; j++) {
-            html += '<button class="act gang" data-act="AN_GANG" data-code="' + list[j] + '">暗杠 '
-                + tileName(list[j]) + '</button>';
+        for (var index = 0; index < list.length; index++) {
+            html += '<button class="act gang" data-act="AN_GANG" data-code="' + list[index] + '">暗杠 '
+                + tileName(list[index]) + '</button>';
         }
     }
     if (has('BU_GANG')) {
         var bl = view.buGangCodes || [];
-        for (var k = 0; k < bl.length; k++) {
-            html += '<button class="act gang" data-act="BU_GANG" data-code="' + bl[k] + '">补杠 '
-                + tileName(bl[k]) + '</button>';
+        for (var index = 0; index < bl.length; index++) {
+            html += '<button class="act gang" data-act="BU_GANG" data-code="' + bl[index] + '">补杠 '
+                + tileName(bl[index]) + '</button>';
         }
     }
     // 扭花得自己点。按钮上只写「扭花」两个字：后面跟的「×几」「明花/暗花、每家几分」
@@ -291,8 +291,8 @@ function renderActions(view) {
     });
     if (has('NIU_MORE')) {
         var more = view.niuMoreCodes || [];
-        for (var m = 0; m < more.length; m++) {
-            html += '<button class="act niu" data-act="NIU_MORE" data-code="' + more[m] + '">'
+        for (var index = 0; index < more.length; index++) {
+            html += '<button class="act niu" data-act="NIU_MORE" data-code="' + more[index] + '">'
                 + ACT_LABEL.NIU_MORE + '</button>';
         }
     }

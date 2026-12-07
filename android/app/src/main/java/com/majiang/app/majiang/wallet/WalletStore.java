@@ -154,6 +154,12 @@ public class WalletStore {
         return v;
     }
 
+    /**
+     * 查某个科目键当前的余额。
+     *
+     * @param ledgerKey 科目键
+     * @return 余额分数
+     */
     private int balanceOf(String ledgerKey) {
         Integer v = balances.get(ledgerKey);
         return v == null ? 0 : Math.max(0, v);

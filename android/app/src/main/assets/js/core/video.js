@@ -125,9 +125,9 @@
                 safePause(video);
             }
             state.playCalls++;
-            var p = video.play();
-            if (p && typeof p.then === 'function') {
-                p.then(function () {
+            var playPromise = video.play();
+            if (playPromise && typeof playPromise.then === 'function') {
+                playPromise.then(function () {
                     // play 请求可能在挂起前已发出，晚到的成功回调也必须服从挂起标志
                     if (state.released || state.givenUp || isStateSuspended(state)) {
                         safePause(video);
@@ -162,8 +162,8 @@
         state.bound = true;
         var video = state.video;
         var names = ['loadstart', 'loadeddata', 'loadedmetadata', 'canplay', 'durationchange'];
-        for (var i = 0; i < names.length; i++) {
-            on(state, names[i], function () {
+        for (var index = 0; index < names.length; index++) {
+            on(state, names[index], function () {
                 attemptPlay(state);
             });
         }
@@ -234,14 +234,14 @@
         clearRetry(state);
         clearPauseRetry(state);
         clearGiveUp(state);
-        for (var i = 0; i < state.listeners.length; i++) {
-            state.video.removeEventListener(state.listeners[i][0], state.listeners[i][1]);
+        for (var index = 0; index < state.listeners.length; index++) {
+            state.video.removeEventListener(state.listeners[index][0], state.listeners[index][1]);
         }
         state.listeners = [];
         state.bound = false;
-        for (var j = records.length - 1; j >= 0; j--) {
-            if (records[j] === state) {
-                records.splice(j, 1);
+        for (var index = records.length - 1; index >= 0; index--) {
+            if (records[index] === state) {
+                records.splice(index, 1);
                 break;
             }
         }
@@ -257,8 +257,8 @@
 
     function suspendGroup(group) {
         suspendedGroups[groupKey(group)] = true;
-        for (var i = 0; i < records.length; i++) {
-            var state = records[i];
+        for (var index = 0; index < records.length; index++) {
+            var state = records[index];
             if (state.group !== group) {
                 continue;
             }
@@ -272,8 +272,8 @@
 
     function resumeGroup(group) {
         suspendedGroups[groupKey(group)] = false;
-        for (var i = 0; i < records.length; i++) {
-            var state = records[i];
+        for (var index = 0; index < records.length; index++) {
+            var state = records[index];
             if (state.group !== group) {
                 continue;
             }
@@ -289,10 +289,10 @@
 
     function suspendAll() {
         allSuspended = true;
-        for (var i = 0; i < records.length; i++) {
-            clearRetry(records[i]);
-            clearPauseRetry(records[i]);
-            safePause(records[i].video);
+        for (var index = 0; index < records.length; index++) {
+            clearRetry(records[index]);
+            clearPauseRetry(records[index]);
+            safePause(records[index].video);
         }
     }
 
@@ -307,8 +307,8 @@
         if (!wasSuspended) {
             return;
         }
-        for (var i = 0; i < records.length; i++) {
-            resumeLoop(records[i]);
+        for (var index = 0; index < records.length; index++) {
+            resumeLoop(records[index]);
         }
     }
 
@@ -412,8 +412,8 @@
     var watchdogTicks = 0;
     var watchdog = setInterval(function () {
         watchdogTicks++;
-        for (var i = 0; i < records.length; i++) {
-            var state = records[i];
+        for (var index = 0; index < records.length; index++) {
+            var state = records[index];
             if (state.loop && !isStateSuspended(state)
                 && (state.video.paused || state.video.ended)) {
                 resumeLoop(state);
@@ -434,8 +434,8 @@
 
     // 用户手势只兜一次自动播放限制；统一入口内部仍会检查场景和全局挂起状态
     function unlockVideos() {
-        for (var i = 0; i < records.length; i++) {
-            var state = records[i];
+        for (var index = 0; index < records.length; index++) {
+            var state = records[index];
             if (!isStateSuspended(state) && (state.video.paused || !state.confirmed)) {
                 attemptPlay(state);
             }

@@ -10,10 +10,18 @@ import com.majiang.app.majiang.wallet.LedgerKey;
 import com.majiang.app.security.RunLog;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Random;
 import java.util.UUID;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.function.IntConsumer;
+import java.util.regex.Pattern;
 
 import lombok.Getter;
 import lombok.Setter;
@@ -40,7 +48,7 @@ public class Room {
     /**
      * 桌上只剩一个真人时，投骰子等多久才兜底。
      * <p>单机不催人，但客户端切后台被冻结时得有人把牌局推下去，所以留 3 分钟（BUG-068）。
-     * <p>BUG-068 收口：数值只在 {@link com.majiang.app.majiang.engine.AiFlow#IDLE_FALLBACK_MS}
+     * <p>BUG-068 收口：数值只在 {@link AiFlow#IDLE_FALLBACK_MS}
      * 定义一次，这里不再抄第二份，免得调一处漏一处。
      */
     private static final long IDLE_FALLBACK_MS = AiFlow.IDLE_FALLBACK_MS;
@@ -125,6 +133,12 @@ public class Room {
         }
     }
 
+    /**
+     * 取当前可用的定时器。
+     * <p>房间被重新接管时会换一个定时器，换了就用新的，没换就用构造时那个。
+     *
+     * @return 用来排延时任务的定时器
+     */
     private ScheduledExecutorService timers() {
         return timerScheduler != null ? timerScheduler : scheduler;
     }
@@ -161,7 +175,7 @@ public class Room {
      * 四个座位都摇完才播定庄结果、进开门。
      */
     private final boolean[] dealerRolled = new boolean[4];
-    private final java.util.Random diceRandom = new java.util.Random();
+    private final Random diceRandom = new Random();
     /** 上一局荒庄 → 本局荒庄翻倍 */
     private boolean huangZhuangPending;
     /** 开局等真人点「投骰子」：只出提示不摇骰，点了才摇（等不到就超时自动摇） */
@@ -181,8 +195,8 @@ public class Room {
     private String lastEvent = "";
 
     /** 牌桌聊天：按 seq 递增，最多留 60 条，只活在内存里，散桌即清 */
-    private final List<java.util.Map<String, Object>> chats =
-            java.util.Collections.synchronizedList(new ArrayList<>());
+    private final List<Map<String, Object>> chats =
+            Collections.synchronizedList(new ArrayList<>());
     private int chatSeq;
 
     /**
@@ -193,8 +207,8 @@ public class Room {
      * 头像只存「引用」：内置 a1~a12，或本机服务给的 blob id——不把 data URL
      * 塞进每 380ms 一帧的状态里。
      */
-    private final java.util.Map<Integer, String[]> seatProfiles =
-            java.util.Collections.synchronizedMap(new java.util.HashMap<>());
+    private final Map<Integer, String[]> seatProfiles =
+            Collections.synchronizedMap(new HashMap<>());
 
     /**
      * 每个座位「最后处理过的动作序号」（O-07 动作幂等）。
@@ -205,8 +219,8 @@ public class Room {
      *
      * <p>键是 token（换设备/重连换了 token 就是另一个序列，互不干扰），值为最后处理的 seq。
      */
-    private final java.util.Map<String, Integer> lastActionSeq =
-            java.util.Collections.synchronizedMap(new java.util.HashMap<>());
+    private final Map<String, Integer> lastActionSeq =
+            Collections.synchronizedMap(new HashMap<>());
 
     /**
      * 这个 seq 是不是已经处理过（或者比处理过的还旧）。
@@ -282,9 +296,9 @@ public class Room {
     }
 
     /** 整份座位档案，接管快照要拿走（BUG-073 / BUG-077 同一批） */
-    public java.util.Map<Integer, String[]> getSeatProfiles() {
+    public Map<Integer, String[]> getSeatProfiles() {
         synchronized (seatProfiles) {
-            return new java.util.HashMap<>(seatProfiles);
+            return new HashMap<>(seatProfiles);
         }
     }
 
@@ -294,7 +308,7 @@ public class Room {
      * @param items 最近聊天（最多 60 条）
      * @param seq   已用到的最大 seq
      */
-    public void restoreChats(List<java.util.Map<String, Object>> items, int seq) {
+    public void restoreChats(List<Map<String, Object>> items, int seq) {
         synchronized (chats) {
             chats.clear();
             if (items != null) {
@@ -308,7 +322,7 @@ public class Room {
     }
 
     /** 聊天快照：接管时一起带走，不能让新房东的聊天抽屉变成空的 */
-    public List<java.util.Map<String, Object>> chatSnapshot() {
+    public List<Map<String, Object>> chatSnapshot() {
         synchronized (chats) {
             return new ArrayList<>(chats);
         }
@@ -406,8 +420,8 @@ public class Room {
         if (!nameTaken(base)) {
             return base;
         }
-        for (int n = 1; n < 100; n++) {
-            String suffix = String.valueOf(n);
+        for (int attemptNo = 1; attemptNo < 100; attemptNo++) {
+            String suffix = String.valueOf(attemptNo);
             // 8 = WalletStore.NAME_MAX（那边是私有常量）：账本按这个长度截，
             // 这里先截好再拼后缀，别让「老王头1」进账本后变成「老王头」跟别人撞
             int keep = Math.max(1, 8 - suffix.length());
@@ -460,16 +474,16 @@ public class Room {
      * @return 未被占用的电脑 token
      */
     private String nextAiToken(int fallbackSeat) {
-        for (String t : AI_TOKENS) {
+        for (String aiToken : AI_TOKENS) {
             boolean used = false;
             for (GamePlayer other : seats) {
-                if (other != null && t.equals(other.getToken())) {
+                if (other != null && aiToken.equals(other.getToken())) {
                     used = true;
                     break;
                 }
             }
             if (!used) {
-                return t;
+                return aiToken;
             }
         }
         return "ai-seat-" + fallbackSeat;
@@ -526,32 +540,32 @@ public class Room {
     }
 
     public int freeSeat() {
-        for (int i = 0; i < 4; i++) {
-            if (seats[i] == null) {
-                return i;
+        for (int seatIndex = 0; seatIndex < 4; seatIndex++) {
+            if (seats[seatIndex] == null) {
+                return seatIndex;
             }
         }
         return -1;
     }
 
     public int playerCount() {
-        int n = 0;
+        int occupiedSeats = 0;
         for (GamePlayer p : seats) {
             if (p != null) {
-                n++;
+                occupiedSeats++;
             }
         }
-        return n;
+        return occupiedSeats;
     }
 
     public synchronized boolean removeByToken(String token) {
-        for (int i = 0; i < 4; i++) {
-            GamePlayer p = seats[i];
+        for (int seatIndex = 0; seatIndex < 4; seatIndex++) {
+            GamePlayer p = seats[seatIndex];
             if (p != null && p.getToken().equals(token)) {
                 if (status == Status.PLAYING) {
                     return false;
                 }
-                seats[i] = null;
+                seats[seatIndex] = null;
                 if (token.equals(ownerToken)) {
                     ownerToken = null;
                     for (GamePlayer other : seats) {
@@ -590,8 +604,8 @@ public class Room {
         if (token == null) {
             return false;
         }
-        for (int i = 0; i < 4; i++) {
-            GamePlayer p = seats[i];
+        for (int seatIndex = 0; seatIndex < 4; seatIndex++) {
+            GamePlayer p = seats[seatIndex];
             if (p != null && token.equals(p.getToken())) {
                 if (status == Status.PLAYING) {
                     if (game != null && game.getPhase() != Game.Phase.FINISHED) {
@@ -635,9 +649,9 @@ public class Room {
                     }
                     p.setAi(true);
                     // 真人转电脑后也换成固定电脑 token，和 addAi 加的电脑保持同一套身份
-                    p.setToken(nextAiToken(i));
+                    p.setToken(nextAiToken(seatIndex));
                 } else {
-                    seats[i] = null;
+                    seats[seatIndex] = null;
                 }
                 if (token.equals(ownerToken)) transferOwner();
                 touch();
@@ -647,6 +661,11 @@ public class Room {
         return false;
     }
 
+    /**
+     * 房主离开后交接房主。
+     * <p>先找在座的真人接任；一个真人都没有时，退而求其次交给还连着的电脑，
+     * 保证房间里始终有个 ownerToken，不至于没人能散房。
+     */
     private void transferOwner() {
         ownerToken = null;
         for (GamePlayer other : seats) {
@@ -712,6 +731,14 @@ public class Room {
         return false;
     }
 
+    /**
+     * 给掉线的真人排一个「到点还没回来就托管」的定时任务。
+     * <p>用自增的 disconnectToken 做代次判断：同一个人反复掉线时，只有最后一次排的任务生效，
+     * 避免一个人被托管两次。
+     *
+     * @param token   掉线玩家的身份令牌
+     * @param delayMs 等多久（毫秒）还没回来就替他打
+     */
     private void scheduleDisconnectAi(final String token, long delayMs) {
         if (scheduler == null) return;
         final int myToken = ++disconnectToken;
@@ -722,7 +749,7 @@ public class Room {
                 if (p == null || !p.isDisconnected()) return;
                 quitByToken(token, false);
             }
-        }, delayMs, java.util.concurrent.TimeUnit.MILLISECONDS);
+        }, delayMs, TimeUnit.MILLISECONDS);
     }
 
     /**
@@ -732,24 +759,24 @@ public class Room {
      * @return 清掉了几个座位
      */
     public synchronized int dropManagedSeats() {
-        int n = 0;
-        for (int i = 0; i < 4; i++) {
-            GamePlayer p = seats[i];
+        int droppedSeats = 0;
+        for (int seatIndex = 0; seatIndex < 4; seatIndex++) {
+            GamePlayer p = seats[seatIndex];
             if (p == null || !p.isManaged()) {
                 continue;
             }
             lastEvent = p.getName() + " 托管到本局结束还没回来，座位空出来了";
             boolean wasOwner = p.getReclaimToken() != null && p.getReclaimToken().equals(ownerToken);
-            seats[i] = null;
-            n++;
+            seats[seatIndex] = null;
+            droppedSeats++;
             if (wasOwner) {
                 transferOwner();
             }
         }
-        if (n > 0) {
+        if (droppedSeats > 0) {
             touch();
         }
-        return n;
+        return droppedSeats;
     }
 
     /** 还有没有空位（清掉托管座位后要靠它判断还开不开得了下一局） */
@@ -941,19 +968,19 @@ public class Room {
         if (status != Status.PLAYING || game == null || game.getPhase() == Game.Phase.FINISHED) {
             return 0;
         }
-        int n = 0;
-        for (int i = 0; i < 4; i++) {
-            GamePlayer p = seats[i];
+        int managedSeats = 0;
+        for (int seatIndex = 0; seatIndex < 4; seatIndex++) {
+            GamePlayer p = seats[seatIndex];
             if (p == null || p.isAi() || p.isManaged() || p.isDisconnected()) {
                 continue;
             }
             if (now - p.getLastSeen() >= IDLE_MANAGE_MS) {
-                if (markManaged(i, "3 分钟没动")) {
-                    n++;
+                if (markManaged(seatIndex, "3 分钟没动")) {
+                    managedSeats++;
                 }
             }
         }
-        return n;
+        return managedSeats;
     }
 
     /** 房间里还有没有真人（没有就整间收掉，别留电脑空转） */
@@ -1024,7 +1051,7 @@ public class Room {
             chatAt[chatSeat] = chatNow;
         }
         chatSeq++;
-        java.util.Map<String, Object> item = new java.util.LinkedHashMap<>();
+        Map<String, Object> item = new LinkedHashMap<>();
         item.put("seq", chatSeq);
         item.put("seat", p.getSeat());
         item.put("name", p.getName());
@@ -1047,18 +1074,18 @@ public class Room {
         if (text == null || text.isEmpty()) {
             return text;
         }
-        String r = text;
-        for (String w : CHAT_BLOCK_WORDS) {
-            if (r.toLowerCase().contains(w)) {
-                r = r.replaceAll("(?i)" + java.util.regex.Pattern.quote(w), "***");
+        String maskedText = text;
+        for (String blockWord : CHAT_BLOCK_WORDS) {
+            if (maskedText.toLowerCase().contains(blockWord)) {
+                maskedText = maskedText.replaceAll("(?i)" + Pattern.quote(blockWord), "***");
             }
         }
         // 手机号（11 位）/ 微信号 / QQ 号：牌桌上不需要留联系方式
-        r = r.replaceAll("1[3-9]\\d{9}", "***********");
-        r = r.replaceAll("(?i)(微信|weixin|wechat|wx|qq)(号|号码)?\\s*[:：]?\\s*[a-z0-9_-]{5,}", "$1号：***");
+        maskedText = maskedText.replaceAll("1[3-9]\\d{9}", "***********");
+        maskedText = maskedText.replaceAll("(?i)(微信|weixin|wechat|wx|qq)(号|号码)?\\s*[:：]?\\s*[a-z0-9_-]{5,}", "$1号：***");
         // 光甩一个「abc12345」这种字母+数字混排的串，也要挡：多半是让人加好友
-        r = r.replaceAll("(?i)\\b[a-z0-9_-]{6,}\\b", "***");
-        return r;
+        maskedText = maskedText.replaceAll("(?i)\\b[a-z0-9_-]{6,}\\b", "***");
+        return maskedText;
     }
 
     /** 聊天屏蔽词：脏话 + 拉人引流。词表要短、要准，靠它挡不住决心作弊的人，只是别让牌桌变广告栏 */
@@ -1073,10 +1100,10 @@ public class Room {
      * @param since 已经收到的最大 seq
      * @return 新消息列表
      */
-    public List<java.util.Map<String, Object>> chatSince(int since) {
-        List<java.util.Map<String, Object>> out = new ArrayList<>();
+    public List<Map<String, Object>> chatSince(int since) {
+        List<Map<String, Object>> out = new ArrayList<>();
         synchronized (chats) {
-            for (java.util.Map<String, Object> item : chats) {
+            for (Map<String, Object> item : chats) {
                 if (((Number) item.get("seq")).intValue() > since) {
                     out.add(item);
                 }
@@ -1309,37 +1336,40 @@ public class Room {
         return null;
     }
 
+    /**
+     * 开新的一局：本局序号 +1、清掉借分次数，需要重新定庄时摇骰子，然后把牌局推起来。
+     */
     private void startHand() {
         List<GamePlayer> list = new ArrayList<>(4);
         Collections.addAll(list, seats);
         handNo++;
         handSeq++;
-        java.util.Arrays.fill(loanUsed, 0);
+        Arrays.fill(loanUsed, 0);
         // 只有开局 / 换新桌时才摇骰定庄；庄家连庄、下家坐庄都直接沿用座位
         if (diceDecide) {
-            for (int i = 0; i < 4; i++) {
-                diceA[i] = diceRandom.nextInt(6) + 1;
-                diceB[i] = diceRandom.nextInt(6) + 1;
-                dealerRolled[i] = false;
+            for (int seatIndex = 0; seatIndex < 4; seatIndex++) {
+                diceA[seatIndex] = diceRandom.nextInt(6) + 1;
+                diceB[seatIndex] = diceRandom.nextInt(6) + 1;
+                dealerRolled[seatIndex] = false;
             }
             // BUG-019：点数相同时以前是「谁先比到谁坐庄」（等于按座位号定），
             // 规矩是平点比单颗大的那颗，两颗都一样再比座位顺序。
             int best = -1;
             int bestHigh = -1;
-            for (int i = 0; i < 4; i++) {
-                int total = diceA[i] + diceB[i];
-                int high = Math.max(diceA[i], diceB[i]);
+            for (int seatIndex = 0; seatIndex < 4; seatIndex++) {
+                int total = diceA[seatIndex] + diceB[seatIndex];
+                int high = Math.max(diceA[seatIndex], diceB[seatIndex]);
                 if (total > best || (total == best && high > bestHigh)) {
                     best = total;
                     bestHigh = high;
-                    dealerSeat = i;
+                    dealerSeat = seatIndex;
                 }
             }
             dealerReason = "点大坐庄";
         }
         dealerDiceA = diceA[dealerSeat];
         dealerDiceB = diceB[dealerSeat];
-        game = new Game(settings, list, new java.util.Random(), scheduler, aiDelayMs, this);
+        game = new Game(settings, list, new Random(), scheduler, aiDelayMs, this);
         // BUG-070：单机里 3 分钟没动静，别再替他随机打一张了 —— 整座转托管，人一操作就还回去
         game.idleTakeover = this::onIdleTakeover;
         game.setTimerScheduler(timerScheduler);
@@ -1370,8 +1400,8 @@ public class Room {
             game.holdDeal();
             if (waitDealer) {
                 // 电脑的骰子不用等人点：开局就算摇过，真人各自点一次自己的
-                for (int i = 0; i < 4; i++) {
-                    dealerRolled[i] = !isHumanSeat(i);
+                for (int seatIndex = 0; seatIndex < 4; seatIndex++) {
+                    dealerRolled[seatIndex] = !isHumanSeat(seatIndex);
                 }
                 lastEvent = "四家摇骰定庄，请各自投骰子";
                 scheduleAutoRoll(rollToken);
@@ -1426,7 +1456,7 @@ public class Room {
      * 隔一会儿再往下走一段（骰子动画播完才轮到下一个人摇）：
      * 只认当前的令牌，玩家中途点了、或者这局已经结束，这次调度就作废。
      */
-    private void scheduleStage(int token, long delay, java.util.function.IntConsumer step) {
+    private void scheduleStage(int token, long delay, IntConsumer step) {
         if (scheduler == null) {
             step.accept(token);
             return;
@@ -1440,7 +1470,7 @@ public class Room {
                     step.accept(token);
                     touch();
                 }
-            }, Math.max(1, delay), java.util.concurrent.TimeUnit.MILLISECONDS);
+            }, Math.max(1, delay), TimeUnit.MILLISECONDS);
         } catch (Exception e) {
             // 调度器关了：别卡住开局
             step.accept(token);
@@ -1501,13 +1531,13 @@ public class Room {
      * <p>退出 / 被托管的人已经 {@code setAi(true)}，所以每拍现算，别用开局时的快照（BUG-068）。
      */
     private int humanCount() {
-        int n = 0;
+        int humanSeats = 0;
         for (GamePlayer p : seats) {
             if (p != null && !p.isAi()) {
-                n++;
+                humanSeats++;
             }
         }
-        return n;
+        return humanSeats;
     }
 
     /**
@@ -1558,8 +1588,8 @@ public class Room {
                     rollStage = 0;
                     if (stage == 1) {
                         // 定庄：没点的真人当作已经摇过，播完结果接着走开门
-                        for (int i = 0; i < 4; i++) {
-                            dealerRolled[i] = true;
+                        for (int seatIndex = 0; seatIndex < 4; seatIndex++) {
+                            dealerRolled[seatIndex] = true;
                         }
                         rollStage = 2;
                         rollToken++;
@@ -1576,7 +1606,7 @@ public class Room {
                     }
                     touch();
                 }
-            }, waitMs, java.util.concurrent.TimeUnit.MILLISECONDS);
+            }, waitMs, TimeUnit.MILLISECONDS);
         } catch (Exception e) {
             // 调度器关了：别卡住开局
             awaitRoll = false;
@@ -1621,8 +1651,8 @@ public class Room {
             lastEvent = player.getName() + " 摇出 " + diceTotal(seat) + " 点";
             // 还有真人的骰子没摇：留着提示，等他自己点
             boolean stillWaiting = false;
-            for (int i = 0; i < 4; i++) {
-                if (isHumanSeat(i) && !dealerRolled[i]) {
+            for (int seatIndex = 0; seatIndex < 4; seatIndex++) {
+                if (isHumanSeat(seatIndex) && !dealerRolled[seatIndex]) {
                     stillWaiting = true;
                     break;
                 }
@@ -1794,8 +1824,8 @@ public class Room {
     /** 当前圈风：东 / 南 / 西 / 北 */
     public String roundWind() {
         String winds = "东南西北";
-        int i = Math.max(0, Math.min(winds.length() - 1, roundIndex - 1));
-        return String.valueOf(winds.charAt(i));
+        int windIndex = Math.max(0, Math.min(winds.length() - 1, roundIndex - 1));
+        return String.valueOf(winds.charAt(windIndex));
     }
 
     /**
@@ -1878,7 +1908,7 @@ public class Room {
         // 爸爸 2026-12-04：不再限「一局只能借一次」——欠 40 分就老老实实看三次广告，
         // 每看完一段拿到的票只换 20 分，够开局为止。
         long now = System.currentTimeMillis();
-        String ticket = java.util.UUID.randomUUID().toString();
+        String ticket = UUID.randomUUID().toString();
         loanTickets[seat] = ticket;
         loanTicketAt[seat] = now;
         loanTicketReadyAt[seat] = now + LOAN_AD_SECONDS * 1000L;

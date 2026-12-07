@@ -1,5 +1,7 @@
 package com.majiang.app.majiang.wallet;
 
+import java.util.Locale;
+
 /**
  * 一笔充值订单。
  *
@@ -59,6 +61,6 @@ public class PayOrder {
      * @return 元，两位小数
      */
     public String yuanText() {
-        return String.format(java.util.Locale.CHINA, "%.2f", amountFen / 100.0);
+        return String.format(Locale.CHINA, "%.2f", amountFen / 100.0);
     }
 }

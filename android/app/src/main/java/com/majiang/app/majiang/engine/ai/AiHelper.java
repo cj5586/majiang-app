@@ -3,6 +3,7 @@ package com.majiang.app.majiang.engine.ai;
 import com.majiang.app.majiang.engine.Game;
 import com.majiang.app.majiang.engine.GamePlayer;
 import com.majiang.app.majiang.rule.HandShape;
+import com.majiang.app.majiang.rule.Meld;
 import com.majiang.app.majiang.rule.Tile;
 import com.majiang.app.majiang.rule.TileItem;
 
@@ -45,6 +46,7 @@ public final class AiHelper {
      */
     public static final int ROUTE_ALL_TRIPLETS = 6;
 
+    /** 工具类，禁止实例化。 */
     private AiHelper() {
     }
 
@@ -87,9 +89,9 @@ public final class AiHelper {
                 continue;
             }
             real[code]++;
-            int s = shanten(real, meldCount, hun);
+            int shantenValue = shanten(real, meldCount, hun);
             real[code]--;
-            if (s < base) {
+            if (shantenValue < base) {
                 total += left;
             }
         }
@@ -140,8 +142,8 @@ public final class AiHelper {
         boolean closedRouteOpen = !high || c.turn() <= AiTuning.HIGH_CLOSED_ROUTE_TURNS;
 
         int total = 0;
-        for (int v : c.realCounts) {
-            total += v;
+        for (int tileCode : c.realCounts) {
+            total += tileCode;
         }
 
         // 闭门大牌：十三幺 / 十三不靠 / 七对
@@ -243,11 +245,11 @@ public final class AiHelper {
             hasTaatsu = true;
             hasLive = true;
         }
-        for (int d = -2; d <= 2; d++) {
-            if (d == 0) {
+        for (int index = -2; index <= 2; index++) {
+            if (index == 0) {
                 continue;
             }
-            int pr = rank + d;
+            int pr = rank + index;
             if (pr < 1 || pr > 9) {
                 continue;
             }
@@ -305,7 +307,7 @@ public final class AiHelper {
                     visible[t.getCode()]++;
                 }
             }
-            for (com.majiang.app.majiang.rule.Meld meld : gp.getMelds()) {
+            for (Meld meld : gp.getMelds()) {
                 for (TileItem t : meld.getTiles()) {
                     if (Tile.isValid(t.getCode())) {
                         visible[t.getCode()]++;
@@ -342,11 +344,11 @@ public final class AiHelper {
         int suit = code / 9;
         int rank = Tile.rank(code);
         for (TileItem t : opponent.getDiscards()) {
-            int c = t.getCode();
-            if (c >= 27 || c / 9 != suit) {
+            int tileCode3 = t.getCode();
+            if (tileCode3 >= 27 || tileCode3 / 9 != suit) {
                 continue;
             }
-            int diff = Tile.rank(c) - rank;
+            int diff = Tile.rank(tileCode3) - rank;
             if (diff == 3 || diff == -3) {
                 return 1;
             }
@@ -372,16 +374,16 @@ public final class AiHelper {
             if (o.getSeat() == mySeat) {
                 continue;
             }
-            int d = dangerAgainst(o, code);
-            if (d == 0) {
+            int dangerScore = dangerAgainst(o, code);
+            if (dangerScore == 0) {
                 continue;
             }
             if (Tile.isHonor(code) && visible != null && visible[code] >= 3) {
-                d = Math.max(0, d - 1);
+                dangerScore = Math.max(0, dangerScore - 1);
             } else if (Tile.isNumber(code)) {
-                d = adjustBySuitTendency(o, code, d);
+                dangerScore = adjustBySuitTendency(o, code, dangerScore);
             }
-            if (d == 0) {
+            if (dangerScore == 0) {
                 continue;
             }
             int weight = 1;
@@ -394,7 +396,7 @@ public final class AiHelper {
             if (o.isTingLocked()) {
                 weight *= 2;
             }
-            worst = Math.max(worst, d * weight);
+            worst = Math.max(worst, dangerScore * weight);
         }
         return worst;
     }
@@ -410,8 +412,8 @@ public final class AiHelper {
         int suit = Tile.suit(code);
         int same = 0;
         for (TileItem t : opponent.getDiscards()) {
-            int c = t.getCode();
-            if (Tile.isNumber(c) && Tile.suit(c) == suit) {
+            int tileCode4 = t.getCode();
+            if (Tile.isNumber(tileCode4) && Tile.suit(tileCode4) == suit) {
                 same++;
             }
         }
@@ -428,32 +430,32 @@ public final class AiHelper {
      * 这张牌在手里的牌效价值，越大越舍不得打（counts 不含混牌）
      */
     public static int keepValue(int[] real, int code) {
-        int c = real[code];
+        int remainingCount = real[code];
         if (Tile.isHonor(code)) {
-            return c >= 2 ? 6 : 0;
+            return remainingCount >= 2 ? 6 : 0;
         }
-        int r = Tile.rank(code);
-        int base = code - (r - 1);
-        int v = 0;
-        if (c >= 2) {
-            v += 6;
+        int tileRank = Tile.rank(code);
+        int base = code - (tileRank - 1);
+        int count = 0;
+        if (remainingCount >= 2) {
+            count += 6;
         }
-        if (r >= 2 && real[base + r - 2] > 0) {
-            v += 3;
+        if (tileRank >= 2 && real[base + tileRank - 2] > 0) {
+            count += 3;
         }
-        if (r <= 8 && real[base + r] > 0) {
-            v += 3;
+        if (tileRank <= 8 && real[base + tileRank] > 0) {
+            count += 3;
         }
-        if (r >= 3 && real[base + r - 3] > 0) {
-            v += 1;
+        if (tileRank >= 3 && real[base + tileRank - 3] > 0) {
+            count += 1;
         }
-        if (r <= 7 && real[base + r + 1] > 0) {
-            v += 1;
+        if (tileRank <= 7 && real[base + tileRank + 1] > 0) {
+            count += 1;
         }
-        if (r == 1 || r == 9) {
-            v -= 1;
+        if (tileRank == 1 || tileRank == 9) {
+            count -= 1;
         }
-        return v;
+        return count;
     }
 
     /* ------------------------------------------------------------------ */
@@ -464,39 +466,39 @@ public final class AiHelper {
      * 房间规则带来的保留价值（中级 / 高级）：258 将、平度 8 主花色
      */
     public static int settingKeep(AiContext c, int code) {
-        int v = 0;
+        int count2 = 0;
         if (c.settings != null && c.settings.isRequire258()) {
             boolean has = has258PairOrHun(c.realCounts, c.hun);
             if (c.realCounts[code] >= 2 && Tile.is258(code)) {
-                v += 10;
+                count2 += 10;
             } else if (!has && Tile.is258(code)) {
-                v += 4;
+                count2 += 4;
             }
         }
         if (c.settings != null && c.settings.isPingDu8()) {
             int dom = dominantSuit(c.realCounts);
             if (dom >= 0 && suitCount(c.realCounts, dom) < 8 && Tile.suit(code) == dom) {
-                v += 12;
+                count2 += 12;
             }
         }
-        return v;
+        return count2;
     }
 
     /**
      * 低级对规则的粗糙理解：258 和平度 8 都只给很小的权重
      */
     public static int lowSettingKeep(AiContext c, int code, boolean has258) {
-        int v = 0;
+        int count3 = 0;
         if (has258 && c.realCounts[code] >= 2 && Tile.is258(code)) {
-            v += 3;
+            count3 += 3;
         }
         if (c.settings != null && c.settings.isPingDu8()) {
             int dom = dominantSuit(c.realCounts);
             if (dom >= 0 && suitCount(c.realCounts, dom) < 8 && Tile.suit(code) == dom) {
-                v += 2;
+                count3 += 2;
             }
         }
-        return v;
+        return count3;
     }
 
     public static boolean has258Pair(int[] real) {
@@ -533,37 +535,37 @@ public final class AiHelper {
     }
 
     public static int pairs(int[] real) {
-        int n = 0;
-        for (int i = 0; i < Tile.KIND_COUNT; i++) {
-            n += real[i] / 2;
+        int count4 = 0;
+        for (int index2 = 0; index2 < Tile.KIND_COUNT; index2++) {
+            count4 += real[index2] / 2;
         }
-        return n;
+        return count4;
     }
 
     public static int countTriplets(int[] real) {
-        int n = 0;
-        for (int i = 0; i < Tile.KIND_COUNT; i++) {
-            if (real[i] >= 3) {
-                n++;
+        int count5 = 0;
+        for (int index3 = 0; index3 < Tile.KIND_COUNT; index3++) {
+            if (real[index3] >= 3) {
+                count5++;
             }
         }
-        return n;
+        return count5;
     }
 
     public static int suitCount(int[] real, int suit) {
-        int n = 0;
-        for (int i = suit * 9; i < suit * 9 + 9; i++) {
-            n += real[i];
+        int count6 = 0;
+        for (int index4 = suit * 9; index4 < suit * 9 + 9; index4++) {
+            count6 += real[index4];
         }
-        return n;
+        return count6;
     }
 
     public static int honorCount(int[] real) {
-        int n = 0;
-        for (int i = 27; i < Tile.KIND_COUNT; i++) {
-            n += real[i];
+        int count7 = 0;
+        for (int index5 = 27; index5 < Tile.KIND_COUNT; index5++) {
+            count7 += real[index5];
         }
-        return n;
+        return count7;
     }
 
     /**
@@ -572,11 +574,11 @@ public final class AiHelper {
     public static int dominantSuit(int[] real) {
         int best = -1;
         int bestCount = 0;
-        for (int s = 0; s < 3; s++) {
-            int n = suitCount(real, s);
-            if (n > bestCount) {
-                bestCount = n;
-                best = s;
+        for (int index6 = 0; index6 < 3; index6++) {
+            int suitTotal = suitCount(real, index6);
+            if (suitTotal > bestCount) {
+                bestCount = suitTotal;
+                best = index6;
             }
         }
         return best;
@@ -586,8 +588,8 @@ public final class AiHelper {
      * 是不是十三幺用的那 13 种牌
      */
     public static boolean isOrphanKind(int code) {
-        for (int k : Tile.THIRTEEN_ORPHANS_KINDS) {
-            if (k == code) {
+        for (int tileCode2 : Tile.THIRTEEN_ORPHANS_KINDS) {
+            if (tileCode2 == code) {
                 return true;
             }
         }

@@ -10,7 +10,6 @@ import com.majiang.app.majiang.rule.TileItem;
 import com.majiang.app.majiang.rule.WinInfo;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -33,13 +32,13 @@ class ClaimFlow {
     /** 被别人要走的那张牌从牌海里撤掉 */
     void removeDiscard(int fromSeat, TileItem tile) {
         List<TileItem> ds = g.players.get(fromSeat).getDiscards();
-        for (int i = ds.size() - 1; i >= 0; i--) {
-            if (ds.get(i).getId() == tile.getId()) {
-                ds.remove(i);
+        for (int index = ds.size() - 1; index >= 0; index--) {
+            if (ds.get(index).getId() == tile.getId()) {
+                ds.remove(index);
                 // 公共牌河里也要一起撤掉，否则被吃碰杠走的那张还会留在桌上
-                for (int j = g.discardLine.size() - 1; j >= 0; j--) {
-                    if (g.discardLine.get(j).getId() == tile.getId()) {
-                        g.discardLine.remove(j);
+                for (int discardIndex = g.discardLine.size() - 1; discardIndex >= 0; discardIndex--) {
+                    if (g.discardLine.get(discardIndex).getId() == tile.getId()) {
+                        g.discardLine.remove(discardIndex);
                         break;
                     }
                 }
@@ -60,9 +59,9 @@ class ClaimFlow {
         int rel = (fromSeat - ownerSeat + 4) % 4;   // 1 下家、2 对家、3 上家
         int target = rel == 3 ? 0 : (rel == 2 ? 1 : tiles.size() - 1);
         int cur = -1;
-        for (int i = 0; i < tiles.size(); i++) {
-            if (tiles.get(i).getId() == claimed.getId()) {
-                cur = i;
+        for (int index = 0; index < tiles.size(); index++) {
+            if (tiles.get(index).getId() == claimed.getId()) {
+                cur = index;
                 break;
             }
         }
@@ -110,8 +109,8 @@ class ClaimFlow {
         int[] combo = combos.get(chiIndex);
         int hun = g.hunExcludeCode();
         List<TileItem> taken = new ArrayList<>();
-        for (int c : combo) {
-            taken.addAll(p.takeByCode(c, 1, hun));
+        for (int tileCode : combo) {
+            taken.addAll(p.takeByCode(tileCode, 1, hun));
         }
         if (taken.size() < 2) {
             return;

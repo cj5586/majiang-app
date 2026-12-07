@@ -81,20 +81,20 @@ public final class DeviceIdentity {
                 @SuppressWarnings("unchecked")
                 Map<String, Object> m = new Gson().fromJson(text, Map.class);
                 if (m != null) {
-                    Object t = m.get("deviceToken");
-                    if (t != null) {
-                        String s = String.valueOf(t).trim();
-                        if (!s.isEmpty()) {
-                            token = s;
+                    Object tokenValue = m.get("deviceToken");
+                    if (tokenValue != null) {
+                        String tokenText = String.valueOf(tokenValue).trim();
+                        if (!tokenText.isEmpty()) {
+                            token = tokenText;
                         }
                     }
-                    Object i = m.get("ip");
-                    if (i != null) {
-                        savedIp = String.valueOf(i);
+                    Object ipValue = m.get("ip");
+                    if (ipValue != null) {
+                        savedIp = String.valueOf(ipValue);
                     }
-                    Object c = m.get("createdAt");
-                    if (c instanceof Number) {
-                        savedAt = ((Number) c).longValue();
+                    Object createdValue = m.get("createdAt");
+                    if (createdValue instanceof Number) {
+                        savedAt = ((Number) createdValue).longValue();
                     }
                 }
             } catch (Throwable e) {
@@ -150,20 +150,20 @@ public final class DeviceIdentity {
     private static String buildToken(String ip, long ts) {
         StringBuilder sb = new StringBuilder(24);
         String[] parts = ip == null ? new String[0] : ip.split("\\.");
-        for (int i = 0; i < 4; i++) {
-            int v = 0;
-            if (i < parts.length) {
+        for (int seatIndex = 0; seatIndex < 4; seatIndex++) {
+            int count = 0;
+            if (seatIndex < parts.length) {
                 try {
-                    v = Integer.parseInt(parts[i].trim());
+                    count = Integer.parseInt(parts[seatIndex].trim());
                 } catch (NumberFormatException ignored) {
-                    v = 0;
+                    count = 0;
                 }
             }
-            sb.append(String.format("%02x", v & 0xFF));
+            sb.append(String.format("%02x", count & 0xFF));
         }
         sb.append(Long.toString(ts, 36));
         Random r = new Random();
-        for (int i = 0; i < 6; i++) {
+        for (int index = 0; index < 6; index++) {
             sb.append(Character.forDigit(r.nextInt(16), 16));
         }
         return sb.toString();

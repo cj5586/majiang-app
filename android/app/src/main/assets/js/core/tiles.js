@@ -42,10 +42,10 @@ var FLOWER_SRC = {
 var FLOWER_FAILED = {};
 
 function flowerImgError(img, code) {
-    var n = parseInt(img.getAttribute('data-retry') || '0', 10);
-    if (n < 2) {
-        img.setAttribute('data-retry', String(n + 1));
-        img.src = (FLOWER_SRC[code] || faceSrc(code)) + '&r=' + (n + 1);
+    var parsedNumber = parseInt(img.getAttribute('data-retry') || '0', 10);
+    if (parsedNumber < 2) {
+        img.setAttribute('data-retry', String(parsedNumber + 1));
+        img.src = (FLOWER_SRC[code] || faceSrc(code)) + '&r=' + (parsedNumber + 1);
         return;
     }
     FLOWER_FAILED[code] = true;
@@ -92,13 +92,13 @@ var FACE_NUDGE = {
 
 /** 找出图片里非透明、非纯白的范围，把图案整体挪到正中；本来居中就返回 null */
 function centeredFace(code, img) {
-    var w = img.naturalWidth;
-    var h = img.naturalHeight;
-    if (!w || !h) {
+    var naturalWidth = img.naturalWidth;
+    var naturalHeight = img.naturalHeight;
+    if (!naturalWidth || !naturalHeight) {
         return null;
     }
-    var sw = Math.max(8, Math.round(w / 2));
-    var sh = Math.max(8, Math.round(h / 2));
+    var sw = Math.max(8, Math.round(naturalWidth / 2));
+    var sh = Math.max(8, Math.round(naturalHeight / 2));
     var probe = document.createElement('canvas');
     probe.width = sw;
     probe.height = sh;
@@ -111,26 +111,26 @@ function centeredFace(code, img) {
         return null;
     }
     var minX = sw, maxX = -1, minY = sh, maxY = -1;
-    for (var y = 0; y < sh; y++) {
-        for (var x = 0; x < sw; x++) {
-            var i = (y * sw + x) * 4;
-            if (data[i + 3] < 16) {
+    for (var index = 0; index < sh; index++) {
+        for (var index2 = 0; index2 < sw; index2++) {
+            var naturalWidth = (index * sw + index2) * 4;
+            if (data[naturalWidth + 3] < 16) {
                 continue;
             }
-            if (data[i] > 246 && data[i + 1] > 246 && data[i + 2] > 246) {
+            if (data[naturalWidth] > 246 && data[naturalWidth + 1] > 246 && data[naturalWidth + 2] > 246) {
                 continue;
             }
-            if (x < minX) minX = x;
-            if (x > maxX) maxX = x;
-            if (y < minY) minY = y;
-            if (y > maxY) maxY = y;
+            if (index2 < minX) minX = index2;
+            if (index2 > maxX) maxX = index2;
+            if (index < minY) minY = index;
+            if (index > maxY) maxY = index;
         }
     }
     if (maxX < minX || maxY < minY) {
         return null;
     }
-    var dx = (minX + maxX + 1) * (w / sw) / 2 - w / 2;
-    var dy = (minY + maxY + 1) * (h / sh) / 2 - h / 2;
+    var dx = (minX + maxX + 1) * (naturalWidth / sw) / 2 - naturalWidth / 2;
+    var dy = (minY + maxY + 1) * (naturalHeight / sh) / 2 - naturalHeight / 2;
     // 手动补偿：正的 x/y 表示把图案往右下挪
     var nudge = FACE_NUDGE[code];
     if (nudge) {
@@ -141,8 +141,8 @@ function centeredFace(code, img) {
         return null;
     }
     var out = document.createElement('canvas');
-    out.width = w;
-    out.height = h;
+    out.width = naturalWidth;
+    out.height = naturalHeight;
     out.getContext('2d').drawImage(img, -Math.round(dx), -Math.round(dy));
     return out.toDataURL('image/png');
 }
@@ -150,8 +150,8 @@ function centeredFace(code, img) {
 /** 预计算 34 张牌面，算完把桌面上已经画出来的牌换成居中版 */
 function prepareFaces() {
     var codes = [];
-    for (var c = 0; c < 34; c++) {
-        codes.push(c);
+    for (var index = 0; index < 34; index++) {
+        codes.push(index);
     }
     var done = 0;
     function step() {
@@ -219,8 +219,8 @@ function tileHTML(code, opts) {
 
 function tilesHTML(list, opts) {
     var html = '';
-    for (var i = 0; i < (list || []).length; i++) {
-        html += tileHTML(list[i].code, {size: opts && opts.size});
+    for (var index = 0; index < (list || []).length; index++) {
+        html += tileHTML(list[index].code, {size: opts && opts.size});
     }
     return html;
 }
@@ -232,8 +232,8 @@ function tilesHTML(list, opts) {
 function flowerTilesHTML(p, size) {
     var out = (p && p.flowersOut) || [];
     var html = '';
-    for (var i = 0; i < out.length; i++) {
-        html += tileHTML(out[i].code, {size: size});
+    for (var index = 0; index < out.length; index++) {
+        html += tileHTML(out[index].code, {size: size});
     }
     return html;
 }
@@ -286,18 +286,18 @@ function meldLayIndex(m, seat) {
 function meldsHTML(melds, size, seat, fresh) {
     var html = '';
     var from = typeof fresh === 'number' ? fresh : (melds || []).length;
-    for (var i = 0; i < (melds || []).length; i++) {
-        var m = melds[i];
-        var isNiu = isNiuMeld(m);
+    for (var index = 0; index < (melds || []).length; index++) {
+        var value = melds[index];
+        var isNiu = isNiuMeld(value);
         var tag = isNiu
             ? '<span class="tag">扭</span>'
-            : (m.type === 'AN_GANG' ? '<span class="tag">暗</span>' : '');
-        var lay = meldLayIndex(m, seat);
+            : (value.type === 'AN_GANG' ? '<span class="tag">暗</span>' : '');
+        var lay = meldLayIndex(value, seat);
         // 扭的副露张数没谱，允许换行；自己的副露在手牌上方整行摊开，不会再被侧栏裁掉
-        html += '<div class="meld' + (isNiu ? ' niu' : '') + (i >= from ? ' fresh' : '') + '">' + tag;
-        for (var j = 0; j < m.tiles.length; j++) {
+        html += '<div class="meld' + (isNiu ? ' niu' : '') + (index >= from ? ' fresh' : '') + '">' + tag;
+        for (var index = 0; index < value.tiles.length; index++) {
             // 别人给的那张不躺倒，直接扣成牌背：位置本身就能说明是谁给的，也不挡旁边的牌
-            html += tileHTML(m.tiles[j].code, {size: size, cls: j === lay ? 'face-down' : ''});
+            html += tileHTML(value.tiles[index].code, {size: size, cls: index === lay ? 'face-down' : ''});
         }
         html += '</div>';
     }

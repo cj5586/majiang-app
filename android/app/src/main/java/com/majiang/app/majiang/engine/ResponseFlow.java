@@ -86,6 +86,13 @@ class ResponseFlow {
         return opts;
     }
 
+    /**
+     * 判断某家能不能胡别人打出的这张牌。
+     *
+     * @param p    要判断的玩家
+     * @param tile 别人刚打出的牌
+     * @return 能胡返回 true
+     */
     private boolean canHuOnDiscard(GamePlayer p, TileItem tile) {
         if (g.settings.isSelfDrawOnly()) {
             return false;
@@ -119,6 +126,11 @@ class ResponseFlow {
         return true;
     }
 
+    /**
+     * 判断所有该响应的人是不是都已经表态（胡 / 碰 / 杠 / 过）。
+     *
+     * @return 全部表态完返回 true
+     */
     private boolean allResponded() {
         if (g.pending == null) {
             return false;
@@ -147,9 +159,9 @@ class ResponseFlow {
         // 杠 > 碰 > 吃，同级逆时针最近者优先
         int bestSeat = -1;
         Action.Type best = null;
-        for (int d = 1; d <= 3; d++) {
-            int s = (pd.discardSeat + d) % 4;
-            Action.Type t = pd.responses.get(s);
+        for (int index = 1; index <= 3; index++) {
+            int relativeSeat = (pd.discardSeat + index) % 4;
+            Action.Type t = pd.responses.get(relativeSeat);
             if (t == null) {
                 continue;
             }
@@ -159,7 +171,7 @@ class ResponseFlow {
             }
             if (best == null || pr > priority(best)) {
                 best = t;
-                bestSeat = s;
+                bestSeat = relativeSeat;
             }
         }
         if (bestSeat >= 0) {
@@ -187,6 +199,12 @@ class ResponseFlow {
         g.turnFlow.beginTurn((pd.discardSeat + 1) % 4, false);
     }
 
+    /**
+     * 响应优先级：胡 &gt; 杠 / 碰 &gt; 吃。多人同时要同一张牌时按这个排先后。
+     *
+     * @param t 响应类型
+     * @return 数值越大越优先
+     */
     private int priority(Action.Type t) {
         switch (t) {
             case HU:

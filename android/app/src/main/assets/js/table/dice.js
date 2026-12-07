@@ -11,11 +11,11 @@ var PIPS = {
 };
 
 function dieHTML(value) {
-    var v = Math.max(1, Math.min(6, value || 1));
-    var cells = PIPS[v];
+    var value2 = Math.max(1, Math.min(6, value || 1));
+    var cells = PIPS[value2];
     var out = '<div class="die">';
-    for (var i = 0; i < cells.length; i++) {
-        out += '<i style="grid-area:' + cells[i][0] + ' / ' + cells[i][1] + '"></i>';
+    for (var index = 0; index < cells.length; index++) {
+        out += '<i style="grid-area:' + cells[index][0] + ' / ' + cells[index][1] + '"></i>';
     }
     return out + '</div>';
 }
@@ -23,9 +23,9 @@ function dieHTML(value) {
 var diceTimers = [];
 
 function clearDiceTimers() {
-    for (var i = 0; i < diceTimers.length; i++) {
-        clearTimeout(diceTimers[i]);
-        clearInterval(diceTimers[i]);
+    for (var index = 0; index < diceTimers.length; index++) {
+        clearTimeout(diceTimers[index]);
+        clearInterval(diceTimers[index]);
     }
     diceTimers = [];
     stopDiceFx();
@@ -83,9 +83,9 @@ var diceFxVideos = [];
 
 function stopDiceFx() {
     diceFxGen++;
-    for (var i = 0; i < diceFxVideos.length; i++) {
+    for (var index = 0; index < diceFxVideos.length; index++) {
         try {
-            diceFxVideos[i].pause();
+            diceFxVideos[index].pause();
         } catch (e) {}
     }
     diceFxVideos = [];
@@ -104,11 +104,11 @@ function playDiceFx(pair, a, b, done) {
     function finish() {
         if (finished || gen !== diceFxGen) return;
         finished = true;
-        for (var i = 0; i < items.length; i++) {
-            var it = items[i];
+        for (var index = 0; index < items.length; index++) {
+            var it = items[index];
             try { it.video.pause(); } catch (e) {}
             it.video.style.display = 'none';
-            it.img.src = DICE_STOP_SRC + values[i] + '.png';
+            it.img.src = DICE_STOP_SRC + values[index] + '.png';
             it.img.style.display = 'block';
             it.img.style.visibility = 'visible';
         }
@@ -118,18 +118,18 @@ function playDiceFx(pair, a, b, done) {
     function settle() {
         loadedCount++;
         if (loadedCount < 2) return;
-        for (var i = 0; i < items.length; i++) {
-            if (items[i].failed) {
-                items[i].img.style.display = 'block';
-                items[i].img.style.visibility = 'visible';
+        for (var index = 0; index < items.length; index++) {
+            if (items[index].failed) {
+                items[index].img.style.display = 'block';
+                items[index].img.style.visibility = 'visible';
             } else {
-                items[i].video.style.visibility = 'visible';
+                items[index].video.style.visibility = 'visible';
             }
         }
         if (gen === diceFxGen) later(finish, DICE_FX_MS);
     }
 
-    for (var k = 0; k < 2; k++) {
+    for (var index = 0; index < 2; index++) {
         (function (idx) {
             var video = document.createElement('video');
             video.className = 'dice-fx-img';
@@ -197,13 +197,13 @@ function playDiceFx(pair, a, b, done) {
 
             // 立即尝试第一次 play
             tryPlayDice(video, 0);
-        })(k);
+        })(index);
     }
     // 兜底：如果播放一直没成功，2.5 秒后强制降级到 img
     setTimeout(function () {
-        for (var i = 0; i < items.length; i++) {
-            if (gen === diceFxGen && !items[i].failed) {
-                items[i].fallback();
+        for (var index = 0; index < items.length; index++) {
+            if (gen === diceFxGen && !items[index].failed) {
+                items[index].fallback();
             }
         }
     }, 2500);
@@ -222,9 +222,9 @@ function tryPlayDice(video, attempt) {
         if (attempt > 0 || !video.paused) {
             try { video.pause(); } catch (e) {}
         }
-        var p = video.play();
-        if (p && p.catch) {
-            p.catch(function () {
+        var playPromise = video.play();
+        if (playPromise && playPromise.catch) {
+            playPromise.catch(function () {
                 if (attempt < maxAttempts && !video.__diceDone) {
                     var delay = [100, 250, 500, 800, 1300, 2000][attempt];
                     setTimeout(function () { tryPlayDice(video, attempt + 1); }, delay);
@@ -235,11 +235,11 @@ function tryPlayDice(video, attempt) {
 }
 
 function preloadDiceFx() {
-    for (var v = 1; v <= 6; v++) {
+    for (var index = 1; index <= 6; index++) {
         var el = document.createElement('video');
         el.preload = 'auto';
         el.muted = true;
-        el.src = DICE_FX_SRC + v + '.mp4';
+        el.src = DICE_FX_SRC + index + '.mp4';
     }
 }
 
@@ -255,15 +255,15 @@ function playDealerDice(view, rolls, done) {
     var box = $('diceRows');
     box.innerHTML = rolls.map(function (r) { return diceRowHTML(r, view); }).join('');
     var rows = box.children;
-    var i = 0;
+    var count = 0;
     function next() {
-        if (i >= rolls.length) {
+        if (count >= rolls.length) {
             var dealer = playerBySeat(view, view.dealerSeat) || {};
             var max = 0;
             var maxCount = 0;
-            for (var k = 0; k < rolls.length; k++) max = Math.max(max, rolls[k].total);
-            for (var n = 0; n < rolls.length; n++) if (rolls[n].total === max) maxCount++;
-            for (var m = 0; m < rows.length; m++) if (rolls[m].seat === view.dealerSeat) rows[m].classList.add('win');
+            for (var index = 0; index < rolls.length; index++) max = Math.max(max, rolls[index].total);
+            for (var index = 0; index < rolls.length; index++) if (rolls[index].total === max) maxCount++;
+            for (var index = 0; index < rows.length; index++) if (rolls[index].seat === view.dealerSeat) rows[index].classList.add('win');
             $('dealerNote').innerHTML = '点大坐庄：<b>' + escapeHtml(dealer.name || '?') + '</b>'
                 + (dealer.wind ? '（' + dealer.wind + '家）' : '') + ' 以 <b>' + max + '</b> 点坐庄'
                 + (maxCount > 1 ? '，同点由前位坐庄' : '')
@@ -273,18 +273,18 @@ function playDealerDice(view, rolls, done) {
             if (done) done();
             return;
         }
-        var row = rows[i];
+        var row = rows[count];
         var pair = row.querySelector('.dice-pair-mini');
         var totalEl = row.querySelector('.dice-total');
         row.classList.add('rolling');
         totalEl.textContent = '摇…';
-        var cur = rolls[i];
+        var cur = rolls[count];
         var rowStart = Date.now();
         playDiceFx(pair, cur.a, cur.b, function () {
             totalEl.innerHTML = '<b>' + cur.total + '</b> 点';
             row.classList.remove('rolling');
             row.classList.add('done');
-            i++;
+            count++;
             var wait = Math.max(0, 900 - (Date.now() - rowStart));
             later(next, 120 + wait);
         });
@@ -320,8 +320,8 @@ function playDealerDiceOverlay(view) {
 }
 
 function playHunDiceOverlay(view) {
-    var h = view.hunDice || {a: 1, b: 1, total: 2};
-    if (!h.total) { diceBusy = false; diceBusyAt = 0; return; }
+    var value = view.hunDice || {a: 1, b: 1, total: 2};
+    if (!value.total) { diceBusy = false; diceBusyAt = 0; return; }
     clearDiceTimers();
     show($('diceLayer'));
     $('diceTitle').textContent = '庄家摇骰定混';
@@ -333,13 +333,13 @@ function playHunDiceOverlay(view) {
     $('hunDiceBlock').classList.remove('hidden');
     $('hunDiceBox').innerHTML = '';
     $('hunNote').innerHTML = '摇骰中…';
-    playDiceFx($('hunDiceBox'), h.a, h.b, function () {
-        var rerolls = h.rerolls | 0;
+    playDiceFx($('hunDiceBox'), value.a, value.b, function () {
+        var rerolls = value.rerolls | 0;
         $('hunNote').innerHTML = (rerolls > 0
                 ? '<span class="hun-reroll">翻到花牌，花牌不能定混，重新摇骰 ' + rerolls + ' 次</span><br>'
                 : '')
-            + '骰子 ' + h.a + ' + ' + h.b + ' = <b>' + h.total
-            + '</b>，从牌尾往回数第 <b>' + h.total + '</b> 墩，翻开「<b>'
+            + '骰子 ' + value.a + ' + ' + value.b + ' = <b>' + value.total
+            + '</b>，从牌尾往回数第 <b>' + value.total + '</b> 墩，翻开「<b>'
             + escapeHtml(view.hunIndicator || '无') + '</b>」';
         later(hideDice, 1600);
     });
@@ -376,28 +376,28 @@ var DEAL_RHYMES_AGAIN = {
 };
 
 function dealRhymeOf(d) {
-    var s = d.sum;
-    if (s < 9 || s > 24) return null;
+    var sum = d.sum;
+    if (sum < 9 || sum > 24) return null;
     if (d.total === 5 || d.total === 9) {
-        if (s === 17) return { text: '十七，两家一凑', plain: '庄家自家 18 叠，留 17 叠，剩下一叠跟下家第一叠凑一把抓' };
-        if (s === 18) return { text: '十八，从头开始抓', plain: '庄家自家 18 叠正好数满一段，牌头从自家第一叠接着抓' };
-        if (s >= 19) {
-            var overDealer = cnNum(s - 18);
-            return { text: cnNum(s) + '，过' + overDealer, plain: '庄家自家 18 叠，留 ' + s + ' 叠作牌尾，数满一段 18 叠再过' + overDealer + '叠，牌头从第 ' + (s + 1) + ' 叠起' };
+        if (sum === 17) return { text: '十七，两家一凑', plain: '庄家自家 18 叠，留 17 叠，剩下一叠跟下家第一叠凑一把抓' };
+        if (sum === 18) return { text: '十八，从头开始抓', plain: '庄家自家 18 叠正好数满一段，牌头从自家第一叠接着抓' };
+        if (sum >= 19) {
+            var overDealer = cnNum(sum - 18);
+            return { text: cnNum(sum) + '，过' + overDealer, plain: '庄家自家 18 叠，留 ' + sum + ' 叠作牌尾，数满一段 18 叠再过' + overDealer + '叠，牌头从第 ' + (sum + 1) + ' 叠起' };
         }
-        var again = DEAL_RHYMES_AGAIN[s];
+        var again = DEAL_RHYMES_AGAIN[sum];
         if (again) return again;
     }
-    if (s >= 18) {
-        var over = cnNum(s - 17);
-        return { text: cnNum(s) + '，过' + over, plain: '留 ' + s + ' 叠作牌尾，数满一段 18 叠再过' + over + '叠，牌头从第 ' + (s + 1) + ' 叠起' };
+    if (sum >= 18) {
+        var over = cnNum(sum - 17);
+        return { text: cnNum(sum) + '，过' + over, plain: '留 ' + sum + ' 叠作牌尾，数满一段 18 叠再过' + over + '叠，牌头从第 ' + (sum + 1) + ' 叠起' };
     }
-    return DEAL_RHYMES[s] || null;
+    return DEAL_RHYMES[sum] || null;
 }
 
 var dealerSayTimers = [];
 function hideDealerSay() {
-    for (var i = 0; i < dealerSayTimers.length; i++) clearTimeout(dealerSayTimers[i]);
+    for (var index = 0; index < dealerSayTimers.length; index++) clearTimeout(dealerSayTimers[index]);
     dealerSayTimers = [];
     var box = $('dealerSay');
     if (!box) return;
@@ -416,17 +416,17 @@ function cnNum(n) {
 }
 
 function spokenDeal(d, r) {
-    var a = cnNum(d.total);
-    var b = cnNum(d.total2);
-    var head = (d.total >= 10 || d.total2 >= 10) ? a + '、' + b + '，' : a + b;
+    var value = cnNum(d.total);
+    var value2 = cnNum(d.total2);
+    var head = (d.total >= 10 || d.total2 >= 10) ? value + '、' + value2 + '，' : value + value2;
     return head + (r ? r.text : cnNum(d.sum) + '，数数吧');
 }
 
 function speakDealRhyme(view, d, dealer) {
-    var r = dealRhymeOf(d);
+    var value = dealRhymeOf(d);
     var dealerName = (dealer && dealer.name) || '庄家';
-    var say = spokenDeal(d, r);
-    var plain = r ? r.plain
+    var say = spokenDeal(d, value);
+    var plain = value ? value.plain
         : '这两把合计 ' + d.sum + '，没有对应的口诀，只能数：' + d.sum
         + ' 叠留作牌尾，牌头从第 ' + (d.sum + 1) + ' 叠起';
     showDealerSay(view, '<em>庄家 ' + escapeHtml(dealerName) + ' 念</em>'
@@ -455,34 +455,34 @@ function placeDealerSay(view) {
     var anchor = document.querySelector(sel);
     var vw = window.innerWidth;
     var vh = window.innerHeight;
-    var w = Math.max(240, Math.min(340, vw - 32));
-    box.style.width = w + 'px';
-    var h = box.offsetHeight || 96;
+    var value = Math.max(240, Math.min(340, vw - 32));
+    box.style.width = value + 'px';
+    var value2 = box.offsetHeight || 96;
     var cx = vw / 2;
-    var top = vh - h - 24;
+    var top = vh - value2 - 24;
     var below = false;
     if (anchor) {
-        var a = anchor.getBoundingClientRect();
-        if (a.width > 0) {
-            cx = a.left + a.width / 2;
-            below = (a.top + a.height / 2) < vh * 0.55;
-            top = below ? a.bottom + 16 : a.top - h - 16;
+        var value = anchor.getBoundingClientRect();
+        if (value.width > 0) {
+            cx = value.left + value.width / 2;
+            below = (value.top + value.height / 2) < vh * 0.55;
+            top = below ? value.bottom + 16 : value.top - value2 - 16;
         }
     }
-    top = Math.min(Math.max(10, top), vh - h - 12);
-    var left = Math.min(Math.max(10, cx - w / 2), vw - w - 10);
+    top = Math.min(Math.max(10, top), vh - value2 - 12);
+    var left = Math.min(Math.max(10, cx - value / 2), vw - value - 10);
     var hand = document.querySelector('#myHand');
     if (hand) {
         var hr = hand.getBoundingClientRect();
-        if (hr.height > 0 && top + h > hr.top && top < hr.bottom && left < hr.right && left + w > hr.left) {
-            top = Math.max(10, hr.top - h - 12);
+        if (hr.height > 0 && top + value2 > hr.top && top < hr.bottom && left < hr.right && left + value > hr.left) {
+            top = Math.max(10, hr.top - value2 - 12);
         }
     }
     box.style.left = left + 'px';
     box.style.top = top + 'px';
     box.classList.toggle('below', below);
     var tail = box.querySelector('.dealer-say-tail');
-    if (tail) tail.style.left = Math.min(Math.max(14, cx - left - 7), w - 30) + 'px';
+    if (tail) tail.style.left = Math.min(Math.max(14, cx - left - 7), value - 30) + 'px';
 }
 
 /**
@@ -705,9 +705,9 @@ function rollDiceNow() {
         btn.disabled = true; btn.textContent = '摇骰子中…';
         act('ROLL_HUN');
         setTimeout(function () {
-            var b = $('btnRollDice');
-            if (b && b.disabled && S.view && S.view.phase === 'ROLL_HUN') {
-                b.disabled = false; b.textContent = '摇骰子';
+            var value = $('btnRollDice');
+            if (value && value.disabled && S.view && S.view.phase === 'ROLL_HUN') {
+                value.disabled = false; value.textContent = '摇骰子';
             }
         }, 3000);
         return;

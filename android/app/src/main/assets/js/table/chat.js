@@ -47,12 +47,12 @@ function renderQuickPhrases() {
         return;
     }
     box.textContent = '';
-    for (var i = 0; i < CHAT.quick.length; i++) {
+    for (var index = 0; index < CHAT.quick.length; index++) {
         var chip = document.createElement('button');
         chip.type = 'button';
         chip.className = 'chat-chip' + (CHAT.editing ? ' del' : '');
-        chip.textContent = (CHAT.editing ? '× ' : '') + CHAT.quick[i];
-        chip.setAttribute('data-quick', String(i));
+        chip.textContent = (CHAT.editing ? '× ' : '') + CHAT.quick[index];
+        chip.setAttribute('data-quick', String(index));
         box.appendChild(chip);
     }
     var tail = document.createElement('button');
@@ -142,8 +142,8 @@ function renderChatMessages() {
         list.appendChild(tip);
         return;
     }
-    for (var i = 0; i < CHAT.messages.length; i++) {
-        appendChatMessage(CHAT.messages[i], false);
+    for (var index = 0; index < CHAT.messages.length; index++) {
+        appendChatMessage(CHAT.messages[index], false);
     }
     list.scrollTop = list.scrollHeight;
 }
@@ -210,8 +210,8 @@ async function pollChat(force) {
         return;
     }
     var latest = null;
-    for (var i = 0; i < list.length; i++) {
-        var item = list[i];
+    for (var index = 0; index < list.length; index++) {
+        var item = list[index];
         if (typeof item.seq === 'number' && item.seq > CHAT.seq) {
             CHAT.seq = item.seq;
         }
@@ -223,13 +223,13 @@ async function pollChat(force) {
         CHAT.messages.shift();
     }
     if (CHAT.open) {
-        for (var j = 0; j < list.length; j++) {
-            var mine = S.view && list[j].seat === S.view.mySeat;
+        for (var index = 0; index < list.length; index++) {
+            var mine = S.view && list[index].seat === S.view.mySeat;
             if (!mine) {
-                appendChatMessage(list[j], true);
+                appendChatMessage(list[index], true);
             }
             // 抽屉开着也飘气泡，这样不用打开抽屉也知道谁在说
-            showChatBubble(list[j].seat, list[j].name, list[j].text);
+            showChatBubble(list[index].seat, list[index].name, list[index].text);
         }
     } else if (latest && !(S.view && latest.seat === S.view.mySeat)) {
         // 抽屉关着也让人知道有人说话：飘气泡 + 红点，不再只弹 toast
@@ -263,9 +263,9 @@ async function sendChatText(text) {
     }
     var list = (data && data.messages) || [];
     CHAT.messages = list;
-    for (var i = 0; i < list.length; i++) {
-        if (typeof list[i].seq === 'number' && list[i].seq > CHAT.seq) {
-            CHAT.seq = list[i].seq;
+    for (var index = 0; index < list.length; index++) {
+        if (typeof list[index].seq === 'number' && list[index].seq > CHAT.seq) {
+            CHAT.seq = list[index].seq;
         }
     }
     renderChatMessages();
@@ -316,7 +316,7 @@ function showChatBubble(seat, name, text) {
         document.body.appendChild(box);
     }
     // 清掉旧气泡：新消息一来旧的就别占位置了
-    for (var i = 0; i < chatBubbleTimers.length; i++) clearTimeout(chatBubbleTimers[i]);
+    for (var index = 0; index < chatBubbleTimers.length; index++) clearTimeout(chatBubbleTimers[index]);
     chatBubbleTimers = [];
     box.innerHTML = '<b>' + escapeHtml(name || '牌友') + '</b>'
         + '<span>' + escapeHtml(text || '') + '</span>'
@@ -325,23 +325,23 @@ function showChatBubble(seat, name, text) {
     // 定位：贴着锚点那一侧，尾巴冲着锚点
     var vw = window.innerWidth;
     var vh = window.innerHeight;
-    var w = Math.min(280, Math.max(180, vw - 40));
-    box.style.width = w + 'px';
+    var value = Math.min(280, Math.max(180, vw - 40));
+    box.style.width = value + 'px';
     var rect = anchor.getBoundingClientRect();
     if (rect.width <= 0) return;
     var cx = rect.left + rect.width / 2;
     var cy = rect.top + rect.height / 2;
-    var h = box.offsetHeight || 40;
-    var left = Math.min(Math.max(10, cx - w / 2), vw - w - 10);
+    var value2 = box.offsetHeight || 40;
+    var left = Math.min(Math.max(10, cx - value / 2), vw - value - 10);
     var below = cy > vh * 0.5; // 锚点在下半屏：气泡浮在它上面，尾巴朝下
-    var top = below ? rect.top - h - 10 : rect.bottom + 10;
-    top = Math.min(Math.max(10, top), vh - h - 10);
+    var top = below ? rect.top - value2 - 10 : rect.bottom + 10;
+    top = Math.min(Math.max(10, top), vh - value2 - 10);
     box.style.left = left + 'px';
     box.style.top = top + 'px';
     box.classList.toggle('below', below);
     // 尾巴对准锚点
     var tail = box.querySelector('.chat-bubble-tail');
-    if (tail) tail.style.left = Math.min(Math.max(14, cx - left - 6), w - 28) + 'px';
+    if (tail) tail.style.left = Math.min(Math.max(14, cx - left - 6), value - 28) + 'px';
     chatBubbleTimers.push(setTimeout(function () { box.classList.add('out'); }, 2700));
     chatBubbleTimers.push(setTimeout(function () { box.classList.add('hidden'); }, 3000));
 }

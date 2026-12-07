@@ -295,8 +295,8 @@ var LanWs = (function () {
         if (!skipStateCheck && bindRoomId) {
             var httpAlive = false;
             try {
-                var r = await fetch('/api/rooms/' + bindRoomId + '/state?token=' + (bindToken || '') + '&ticket=' + encodeURIComponent(bindTicket || ''));
-                if (r.ok) httpAlive = true;
+                var response = await fetch('/api/rooms/' + bindRoomId + '/state?token=' + (bindToken || '') + '&ticket=' + encodeURIComponent(bindTicket || ''));
+                if (response.ok) httpAlive = true;
             } catch (e) { /* fetch 失败说明连不上 */ }
             if (httpAlive) {
                 console.log('[LanWs] HTTP state 能拉到，房主没死，不用接盘');

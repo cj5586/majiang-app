@@ -12,6 +12,8 @@ import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.TimeZone;
+import java.util.UUID;
 
 /**
  * 连连看「计分局」的每日次数账。
@@ -102,7 +104,7 @@ public class LinkGameStore {
         // BUG-032：以前用手机本地时区，把系统时区改到 UTC-12 就能重刷每日次数；
         // 统一按北京时间算一天，跟牌局账本一个口径。
         SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd", Locale.CHINA);
-        f.setTimeZone(java.util.TimeZone.getTimeZone("Asia/Shanghai"));
+        f.setTimeZone(TimeZone.getTimeZone("Asia/Shanghai"));
         return f.format(new Date());
     }
 
@@ -149,7 +151,7 @@ public class LinkGameStore {
      */
     synchronized String issueTicketAt(String rawName, long at) {
         reload();
-        ticket = java.util.UUID.randomUUID().toString().replace("-", "");
+        ticket = UUID.randomUUID().toString().replace("-", "");
         ticketAt = at;
         ticketName = WalletStore.cleanName(rawName);
         flush();
@@ -163,9 +165,9 @@ public class LinkGameStore {
      * @param t       上报带上来的票据
      * @return 这张票是否有效并被核销
      */
-    public synchronized boolean consumeTicket(String rawName, String t) {
+    public synchronized boolean consumeTicket(String rawName, String rawToken) {
         reload();
-        if (t == null || t.isEmpty() || ticket == null || !t.equals(ticket)) {
+        if (rawToken == null || rawToken.isEmpty() || ticket == null || !rawToken.equals(ticket)) {
             return false;
         }
         if (ticketName != null && !ticketName.equals(WalletStore.cleanName(rawName))) {
@@ -262,11 +264,11 @@ public class LinkGameStore {
      */
     private void rollDate(String day) {
         reload();
-        String d = day == null || day.isEmpty() ? today() : day;
-        if (d.equals(date)) {
+        String dayKey = day == null || day.isEmpty() ? today() : day;
+        if (dayKey.equals(date)) {
             return;
         }
-        date = d;
+        date = dayKey;
         plays.clear();
         // 跨天的旧票一律作废，别让昨天开的局今天还能核销
         ticket = null;
@@ -275,6 +277,9 @@ public class LinkGameStore {
         flush();
     }
 
+    /**
+     * 从磁盘读出连连看的存档（关卡进度、当日已领的奖励）。
+     */
     private void load() {
         Data data = parse(store.load());
         if (data != null && data.date != null && !data.date.isEmpty()) {
@@ -334,6 +339,12 @@ public class LinkGameStore {
         ticketName = data.ticketName;
     }
 
+    /**
+     * 把存档 JSON 解析成内存对象，字段缺失时按默认值兜底。
+     *
+     * @param json 存档文本
+     * @return 解析结果
+     */
     private Data parse(String json) {        if (json == null) {
             return null;
         }
@@ -344,6 +355,9 @@ public class LinkGameStore {
         }
     }
 
+    /**
+     * 把内存里的存档写回磁盘：先写临时文件再改名，避免写一半断电把存档写坏。
+     */
     private void flush() {
         Data data = new Data();
         data.date = date;

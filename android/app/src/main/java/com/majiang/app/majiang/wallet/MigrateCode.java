@@ -1,5 +1,6 @@
 package com.majiang.app.majiang.wallet;
 
+import com.majiang.app.security.IoUtil;
 import java.nio.charset.StandardCharsets;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -35,6 +36,7 @@ public final class MigrateCode {
     /** 分数上限：防止有人手搓一个天文数字进来（贷款都没这么高） */
     private static final int SCORE_LIMIT = 100_000;
 
+    /** 工具类，禁止实例化。 */
     private MigrateCode() {
     }
 
@@ -65,7 +67,7 @@ public final class MigrateCode {
     public static String encode(String rawName, int score, long at) {
         String name = WalletStore.cleanName(rawName);
         String body = name + "\n" + score + "\n" + at;
-        return PREFIX + "-" + hex(body.getBytes(StandardCharsets.UTF_8)) + "-" + sign(body);
+        return PREFIX + "-" + IoUtil.hex(body.getBytes(StandardCharsets.UTF_8)) + "-" + sign(body);
     }
 
     /**
@@ -114,34 +116,32 @@ public final class MigrateCode {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
             mac.init(new SecretKeySpec(SECRET.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
-            String full = hex(mac.doFinal(body.getBytes(StandardCharsets.UTF_8)));
+            String full = IoUtil.hex(mac.doFinal(body.getBytes(StandardCharsets.UTF_8)));
             return full.substring(0, SIG_LEN);
         } catch (Exception e) {
             return "";
         }
     }
 
-    private static String hex(byte[] data) {
-        StringBuilder sb = new StringBuilder(data.length * 2);
-        for (byte b : data) {
-            sb.append(Character.forDigit((b >> 4) & 0xF, 16));
-            sb.append(Character.forDigit(b & 0xF, 16));
-        }
-        return sb.toString();
-    }
 
-    private static String fromHex(String s) {
-        if (s == null || s.isEmpty() || s.length() % 2 != 0) {
+    /**
+     * 十六进制字符串转回字节数组。
+     *
+     * @param hexText 十六进制文本
+     * @return 原始字节
+     */
+    private static String fromHex(String hexText) {
+        if (hexText == null || hexText.isEmpty() || hexText.length() % 2 != 0) {
             return null;
         }
-        byte[] out = new byte[s.length() / 2];
-        for (int i = 0; i < out.length; i++) {
-            int hi = Character.digit(s.charAt(i * 2), 16);
-            int lo = Character.digit(s.charAt(i * 2 + 1), 16);
+        byte[] out = new byte[hexText.length() / 2];
+        for (int index = 0; index < out.length; index++) {
+            int hi = Character.digit(hexText.charAt(index * 2), 16);
+            int lo = Character.digit(hexText.charAt(index * 2 + 1), 16);
             if (hi < 0 || lo < 0) {
                 return null;
             }
-            out[i] = (byte) ((hi << 4) | lo);
+            out[index] = (byte) ((hi << 4) | lo);
         }
         return new String(out, StandardCharsets.UTF_8);
     }

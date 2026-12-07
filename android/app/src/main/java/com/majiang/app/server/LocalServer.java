@@ -5,9 +5,20 @@ import android.content.res.AssetFileDescriptor;
 import android.util.Log;
 
 import com.google.gson.Gson;
+import com.majiang.app.majiang.engine.Game;
 import com.majiang.app.majiang.engine.GamePlayer;
 import com.majiang.app.majiang.room.Room;
 
+import com.majiang.app.majiang.room.RoomSnapshot;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.net.SocketAddress;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
 import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
@@ -91,7 +102,7 @@ public class LocalServer extends NanoHTTPD {
      * LAN 广播线程池：每笔写操作（出牌/碰杠胡等）都要给加入者推房间状态，
      * 用固定 4 线程池比每次 new Thread 稳得多
      */
-    private java.util.concurrent.ExecutorService broadcastPool;
+    private ExecutorService broadcastPool;
     /** Gson，用于 LAN 广播事件序列化 */
     private final Gson gson = new Gson();
 
@@ -106,27 +117,27 @@ public class LocalServer extends NanoHTTPD {
         // 绑到哪个地址由这只 socket 自己决定，切换 LAN 只是换个布尔值再重启监听。
         setServerSocketFactory(new ServerSocketFactory() {
             @Override
-            public java.net.ServerSocket create() throws IOException {
+            public ServerSocket create() throws IOException {
                 return new BindAwareSocket();
             }
         });
     }
 
     /** BUG-105：按 lanBind 决定绑 0.0.0.0 还是 127.0.0.1，NanoHTTPD 传进来的地址一概不管 */
-    private class BindAwareSocket extends java.net.ServerSocket {
+    private class BindAwareSocket extends ServerSocket {
         BindAwareSocket() throws IOException {
             super();
         }
 
         @Override
-        public void bind(java.net.SocketAddress endpoint) throws IOException {
+        public void bind(SocketAddress endpoint) throws IOException {
             bind(endpoint, 50);
         }
 
         @Override
-        public void bind(java.net.SocketAddress endpoint, int backlog) throws IOException {
-            java.net.InetAddress host = java.net.InetAddress.getByName(lanBind ? "0.0.0.0" : "127.0.0.1");
-            super.bind(new java.net.InetSocketAddress(host, port), backlog);
+        public void bind(SocketAddress endpoint, int backlog) throws IOException {
+            InetAddress host = InetAddress.getByName(lanBind ? "0.0.0.0" : "127.0.0.1");
+            super.bind(new InetSocketAddress(host, port), backlog);
         }
     }
 
@@ -176,8 +187,11 @@ public class LocalServer extends NanoHTTPD {
     /* 局域网联机控制                                                       */
     /* ================================================================== */
 
-    private final Map<String, Integer> soloSeqSeen = new java.util.HashMap<>();
+    private final Map<String, Integer> soloSeqSeen = new HashMap<>();
 
+    /**
+     * 起一个定时清理任务：把长时间没心跳的连接判为掉线。
+     */
     private synchronized void startPresenceSweeper() {
         stopPresenceSweeper();
         // 广播线程池：每次 startLan 都重建，避免 stopLan 后残留任务
@@ -195,6 +209,9 @@ public class LocalServer extends NanoHTTPD {
         presenceSweeper.scheduleWithFixedDelay(this::sweepPresence, 10, 5, TimeUnit.SECONDS);
     }
 
+    /**
+     * 停掉心跳清理任务（服务关停时调用）。
+     */
     private synchronized void stopPresenceSweeper() {
         if (presenceSweeper != null) {
             presenceSweeper.shutdownNow();
@@ -202,6 +219,9 @@ public class LocalServer extends NanoHTTPD {
         }
     }
 
+    /**
+     * 关掉局域网广播用的线程池。
+     */
     private synchronized void stopBroadcastPool() {
         if (broadcastPool != null) {
             broadcastPool.shutdownNow();
@@ -258,6 +278,9 @@ public class LocalServer extends NanoHTTPD {
         soloSeqSeen.clear();
     }
 
+    /**
+     * 内部关停：停广播、停心跳清理、关监听端口，全部按顺序收干净。
+     */
     private synchronized void stopLanInternal() {
         stopPresenceSweeper();
         stopSoloPush();
@@ -512,12 +535,12 @@ public class LocalServer extends NanoHTTPD {
      */
     private void sweepSoloPush() {
         try {
-            java.util.Set<String> alive = new java.util.HashSet<>();
+            Set<String> alive = new HashSet<>();
             for (Room room : router.gameService().rooms().values()) {
                 if (!room.isSinglePlayer()) {
                     continue;
                 }
-                com.majiang.app.majiang.engine.Game g = room.getGame();
+                Game g = room.getGame();
                 if (g == null) {
                     continue;
                 }
@@ -569,10 +592,10 @@ public class LocalServer extends NanoHTTPD {
 
             // 额外推完整 Room+Game 快照 — 加入者端存起来，房主被杀后接盘用
             try {
-                com.majiang.app.majiang.room.Room room = router.gameService().find(roomId);
+                Room room = router.gameService().find(roomId);
                 if (room != null && room.getGame() != null) {
-                    com.majiang.app.majiang.room.RoomSnapshot snap
-                            = com.majiang.app.majiang.room.RoomSnapshot.capture(room);
+                    RoomSnapshot snap
+                            = RoomSnapshot.capture(room);
                     Map<String, Object> snapEvt = new LinkedHashMap<>();
                     snapEvt.put("type", "room-snapshot");
                     snapEvt.put("roomId", roomId);
@@ -609,8 +632,8 @@ public class LocalServer extends NanoHTTPD {
             }
 
             // 1) 反序列化 RoomSnapshot
-            com.majiang.app.majiang.room.RoomSnapshot snap = gson.fromJson(
-                    snapObj.toString(), com.majiang.app.majiang.room.RoomSnapshot.class);
+            RoomSnapshot snap = gson.fromJson(
+                    snapObj.toString(), RoomSnapshot.class);
             if (snap == null || !snap.gameActive || snap.wall == null) {
                 return jsonError("快照无效或房间已结束");
             }
@@ -620,8 +643,8 @@ public class LocalServer extends NanoHTTPD {
             }
 
             // 2) 造 Room + Game
-            java.util.concurrent.ScheduledExecutorService sched = router.gameService().scheduler();
-            com.majiang.app.majiang.room.Room room = snap.restore(sched, 2000L);
+            ScheduledExecutorService sched = router.gameService().scheduler();
+            Room room = snap.restore(sched, 2000L);
 
             // 3) 先停蓝牙（如果之前在蓝牙加入者模式）
             try {
@@ -653,12 +676,23 @@ public class LocalServer extends NanoHTTPD {
         }
     }
 
+    /**
+     * 构造一个「成功」的 JSON 响应。
+     *
+     * @return HTTP 200 + {"ok":true}
+     */
     private Response jsonOk() {
         byte[] body = "{\"ok\":true}".getBytes(StandardCharsets.UTF_8);
         return newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8",
                 new ByteArrayInputStream(body), body.length);
     }
 
+    /**
+     * 构造一个「失败」的 JSON 响应。
+     *
+     * @param msg 给前端看的失败原因
+     * @return HTTP 200 + {"ok":false,"error":...}
+     */
     private Response jsonError(String msg) {
         byte[] body = ("{\"ok\":false,\"message\":" + JSONObject.quote(msg) + "}")
                 .getBytes(StandardCharsets.UTF_8);
@@ -681,11 +715,11 @@ public class LocalServer extends NanoHTTPD {
         if (header == null || total <= 0) {
             return null;
         }
-        String h = header.trim().toLowerCase(Locale.ROOT);
-        if (!h.startsWith("bytes=")) {
+        String lowerHeader = header.trim().toLowerCase(Locale.ROOT);
+        if (!lowerHeader.startsWith("bytes=")) {
             return null;
         }
-        String spec = h.substring(6).trim();
+        String spec = lowerHeader.substring(6).trim();
         int comma = spec.indexOf(',');
         if (comma >= 0) {
             // 多段请求只服务第一段，播放器实际也只用一段
@@ -776,8 +810,8 @@ public class LocalServer extends NanoHTTPD {
         if (bt != null && !uri.startsWith("/api/local/")) {
             try {
                 JSONObject query = new JSONObject();
-                for (Map.Entry<String, java.util.List<String>> e : session.getParameters().entrySet()) {
-                    java.util.List<String> vals = e.getValue();
+                for (Map.Entry<String, List<String>> e : session.getParameters().entrySet()) {
+                    List<String> vals = e.getValue();
                     query.put(e.getKey(), vals == null || vals.isEmpty() ? "" : vals.get(0));
                 }
                 String respBody = bt.btHttp(session.getMethod().name(), uri, query, body);
@@ -803,7 +837,7 @@ public class LocalServer extends NanoHTTPD {
             final String roomId = result.broadcastRoomId;
             final String stateBody = result.body;
             // 线程池执行广播，避免每次写操作都 new Thread 造成线程数飙升
-            java.util.concurrent.ExecutorService pool = broadcastPool;
+            ExecutorService pool = broadcastPool;
             if (pool != null && !pool.isShutdown()) {
                 pool.submit(() -> broadcastRoomState(roomId, stateBody));
             }
@@ -858,11 +892,11 @@ public class LocalServer extends NanoHTTPD {
         try {
             InputStream in = session.getInputStream();
             while (off < len) {
-                int n = in.read(buf, off, len - off);
-                if (n <= 0) {
+                int readBytes = in.read(buf, off, len - off);
+                if (readBytes <= 0) {
                     break;
                 }
-                off += n;
+                off += readBytes;
             }
         } catch (IOException e) {
             Log.w(TAG, "读取请求体失败", e);
@@ -948,9 +982,9 @@ public class LocalServer extends NanoHTTPD {
         }
 
         // 去掉可能的 query（NanoHTTPD 的 getUri() 一般不含 query，这里兜一层）
-        int q = uri.indexOf('?');
-        if (q >= 0) {
-            uri = uri.substring(0, q);
+        int queryPos = uri.indexOf('?');
+        if (queryPos >= 0) {
+            uri = uri.substring(0, queryPos);
         }
 
         Response resp;
@@ -967,6 +1001,11 @@ public class LocalServer extends NanoHTTPD {
         return resp;
     }
 
+    /**
+     * 构造 404 响应：请求的接口或静态文件不存在。
+     *
+     * @return 404 响应
+     */
     private Response NotFound() {
         Response res = newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain; charset=utf-8", "404 Not Found");
         // 404 也要明确禁止缓存。之前缺这两张花牌切图时，WebView 把那条 404 记住了，

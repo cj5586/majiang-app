@@ -295,22 +295,22 @@ public abstract class BaseAiStrategy implements AiStrategy {
         List<int[]> combos = c.game.chiOptions(c.seat);
         int best = 99;
         int bestIdx = -1;
-        for (int i = 0; i < combos.size(); i++) {
+        for (int index = 0; index < combos.size(); index++) {
             int[] real = c.realCounts.clone();
-            int a = combos.get(i)[0];
-            int b = combos.get(i)[1];
-            if (real[a] <= 0 || real[b] <= 0) {
+            int firstTileCode = combos.get(index)[0];
+            int secondTileCode = combos.get(index)[1];
+            if (real[firstTileCode] <= 0 || real[secondTileCode] <= 0) {
                 continue;
             }
-            real[a]--;
-            real[b]--;
+            real[firstTileCode]--;
+            real[secondTileCode]--;
             if (breaks258(real, c, had258)) {
                 continue;
             }
-            int s = AiHelper.shanten(real, c.meldCount + 1, c.hun);
-            if (s < best) {
-                best = s;
-                bestIdx = i;
+            int shantenValue = AiHelper.shanten(real, c.meldCount + 1, c.hun);
+            if (shantenValue < best) {
+                best = shantenValue;
+                bestIdx = index;
             }
         }
         if (bestIdx >= 0 && (best < current || (c.meldCount == 3 && best <= current))

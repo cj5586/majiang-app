@@ -114,8 +114,8 @@ function newLinkGame() {
  */
 function linkPickKinds() {
     var list = [];
-    for (var i = 0; i < 34; i++) {
-        list.push(i);
+    for (var index = 0; index < 34; index++) {
+        list.push(index);
     }
     return list;
 }
@@ -150,10 +150,10 @@ function linkSame(a, b) {
 function linkDeal() {
     var kinds = linkPickKinds();
     var pool = [];
-    for (var i = 0; i < kinds.length; i++) {
-        for (var p = 0; p < LINK_PAIRS_PER_KIND; p++) {
-            pool.push(kinds[i]);
-            pool.push(kinds[i]);
+    for (var index = 0; index < kinds.length; index++) {
+        for (var index2 = 0; index2 < LINK_PAIRS_PER_KIND; index2++) {
+            pool.push(kinds[index]);
+            pool.push(kinds[index]);
         }
     }
     // 春夏各一张：两张花牌互为一对
@@ -184,11 +184,11 @@ function linkDeal() {
  */
 function linkForcePair(board) {
     var pos = {};
-    var r;
-    var c;
-    for (r = 0; r < LINK_ROWS; r++) {
-        for (c = 0; c < LINK_COLS; c++) {
-            var code = board[r][c];
+    var rowValue;
+    var colValue;
+    for (rowValue = 0; rowValue < LINK_ROWS; rowValue++) {
+        for (colValue = 0; colValue < LINK_COLS; colValue++) {
+            var code = board[rowValue][colValue];
             if (code == null) {
                 continue;
             }
@@ -197,25 +197,25 @@ function linkForcePair(board) {
             if (!pos[key]) {
                 pos[key] = [];
             }
-            pos[key].push([r, c]);
+            pos[key].push([rowValue, colValue]);
         }
     }
     for (var key in pos) {
         if (!pos.hasOwnProperty(key) || pos[key].length < 2) {
             continue;
         }
-        var a = pos[key][0];
-        var b = pos[key][1];
+        var value = pos[key][0];
+        var value2 = pos[key][1];
         // 把 b 那张换到 a 的右边（贴着），两张就能直连
-        var qr = a[0];
-        var qc = a[1] + 1 < LINK_COLS ? a[1] + 1 : a[1] - 1;
+        var qr = value[0];
+        var qc = value[1] + 1 < LINK_COLS ? value[1] + 1 : value[1] - 1;
         if (qc < 0) {
-            qc = a[1];
-            qr = a[0] + 1 < LINK_ROWS ? a[0] + 1 : a[0] - 1;
+            qc = value[1];
+            qr = value[0] + 1 < LINK_ROWS ? value[0] + 1 : value[0] - 1;
         }
         var tmp = board[qr][qc];
-        board[qr][qc] = board[b[0]][b[1]];
-        board[b[0]][b[1]] = tmp;
+        board[qr][qc] = board[value2[0]][value2[1]];
+        board[value2[0]][value2[1]] = tmp;
         return;
     }
 }
@@ -223,12 +223,12 @@ function linkForcePair(board) {
 /** 把一维牌堆按行摆成二维棋盘 */
 function linkBoardFrom(pool) {
     var board = [];
-    var n = 0;
-    for (var r = 0; r < LINK_ROWS; r++) {
+    var count = 0;
+    for (var index = 0; index < LINK_ROWS; index++) {
         var row = [];
-        for (var c = 0; c < LINK_COLS; c++) {
-            row.push(pool[n]);
-            n += 1;
+        for (var index = 0; index < LINK_COLS; index++) {
+            row.push(pool[count]);
+            count += 1;
         }
         board.push(row);
     }
@@ -237,11 +237,11 @@ function linkBoardFrom(pool) {
 
 /** 就地打乱一个数组 */
 function linkShuffleArray(list) {
-    for (var i = list.length - 1; i > 0; i--) {
-        var k = Math.floor(Math.random() * (i + 1));
-        var t = list[i];
-        list[i] = list[k];
-        list[k] = t;
+    for (var index = list.length - 1; index > 0; index--) {
+        var value = Math.floor(Math.random() * (index + 1));
+        var value2 = list[index];
+        list[index] = list[value];
+        list[value] = value2;
     }
     return list;
 }
@@ -282,10 +282,10 @@ function linkLayout(force) {
     LINK.cellW = cellW;
     LINK.cellH = cellH;
     LINK.gap = gap;
-    var w = LINK_COLS * cellW + (LINK_COLS - 1) * gap;
-    var h = LINK_ROWS * cellH + (LINK_ROWS - 1) * gap;
-    board.style.width = w + 'px';
-    board.style.height = h + 'px';
+    var value = LINK_COLS * cellW + (LINK_COLS - 1) * gap;
+    var value2 = LINK_ROWS * cellH + (LINK_ROWS - 1) * gap;
+    board.style.width = value + 'px';
+    board.style.height = value2 + 'px';
     // 路线层把棋盘外那圈空位也包进来，绕出去的线才画得出来
     var svg = $('linkPath');
     if (svg) {
@@ -305,9 +305,9 @@ function linkLayout(force) {
             svg.style.left = -padX + 'px';
             svg.style.top = -padY + 'px';
         }
-        svg.setAttribute('width', String(w + padX * 2));
-        svg.setAttribute('height', String(h + padY * 2));
-        svg.setAttribute('viewBox', '0 0 ' + (w + padX * 2) + ' ' + (h + padY * 2));
+        svg.setAttribute('width', String(value + padX * 2));
+        svg.setAttribute('height', String(value2 + padY * 2));
+        svg.setAttribute('viewBox', '0 0 ' + (value + padX * 2) + ' ' + (value2 + padY * 2));
     }
     linkPaint();
 }
@@ -333,16 +333,16 @@ function linkPaint() {
         return;
     }
     var html = '';
-    for (var r = 0; r < LINK_ROWS; r++) {
-        for (var c = 0; c < LINK_COLS; c++) {
-            var code = LINK.tiles[r][c];
+    for (var index = 0; index < LINK_ROWS; index++) {
+        for (var index2 = 0; index2 < LINK_COLS; index2++) {
+            var code = LINK.tiles[index][index2];
             if (code == null) {
                 continue;
             }
-            var sel = LINK.sel && LINK.sel.r === r && LINK.sel.c === c;
+            var sel = LINK.sel && LINK.sel.r === index && LINK.sel.c === index2;
             html += '<div class="link-cell' + (sel ? ' sel' : '') + '"'
-                + ' data-r="' + r + '" data-c="' + c + '"'
-                + ' style="left:' + linkCellLeft(c) + 'px;top:' + linkCellTop(r) + 'px;'
+                + ' data-r="' + index + '" data-c="' + index2 + '"'
+                + ' style="left:' + linkCellLeft(index2) + 'px;top:' + linkCellTop(index) + 'px;'
                 + 'width:' + LINK.cellW + 'px;height:' + LINK.cellH + 'px">'
                 + '<div class="tile" title="' + tileName(code) + '">' + faceHTML(code) + '</div>'
                 + '</div>';
@@ -489,10 +489,10 @@ function drawLinkPath(path) {
     var padX = LINK.cellW + LINK.gap;
     var padY = LINK.cellH + LINK.gap;
     var points = [];
-    for (var i = 0; i < path.length; i++) {
-        var x = padX + (path[i][1] - LINK_PAD) * (LINK.cellW + LINK.gap) + LINK.cellW / 2;
-        var y = padY + (path[i][0] - LINK_PAD) * (LINK.cellH + LINK.gap) + LINK.cellH / 2;
-        points.push(x + ',' + y);
+    for (var index = 0; index < path.length; index++) {
+        var value = padX + (path[index][1] - LINK_PAD) * (LINK.cellW + LINK.gap) + LINK.cellW / 2;
+        var value2 = padY + (path[index][0] - LINK_PAD) * (LINK.cellH + LINK.gap) + LINK.cellH / 2;
+        points.push(value + ',' + value2);
     }
     // 老内核不一定认 SVG 元素的 innerHTML，用 createElementNS 最稳
     while (svg.firstChild) {
@@ -530,14 +530,14 @@ function clearLinkPath() {
  * @returns {number[][]} 8×25 占位表，1 = 有牌挡着
  */
 function linkOccupancy(tiles) {
-    var R = LINK_ROWS + LINK_PAD * 2;
-    var C = LINK_COLS + LINK_PAD * 2;
+    var value = LINK_ROWS + LINK_PAD * 2;
+    var value2 = LINK_COLS + LINK_PAD * 2;
     var occ = [];
-    for (var r = 0; r < R; r++) {
+    for (var index = 0; index < value; index++) {
         var row = [];
-        for (var c = 0; c < C; c++) {
-            var rr = r - LINK_PAD;
-            var cc = c - LINK_PAD;
+        for (var index2 = 0; index2 < value2; index2++) {
+            var rr = index - LINK_PAD;
+            var cc = index2 - LINK_PAD;
             var inside = rr >= 0 && rr < LINK_ROWS && cc >= 0 && cc < LINK_COLS;
             row.push(inside && tiles[rr][cc] != null ? 1 : 0);
         }
@@ -562,8 +562,8 @@ function linkOccupancy(tiles) {
  */
 function linkFindPath(tiles, r1, c1, r2, c2) {
     var occ = linkOccupancy(tiles);
-    var R = occ.length;
-    var C = occ[0].length;
+    var itemCount = occ.length;
+    var length = occ[0].length;
     var sr = r1 + LINK_PAD;
     var sc = c1 + LINK_PAD;
     var tr = r2 + LINK_PAD;
@@ -574,10 +574,10 @@ function linkFindPath(tiles, r1, c1, r2, c2) {
     var dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
     var best = [];
     var from = [];
-    for (var r = 0; r < R; r++) {
+    for (var index = 0; index < itemCount; index++) {
         var bRow = [];
         var fRow = [];
-        for (var c = 0; c < C; c++) {
+        for (var index = 0; index < length; index++) {
             bRow.push([9, 9, 9, 9]);
             fRow.push([null, null, null, null]);
         }
@@ -589,7 +589,7 @@ function linkFindPath(tiles, r1, c1, r2, c2) {
     for (var d0 = 0; d0 < 4; d0++) {
         var rr = sr + dirs[d0][0];
         var cc = sc + dirs[d0][1];
-        while (rr >= 0 && rr < R && cc >= 0 && cc < C && !occ[rr][cc]) {
+        while (rr >= 0 && rr < itemCount && cc >= 0 && cc < length && !occ[rr][cc]) {
             if (best[rr][cc][d0] > 0) {
                 best[rr][cc][d0] = 0;
                 from[rr][cc][d0] = [sr, sc, -1];
@@ -609,13 +609,13 @@ function linkFindPath(tiles, r1, c1, r2, c2) {
         head += 1;
         var r0 = st[0];
         var c0 = st[1];
-        var d = st[2];
+        var value2 = st[2];
         var turns = st[3];
         if (r0 === tr && c0 === tc) {
             continue;
         }
         for (var nd = 0; nd < 4; nd++) {
-            if (nd === d) {
+            if (nd === value2) {
                 continue;
             }
             var nt = turns + 1;
@@ -624,10 +624,10 @@ function linkFindPath(tiles, r1, c1, r2, c2) {
             }
             var nr = r0 + dirs[nd][0];
             var nc = c0 + dirs[nd][1];
-            while (nr >= 0 && nr < R && nc >= 0 && nc < C && !occ[nr][nc]) {
+            while (nr >= 0 && nr < itemCount && nc >= 0 && nc < length && !occ[nr][nc]) {
                 if (best[nr][nc][nd] > nt) {
                     best[nr][nc][nd] = nt;
-                    from[nr][nc][nd] = [r0, c0, d];
+                    from[nr][nc][nd] = [r0, c0, value2];
                     queue.push([nr, nc, nd, nt]);
                 }
                 if (nr === tr && nc === tc) {
@@ -680,9 +680,9 @@ function linkFindPath(tiles, r1, c1, r2, c2) {
  */
 function linkFindPair(tiles) {
     var byCode = {};
-    for (var r = 0; r < LINK_ROWS; r++) {
-        for (var c = 0; c < LINK_COLS; c++) {
-            var code = tiles[r][c];
+    for (var index = 0; index < LINK_ROWS; index++) {
+        for (var index2 = 0; index2 < LINK_COLS; index2++) {
+            var code = tiles[index][index2];
             if (code == null) {
                 continue;
             }
@@ -691,7 +691,7 @@ function linkFindPair(tiles) {
             if (!byCode[key]) {
                 byCode[key] = [];
             }
-            byCode[key].push([r, c]);
+            byCode[key].push([index, index2]);
         }
     }
     for (var key in byCode) {
@@ -699,10 +699,10 @@ function linkFindPair(tiles) {
             continue;
         }
         var list = byCode[key];
-        for (var i = 0; i < list.length; i++) {
-            for (var j = i + 1; j < list.length; j++) {
-                if (linkFindPath(tiles, list[i][0], list[i][1], list[j][0], list[j][1])) {
-                    return [list[i], list[j]];
+        for (var index = 0; index < list.length; index++) {
+            for (var index2 = index + 1; index2 < list.length; index2++) {
+                if (linkFindPath(tiles, list[index][0], list[index][1], list[index2][0], list[index2][1])) {
+                    return [list[index], list[index2]];
                 }
             }
         }
@@ -737,8 +737,8 @@ function useLinkHint() {
     markLinkCell(board, {r: pair[1][0], c: pair[1][1]}, 'hint');
     setTimeout(function () {
         var cells = board ? board.querySelectorAll('.link-cell.hint') : [];
-        for (var i = 0; i < cells.length; i++) {
-            cells[i].classList.remove('hint');
+        for (var index = 0; index < cells.length; index++) {
+            cells[index].classList.remove('hint');
         }
     }, 2100);
     setLinkTip('这两张能连上，点它们消掉');
@@ -757,11 +757,11 @@ function useLinkShuffle() {
     LINK.sel = null;
     var codes = [];
     var cells = [];
-    for (var r = 0; r < LINK_ROWS; r++) {
-        for (var c = 0; c < LINK_COLS; c++) {
-            if (LINK.tiles[r][c] != null) {
-                codes.push(LINK.tiles[r][c]);
-                cells.push([r, c]);
+    for (var index = 0; index < LINK_ROWS; index++) {
+        for (var index2 = 0; index2 < LINK_COLS; index2++) {
+            if (LINK.tiles[index][index2] != null) {
+                codes.push(LINK.tiles[index][index2]);
+                cells.push([index, index2]);
             }
         }
     }
@@ -769,8 +769,8 @@ function useLinkShuffle() {
     var tries = 0;
     do {
         linkShuffleArray(codes);
-        for (var i = 0; i < cells.length; i++) {
-            LINK.tiles[cells[i][0]][cells[i][1]] = codes[i];
+        for (var index = 0; index < cells.length; index++) {
+            LINK.tiles[cells[index][0]][cells[index][1]] = codes[index];
         }
         tries += 1;
     } while (!linkFindPair(LINK.tiles) && tries < 40);
@@ -786,9 +786,9 @@ function useLinkShuffle() {
 /** 毫秒转 m:ss（结算时显示「用了多久」，不是倒计时） */
 function linkClockText(ms) {
     var sec = Math.max(0, Math.round(ms / 1000));
-    var m = Math.floor(sec / 60);
-    var s = sec % 60;
-    return m + ':' + (s < 10 ? '0' + s : s);
+    var value = Math.floor(sec / 60);
+    var value2 = sec % 60;
+    return value + ':' + (value2 < 10 ? '0' + s : value2);
 }
 
 /**

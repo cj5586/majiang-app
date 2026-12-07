@@ -38,11 +38,11 @@ class NiuFlow {
      * 同时扭两张收三家共 6 分（原来乘了张数，两张花每家要付 4 分，跟规矩对不上）。
      */
     void doNiuHua(GamePlayer p) {
-        int n = p.getFlowers().size();
-        if (n == 0) {
+        int flowerCount = p.getFlowers().size();
+        if (flowerCount == 0) {
             return;
         }
-        int per = n >= 2 ? NiuRules.DARK_FLOWER_PER : NiuRules.FLOWER_PER;
+        int per = flowerCount >= 2 ? NiuRules.DARK_FLOWER_PER : NiuRules.FLOWER_PER;
         int gain = per;
         StringBuilder names = new StringBuilder();
         // 扭出去的花牌：从手牌里拿出来亮在门前，一直留到本局结束（看得见谁扭了什么），
@@ -70,7 +70,7 @@ class NiuFlow {
                 + (per >= NiuRules.DARK_FLOWER_PER ? "暗花，" : "明花，") + perText);
         // 扭花补牌一律从**牌尾**摸（跟杠、扭牌一个规矩），从正面补就等于占了别人的牌，
         // 手牌张数、牌墙顺序都会乱，最后就成了打不成牌的相公
-        for (int i = 0; i < n; i++) {
+        for (int index = 0; index < flowerCount; index++) {
             TileItem t = g.wall.drawFromTail();
             if (t == null) {
                 g.settleFlow.settleDraw();
@@ -226,9 +226,9 @@ class NiuFlow {
             hunFilled.addAll(hunFilledCodes(m, hun));
         }
         for (TileItem t : p.getHand()) {
-            int c = t.getCode();
+            int tileCode = t.getCode();
             // 混牌是万能牌，留着顶别的牌，不拿来续扭
-            if (c == hun || !niuCodes.contains(c) || list.contains(c)) {
+            if (tileCode == hun || !niuCodes.contains(tileCode) || list.contains(tileCode)) {
                 continue;
             }
             // 别家明摆着能碰（两个东）、能杠的牌，轮不到自己扭：
@@ -236,7 +236,7 @@ class NiuFlow {
             if (claimableByOthers(p, t)) {
                 continue;
             }
-            list.add(c);
+            list.add(tileCode);
         }
         // 混牌顶着的位：摸到真牌就能换回来，混牌落回手里。
         // 这一步不是打出一张牌，别家碰不着，所以不看 claimableByOthers
@@ -285,9 +285,9 @@ class NiuFlow {
         if (need == null) {
             return out;
         }
-        for (int c : need) {
-            if (!real.contains(c) && c != hun) {
-                out.add(c);
+        for (int tileCode : need) {
+            if (!real.contains(tileCode) && tileCode != hun) {
+                out.add(tileCode);
             }
         }
         return out;
@@ -474,10 +474,10 @@ class NiuFlow {
         }
         List<TileItem> pool = new ArrayList<>(m.getTiles());
         List<TileItem> ordered = new ArrayList<>(pool.size());
-        for (int c : need) {
-            for (int i = 0; i < pool.size(); i++) {
-                if (pool.get(i).getCode() == c) {
-                    ordered.add(pool.remove(i));
+        for (int tileCode : need) {
+            for (int index = 0; index < pool.size(); index++) {
+                if (pool.get(index).getCode() == tileCode) {
+                    ordered.add(pool.remove(index));
                     break;
                 }
             }

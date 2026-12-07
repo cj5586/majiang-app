@@ -35,12 +35,12 @@ function removeActVideo() {
         actVideoTimer = 0;
     }
     if (actVideoEl) {
-        var v = actVideoEl.querySelector('video');
-        if (v) {
+        var value = actVideoEl.querySelector('video');
+        if (value) {
             try {
-                v.pause();
-                v.removeAttribute('src');
-                v.load();
+                value.pause();
+                value.removeAttribute('src');
+                value.load();
             } catch (e) {
                 // 释放失败不影响后续动作
             }
@@ -152,9 +152,9 @@ function playActVideo(kind, action, tile, who, onFail) {
                 if (attempt > 0 || !video.paused) {
                     try { video.pause(); } catch (e) {}
                 }
-                var p = video.play();
-                if (p && p.catch) {
-                    p.catch(function () {
+                var playPromise = video.play();
+                if (playPromise && playPromise.catch) {
+                    playPromise.catch(function () {
                         if (attempt < maxAttempts && gen === actVideoGen && !confirmedPlaying) {
                             var delay = [100, 250, 500, 900, 1500][attempt];
                             setTimeout(function () { tryPlayAct(attempt + 1); }, delay);
@@ -239,9 +239,9 @@ function actFxForLog(line) {
     if (!line) {
         return;
     }
-    for (var i = 0; i < ACT_LINES.length; i++) {
-        var m = ACT_LINES[i].re.exec(line);
-        if (!m) {
+    for (var index = 0; index < ACT_LINES.length; index++) {
+        var matched = ACT_LINES[index].re.exec(line);
+        if (!matched) {
             continue;
         }
         // 同一条日志 10 秒内只演一次：轮询乱序重放最后一条时不能再弹一遍
@@ -250,10 +250,10 @@ function actFxForLog(line) {
             return;
         }
         actSeen[line] = now;
-        var kind = ACT_LINES[i].kind;
-        var action = ACT_LINES[i].text || m[2];
-        var tile = m[3];
-        var who = (m[1] || '').trim();
+        var kind = ACT_LINES[index].kind;
+        var action = ACT_LINES[index].text || matched[2];
+        var tile = matched[3];
+        var who = (matched[1] || '').trim();
         if (ACT_VIDEO[kind]) {
             // 吃碰杠扭都放动作视频；视频起不来再退回横幅
             playActVideo(kind, action, tile, who, function () {
@@ -289,15 +289,15 @@ function flashEvents(view) {
     // 刚进桌/刚重连那一帧只补声音，不补动作大字：不然一进门就砸一个「碰」出来
     var firstFrame = !logCursor.last;
     if (logCursor.last) {
-        for (var j = logs.length - 1; j >= 0; j--) {
-            if (logs[j] === logCursor.last) {
-                from = j + 1;
+        for (var index = logs.length - 1; index >= 0; index--) {
+            if (logs[index] === logCursor.last) {
+                from = index + 1;
                 break;
             }
         }
     }
-    for (var i = Math.max(0, from); i < logs.length; i++) {
-        var line = logs[i] || '';
+    for (var index = Math.max(0, from); index < logs.length; index++) {
+        var line = logs[index] || '';
         // 对手和电脑的动作没有按钮可点，声音只能跟着日志走；
         // 牌海不再飘字，牌名照样念、桌子照样响
         sfxForLog(line);
@@ -329,15 +329,15 @@ function playFirework() {
     box.className = 'firework';
     var colors = ['#ffd960', '#ff9a3c', '#7ce7ff', '#ff7ad9', '#b9ff7c', '#fff6c8'];
     var total = 32;
-    for (var i = 0; i < total; i++) {
-        var p = document.createElement('i');
-        var ang = (360 / total) * i + (Math.random() * 10 - 5);
+    for (var index = 0; index < total; index++) {
+        var elementNode = document.createElement('i');
+        var ang = (360 / total) * index + (Math.random() * 10 - 5);
         var dist = 90 + Math.random() * 120;
-        p.style.setProperty('--ang', ang.toFixed(1) + 'deg');
-        p.style.setProperty('--dist', dist.toFixed(0) + 'px');
-        p.style.setProperty('--clr', colors[i % colors.length]);
-        p.style.animationDelay = (Math.random() * .12).toFixed(2) + 's';
-        box.appendChild(p);
+        elementNode.style.setProperty('--ang', ang.toFixed(1) + 'deg');
+        elementNode.style.setProperty('--dist', dist.toFixed(0) + 'px');
+        elementNode.style.setProperty('--clr', colors[index % colors.length]);
+        elementNode.style.animationDelay = (Math.random() * .12).toFixed(2) + 's';
+        box.appendChild(elementNode);
     }
     host.appendChild(box);
     setTimeout(function () {
@@ -351,8 +351,8 @@ function renderLogs(view) {
     var logs = view.logs || [];
     var start = Math.max(0, logs.length - 120);
     var html = '';
-    for (var i = start; i < logs.length; i++) {
-        var line = logs[i] || '';
+    for (var index = start; index < logs.length; index++) {
+        var line = logs[index] || '';
         var hl = /胡|杠|扭|开花|抢杠/.test(line) ? ' hl' : '';
         html += '<div class="l' + hl + '">' + escapeHtml(line) + '</div>';
     }

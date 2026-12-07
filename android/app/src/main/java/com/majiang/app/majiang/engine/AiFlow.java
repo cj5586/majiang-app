@@ -1,6 +1,7 @@
 package com.majiang.app.majiang.engine;
 
 import com.majiang.app.majiang.engine.Game.Phase;
+import com.majiang.app.majiang.rule.Tile;
 import com.majiang.app.majiang.rule.TileItem;
 
 import java.util.ArrayList;
@@ -265,7 +266,7 @@ public class AiFlow {
             // 而超时不会再排一次，deadline 已过、phase 仍是 TURN，牌局就卡在这一家。
             List<TileItem> pool = new ArrayList<TileItem>();
             for (TileItem c : p.getHand()) {
-                if (!com.majiang.app.majiang.rule.Tile.isFlower(c.getCode())) {
+                if (!Tile.isFlower(c.getCode())) {
                     pool.add(c);
                 }
             }
@@ -376,6 +377,11 @@ public class AiFlow {
         return null;
     }
 
+    /**
+     * 列出当前正等着电脑出手的座位号。
+     *
+     * @return 需要电脑行动的座位号列表，没有则为空列表
+     */
     private List<Integer> waitingAiSeats() {
         List<Integer> seats = new ArrayList<>();
         if (g.phase == Phase.ROLL_HUN) {
@@ -418,7 +424,7 @@ public class AiFlow {
         // 兜底：电脑没给出能执行的动作时，别把牌局晾在这儿等十几秒超时
         if (g.phase == Phase.TURN && seat == g.currentSeat) {
             for (TileItem t : g.players.get(seat).getHand()) {
-                if (!com.majiang.app.majiang.rule.Tile.isFlower(t.getCode())) {
+                if (!Tile.isFlower(t.getCode())) {
                     g.turnFlow.doDiscard(seat, t, true);
                     return;
                 }

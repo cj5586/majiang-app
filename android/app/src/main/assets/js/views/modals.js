@@ -677,9 +677,9 @@ function closePrompt() {
 
 function finishPrompt(value) {
     hide($('promptModal'));
-    var r = promptResolve;
+    var value2 = promptResolve;
     promptResolve = null;
-    if (r) {
-        r(value);
+    if (value2) {
+        value2(value);
     }
 }

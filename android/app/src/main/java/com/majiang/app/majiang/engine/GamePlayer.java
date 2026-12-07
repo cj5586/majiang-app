@@ -161,9 +161,9 @@ public class GamePlayer {
     }
 
     public boolean removeTileById(int id) {
-        for (int i = 0; i < hand.size(); i++) {
-            if (hand.get(i).getId() == id) {
-                hand.remove(i);
+        for (int index = 0; index < hand.size(); index++) {
+            if (hand.get(index).getId() == id) {
+                hand.remove(index);
                 return true;
             }
         }
@@ -180,13 +180,13 @@ public class GamePlayer {
     }
 
     public int countCode(int code) {
-        int n = 0;
+        int count = 0;
         for (TileItem t : hand) {
             if (t.getCode() == code) {
-                n++;
+                count++;
             }
         }
-        return n;
+        return count;
     }
 
     public List<TileItem> takeByCode(int code, int count) {
@@ -196,10 +196,10 @@ public class GamePlayer {
     /** excludeCode 为混牌编码时，混牌不会被取走（吃碰杠不能用混） */
     public List<TileItem> takeByCode(int code, int count, int excludeCode) {
         List<TileItem> result = new ArrayList<>();
-        for (int i = hand.size() - 1; i >= 0 && result.size() < count; i--) {
-            int c = hand.get(i).getCode();
-            if (c == code && c != excludeCode) {
-                result.add(hand.remove(i));
+        for (int index = hand.size() - 1; index >= 0 && result.size() < count; index--) {
+            int tileCode = hand.get(index).getCode();
+            if (tileCode == code && tileCode != excludeCode) {
+                result.add(hand.remove(index));
             }
         }
         return result;

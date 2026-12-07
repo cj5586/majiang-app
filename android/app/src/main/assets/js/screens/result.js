@@ -42,8 +42,8 @@ function resultSummaryItems(r) {
 }
 
 function renderResult(view) {
-    var r = view.result;
-    if (view.phase !== 'FINISHED' || !r) {
+    var resultView = view.result;
+    if (view.phase !== 'FINISHED' || !resultView) {
         hide($('overlay'));
         return;
     }
@@ -51,9 +51,9 @@ function renderResult(view) {
     if (typeof recordResult === 'function') {
         recordResult(view);
     }
-    var winners = r.winners || [];
+    var winners = resultView.winners || [];
     // 胡牌 AI 大片：每手只播一次，播完或点了跳过再重新进来弹结算
-    if (!r.drawGame && winners.length
+    if (!resultView.drawGame && winners.length
         && typeof winFxGate === 'function' && winFxGate(view)) {
         S.fireworkUntil = 0;
         hide($('overlay'));
@@ -66,7 +66,7 @@ function renderResult(view) {
     }
     S.fireworkUntil = 0;
     // 本局坐庄的是谁：结算面板要标「庄」，牵扯庄家的那一笔分数是翻倍的
-    var dealerSeat = r.dealerSeat >= 0 ? r.dealerSeat : view.dealerSeat;
+    var dealerSeat = resultView.dealerSeat >= 0 ? resultView.dealerSeat : view.dealerSeat;
     var mine = winners.filter(function (w) {
         return w.seat === view.mySeat;
     });
@@ -75,9 +75,9 @@ function renderResult(view) {
         // BUG-078：桌圈数是服务端下发的 roundsPerTable，别再写死「4 圈」
         $('resultTitle').textContent = '本桌 ' + (view.roundsPerTable || 4) + ' 圈打完';
     } else {
-        $('resultTitle').textContent = r.drawGame ? '荒庄' : (mine.length ? '你胡牌了！' : '本局结束');
+        $('resultTitle').textContent = resultView.drawGame ? '荒庄' : (mine.length ? '你胡牌了！' : '本局结束');
     }
-    var sumHTML = resultSummaryItems(r).map(function (it) {
+    var sumHTML = resultSummaryItems(resultView).map(function (it) {
         if (!it.main) {
             return '<span class="sum-item"><span class="sum-sub">'
                 + escapeHtml(it.sub) + '</span></span>';
@@ -98,7 +98,7 @@ function renderResult(view) {
     // 2.0.144 口径（爸爸定）：花分、杠分在扭花 / 开杠那一下就已经当场结清了，
     // 结算页不再摆这两笔——只交代「最后这一手」：赢家该拿多少、每家各付多少。
     // 以前这里拿整局净变化 deltas 当「本局」，四行数字看着像花杠又被扣了一遍。
-    var huD = r.huDeltas || [];
+    var huD = resultView.huDeltas || [];
     // 谁分数见底要按「现在还剩多少」算：bankruptSeats 是结算那一刻的名单，
     // 看完广告借到分也还挂在上面，会让人以为只能退出去重开
     var anyBroke = false;
@@ -142,15 +142,15 @@ function renderResult(view) {
         }
         sortHand(list, view.hunCode);
         var tiles = '';
-        for (var i = 0; i < list.length; i++) {
-            tiles += tileHTML(list[i].code, {size: 'small'});
+        for (var index = 0; index < list.length; index++) {
+            tiles += tileHTML(list[index].code, {size: 'small'});
         }
         // 花牌单独一栏：只亮出是哪几张花，不写分——花分扭出去那一下就已经进出过了（见 README 九.3）
         var flowerRow = '';
         if (fl.length) {
             var ftiles = '';
-            for (var j = 0; j < fl.length; j++) {
-                ftiles += tileHTML(fl[j].code, {size: 'small'});
+            for (var subIndex = 0; subIndex < fl.length; subIndex++) {
+                ftiles += tileHTML(fl[subIndex].code, {size: 'small'});
             }
             flowerRow = '<div class="rv-flowers" title="扭出去的花牌，分在扭的那一下就结清了">'
                 + '<span class="rv-tag">花</span>'
@@ -171,13 +171,13 @@ function renderResult(view) {
         var hu = huD[p.seat] || 0;
         var left = balanceOf(p);
         var isBroke = left <= 0;
-        var breakdown = (!r.drawGame && hu)
+        var breakdown = (!resultView.drawGame && hu)
             ? '<i class="rv-break">' + escapeHtml('胡 ' + fmtScore(hu)) + '</i>' : '';
         // 2.0.147：不再补第二行解释。顶上 resultSummary 已经把「谁胡谁的什么牌、什么牌型、
         // 谁点炮、付几分」说全了，这里再写「屁胡 · 底 2 = 2 分，实得 4 分（庄家 ×2）」
         // 等于同一件事说两遍，爸爸要求去掉，行上只留「胡 ±X」。
         // 荒庄、或这一手没进出（没胡也没点炮）：不摆 0 分，留一横
-        var deltaCell = (r.drawGame || !hu)
+        var deltaCell = (resultView.drawGame || !hu)
             ? '<span class="left">—</span>'
             : '<span class="' + (hu > 0 ? 'up' : 'down') + '">' + fmtScore(hu) + '</span>';
         handRows += '<div class="reveal-row' + (p.isMe ? ' me' : '') + (isWinner ? ' winner' : '')
@@ -225,7 +225,7 @@ function renderResult(view) {
         hint.textContent = '本桌打了 ' + (view.roundsPerTable || 4)
             + ' 圈（东南西北各一圈），分数已经记下，重新开桌接着算。';
         hint.classList.remove('hidden');
-    } else if (r.drawGame) {
+    } else if (resultView.drawGame) {
         hint.textContent = '荒庄：这局没人胡牌，所以胡牌得分都是 0。花分、杠分在打牌过程中已经给过了。';
         hint.classList.remove('hidden');
     } else {
@@ -240,7 +240,7 @@ function renderResult(view) {
     title.classList.remove('win-stamp');
     show($('overlay'));
     // 赢了就放烟花：只挂在结算面板上，面板一收（换屏、回首页、开下一手）立刻停
-    if (mine.length && !over && !r.drawGame) {
+    if (mine.length && !over && !resultView.drawGame) {
         startResultFx(view.handNo + '#' + view.roomHandNo);
     } else {
         stopResultFx();
@@ -254,7 +254,7 @@ function renderResult(view) {
             ov.classList.remove('show');
         }, 700);
         // 自己胡了：标题盖章进来，别人胡就只走普通入场
-        if (mine.length && !over && !r.drawGame) {
+        if (mine.length && !over && !resultView.drawGame) {
             void title.offsetWidth;
             title.classList.add('win-stamp');
         }
@@ -287,8 +287,8 @@ function resultFxAllowed() {
 
 function stopResultFx() {
     R_FX.on = false;
-    for (var i = 0; i < R_FX.steps.length; i++) {
-        clearTimeout(R_FX.steps[i]);
+    for (var index = 0; index < R_FX.steps.length; index++) {
+        clearTimeout(R_FX.steps[index]);
     }
     R_FX.steps.length = 0;
     if (R_FX.next) {
@@ -310,22 +310,22 @@ function stopResultFx() {
 /** 排三束烟花的位置和每颗火星的方向；每轮重排一次，位置才会换地方 */
 function makePlan(w, h) {
     var plan = [];
-    for (var b = 0; b < 3; b++) {
+    for (var stepIndex = 0; stepIndex < 3; stepIndex++) {
         var colors = ['#ffd960', '#ffb347', '#ff7ad9', '#7ce7ff', '#b9ff7c', '#fff2c8'];
         var base = colors[(Math.random() * colors.length) | 0];
-        var n = w < 700 ? 12 : 15;
+        var dotCount = w < 700 ? 12 : 15;
         var dots = [];
-        for (var i = 0; i < n; i++) {
-            var a = (Math.PI * 2 / n) * i + Math.random() * .24;
+        for (var index = 0; index < dotCount; index++) {
+            var angle = (Math.PI * 2 / dotCount) * index + Math.random() * .24;
             dots.push({
-                a: a,
+                a: angle,
                 c: Math.random() < .22 ? '#fff6d8' : base,
                 r: 34 + Math.random() * 52,
                 s: 4.5 + Math.random() * 4.5
             });
         }
         plan.push({
-            x: w * (.2 + b * .3 + Math.random() * .08),
+            x: w * (.2 + stepIndex * .3 + Math.random() * .08),
             y: h * (.13 + Math.random() * .16),
             dots: dots
         });
@@ -344,19 +344,19 @@ function fxPaint(t) {
     }
     var frag = document.createDocumentFragment();
     var fall = 10 * t * t;
-    for (var b = 0; b < R_FX.plan.length; b++) {
-        var burst = R_FX.plan[b];
-        for (var i = 0; i < burst.dots.length; i++) {
-            var d = burst.dots[i];
+    for (var stepIndex = 0; stepIndex < R_FX.plan.length; stepIndex++) {
+        var burst = R_FX.plan[stepIndex];
+        for (var index = 0; index < burst.dots.length; index++) {
+            var dot = burst.dots[index];
             var el = document.createElement('i');
-            var size = d.s * (1.35 - .55 * t);
-            var rr = d.r * t;
-            el.style.left = (burst.x + Math.cos(d.a) * rr) + 'px';
-            el.style.top = (burst.y + Math.sin(d.a) * rr + fall) + 'px';
+            var size = dot.s * (1.35 - .55 * t);
+            var rr = dot.r * t;
+            el.style.left = (burst.x + Math.cos(dot.a) * rr) + 'px';
+            el.style.top = (burst.y + Math.sin(dot.a) * rr + fall) + 'px';
             el.style.width = size + 'px';
             el.style.height = size + 'px';
             el.style.opacity = (1 - .5 * t).toFixed(2);
-            el.style.background = 'radial-gradient(circle, #fff 0%, ' + d.c + ' 45%, rgba(0,0,0,0) 72%)';
+            el.style.background = 'radial-gradient(circle, #fff 0%, ' + dot.c + ' 45%, rgba(0,0,0,0) 72%)';
             frag.appendChild(el);
         }
     }
@@ -385,21 +385,21 @@ function startResultFx(key) {
     R_FX.key = key;
     R_FX.on = true;
 
-    var w = window.innerWidth;
-    var h = window.innerHeight;
+    var viewportWidth = window.innerWidth;
+    var viewportHeight = window.innerHeight;
     // 一轮 = 换一套新位置 + 三绘（炸开 → 散开 → 落尽），下一轮 1.2 秒后接上
     function round() {
         if (!R_FX.on || !R_FX.host) {
             return;
         }
         // 上一轮的三绘早跑完了，先把记下的定时器清掉，别让数组一直长
-        for (var c = 0; c < R_FX.steps.length; c++) {
-            clearTimeout(R_FX.steps[c]);
+        for (var stepIndex = 0; stepIndex < R_FX.steps.length; stepIndex++) {
+            clearTimeout(R_FX.steps[stepIndex]);
         }
         R_FX.steps.length = 0;
-        R_FX.plan = makePlan(w, h);
+        R_FX.plan = makePlan(viewportWidth, viewportHeight);
         var steps = [.45, .8, 1];
-        for (var s = 0; s < steps.length; s++) {
+        for (var stepIndex = 0; stepIndex < steps.length; stepIndex++) {
             R_FX.steps.push(setTimeout((function (t) {
                 return function () {
                     if (!R_FX.on || !R_FX.host) {
@@ -407,7 +407,7 @@ function startResultFx(key) {
                     }
                     fxPaint(t);
                 };
-            })(steps[s]), s * 260));
+            })(steps[stepIndex]), stepIndex * 260));
         }
         R_FX.next = setTimeout(round, 1200);
     }

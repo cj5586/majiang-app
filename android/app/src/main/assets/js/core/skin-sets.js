@@ -114,8 +114,8 @@ function injectSkinSetStyle(sets) {
         return;
     }
     var parts = [];
-    for (var i = 0; i < sets.length; i++) {
-        parts.push(skinSetCss(sets[i]));
+    for (var index = 0; index < sets.length; index++) {
+        parts.push(skinSetCss(sets[index]));
     }
     var style = document.createElement('style');
     style.id = 'skinSetStyle';
@@ -227,8 +227,8 @@ function renderSkinSetCards(sets) {
     if (!themeGrid || !deskGrid || !faceGrid) {
         return;
     }
-    for (var i = 0; i < sets.length; i++) {
-        var set = sets[i];
+    for (var index = 0; index < sets.length; index++) {
+        var set = sets[index];
         if (set.bg) {
             themeGrid.appendChild(skinSetLayerCard('theme', set, set.bgThumb || set.bg, set.bg));
         }

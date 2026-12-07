@@ -90,9 +90,9 @@ function placeHunFloat(box) {
 
 function playerBySeat(view, seat) {
     var list = view.players || [];
-    for (var i = 0; i < list.length; i++) {
-        if (list[i] && list[i].seat === seat) {
-            return list[i];
+    for (var index = 0; index < list.length; index++) {
+        if (list[index] && list[index].seat === seat) {
+            return list[index];
         }
     }
     return null;
@@ -227,14 +227,14 @@ function renderOpp(el, p, view, active) {
     }
 
     // 手牌从 13 变 14 张就是刚摸了一张：让最后那张闪一下，对手摸牌也看得见
-    var n = p.handCount || 0;
-    var grew = n > (backBox ? (backBox.__handCount || 0) : 0);
+    var value = p.handCount || 0;
+    var grew = value > (backBox ? (backBox.__handCount || 0) : 0);
     var backs = '';
-    for (var i = 0; i < n; i++) {
-        backs += '<i class="bk' + (grew && i === n - 1 ? ' drawn' : '') + '"></i>';
+    for (var index = 0; index < value; index++) {
+        backs += '<i class="bk' + (grew && index === value - 1 ? ' drawn' : '') + '"></i>';
     }
     if (backBox) {
-        backBox.__handCount = n;
+        backBox.__handCount = value;
         if (backBox.__html !== backs) {
             backBox.innerHTML = backs;
             backBox.__html = backs;
@@ -263,16 +263,16 @@ function renderRivers(view) {
     var fresh = total > riverSeen ? riverSeen : total;
     riverSeen = total;
     var html = '';
-    for (var i = 0; i < total; i++) {
+    for (var index = 0; index < total; index++) {
         var cls = [];
         // 最新打出的一张描个边：不分座位之后没有「谁的门前」可看，只能靠这个落脚
-        if (i === total - 1 && view.lastDiscard) {
+        if (index === total - 1 && view.lastDiscard) {
             cls.push('last');
         }
-        if (i >= fresh) {
+        if (index >= fresh) {
             cls.push('in');
         }
-        html += tileHTML(line[i].code, {size: 'small', cls: cls.join(' ')});
+        html += tileHTML(line[index].code, {size: 'small', cls: cls.join(' ')});
     }
     // 牌河一场能积到七十来张，380ms 全量重画在老机器上明显卡；
     // 没新牌打出来（绝大多数轮询）就整段不动
@@ -332,12 +332,12 @@ function fitRiver(el, count) {
     // CSS 里给这一屏定的基准牌宽：手机横屏一般 22px
     var base = parseFloat(cs.getPropertyValue('--river-w')) || 22;
     var best = 12;
-    for (var w = Math.min(base, 34); w >= 12; w--) {
-        var perRow = Math.max(1, Math.floor((availW + gap) / (w + gap)));
+    for (var index = Math.min(base, 34); index >= 12; index--) {
+        var perRow = Math.max(1, Math.floor((availW + gap) / (index + gap)));
         var rows = Math.ceil(count / perRow);
-        var needH = rows * Math.ceil(w * 1.42) + (rows - 1) * gap;
+        var needH = rows * Math.ceil(index * 1.42) + (rows - 1) * gap;
         if (needH <= availH) {
-            best = w;
+            best = index;
             break;
         }
     }
@@ -387,8 +387,8 @@ function turnInfo(view) {
         if (view.currentSeat === me) {
             return {text: '轮到你出牌', mine: true};
         }
-        var p = playerBySeat(view, view.currentSeat);
-        return {text: '等待 ' + ((p && p.name) || '对手') + ' 出牌', mine: false};
+        var value = playerBySeat(view, view.currentSeat);
+        return {text: '等待 ' + ((value && value.name) || '对手') + ' 出牌', mine: false};
     }
     return {text: '本局结束', mine: false};
 }
@@ -500,11 +500,11 @@ function resetGameRenderCache() {
  */
 function renderSigOf(view) {
     var copy = {};
-    for (var k in view) {
-        if (k === 'remainingSeconds' || k === 'rollWaitSeconds') {
+    for (var propertyName in view) {
+        if (propertyName === 'remainingSeconds' || propertyName === 'rollWaitSeconds') {
             continue;
         }
-        copy[k] = view[k];
+        copy[propertyName] = view[propertyName];
     }
     return JSON.stringify(copy);
 }
@@ -852,11 +852,11 @@ async function act(type, extra, retry) {
         } else {
             // 上一个动作还在路上（里面带一次整局刷新）。直接丢会让玩家觉得「点了没反应」，
             // 所以等一小会儿重提；老机器上一来一回要几百毫秒，只补一次很容易把这一下丢掉。
-            var n = retry | 0;
-            if (n < 2) {
+            var value = retry | 0;
+            if (value < 2) {
                 setTimeout(function () {
-                    act(type, extra, n + 1);
-                }, n === 0 ? 180 : 450);
+                    act(type, extra, value + 1);
+                }, value === 0 ? 180 : 450);
             } else {
                 // 重试两次还挤不进去就别再静默丢掉，玩家得知道这一下没发出去
                 toast('上一手还没回来，请再点一次', true);
@@ -876,8 +876,8 @@ async function act(type, extra, retry) {
     try {
         var body = {token: S.token, ticket: S.ticket, type: type, seq: S.actSeq};
         if (extra) {
-            for (var k in extra) {
-                body[k] = extra[k];
+            for (var propertyName in extra) {
+                body[propertyName] = extra[propertyName];
             }
         }
         await api('/api/rooms/' + S.roomId + '/action', {body: body});

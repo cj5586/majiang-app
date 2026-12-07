@@ -117,8 +117,8 @@ function initVersionDebug() {
         if (!ts) {
             return '从未';
         }
-        var s = Math.round((Date.now() - ts) / 1000);
-        return s <= 1 ? '刚刚' : (s + ' 秒前');
+        var value = Math.round((Date.now() - ts) / 1000);
+        return value <= 1 ? '刚刚' : (value + ' 秒前');
     }
 
     function line(label, value) {

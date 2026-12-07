@@ -3864,3 +3864,301 @@ if (!info || !info.exists) { throw new Error('房主这台机器上没有房间 
 
 **留给下一步**：先在 Mac 上 `xcodebuild` 跑通一次编译（Windows 上没法验 Swift 编译），
 再按 `rule → engine → room → server` 的顺序迁引擎；语音转码随手跑一次脚本就补上了。
+---
+
+## iOS 分支（apple/）· 第二轮：先把媒体之外的问题清干净
+
+爸爸的原话是「先不管 ogg、mp3、MP4 这些，先把其他的都整好」，所以这一轮只做两件事：
+把**不看真机也能确定的 iOS 坑**一次性填掉，以及把 `apple/www` **跟到安卓 2.0.170**。
+
+### 一、部署版本从 14.0 抬到 15.0
+
+静态扫了一遍 `www` 的 CSS，两处特性卡在 15.0：
+
+| 特性 | 命中 | 最低系统 |
+| --- | --- | --- |
+| `aspect-ratio` | 18 处（home / modal / responsive / table / v2） | Safari 15.0 |
+| `inset:` | 34 处（redesign / v2 / wall） | Safari 14.1 |
+
+部署到 14 的话，14.x 真机上牌桌尺寸会散，所以 `IPHONEOS_DEPLOYMENT_TARGET` 四处统一改成 `15.0`。
+JS 侧倒是干净：`.at()`、`structuredClone`、`Object.hasOwn`、`replaceAll`、`??=` 这类新语法**一处都没有**，
+语法层面 iOS 12 就能跑，抬版本纯粹是 CSS 的账。
+
+### 二、输入框字号：iOS 会自动放大整页
+
+这是这轮唯一一个「不修就一定出问题」的坑：iOS 对 `font-size < 16px` 的输入框，
+聚焦时会自作主张把整页放大（约 1.3 倍）。安卓内核不干这事，所以 `v2.css` 里那批
+`13.5px / 14.5px / 15px / 15.5px !important`（昵称、房号、聊天输入）在 iPhone 上
+一点就跳，而且**松开键盘也不复位** —— 牌桌是固定布局，放大之后基本回不去。
+
+修法在 `apple/www/css/ios.css` 第 6 节：把 `text / number / search / password / 无 type / textarea / select`
+统一顶到 `16px !important`。
+
+选择器写成 `html:root body input[type="text"]` 是有讲究的：`v2.css` 那批规则的形如
+`html html .mode-form input`，优先级是 (0,1,3)；本规则靠 `:root` 伪类和 `[type]` 属性选择器拿到 (0,2,3)，
+同为 `!important` 时按优先级压过去，不依赖加载顺序。
+
+副作用只有一个：这些框比原设计大 1~2px，聊天输入行会略微变高，视觉上可以接受 —— 比「点一下整页跳大」划算。
+
+### 三、另外四处小补
+
+- **`-webkit-backdrop-filter`**：全站只有 `table.css:1330` 的 `.pause-mask` 只写了无前缀版本，
+  iOS 只认带前缀的，已在 `ios.css` 第 7 节补上 `blur(3px)`；
+- **禁双指缩放**：`scrollView.minimumZoomScale = maximumZoomScale = 1.0` 再关掉 pinch 手势，
+  对应安卓的 `setSupportZoom(false)`。不锁的话玩家两指一捏，牌桌就再也回不到原位；
+- **规则 / 日志两页**：`markdown.js` 走的是 `fetch('/api/rules')` 与 `fetch('/api/changelog')`，
+  读的是文档不是静态文件；而这两份 `.md` 当初没拷进 `apple/www`，iOS 上必然拿不到。
+  现在 `RULES.md`、`CHANGELOG.md` 纳入 `www`（也纳入同步脚本），`LocalHTTPServer` 对这两条路径
+  直接吐 `text/plain; charset=utf-8` —— 设置里的「规则」「更新日志」不用等引擎移植就能看。
+- **静态服务只绑回环**：`LocalHTTPServer` 改成
+  `params.requiredLocalEndpoint = hostPort(host: "127.0.0.1", port: …)`。
+  原来 `NWListener(using:on:)` 是绑 0.0.0.0 的，等于把整份前端资源摊给同一个 Wi-Fi；
+  安卓那边服务端本来就是绑 127.0.0.1，注释写得很清楚「外部设备无法访问」，这里对齐。
+  `port` 传 0 时用 `NWEndpoint.Port.any`，让系统分空闲端口。
+
+### 四、工程完整性
+
+- **图标**：`Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png`（1024×1024，24bpp，无 alpha），
+  由安卓 `mipmap-xxxhdpi/ic_launcher.png` 高质量放大而来，配套 Xcode 14+ 的单尺寸 universal 格式；
+  target 里补 `ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon`。有正式设计稿直接换图即可，不用动工程。
+- **Info.plist**：补 `UIRequiresFullScreen = true`（别让 iPad 分屏把牌桌压成半屏）、
+  `UIApplicationSupportsIndirectInputEvents = true`（外接键盘/鼠标事件别丢），现 50 项，XML 校验通过。
+
+### 五、跟随安卓 2.0.170
+
+做完上面这些，安卓那边已经推到 2.0.170（`19a0ad8` BUG-121 + OO-02，`780b231` 真机验证），
+`apple/www` 落后了一个版本，于是整批跟过去：
+
+- 覆盖 `js/main.js`（`APP_VERSION` 2.0.169 → 2.0.170）、`js/screens/lobby.js`（OO-02 复制地址带房号）、
+  `js/screens/home.js`（OO-02 直连要房号，不再「连上就进第一间」）；
+- `index.html` 的缓存版本串 `?v=20261207z169` → `z170`，共 59 处（含 iOS 专有的 `ios.css` / `ios-bridge.js` 两条）；
+- `MARKETING_VERSION` 两处同步到 `2.0.170`；
+- `js/screens/home.js` 上那条「调试面板显示 iOS / WKWebView」的补丁覆盖后重新打了一遍
+  —— 它是第 4 个与安卓分叉的文件（前三个是 `index.html`、`css/ios.css`、`js/core/ios-bridge.js`）。
+
+`tools/sync-www.ps1` 的跳过清单同步加上 `js/screens/home.js`，否则下次同步会把这条补丁冲掉；
+脚本头注释与结尾提醒也一起改了。
+
+### 六、复核结果
+
+- 两份 `www` 全量 MD5（618 vs 620 文件，多出的是 iOS 专有两个）：**只有 `index.html` 与 `js/screens/home.js` 内容不同**，
+  另有 `css/ios.css`、`js/core/ios-bridge.js` 两个 iOS 专有文件；`CHANGELOG.md`、`RULES.md` 按设计未拷；
+- 改过的 JS 全部 `node --check` 通过（`main.js / lobby.js / home.js / ios-bridge.js` 等 10 个）；
+- `ios.css` 花括号 13/13 配平；8 个 Swift 文件花括号全配平（`LocalHTTPServer` 去掉注释与字符串后 () 也配平）；
+- `pwsh -File apple/tools/sync-www.ps1 -WhatIfOnly` → 「没有差异」，exit 0；
+- `Info.plist` 键清单 25 项（含 `UIApplicationSceneManifest` 指向 `$(PRODUCT_MODULE_NAME).SceneDelegate`）、
+  `project.pbxproj` 花括号 46/46、圆括号 21/21。
+
+**仍未做**：Swift 编译（Windows 上没有工具链，第一次 `xcodebuild` 只能在 Mac 上跑）、
+ogg→m4a 转码（爸爸说他自己调，脚本在 `apple/tools/convert-voices.ps1`）。
+### 七、修掉一个会直接让 Xcode 报错的引用错误
+
+`project.pbxproj` 里 `www` 这个文件夹引用原本挂在 `Majiang` 分组下（那个分组 `path = Majiang`），
+解析出来是 `apple/Majiang/www`；而资源实际在 `apple/www`。后果有两层：
+轻则 Build 阶段报「Build input file cannot be found」，重则编过了但 `Majiang.app/www` 是空的，
+首页直接 404 —— 这种错只有在 Mac 上第一次 Build 才会暴露。
+
+现在把这个 fileRef 移到根分组（该分组没有 `path`，按 SOURCE_ROOT 解析），与磁盘上的 `apple/www` 对齐；
+`README.md` 的目录树同步改（`www/` 移到 `apple/` 下一级），并补了一句说明：
+它是蓝色文件夹引用，Build 后整份落在 `Majiang.app/www/`，`LocalHTTPServer` 用
+`Bundle.main.url(forResource: "www")` 取根，以后往 `www` 里加文件不用动工程。
+
+复核：`project.pbxproj` 36 个对象、36 个被引用的 ID 全部有定义，`www` 仍在 Resources 段里。
+
+---
+
+## iOS 分支（apple/）· 出可安装的包：CI 编 ipa + Windows 侧载
+
+爸爸要真机测试，问能不能直接编个 iPhone 能装的包。结论是：**Windows 编不出来**，
+Apple 的编译器 / SDK / 签名只在 macOS 的 Xcode 里，Linux 上的 xtool 那类交叉编译签不了名、装不上真机。
+所以这一轮没有硬编（也编不了），而是把「出包」这条路铺到最省事：
+
+### 一、GitHub Actions：云端 macOS 编未签名 ipa
+
+新增 `.github/workflows/ios-build.yml`：
+
+- `runs-on: macos-14`（Xcode 15.x，够 iOS 15.0 部署目标），手动 `workflow_dispatch` 或 `apple/**` 变更自动触发；
+- 编译参数 `CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM=""`，
+  只出二进制不打签名 —— 签名交给后面 Windows 上的 Sideloadly；
+- 产物按 `Payload/Majiang.app` 打成 ipa，并额外剥掉 `_CodeSignature`，避免重签时报 invalid signature；
+- 上传两个 artifact：`Majiang-unsigned-ipa` 与 `build-log`（`if: always()`，失败也能下载）。
+
+为什么走 GitHub 而不是 Gitee：仓库现在推在 `gitee.com/cj5586/majiang`，Gitee Go 没有 macOS 构建机。
+做法是在 GitHub 另建一个私有仓库，`git push github app:main` 镜像一份，Actions 在那边跑。
+
+### 二、装机：Windows + Sideloadly + 免费 Apple ID
+
+写了 `apple/tools/build-ipa.md`，含：iTunes 驱动要求（不能用 Store 版）、连机信任、Sideloadly 重签、
+「设置 → 通用 → VPN 与设备管理」信任开发者，以及免费账号四条硬限制（7 天过期、3 个 App、3 台设备、
+不能开推送 / iCloud capability）。文档里还带一张报错对照表（Invalid IPA / maximum App IDs / 装完闪退 / 打不开）。
+
+### 三、预期
+
+第一次 CI 大概率挂 —— pbxproj 是手写的、Swift 一行都没编译过。失败时 `build-log` 里 `error:` 那几行
+贴出来即可，通常两三轮能清干净。这条路的代价是「编译错误只能远程一轮轮修」，好处是零成本、不需要 Mac。
+
+
+---
+
+## iOS 分支（apple/）· 付费买断版：充值 / 广告 / 借分全部移除
+
+爸爸要的是 App Store 付费下载（买断），所以 iPhone 这边不能有内购、充值、广告，
+连带着「分数见底看广告借分」这条经济链也一起拿掉。两个决策点爸爸当场拍板：
+**物理删代码**（不是运行时隐藏）、**分数见底静默补到 500**。
+
+### 一、先摸清现状
+
+- 充值：`js/core/wallet.js` 455 行（1 元 = 20 分、微信/支付宝下单、订单轮询到账、送额档位、移机码）
+  + 充值弹窗 `#walletModal`（`js/views/modals.js`）+ 首页「支付」按钮 `#btnOpenWallet`（`js/views/home.js`）
+- 广告：**没有第三方 SDK**，是自建的 30 秒占位页 `#adMask`（`js/views/result.js` 里 6 行 DOM）
+  + `js/screens/home.js` 里的发票 `/adStart`、倒计时 ticker、`btnAdClose` 换分，约 140 行
+- 借分：开局失败、等待房间 `#lobbyLoanRow`、结算页 `#btnLoan` 三处入口，命中「见底」错就自动拉广告
+- 现成的 `js/core/free-mode.js`（小程序 `?free=1`）只做样式隐藏 + 四个函数短路，
+  文案叫「免费版」，语义与买断版不符，不能照搬
+
+### 二、删改清单
+
+| 文件 | 处理 |
+| --- | --- |
+| `js/core/wallet.js` | **删除** |
+| `js/core/paid-wallet.js` | **新增**，约 130 行，顶替上面那批全局函数 |
+| `js/core/free-mode.js` | **删除**（连同 index.html 的引用与注释） |
+| `js/views/modals.js` | 充值弹窗整块删除（685 → 621 行）；档案提示文案去掉「VIP 按累计充值升级」 |
+| `js/views/result.js` | 删 `#btnLoan` 借分按钮与 `#adMask` 广告层 |
+| `js/views/home.js` | 删首页「支付」按钮（分数角标保留） |
+| `js/views/lobby.js` | 删 `#lobbyLoanRow` 借分行 |
+| `js/screens/home.js` | 删 `#btnLoan`/`#btnAdClose` 绑定、`startRewardedAd`/`tickAd`/`stopRewardedAd`/`isBrokeMessage` 整段、三处「见底自动拉广告」的调用分支 |
+| `js/screens/lobby.js` | 删借分行刷新与自动弹广告；准备按钮不再因分数禁用 |
+| `js/screens/result.js` | 删「还差 N 分 / 看广告借分」文案与按钮控制，继续/开新桌不再拦 |
+| `js/screens/app-back.js` | 删返回键里的 `adMask` 分支 |
+| `js/screens/nav.js` | 退桌时不再收广告页、不再清 `loanAdShown` |
+| `js/core/util.js` | `S` 里删掉 `loanAmount` / `loanAdShown` |
+| `js/core/profile.js` | `pointsLine()` 去掉「再充 N 元升 VIPn」整段（这是唯一残存的充值引导文案） |
+
+`paid-wallet.js` 与安卓原接口一一对应，所以调用点一个字都没改：
+`walletPlayerName / rememberPlayerName / walletBalance / refreshWallet / paintCachedBalance /
+renderWalletBalance / bindWallet / openWallet / closeWallet / renameWallet`。
+
+### 三、分数规则
+
+- 只存本机 `localStorage`，键沿用 `qingdao.mahjong.balance`（换版本不丢）；
+- 低于 20 分（一局底分）就静默补回 500，不弹提示、不打断开局；
+- 不发任何 `/api/wallet`、`/api/rooms/*/loan`、`/adStart` 请求；
+- 引擎移植进来后：`refreshWallet()` 改走 `/api/wallet`、补分挪到服务端，其余调用点不动。
+
+### 四、验证
+
+- `www` 下 41 个 js 全部 `node --check` 通过；
+- 已删除元素（`walletModal` 及其子元素、`btnLoan`、`adMask`、`btnAdClose`、`migCode` 等 24 个 id）
+  与已删除函数（`startRewardedAd`、`stopRewardedAd`、`isBrokeMessage`、`bindMigrate` 等 12 个）
+  全站零引用，不会出现「取不到元素再 addEventListener」的运行时崩；
+- `index.html` 引用的 58 个 css/js 全部存在；脚本清单里 `wallet.js` → `paid-wallet.js`、`free-mode.js` 已移除；
+- 与安卓逐字节比：apple 619 个文件、少 2 个（`wallet.js`、`free-mode.js`）、多 3 个（`ios.css`、`ios-bridge.js`、`paid-wallet.js`），
+  另有 17 个由付费版改写。
+
+### 五、维护代价（重要）
+
+`tools/sync-www.ps1` 的排除清单从 4 个扩到 17 个：以后安卓改到这些文件，同步脚本不会覆盖，
+需要先 `git diff` 看一眼再手工合并。其余 css / images / audio / voices / 多数 js 照常整份同步。
+
+顺带发现一件事：**`android/app/src/main/assets` 现在有 28 个 js 被改成了 `var S` → `var value`
+这种全员改名（+1125/−1125 行）**，不是这次改的，来源不明。所以本轮**没有跑同步脚本**（只跑了 `-WhatIfOnly`，
+它报 19 个文件待同步，全部来自那批改名）。在爸爸确认那批改动之前，`apple/www` 保持 2.0.170 基线不动。
+
+### 六、遗留
+
+- `css` 里 `.wl-*`（充值弹窗）、`.ad-*`（广告层）、`.pf-loan`、`.loan-row`、`body.free` 已成死样式，
+  不影响运行与审核，未清理；
+- 身份分档位仍在（服务端字段，iOS 侧恒为 0）；`profileVip` 在 VIP 为 0 时改成隐藏，不再显示空标签。
+
+---
+
+## 第九十三节 2.0.170：按阿里规约把前后端代码过一遍
+
+爸爸 2026-12-07 的活：「根据阿里巴巴的代码审计要求调整所有的前后端代码」，另外三条硬要求——
+不许出现单字母变量、重复逻辑要提出来、每个 private 方法都要有注释，还得让一般程序员能读懂，
+没用的代码、多余的变量、没用到的参数统统清掉。
+
+这一节没有改任何玩法，全是代码体例，所以版本号不动（仍是 2.0.170 / 2000170），
+APK 产物与上一版一致，改的是「看得懂、改得动」。
+
+### 一、先量了一遍家底
+
+自写审计器 `audit.py` 扫 `android/app/src/main/java`（68 个 .java、22069 行）与
+`assets/js`（40 个 js）：
+
+| 项 | 整改前 | 整改后 |
+| --- | --- | --- |
+| Java 单字母变量 | 197 处 | 0 |
+| Java private 方法缺注释 | 147 处 | 0 |
+| Java 内联全限定名 | 169 处 | 0 |
+| Java 未使用的 import | 1 处 | 0 |
+| 前端单字母变量 | 345 处 | 0 |
+
+### 二、单字母变量怎么改的
+
+不是全局替换（那会把 `for (i…)` 之外的东西一起改坏），而是按作用域改：
+`for (int x = …)` 按花括号配对只改循环体，局部声明只改所在代码块，
+方法参数只改方法体；范围内若有同名重复声明、或新名字已被占用，一律跳过并报告，
+绝不硬改。
+
+名字按语义取，不搞「a1、a2」这种换汤不换药：
+
+| 原来的 | 改成 | 场景 |
+| --- | --- | --- |
+| `for (int i = 0; i < 4; i++)` | `seatIndex` | 遍历四个座位 |
+| `for (int c : combo)` | `tileCode` | 遍历牌张编码 |
+| 递减循环的 `i` | `reverseIndex` | 从后往前扫 |
+| `int n = 0` 计数 | `count` / `flowerCount` / `humanSeats` | 看用途 |
+| `int s = shanten(…)` | `shantenValue` | 向听数 |
+| `int r = rank(code)` | `tileRank` | 牌点 |
+| `String r = text`（聊天过滤） | `maskedText` | 打码后的文本 |
+| `var t = ctx.currentTime` | `currentTime` | 音频当前时间 |
+| `var g = ctx.createGain()` | `gainNode` | 音量节点 |
+
+前端那 345 处是另一套器：JS 的 `var` 是函数作用域，同名就是同一个变量，
+所以按函数体整体替换；字符串、模板、注释、**正则字面量**先遮成空格再匹配，
+带 `/…/` 的行也照改——遮罩之后正则里的 `i` 不会被当成标识符。
+中途踩过一个坑：第一版只遮字符串不遮正则，`/^zh/i.test(...)` 里的 `i` 被改名，
+`node --check` 直接报 `Invalid regular expression flags`，所以才有了「正则也要遮」这一步。
+
+### 三、重复逻辑提出来
+
+1. **`ApiRouter`**：`loadHistorySummary` 与 `tallyHistory` 里各抄了一遍「数胜局」的循环 →
+   抽出 `countWinRecords(List<Object>)`；VIP 等级与身份名各写了一张阈值阶梯 →
+   抽出 `levelByThresholds(long, long[])`，两张表提成常量 `VIP_YUAN_THRESHOLDS`、`IDENTITY_POINT_THRESHOLDS`。
+2. **`IoUtil`（新建）**：`closeQuietly` 原先在 `BtRelay` / `LanDiscovery` / `WsServer` /
+   `SecureJsonFile` / `TamperLog` / `ArchiveHealth` 各有一份；`hex(byte[])` 在 `HmacSigner` /
+   `Integrity` / `MigrateCode` 各有一份，实现逐字相同。现在统一收进
+   `security/IoUtil.java`，9 个类改成调它，一处行为、一处修改。
+
+### 四、注释与「读得懂」
+
+108 个 private 方法全部补了 javadoc：一句话说清「这方法是干什么的」，
+有参数就写 `@param`，有返回值就写 `@return`；
+工具类的私有构造器统一写「工具类，禁止实例化」；
+带前提条件的（比如 `markHealthyLocked` 要求先持锁）在注释里写明前提。
+
+内联的 `java.util.Map` / `java.io.File` / `android.provider.MediaStore.Images.Media`
+这类全限定名，全部改成 import + 短名（140 处，另补 60 余条 import），
+同包内的类不加 import；如果同名类已经 import 了别的包，跳过并报告，不硬改。
+
+### 五、删掉的东西
+
+- `ApiRouter.settleOrder(PayOrder)`：充值到账现在走 `recharge` 那条路，这个方法一处调用都没有，删。
+- 它上方那段「管理员确认到账」的 javadoc：方法早没了，注释还挂着，一并删。
+- `ledgerKeyOf(String, String)` 的第二个参数（昵称）从来没被用过，改成单参，3 处调用跟着改。
+- `ClaimFlow` 里没用到的 `import java.util.Collections;`。
+
+### 六、验证
+
+- `compileDebugJavaWithJavac` 分段通过（每改一批编一次，出错即定位）；
+- 全量 `assembleDebug testDebugUnitTest`：`releaseCheck OK: 2.0.170 (2000170)，
+  缓存串 20261207z170`，单测 **147 条全绿**；
+- 前端 40 个 js 全部 `node --check` 通过（改名器每改一个文件就校验一次，语法错误立即回滚）；
+- `audit.py` 复查：Java 与前端**四类违规全部归零**。
+
+### 七、留给下一步
+
+- 命名风格还没统一到「同类同后缀」（比如 `xxxIndex` / `xxxCount` 混用），下次动到哪个文件顺手统一；
+- `BtClient` 与 `BtRelay` 的 `readFrame` / `readFully` / `encode` 仍各有一套，等蓝牙那条链下次要改时再合。

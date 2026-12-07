@@ -69,6 +69,7 @@ public final class FanScore {
             QING_LONG, HUN_LONG, QING_FENG, HUN_FENG, TIAN_HU, DI_HU, SHOU_BA_YI,
             GANG_SHANG_KAI_HUA, HAI_DI_LAO, QIANG_GANG_HU, PI_HU));
 
+    /** 工具类，禁止实例化。 */
     private FanScore() {
     }
 

@@ -2,6 +2,7 @@ package com.majiang.app.majiang.engine.ai;
 
 import com.majiang.app.majiang.engine.Action;
 import com.majiang.app.majiang.engine.GamePlayer;
+import com.majiang.app.majiang.rule.Tile;
 import com.majiang.app.majiang.rule.TileItem;
 import com.majiang.app.majiang.rule.WinInfo;
 
@@ -95,9 +96,9 @@ public final class HighAiStrategy extends MidAiStrategy {
         if (c.isDealer()) {
             return true;
         }
-        boolean middle = com.majiang.app.majiang.rule.Tile.isNumber(code)
-                && com.majiang.app.majiang.rule.Tile.rank(code) >= 3
-                && com.majiang.app.majiang.rule.Tile.rank(code) <= 7;
+        boolean middle = Tile.isNumber(code)
+                && Tile.rank(code) >= 3
+                && Tile.rank(code) <= 7;
         // 高级更谨慎：中张补杠在手牌还差两张时就先缓一缓
         // BUG-085：杠分当场结清，缓一手等于白送；线收紧到和中级一样（≤1 才缓）
         return !(middle && c.shanten() <= AiTuning.HIGH_BUGANG_MAX_SHANTEN);
@@ -150,6 +151,12 @@ public final class HighAiStrategy extends MidAiStrategy {
         return info != null && info.isWin() && info.getScore() <= 6;
     }
 
+    /**
+     * 算「我离胡牌比第二名近多少」，用来决定要不要冒险抢攻。
+     *
+     * @param c 当前座位的只读视图
+     * @return 领先步数，负数表示落后
+     */
     private int leadOverSecond(AiContext c) {
         int second = Integer.MIN_VALUE;
         for (GamePlayer p : c.game.getPlayers()) {

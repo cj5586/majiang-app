@@ -351,7 +351,7 @@ public class SecureJsonFile {
             obj.addProperty("data", payload);
             gson.toJson(obj, writer);
             writer.flush();
-            close(out);
+            IoUtil.closeQuietly(out);
             out = null;
             if (!tmp.renameTo(target)) {
                 // 有的机型上 rename 会因为文件被占用失败，退化成直接覆盖
@@ -362,7 +362,7 @@ public class SecureJsonFile {
         } catch (Exception e) {
             return false;
         } finally {
-            close(out);
+            IoUtil.closeQuietly(out);
             tmp.delete();
         }
     }
@@ -378,6 +378,16 @@ public class SecureJsonFile {
         }
     }
 
+    /**
+     * 判断加密文件旁边有没有「已迁移」标记，防止重复迁移。
+     *
+     * @return 有标记返回 true
+     */
+    /**
+     * 判断加密文件旁边有没有「已迁移」标记，防止重复迁移。
+     *
+     * @return 有标记返回 true
+     */
     private boolean markerExists() {
         return marker().exists();
     }
@@ -394,6 +404,16 @@ public class SecureJsonFile {
         return new File(file.getParentFile(), "." + file.getName() + ".migrated");
     }
 
+    /**
+     * 判断当前是不是已经有人拿到了迁移锁（避免两个进程同时迁移同一个文件）。
+     *
+     * @return 已被锁返回 true
+     */
+    /**
+     * 判断当前是不是已经有人拿到了迁移锁（避免两个进程同时迁移同一个文件）。
+     *
+     * @return 已被锁返回 true
+     */
     private boolean migrationLocked() {
         File lock = migrationLock();
         // 锁本身按信封校验（直接读，不再 new SecureJsonFile，免得锁被改成明文时递归）
@@ -404,6 +424,12 @@ public class SecureJsonFile {
         return markerExists() || readEnvelope(bak) != null;
     }
 
+    /**
+     * 抢迁移锁，抢到之后才能改文件，改完在 finally 里放锁。
+     */
+    /**
+     * 抢迁移锁，抢到之后才能改文件，改完在 finally 里放锁。
+     */
     private void lockMigration() {
         new SecureJsonFile(migrationLock(), signer, legacy).save("migrated");
     }
@@ -458,6 +484,18 @@ public class SecureJsonFile {
         }
     }
 
+    /**
+     * 复制文件（迁移旧明文存档时用）。
+     *
+     * @param from 源文件
+     * @param to   目标文件
+     */
+    /**
+     * 复制文件（迁移旧明文存档时用）。
+     *
+     * @param from 源文件
+     * @param to   目标文件
+     */
     private void copy(File from, File to) {
         FileInputStream in = null;
         FileOutputStream out = null;
@@ -465,19 +503,31 @@ public class SecureJsonFile {
             in = new FileInputStream(from);
             out = new FileOutputStream(to);
             byte[] buf = new byte[4096];
-            int n;
-            while ((n = in.read(buf)) > 0) {
-                out.write(buf, 0, n);
+            int readBytes;
+            while ((readBytes = in.read(buf)) > 0) {
+                out.write(buf, 0, readBytes);
             }
             out.flush();
         } catch (Exception e) {
             // 备份失败不影响本次写入，只是少了一层保险
         } finally {
-            close(in);
-            close(out);
+            IoUtil.closeQuietly(in);
+            IoUtil.closeQuietly(out);
         }
     }
 
+    /**
+     * 把文件整份读成文本。
+     *
+     * @param src 源文件
+     * @return 文件内容，读不到时返回 null
+     */
+    /**
+     * 把文件整份读成文本。
+     *
+     * @param src 源文件
+     * @return 文件内容，读不到时返回 null
+     */
     private String readText(File src) {
         if (!src.exists()) {
             return null;
@@ -488,26 +538,16 @@ public class SecureJsonFile {
             Reader reader = new InputStreamReader(in, StandardCharsets.UTF_8);
             StringBuilder sb = new StringBuilder();
             char[] buf = new char[1024];
-            int n;
-            while ((n = reader.read(buf)) > 0) {
-                sb.append(buf, 0, n);
+            int readBytes;
+            while ((readBytes = reader.read(buf)) > 0) {
+                sb.append(buf, 0, readBytes);
             }
             return sb.toString();
         } catch (Exception e) {
             return null;
         } finally {
-            close(in);
+            IoUtil.closeQuietly(in);
         }
     }
 
-    private void close(java.io.Closeable c) {
-        if (c == null) {
-            return;
-        }
-        try {
-            c.close();
-        } catch (Exception ignored) {
-            // 关闭失败没有补救手段，忽略
-        }
-    }
 }

@@ -54,6 +54,8 @@ public final class EnvGuard {
     /** 上次真正做体检的时间戳（毫秒） */
     private long cachedAt;
 
+    /** 工具类，禁止实例化。 */
+    /** 工具类，禁止实例化。 */
     private EnvGuard() {
     }
 
@@ -115,6 +117,16 @@ public final class EnvGuard {
         return !reasons().isEmpty();
     }
 
+    /**
+     * 检测设备是否被 root（查常见 su 路径和可执行性）。
+     *
+     * @return 疑似被 root 返回 true
+     */
+    /**
+     * 检测设备是否被 root（查常见 su 路径和可执行性）。
+     *
+     * @return 疑似被 root 返回 true
+     */
     private boolean isRooted() {
         for (String path : SU_PATHS) {
             if (new File(path).exists()) {
@@ -129,14 +141,44 @@ public final class EnvGuard {
         return mapsContains(Arrays.asList("magisk", "/su/"));
     }
 
+    /**
+     * 检测进程里有没有常见的 Xposed / 注入框架痕迹。
+     *
+     * @return 疑似被 hook 返回 true
+     */
+    /**
+     * 检测进程里有没有常见的 Xposed / 注入框架痕迹。
+     *
+     * @return 疑似被 hook 返回 true
+     */
     private boolean isHooked() {
         return mapsContains(Arrays.asList(HOOK_MARKS));
     }
 
+    /**
+     * 检测当前进程是否正在被调试。
+     *
+     * @return 被调试返回 true
+     */
+    /**
+     * 检测当前进程是否正在被调试。
+     *
+     * @return 被调试返回 true
+     */
     private boolean isDebuggerAttached() {
         return Debug.isDebuggerConnected() || Debug.waitingForDebugger();
     }
 
+    /**
+     * 检测是否跑在模拟器上（按机型、指纹、硬件特征判断）。
+     *
+     * @return 疑似模拟器返回 true
+     */
+    /**
+     * 检测是否跑在模拟器上（按机型、指纹、硬件特征判断）。
+     *
+     * @return 疑似模拟器返回 true
+     */
     private boolean isEmulator() {
         String fp = Build.FINGERPRINT == null ? "" : Build.FINGERPRINT;
         String model = Build.MODEL == null ? "" : Build.MODEL;

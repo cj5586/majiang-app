@@ -5,6 +5,7 @@ import android.annotation.SuppressLint;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
@@ -13,9 +14,12 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
+import android.provider.MediaStore;
+import android.util.Base64;
 import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.Gravity;
@@ -37,6 +41,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.google.gson.Gson;
 import com.majiang.app.security.RunLog;
 
 import androidx.activity.OnBackPressedCallback;
@@ -45,10 +50,21 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
+import com.majiang.app.server.BtClient;
+import com.majiang.app.server.BtRelay;
+import com.majiang.app.server.DeviceIdentity;
 import com.majiang.app.server.GameService;
+import com.majiang.app.server.LanDiscovery;
 import com.majiang.app.server.LocalServer;
 
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * 唯一的 Activity：全屏承载 WebView。
@@ -75,11 +91,11 @@ public class MainActivity extends AppCompatActivity {
     /**
      * 蓝牙房主桥（非空表示本机在开蓝牙房间）
      */
-    private com.majiang.app.server.BtRelay btRelay;
+    private BtRelay btRelay;
     /**
      * 蓝牙加入者客户端（非空表示已连上房主）
      */
-    private com.majiang.app.server.BtClient btClient;
+    private BtClient btClient;
     /** 返回键双击退出的标记 */
     private boolean exitConfirm;
     /** 上一次应用的页面缩放百分比，避免重复 setInitialScale 引起重排闪烁 */
@@ -197,8 +213,8 @@ public class MainActivity extends AppCompatActivity {
             if (data.getClipData() != null) {
                 int count = data.getClipData().getItemCount();
                 results = new Uri[count];
-                for (int i = 0; i < count; i++) {
-                    results[i] = data.getClipData().getItemAt(i).getUri();
+                for (int index2 = 0; index2 < count; index2++) {
+                    results[index2] = data.getClipData().getItemAt(index2).getUri();
                 }
             } else if (data.getData() != null) {
                 results = new Uri[]{data.getData()};
@@ -282,6 +298,14 @@ public class MainActivity extends AppCompatActivity {
     /* ------------------------------------------------------------------ */
 
     @SuppressLint("SetJavaScriptEnabled")
+    /**
+     * 创建承载整个前端的 WebView，并把 JS 桥、下载、权限这些一次性接好。
+     * <p>只在这里 new 一次，改配置统一改这个方法的链式调用，别在别处再建第二个 WebView。
+     */
+    /**
+     * 创建承载整个前端的 WebView，并把 JS 桥、下载、权限这些一次性接好。
+     * <p>只在这里 new 一次，改配置统一改这个方法的链式调用，别在别处再建第二个 WebView。
+     */
     private void createWebView() {
         webView = new WebView(this);
         webView.setBackgroundColor(Color.parseColor("#0D5C36"));
@@ -534,7 +558,7 @@ public class MainActivity extends AppCompatActivity {
 
     /** 页面里那块提示上的按钮走这里；JS 回调在子线程，必须回主线程再启动 Activity */
     private class NativeBridge {
-        private final com.google.gson.Gson gson = new com.google.gson.Gson();
+        private final Gson gson = new Gson();
 
         @JavascriptInterface
         public void openWebViewUpdate() {
@@ -582,13 +606,13 @@ public class MainActivity extends AppCompatActivity {
                 }
                 Log.i(TAG, "startLan 开始: roomId=" + roomId);
                 server.startLan(roomId == null ? "" : roomId);
-                String ip = com.majiang.app.server.LanDiscovery.getLanIp();
+                String ip = LanDiscovery.getLanIp();
                 if (ip == null) ip = "0.0.0.0";
-                int wsPort = com.majiang.app.server.LocalServer.WS_PORT;
+                int wsPort = LocalServer.WS_PORT;
                 if (server.isLanMode() && server.wsServer() != null) {
                     wsPort = server.wsServer().actualPort();
                 }
-                java.util.Map<String, Object> resp = new java.util.LinkedHashMap<>();
+                Map<String, Object> resp = new LinkedHashMap<>();
                 resp.put("ok", true);
                 resp.put("ip", ip);
                 resp.put("port", server.port());
@@ -680,11 +704,11 @@ public class MainActivity extends AppCompatActivity {
                 if (ms != null) {
                     try { scanMs = Integer.parseInt(ms); } catch (Exception ignored) {}
                 }
-                java.util.List<com.majiang.app.server.LanDiscovery.RoomInfo> rooms =
-                        com.majiang.app.server.LanDiscovery.scan(scanMs);
-                java.util.List<java.util.Map<String, Object>> out = new java.util.ArrayList<>();
-                for (com.majiang.app.server.LanDiscovery.RoomInfo r : rooms) {
-                    java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+                List<LanDiscovery.RoomInfo> rooms =
+                        LanDiscovery.scan(scanMs);
+                List<Map<String, Object>> out = new ArrayList<>();
+                for (LanDiscovery.RoomInfo r : rooms) {
+                    Map<String, Object> m = new LinkedHashMap<>();
                     m.put("ip", r.ip);
                     m.put("port", r.httpPort);
                     m.put("wsPort", r.wsPort);
@@ -701,7 +725,7 @@ public class MainActivity extends AppCompatActivity {
         /** 获取本机 WiFi IP，LAN 模式下房主/加入者都能用 */
         @JavascriptInterface
         public String getLocalIp() {
-            String ip = com.majiang.app.server.LanDiscovery.getLanIp();
+            String ip = LanDiscovery.getLanIp();
             return ip == null ? "127.0.0.1" : ip;
         }
 
@@ -713,7 +737,7 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public String getDeviceToken() {
             try {
-                return gson.toJson(com.majiang.app.server.DeviceIdentity.get(getApplicationContext()).toMap());
+                return gson.toJson(DeviceIdentity.get(getApplicationContext()).toMap());
             } catch (Throwable t) {
                 Log.e(TAG, "getDeviceToken 失败", t);
                 return "{\"deviceToken\":\"\"}";
@@ -742,14 +766,14 @@ public class MainActivity extends AppCompatActivity {
                 if (!ba.isEnabled()) {
                     return "{\"ok\":false,\"needEnable\":true,\"msg\":\"请先打开蓝牙\"}";
                 }
-                java.util.List<java.util.Map<String, Object>> list = new java.util.ArrayList<>();
+                List<Map<String, Object>> list = new ArrayList<>();
                 for (BluetoothDevice d : ba.getBondedDevices()) {
-                    java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+                    Map<String, Object> m = new LinkedHashMap<>();
                     m.put("name", d.getName() == null ? "未知设备" : d.getName());
                     m.put("address", d.getAddress());
                     list.add(m);
                 }
-                java.util.Map<String, Object> resp = new java.util.LinkedHashMap<>();
+                Map<String, Object> resp = new LinkedHashMap<>();
                 resp.put("ok", true);
                 resp.put("devices", list);
                 return gson.toJson(resp);
@@ -774,7 +798,7 @@ public class MainActivity extends AppCompatActivity {
                     return "{\"ok\":false,\"msg\":\"本地服务未启动\"}";
                 }
                 if (btRelay == null) {
-                    btRelay = new com.majiang.app.server.BtRelay(getApplicationContext(),
+                    btRelay = new BtRelay(getApplicationContext(),
                             server.gameService(), server.apiRouter());
                 }
                 btRelay.setHostRoomId(roomId == null ? "" : roomId);
@@ -837,8 +861,8 @@ public class MainActivity extends AppCompatActivity {
                     btClient.close();
                     btClient = null;
                 }
-                final com.majiang.app.server.BtClient client =
-                        new com.majiang.app.server.BtClient(new com.majiang.app.server.BtClient.Listener() {
+                final BtClient client =
+                        new BtClient(new BtClient.Listener() {
                             @Override
                             public void onBroadcast(final String json) {
                                 runOnUiThread(new Runnable() {
@@ -965,16 +989,16 @@ public class MainActivity extends AppCompatActivity {
             String name = cleanImageName(fileName);
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    android.content.ContentValues cv = new android.content.ContentValues();
-                    cv.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, name);
-                    cv.put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png");
-                    cv.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/青岛麻将");
+                    ContentValues cv = new ContentValues();
+                    cv.put(MediaStore.Images.Media.DISPLAY_NAME, name);
+                    cv.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+                    cv.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/青岛麻将");
                     Uri uri = getContentResolver().insert(
-                            android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
+                            MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
                     if (uri == null) {
                         return "{\"ok\":false,\"msg\":\"相册写入失败\"}";
                     }
-                    java.io.OutputStream out = getContentResolver().openOutputStream(uri);
+                    OutputStream out = getContentResolver().openOutputStream(uri);
                     if (out == null) {
                         return "{\"ok\":false,\"msg\":\"相册写入失败\"}";
                     }
@@ -986,15 +1010,15 @@ public class MainActivity extends AppCompatActivity {
                     }
                     return "{\"ok\":true,\"path\":\"相册/青岛麻将/" + name + "\"}";
                 }
-                java.io.File dir = getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES);
+                File dir = getExternalFilesDir(Environment.DIRECTORY_PICTURES);
                 if (dir == null) {
-                    dir = new java.io.File(getFilesDir(), "pictures");
+                    dir = new File(getFilesDir(), "pictures");
                 }
                 if (!dir.exists() && !dir.mkdirs()) {
                     return "{\"ok\":false,\"msg\":\"目录创建失败\"}";
                 }
-                java.io.File f = new java.io.File(dir, name);
-                java.io.FileOutputStream fos = new java.io.FileOutputStream(f);
+                File f = new File(dir, name);
+                FileOutputStream fos = new FileOutputStream(f);
                 try {
                     fos.write(bytes);
                     fos.flush();
@@ -1018,12 +1042,12 @@ public class MainActivity extends AppCompatActivity {
                 return "{\"ok\":false,\"msg\":\"图片数据无效\"}";
             }
             try {
-                java.io.File dir = new java.io.File(getCacheDir(), "share");
+                File dir = new File(getCacheDir(), "share");
                 if (!dir.exists() && !dir.mkdirs()) {
                     return "{\"ok\":false,\"msg\":\"临时目录创建失败\"}";
                 }
-                final java.io.File f = new java.io.File(dir, cleanImageName(fileName));
-                java.io.FileOutputStream fos = new java.io.FileOutputStream(f);
+                final File f = new File(dir, cleanImageName(fileName));
+                FileOutputStream fos = new FileOutputStream(f);
                 try {
                     fos.write(bytes);
                     fos.flush();
@@ -1065,7 +1089,7 @@ public class MainActivity extends AppCompatActivity {
                 return null;
             }
             try {
-                return android.util.Base64.decode(dataUrl.substring(comma + 1), android.util.Base64.DEFAULT);
+                return Base64.decode(dataUrl.substring(comma + 1), Base64.DEFAULT);
             } catch (Throwable t) {
                 Log.w(TAG, "图片 base64 解析失败: " + t.getMessage());
                 return null;
@@ -1105,6 +1129,16 @@ public class MainActivity extends AppCompatActivity {
         return null;
     }
 
+    /**
+     * 读系统 WebView 内核版本号。
+     *
+     * @return 版本号字符串，读不到时返回「未知」
+     */
+    /**
+     * 读系统 WebView 内核版本号。
+     *
+     * @return 版本号字符串，读不到时返回「未知」
+     */
     private String currentWebViewVersion() {
         PackageInfo info = currentWebViewPackage();
         return info == null ? null : info.versionName;
@@ -1251,6 +1285,12 @@ public class MainActivity extends AppCompatActivity {
                 });
     }
 
+    /**
+     * 按返回键时的退出确认：牌桌 / 表单里先让页面自己处理，页面不要才弹二次确认。
+     */
+    /**
+     * 按返回键时的退出确认：牌桌 / 表单里先让页面自己处理，页面不要才弹二次确认。
+     */
     private void confirmExit() {
         if (exitConfirm) {
             finish();
