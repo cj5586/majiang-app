@@ -153,8 +153,9 @@ function renderLobby(view) {
                 okText: '踢出',
                 onOk: async function () {
                     try {
+                        // BUG-108：踢人要带票，光有 token 服务端会拒
                         await api('/api/rooms/' + S.roomId + '/kick', {
-                            body: { token: S.token, targetSeat: targetSeat }
+                            body: { token: S.token, ticket: S.ticket, targetSeat: targetSeat }
                         });
                         toast('已踢出 ' + targetName, false);
                     } catch (e) {

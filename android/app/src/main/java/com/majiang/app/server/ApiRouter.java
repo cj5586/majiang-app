@@ -769,6 +769,9 @@ public class ApiRouter {
         TokenRequest req = parse(body, TokenRequest.class);
         String token = req == null ? null : req.token;
         Room room = gameService.require(roomId);
+        // BUG-108：开局会改房间状态（发牌、定庄、所有人进 PLAYING），光有 token 不够。
+        // 前端已经不再直接调 /start（改由 ready 四家齐自动开局），这里加验票不影响现有流程。
+        checkSeat(room, token, req == null ? null : req.ticket);
         String err = room.start(token);
         if (err != null) {
             throw new ApiException(err);
@@ -902,6 +905,8 @@ public class ApiRouter {
         TokenRequest req = parse(body, TokenRequest.class);
         String token = req == null ? null : req.token;
         Room room = gameService.require(roomId);
+        // BUG-108：借分票据等同于「凭票可以换分」，比开局还敏感，必须验票
+        checkSeat(room, token, req == null ? null : req.ticket);
         Room.LoanAdTicket ticket = room.startLoanAd(token);
         if (ticket.error != null) {
             throw new ApiException(ticket.error);
@@ -1540,14 +1545,17 @@ public class ApiRouter {
      */
     private Result kick(String roomId, String body) {
         Map<?, ?> m = parse(body, Map.class);
-        String token = m == null ? null : String.valueOf(m.get("token"));
-        String target = m == null ? null : String.valueOf(m.get("targetToken"));
+        String token = m == null || m.get("token") == null ? null : String.valueOf(m.get("token"));
+        String target = m == null || m.get("targetToken") == null ? null : String.valueOf(m.get("targetToken"));
         // BUG-071：token 只发给本人（BUG-001），房主那一份里别人座位没有 token，
         // 所以踢人改按座位号寻址；targetToken 只留给老前端兜底。
         int targetSeat = -1;
         if (m != null && m.get("targetSeat") != null) {
+            // BUG-119：gson 把 body 解析成 Map 时，JSON 里的数字是 Double（1 → 1.0），
+            // 原来直接 Integer.parseInt("1.0") 必抛 —— 前端「叉出去」按座位号传的正是不带引号的数字，
+            // 所以这个按钮一直是「按一下就报座位号不对」。这里按 double 解析再取整，字符串 "1" 照样能过。
             try {
-                targetSeat = Integer.parseInt(String.valueOf(m.get("targetSeat")).trim());
+                targetSeat = (int) Math.round(Double.parseDouble(String.valueOf(m.get("targetSeat")).trim()));
             } catch (NumberFormatException e) {
                 throw new ApiException("座位号不对");
             }
@@ -1556,6 +1564,9 @@ public class ApiRouter {
         if (room == null) {
             throw new ApiException("房间不存在或已关闭");
         }
+        // BUG-108：踢人是最该验票的一个（能踢任何人、还是即时生效），光靠 isOwner(token) 不够 ——
+        // 同网段抓到房主 token 就能把人踹下桌。body 是裸 Map，票从 m 里取。
+        checkSeat(room, token, m == null || m.get("ticket") == null ? null : String.valueOf(m.get("ticket")));
         if (!room.isOwner(token)) {
             throw new ApiException("只有房主才能踢人");
         }

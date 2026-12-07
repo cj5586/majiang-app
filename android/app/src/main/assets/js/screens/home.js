@@ -763,7 +763,8 @@ async function startRewardedAd(amount) {
     stopRewardedAd();
     var data;
     try {
-        data = await api('/api/rooms/' + roomId + '/adStart', {body: {token: S.token}});
+        // BUG-108：领借分票据要带票（票据能换分，比开局还敏感）
+        data = await api('/api/rooms/' + roomId + '/adStart', {body: {token: S.token, ticket: S.ticket}});
     } catch (e) {
         toast(e.message, true);
         return;

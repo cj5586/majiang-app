@@ -185,6 +185,7 @@ public class ScoreArchive {
             // 老账本：从这一版开始记影子账
             scores.put(rawKey, b);
             dirty = true;
+            flushSoon();
             return 0;
         }
         return (b == null ? 0 : b) - r;
@@ -249,13 +250,22 @@ public class ScoreArchive {
         flushIfDirtyLocked();
     }
 
-    /** 有脏改动才写；调用方必须已经持有 this 的锁 */
+    /**
+     * 有脏改动才写；调用方必须已经持有 this 的锁。
+     *
+     * <p>BUG-118：写失败要把脏标记放回去。以前是先清标记再写，写失败了内存和磁盘都说是干净的，
+     * 之后任何一次 syncFromDisk 都会拿旧盘内容盖内存，这一局的分就真没了。
+     */
     private void flushIfDirtyLocked() {
         if (!dirty) {
             return;
         }
         dirty = false;
-        flush();
+        if (!flush()) {
+            // 没写进去：保持脏，并重排一次合并写，别等下一次出牌才想起来
+            dirty = true;
+            flushSoon();
+        }
     }
 
     /**
@@ -273,9 +283,27 @@ public class ScoreArchive {
     }
 
     /**
-     * 每次读写前拿磁盘上的合法内容盖掉内存：金手指改内存，接口这里以磁盘为准
+     * 每次读写前拿磁盘上的合法内容盖掉内存：金手指改内存，接口这里以磁盘为准。
+     *
+     * <p>BUG-118：但「盖掉内存」不能把**已经改过、还没落盘**的那几笔一起盖掉。
+     * 原来这里无脑 apply()，而 apply() 第一件事就是 {@code scores.clear()} —— 只要有一次读
+     * 落在 putDeferred 之后、1.2 秒合并写的窗口里（设置页打开「数据安全」就会走 auditTwoBook，
+     * 启动自检也走同一条），这一拍刚算出来的分就被盘上的旧值冲掉了。
+     *
+     * <p>现在的规矩：**脏就直接按内存为准，不回灌**。
+     * 两种做法都试过 —— 「先落盘再回灌」更严格，但状态轮询（4 个客户端 380ms 一次）
+     * 一整天有一大半时间落在 1.2 秒窗口里，等于每拍都写一次盘，正好把 BUG-036 好不容易
+     * 省掉的锁内 IO 又请回来；「脏就不回灌」零额外 IO，而磁盘对齐本来就由
+     * {@link #flushSoon()} 那 1.2 秒的合并写负责。
+     *
+     * <p>写失败时 {@link #flushIfDirtyLocked()} 会把 dirty 放回去并重排一次，
+     * 所以「盘上落后一点」只是暂时的，不会变成永久不一致。
      */
     private void syncFromDisk() {
+        if (dirty) {
+            // 内存比盘新：这一拍就该读内存
+            return;
+        }
         String json = store.load();
         if (json == null) {
             return;
@@ -314,13 +342,19 @@ public class ScoreArchive {
         }
     }
 
-    /** 整份覆盖写；内容没变时 SecureJsonFile 会自己跳过 */
-    private void flush() {
+    /**
+     * 整份覆盖写；内容没变时 SecureJsonFile 会自己跳过。
+     *
+     * @return 真的写进去了返回 true（BUG-118：调用方要据此决定脏标记留不留）
+     */
+    private boolean flush() {
         prune();
         // BUG-058：写不进去必须留痕，不能静默丢分
         if (!store.save(gson.toJson(scores))) {
             store.noteSaveFailure("对局分数写入失败，本局分数可能丢失");
+            return false;
         }
+        return true;
     }
 
     /**
