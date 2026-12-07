@@ -147,6 +147,17 @@ public class ScoreArchive {
     }
 
     /**
+     * BUG-113：账本里到底有没有这一条。
+     *
+     * <p>{@link #peek} 用 -1 表示「没记过」，可「真欠 1 分」也是 -1，光看 peek 分不出来。
+     * 公共科目（托管差额）要允许为负，就得先问一句有没有记过，再决定拿 0 还是拿余额。
+     */
+    public synchronized boolean has(String ledgerKey) {
+        syncFromDisk();
+        return ledgerKey != null && scores.containsKey(ledgerKey);
+    }
+
+    /**
      * 记一笔分并立刻落盘。
      *
      * @param ledgerKey 账本键
@@ -289,7 +300,12 @@ public class ScoreArchive {
         }
         Iterator<Map.Entry<String, Integer>> it = scores.entrySet().iterator();
         while (scores.size() > MAX_ENTRIES && it.hasNext()) {
-            it.next();
+            Map.Entry<String, Integer> e = it.next();
+            // BUG-113：s: 前缀是公共科目（托管差额等），不是玩家账。按插入顺序裁会把「本该留着对账」
+            // 的科目删掉，玩家的账合不上、科目也没了。
+            if (e.getKey() != null && e.getKey().startsWith("s:")) {
+                continue;
+            }
             it.remove();
         }
     }

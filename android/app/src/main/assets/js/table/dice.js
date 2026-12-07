@@ -714,7 +714,7 @@ function rollDiceNow() {
     }
     if (!S.roomId || !S.token) return;
     btn.disabled = true; btn.textContent = '摇骰子中…';
-    api('/api/rooms/' + S.roomId + '/roll', {body: {token: S.token}})
+    api('/api/rooms/' + S.roomId + '/roll', {body: {token: S.token, ticket: S.ticket}})
         .then(function (view) {
             if (view && view.phase) { render(view); }
             // 2.0.160：服务端没推进（点了也不算错）时把按钮还原，别让它一直转「摇骰子中…」

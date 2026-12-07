@@ -308,7 +308,7 @@ function bindHome() {
     $('btnReady').addEventListener('click', async function () {
         this.disabled = true;
         try {
-            await api('/api/rooms/' + S.roomId + '/ready', {body: {token: S.token}});
+            await api('/api/rooms/' + S.roomId + '/ready', {body: {token: S.token, ticket: S.ticket}});
             pollOnce();
         } catch (e) {
             if (isBrokeMessage(e.message)) {
@@ -324,7 +324,7 @@ function bindHome() {
     $('btnAddAi').addEventListener('click', async function () {
         this.disabled = true;
         try {
-            await api('/api/rooms/' + S.roomId + '/addAi', {body: {token: S.token}});
+            await api('/api/rooms/' + S.roomId + '/addAi', {body: {token: S.token, ticket: S.ticket}});
             pollOnce();
         } catch (e) {
             $('lobbyMsg').textContent = e.message;
@@ -347,7 +347,7 @@ function bindHome() {
             okText: '离开',
             cancelText: '继续等',
             onOk: function () {
-                leaveToHome();
+                leaveToHome('', true);
             }
         });
     });
@@ -400,7 +400,7 @@ function bindHome() {
         var midHand = S.view && S.view.phase && S.view.phase !== 'FINISHED';
         leaveToHome(midHand
             ? '已退出牌局，扣 ' + (S.view.quitPenalty || 2) + ' 分'
-            : '已退出房间');
+            : '已退出房间', true);
     });
 
     $('btnToggleLogs').addEventListener('click', function () {
@@ -439,7 +439,7 @@ function bindHome() {
             okText: '回首页',
             cancelText: '留在这桌',
             onOk: function () {
-                leaveToHome();
+                leaveToHome('', true);
             }
         });
     });
@@ -482,7 +482,7 @@ function bindHome() {
         var oldNextText = this.textContent;
         this.textContent = '准备中…';
         try {
-            await api('/api/rooms/' + S.roomId + '/next', {body: {token: S.token}});
+            await api('/api/rooms/' + S.roomId + '/next', {body: {token: S.token, ticket: S.ticket}});
             hide($('overlay'));
             pollOnce();
         } catch (e) {

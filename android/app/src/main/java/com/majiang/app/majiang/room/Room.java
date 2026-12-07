@@ -1150,6 +1150,38 @@ public class Room {
         return ticket != null && want.equals(ticket.trim());
     }
 
+    /**
+     * BUG-108：带托管的座位也能验票。
+     *
+     * <p>{@link #checkTicket} 只认「座位上现在的 token」，而座位被托管以后 token 已经换成
+     * ai-*、原设备 token 用 findByToken 找不到了。托管座位把原设备 token 存在
+     * reclaimToken 里（收回座位就靠它），这里允许拿它比一次票据。
+     * 座位在座、票不对的照旧直接拒。
+     *
+     * @param token  设备 token（可能是 reclaimToken）
+     * @param ticket 请求带上来的票据
+     * @return 允许给 true
+     */
+    public synchronized boolean checkTicketLoose(String token, String ticket) {
+        if (token == null || token.isEmpty()) {
+            return false;
+        }
+        if (checkTicket(token, ticket)) {
+            return true;
+        }
+        for (GamePlayer p : seats) {
+            if (p == null || p.getReclaimToken() == null || !token.equals(p.getReclaimToken())) {
+                continue;
+            }
+            String want = p.getTicket();
+            if (want == null || want.isEmpty()) {
+                return true;
+            }
+            return ticket != null && want.equals(ticket.trim());
+        }
+        return false;
+    }
+
     public synchronized boolean isOwner(String token) {
         return token != null && token.equals(ownerToken);
     }
@@ -2035,9 +2067,14 @@ public class Room {
             // 记进「托管差额」公共科目，四个玩家的账加起来仍然是平的。
             // 注意 peek() 会先按磁盘回灌内存，所以这里要先把玩家那几笔写下去再读，否则刚写的分被冲掉。
             scoreArchive.flushNow();
-            int pool = scoreArchive.peek(MANAGED_POOL_KEY);
+            // BUG-113：peek 的 -1 是「没记过」的哨兵，不能当余额；记过就原样取（允许为负）。
+            // 以前写的是 (pool < 0 ? 0 : pool)，把「记过的负数余额」也当成 0 —— 托管者先输后赢时
+            // 那笔欠账就被悄悄划平，账本合计比真实分多出 |pool|。
+            int pool = scoreArchive.has(MANAGED_POOL_KEY) ? scoreArchive.peek(MANAGED_POOL_KEY) : 0;
             // 记的是「本该记到他头上、但不记了」的那部分：玩家账本合计 + 这个科目 == 实际合计
-            scoreArchive.putDeferred(MANAGED_POOL_KEY, (pool < 0 ? 0 : pool) - diff);
+            // BUG-113：以前写的是 (pool < 0 ? 0 : pool)，托管者先输后赢时上一次欠的负数被当成 0
+            // 再接新差额 —— 等于把那笔欠账悄悄划平，账本合计比真实分多出 |pool|。公共科目允许为负，原样累加。
+            scoreArchive.putDeferred(MANAGED_POOL_KEY, pool - diff);
         }
         // 散场这一笔必须当场落（BUG-036）：房间马上要没了，等合并写就等于不写
         scoreArchive.flushNow();

@@ -96,14 +96,14 @@ window.appBack = function () {
             okText: '退出本局',
             cancelText: '继续打',
             onOk: function () {
-                leaveToHome('');
+                leaveToHome('', true);
             }
         });
         return 'handled';
     }
     // 4. 牌桌/等待页（已结束等待或等开局）：先回首页，再按一次才退出
     if (inGame || inLobby) {
-        leaveToHome('');
+        leaveToHome('', true);
         return 'handled';
     }
     return 'exit';

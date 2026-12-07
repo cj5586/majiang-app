@@ -43,7 +43,7 @@ public final class GameView {
         view.put("roomId", room.getId());
         view.put("roomName", room.getName());
         view.put("singlePlayer", room.isSinglePlayer());
-        view.put("status", room.getStatus().name());
+        // BUG-110：status 与 phase 重复，前端只读 phase，删掉不再下发
         view.put("handNo", room.getHandNo());
         // 本房间累计第几局：换桌不清零，战绩里的「第几手」直接用这个
         view.put("roomHandNo", room.getHandSeq());
@@ -104,7 +104,7 @@ public final class GameView {
         view.put("loanScore", room.getSettings().getLoanScore());
         view.put("isOwner", room.isOwner(me.getToken()));
         view.put("mySeat", me.getSeat());
-        view.put("myToken", me.getToken());
+        // BUG-110：myToken 与 S.token 重复，把座位凭据再下发一遍没有意义，删掉
         view.put("lastEvent", room.getLastEvent());
         view.put("playerCount", room.playerCount());
         // 等待房间的「准备」：四家都点了自动开局（电脑算自动准备）
@@ -243,12 +243,12 @@ public final class GameView {
         }
         view.put("drawnTileId", drawnId);
         view.put("remainingSeconds", game.remainingSeconds());
-        view.put("turnSeconds", game.getSettings().getTurnSeconds());
+        // BUG-110：turnSeconds 与 remainingSeconds 重复（设置页读的是 settings.turnSeconds），删掉
         view.put("waitingSeats", game.waitingSeats());
         view.put("myHand", tileList(me.getHand()));
-        view.put("myFlowers", tileList(me.getFlowers()));
-        view.put("myFlowersOut", tileList(me.getFlowersOut()));
-        view.put("myMelds", meldList(me.getMelds()));
+        // BUG-110：myFlowers / myFlowersOut / myMelds 和 players[mySeat] 里的 flowers /
+        // flowersOut / melds 完全重复，前端一直读 players 那一份（2.0.164 的花牌修复也走那儿），
+        // 这三项删掉不再下发。
 
         Set<Action.Type> options = game.currentOptions(me.getSeat());
         List<String> optNames = new ArrayList<>();

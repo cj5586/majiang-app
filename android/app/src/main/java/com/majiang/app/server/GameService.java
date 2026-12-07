@@ -138,7 +138,9 @@ public class GameService {
      * @param id 房间号
      * @return 长度 2 的数组 {节奏, 判负}；超过上限或建不起来返回 null（调用方退回共享池）
      */
-    private ScheduledExecutorService[] newRoomPools(String id) {
+    private synchronized ScheduledExecutorService[] newRoomPools(String id) {
+        // BUG-109：判定「到没到上限」和真正占位必须在同一把锁里。
+        // 以前先判 size 再 put，中间没有互斥，并发建房能越过 ROOM_POOL_MAX。
         if (roomPools.size() >= ROOM_POOL_MAX) {
             return null;
         }
@@ -199,16 +201,21 @@ public class GameService {
         for (Map.Entry<String, Room> e : new ArrayList<>(rooms.entrySet())) {
             Room r = e.getValue();
             // 爸爸 2026-12-04：一个真人都不剩的房间不用等一小时，直接删（托管清座后可能停在这里）
-            if (!r.hasHuman()) {
-                rooms.remove(e.getKey());
-                releaseRoomPools(e.getKey());
+            boolean noHuman = !r.hasHuman();
+            boolean stale = !noHuman && now - r.getLastActive() > ROOM_TTL_MS
+                    && r.getStatus() != Room.Status.PLAYING;
+            if (!noHuman && !stale) {
                 continue;
             }
-            boolean stale = now - r.getLastActive() > ROOM_TTL_MS;
-            if (stale && r.getStatus() != Room.Status.PLAYING) {
-                rooms.remove(e.getKey());
-                releaseRoomPools(e.getKey());
+            // BUG-109：删房只有一条路径 —— 和 dissolveIfNoHuman 一样先 close() 结账再摘掉。
+            // 以前这里直接 remove + 收线程，没走 close()/persistScoresAtClose，上一局的账不落。
+            try {
+                r.close();
+            } catch (Throwable t) {
+                android.util.Log.w("GameService", "房间 " + e.getKey() + " 关闭落账失败", t);
             }
+            rooms.remove(e.getKey());
+            releaseRoomPools(e.getKey());
         }
     }
 
@@ -239,6 +246,9 @@ public class GameService {
         ScheduledExecutorService rhythm = own != null ? own[0] : scheduler;
         ScheduledExecutorService deadline = own != null ? own[1] : timerScheduler;
         Room room = new Room(id, name, st, single, rhythm, single ? AI_DELAY_SINGLE_MS : AI_DELAY_MS);
+        // BUG-109：建房中途抛异常（addHuman 失败、房间构造异常）要把刚占的两条线程还回去，
+        // 否则房间没建成，线程池里白留一对空转线程。下面整段包在 try 里。
+        try {
         // BUG-038：判负 / 断线托管走独立计时池，别跟 AI 节奏抢那 8 个线程
         room.setTimerScheduler(deadline);
         // 爸爸 2026-12-04：房间里一个真人都不剩时，Room 自己结账并喊一声，这里把它从表里摘掉
@@ -262,6 +272,10 @@ public class GameService {
         }
         rooms.put(id, room);
         return room;
+        } catch (RuntimeException ex) {
+            releaseRoomPools(id);
+            throw ex;
+        }
     }
 
     public GamePlayer joinRoom(String roomId, String playerName) {

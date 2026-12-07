@@ -99,4 +99,47 @@ public class CloseLedgerTest {
             scheduler.shutdownNow();
         }
     }
+
+    /**
+     * BUG-113：托管差额科目写回时不能把负值钳成 0。
+     *
+     * <p>托管者先输 10 分 → 科目 -10（这 10 分是「账上多记出去、欠着的」）；
+     * 再托管一次赢了 10 分 → 差额是 -10，科目应当回到 0。
+     * 旧代码先把 -10 钳成 0 再接 -10，结果是 +10：两次下来玩家账本合计比真实分多 10，
+     * 而且没有任何地方记着这 10 分。
+     */
+    @Test
+    public void 连续两次托管先输后赢_公共科目不会被划平() throws Exception {
+        File dir = Files.createTempDirectory("mj-managed-diff").toFile();
+        ScoreArchive archive = new ScoreArchive(dir, "test-key-113");
+        ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+        try {
+            // 第一次托管：电脑替甲输了 10 分，账本照托管前的 100 记，差额进公共科目
+            Room first = new Room("r113a", "测试房A", new GameSettings(), false, scheduler, 0);
+            first.setScoreArchive(archive);
+            first.addHuman("甲", "t1");
+            markPlaying(first);
+            GamePlayer a = byName(first, "甲");
+            a.setManagedPenalty(true);
+            a.setManagedFromScore(100);
+            a.setTotalScore(90);
+            first.persistScoresAtClose();
+            assertEquals("先输这一段：科目应当是 -10", -10, archive.peek(Room.MANAGED_POOL_KEY));
+
+            // 第二次托管：电脑替甲赢了 10 分，差额 -10，科目回到 0
+            Room second = new Room("r113b", "测试房B", new GameSettings(), false, scheduler, 0);
+            second.setScoreArchive(archive);
+            second.addHuman("甲", "t1");
+            markPlaying(second);
+            GamePlayer b = byName(second, "甲");
+            b.setManagedPenalty(true);
+            b.setManagedFromScore(100);
+            b.setTotalScore(110);
+            second.persistScoresAtClose();
+            assertEquals("先输后赢：科目要回到 0，不能被钳成 0 再累加", 0,
+                    archive.peek(Room.MANAGED_POOL_KEY));
+        } finally {
+            scheduler.shutdownNow();
+        }
+    }
 }

@@ -709,6 +709,9 @@ public class ApiRouter {
         TokenRequest req = parse(body, TokenRequest.class);
         String token = req == null ? null : req.token;
         Room room = gameService.require(roomId);
+        // BUG-108：会改房间状态的接口统一验票。以前这块只认 token，同网段抓到 token
+        // 就能替别人准备 / 加电脑 / 开下一局。
+        checkSeat(room, token, req == null ? null : req.ticket);
         String err = room.ready(token);
         if (err != null) {
             throw new ApiException(err);
@@ -720,6 +723,7 @@ public class ApiRouter {
         TokenRequest req = parse(body, TokenRequest.class);
         String token = req == null ? null : req.token;
         Room room = gameService.require(roomId);
+        checkSeat(room, token, req == null ? null : req.ticket);
         if (!room.isOwner(token)) {
             throw new ApiException("只有房主可以添加电脑");
         }
@@ -739,6 +743,10 @@ public class ApiRouter {
         TokenRequest req = parse(body, TokenRequest.class);
         String token = req == null ? null : req.token;
         Room room = gameService.require(roomId);
+        // BUG-108：托管中座位 token 已是 ai-*，这里用宽松验票（认 reclaimToken 上的票）
+        if (!room.checkTicketLoose(token, req == null ? null : req.ticket)) {
+            throw new ApiException("会话已过期，请重新进房");
+        }
         // BUG-051：托管中被摇醒了，点一下骰子就把座位收回
         room.reclaim(token, true);
         String err = room.rollDice(token);
@@ -752,6 +760,7 @@ public class ApiRouter {
         TokenRequest req = parse(body, TokenRequest.class);
         String token = req == null ? null : req.token;
         Room room = gameService.require(roomId);
+        checkSeat(room, token, req == null ? null : req.ticket);
         String err = room.nextHand(token);
         if (err != null) {
             throw new ApiException(err);
@@ -784,6 +793,10 @@ public class ApiRouter {
         if (token == null || token.trim().isEmpty()) {
             throw new ApiException("缺少令牌");
         }
+        // BUG-108：托管之后 token 变成 ai-*，宽松验票认 reclaimToken 那张票
+        if (!room.checkTicketLoose(token, req == null ? null : req.ticket)) {
+            throw new ApiException("会话已过期，请重新进房");
+        }
         room.manageByToken(token, "按钮摆着没点");
         return broadcast(json(ok(state(room, token))), roomId);
     }
@@ -798,6 +811,10 @@ public class ApiRouter {
         Room room = gameService.require(roomId);
         if (token == null || token.trim().isEmpty()) {
             throw new ApiException("缺少令牌");
+        }
+        // BUG-108：同上，托管座位用宽松验票
+        if (!room.checkTicketLoose(token, req == null ? null : req.ticket)) {
+            throw new ApiException("会话已过期，请重新进房");
         }
         // 收不回来（本来就不是托管）也不报错：直接把最新状态给他
         room.reclaim(token, true);

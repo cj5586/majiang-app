@@ -37,6 +37,14 @@ VIEW_READ_RE = re.compile(r'(?<![\w$.])view\.([A-Za-z_]\w*)(?!\s*\()')
 # state 响应外层包装由 ApiRouter 的 data 下发，前端也从 view 上读，两边都算数
 DATA_RECV = {"data", "res", "out"}
 
+# BUG-110：服务端下发、前端暂时不读，但确认要留着的字段 —— 登记用途，不再算「死字段」。
+# 只登记「确实有用、以后要接」的；纯重复的直接从 GameView 删掉，不要往这里塞。
+RESERVED = {
+    "dealerDice": "庄家两粒骰子的点数 a/b/total：开局动画与战绩回放要用（桌上现在读 rolls）",
+    "roundIndex": "第几局（0 起）：战绩排版与局名计算预留（现在读 handName/roundWind）",
+    "waitingSeats": "本局还在等几个座出牌：观战与「等谁」提示预留（现在读 remainingSeconds）",
+}
+
 
 def java_groups(path: Path) -> dict:
     """返回 {接收者变量: {字段: [行号...]}}"""
@@ -82,7 +90,7 @@ def build_report():
 
     # `view.__xxx` 是前端自己的内部标记（双下划线约定），不是服务端字段
     missing = sorted(k for k in reads if k not in served_from_view and not k.startswith("__"))
-    unused = sorted(k for k in state_top if k not in reads)           # 服务端给了，前端没读
+    unused = sorted(k for k in state_top if k not in reads and k not in RESERVED)  # 服务端给了、前端没读、也没登记
     return game, router, state_top, extra_top, reads, missing, unused
 
 
@@ -144,11 +152,21 @@ def main() -> int:
         print(f"\n[HINT] 服务端下发但前端一次没读（{len(unused)} 个），确认是不是死字段：")
         print("  " + ", ".join(unused))
 
+    stale = sorted(k for k in RESERVED if k not in state_top)
+    if stale:
+        print(f"\n[FAIL] 以下字段登记为备用，但服务端已经不下发了（{len(stale)} 个）：")
+        print("  " + ", ".join(stale))
+
+    if RESERVED:
+        print(f"\n[OK] 已登记为备用（{len(RESERVED)} 个）：")
+        for k in sorted(RESERVED):
+            print(f"  - {k}：{RESERVED[k]}")
+
     if args.write:
         p = write_doc(game, router, state_top, extra_top, reads)
         print(f"\n清单已写入 {p.relative_to(ROOT).as_posix()}")
 
-    if missing:
+    if missing or stale:
         return 1
     print("\n下发字段自检通过")
     return 0

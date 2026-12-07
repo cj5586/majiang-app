@@ -152,7 +152,14 @@ function isLanSession() {
     }
 }
 
-function leaveToHome(notice) {
+/**
+ * 回首页。
+ *
+ * @param {string} [notice] 首页顶上那行提示
+ * @param {boolean} [byUser] true = 用户自己点「离开 / 返回首页 / 返回键」；
+ *        默认 false = 被动掉出（房间被系统解散、被踢、轮询判定房没了）
+ */
+function leaveToHome(notice, byUser) {
     stopPolling();
     S.pollBusy = false;
     forgetSeat();
@@ -203,27 +210,34 @@ function leaveToHome(notice) {
         refreshWallet(true);
     };
     // 联机房收摊：先让服务端把「离开」处理完，再停 LAN。
-    // 房主这一停，原生端会把进程退掉 —— 不能让 8888 一直对全网开着。
+    // BUG-114：只有用户自己点「离开 / 返回首页 / 返回键」才退进程（byUser）；
+    // 被动掉出（房间被解散、被踢、轮询判定房没了）只收 8888 与广播、进程留着 ——
+    // 以前这两条也走 stopLan，房主 App 直接被结束，想重开一桌只能重开 App。
     var lanSession = isLanSession();
-    var shutLan = function () {
+    var shutLan = function (quit) {
         if (!lanSession) {
             return;
         }
         markLanSession(false);
         try {
-            if (window.MajiangNative && window.MajiangNative.stopLan) {
+            if (!window.MajiangNative) {
+                return;
+            }
+            if (quit && window.MajiangNative.stopLan) {
                 window.MajiangNative.stopLan();
+            } else if (window.MajiangNative.stopLanQuiet) {
+                window.MajiangNative.stopLanQuiet();
             }
         } catch (e) {
             // 浏览器里没有原生桥，忽略
         }
     };
     if (leaving && leaving.then) {
-        leaving.then(function () { sync(); shutLan(); })
-            .catch(function () { sync(); shutLan(); });
+        leaving.then(function () { sync(); shutLan(byUser); })
+            .catch(function () { sync(); shutLan(byUser); });
     } else {
         sync();
-        shutLan();
+        shutLan(byUser);
     }
 }
 

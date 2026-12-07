@@ -66,4 +66,33 @@ public class SeatTicketTest {
             scheduler.shutdownNow();
         }
     }
+
+    /**
+     * BUG-108：托管之后座位 token 已经是 ai-*，原设备 token 只剩在 reclaimToken 里。
+     * 照旧用 checkTicket 会认不出来，玩家自己点「托管中」胶囊收座位就会被拒；
+     * 宽松验票要能拿 reclaimToken 上的那张票放行。
+     */
+    @Test
+    public void 托管之后拿原设备token加票_宽松验票放行() {
+        ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+        try {
+            Room room = new Room("r-ticket4", "测试房", new GameSettings(), false, scheduler, 0);
+            GamePlayer me = room.addHuman("爸爸", "t1");
+            String ticket = me.getTicket();
+
+            // 掉线托管后的座位状态：token 换成 ai-*，原 token 记在 reclaimToken
+            me.setAi(true);
+            me.setManaged(true);
+            me.setReclaimToken("t1");
+            me.setToken("ai-ticket4-1");
+
+            assertFalse("普通验票认不出原 token 了（这是常态）", room.checkTicket("t1", ticket));
+            assertTrue("宽松验票要认 reclaimToken 上那张票", room.checkTicketLoose("t1", ticket));
+            assertFalse("宽松验票也拦空票", room.checkTicketLoose("t1", null));
+            assertFalse("宽松验票也拦错票", room.checkTicketLoose("t1", "deadbeef"));
+            assertFalse("无关 token 一律不给过", room.checkTicketLoose("t9", ticket));
+        } finally {
+            scheduler.shutdownNow();
+        }
+    }
 }

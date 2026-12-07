@@ -63,6 +63,8 @@ public class MainActivity extends AppCompatActivity {
     private static final int SPLASH_BG = 0xFF04121A;
 
     private WebView webView;
+    /** BUG-116：返回键回调存一份，注册前先摘掉旧的（重建路径以后挪用也不会叠） */
+    private OnBackPressedCallback backCallback;
     private LocalServer server;
     /**
      * 蓝牙权限请求码
@@ -109,12 +111,20 @@ public class MainActivity extends AppCompatActivity {
         webView.loadUrl(server.baseUrl() + "/index.html");
         // 返回键走 OnBackPressedDispatcher：onBackPressed() 从 API 33 起废弃，
         // 而 dispatcher 的回调跟着 Activity 生命周期自动注销，不用自己管引用
-        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+        // BUG-116 复核：当前 addCallback 只在 onCreate 里出现这一次，重建 WebView 走
+        // rebuildAfterRenderGone（不重跑 onCreate），所以「重建一次多注册一条」在 2.0.165 上不成立。
+        // 这里仍然先摘旧引用再注册，免得以后有人把注册挪进 createWebView 时叠起来。
+        if (backCallback != null) {
+            backCallback.remove();
+            backCallback = null;
+        }
+        backCallback = new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
                 handleBack();
             }
-        });
+        };
+        getOnBackPressedDispatcher().addCallback(this, backCallback);
         // 兜底：万一页面加载失败，启动画面也不能一直挂着
         webView.postDelayed(new Runnable() {
             @Override
@@ -465,7 +475,12 @@ public class MainActivity extends AppCompatActivity {
         String base = server == null ? "" : server.baseUrl();
         String detail = error == null ? "未知错误"
                 : (error.getDescription() + "（" + error.getErrorCode() + "）");
-        detail = detail.replace("<", "&lt;").replace("&", "&amp;");
+        // BUG-115：先换 & 再换 <，顺序反了会把第一遍插进去的 &lt; 再转义成 &amp;lt;。
+        detail = detail.replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;")
+                .replace("'", "&#39;");
         String html = "<!doctype html><html><head><meta charset='utf-8'>"
                 + "<meta name='viewport' content='width=device-width,initial-scale=1'>"
                 + "<style>html,body{margin:0;height:100%;background:#04121A;color:#E8DCC0;"
@@ -608,6 +623,26 @@ public class MainActivity extends AppCompatActivity {
             }
             if (wasLan) {
                 quitAppAfterLan();
+            }
+            return "{\"ok\":true}";
+        }
+
+        /**
+         * BUG-114：被动掉出房间时用这一条 —— 只收 8888 / WS / UDP 广播，进程留着。
+         *
+         * <p>房间被系统解散、被踢、断线判定房没了，这些都不是用户主动收摊：以前一律走
+         * {@link #stopLan()}，房主 App 直接被结束，想重开一桌只能重开 App。
+         * 主动点「离开」仍然走 stopLan（那个才退进程）。
+         */
+        @JavascriptInterface
+        public String stopLanQuiet() {
+            try {
+                if (server != null) {
+                    server.stopLan();
+                }
+            } catch (Throwable t) {
+                Log.e(TAG, "stopLanQuiet 异常", t);
+                return "{\"ok\":false,\"msg\":\"stopLanQuiet异常: " + t.getMessage() + "\"}";
             }
             return "{\"ok\":true}";
         }

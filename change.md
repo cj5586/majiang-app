@@ -3471,3 +3471,40 @@ O-07 的动作幂等：前端每手带 `seq`（`table.js` 里 `S.actSeq = (S.act
 ### 四、这一轮没做的
 
 - 没做「服务端兜底放行」：比如同一座位连续几次被判重复就放宽一次。爸爸的口径是前端拿起点这一条，先按最小改法走。
+
+## 第八十八节 2.0.166：把 01 页剩下 7 条一次清（113 / 114 / 108 / 109 / 110 / 115 / 116）
+
+爸爸 2026-12-07 口径：bug 清完再动优化点。这一版把 01-Bug清单 里剩下的 7 条全收了，逐条如下。
+
+### 一、各是什么问题
+
+- **BUG-113（P2 落账）**：托管差额科目写回是 `(pool < 0 ? 0 : pool) - diff`。`ScoreArchive.peek` 用 -1 表示「压根没记过」，可「真欠 1 分」也是 -1，旧写法把两种 -1 一视同仁归零 —— 托管者先输后赢时，上一局欠的那笔被划平，账本合计比真实分多出 |pool|，而且没地方再记。另外 `prune()` 按插入顺序删最早的键，`s:` 开头的公共科目会被当老账裁掉。
+- **BUG-114（P2 联机生命周期）**：房间没了的时候轮询的错误分支走 `leaveToHome`，里面无条件 `shutLan()`；原生 `stopLan` 见 `isLanMode()` 就 `quitAppAfterLan()` 杀进程。房主被动掉出看到的是「App 自己退了」，想重开一桌只能重开 App。
+- **BUG-108（P2 鉴权）**：`checkSeat` 只覆盖出牌 / 聊天这条链，`ready` / `addAi` / `next` / `manage` / `reclaim` / `roll` 全部只认 token。同网段抓到 token 就能替别人准备、加电脑、开下一局。
+- **BUG-109（P3 房间/并发）**：`cleanup()` 对无真人房间直接 `rooms.remove` + `releaseRoomPools`，不走 `close()/persistScoresAtClose`，和 `dissolveIfNoHuman` 两条结账路径不一致；`newRoomPools` 先判 `size>=48` 再 put，中间没锁；`createRoom` 先建池后建房，中途抛异常池不回收。
+- **BUG-110（P3 字段）**：`check_api_fields.py` 一直报 9 个「服务端下发、前端一次没读」：dealerDice、myFlowers、myFlowersOut、myMelds、myToken、roundIndex、status、turnSeconds、waitingSeats。
+- **BUG-115（P3 转义）**：`detail.replace("<", "&lt;").replace("&", "&amp;")` 顺序反了，第一遍插进去的 `&lt;` 被第二遍转成 `&amp;lt;`，错误页上就是原样的 `&lt;`。
+- **BUG-116（P3 返回键）**：报告说重建 WebView 会再注册一条返回键回调（`MainActivity.java:112`）。
+
+### 二、改法
+
+- **113**：`ScoreArchive` 加 `has(key)`（`peek` 的 -1 分不清「没记过」和「欠 1 分」），`Room.persistScoresAtClose` 改成 `int pool = has(...) ? peek(...) : 0;` 再 `putDeferred(MANAGED_POOL_KEY, pool - diff)` —— 公共科目允许为负、原样累加。`prune()` 跳过 `s:` 前缀。
+- **114**：`MainActivity` 新增 `@JavascriptInterface stopLanQuiet()`：只 `server.stopLan()`（停 8888 / WS / UDP 并切回 localhost），不退进程。前端 `leaveToHome(notice, byUser)` 多一个参数，`shutLan(quit)` 里 `quit` 才走 `stopLan`，否则走 `stopLanQuiet`。调用点：`home.js` 的等待室离开与结算页返回首页、`app-back.js` 的两条都传 `true`；`nav.js:389` 的房间错误分支保持默认 `false`。
+- **108**：`Room` 加 `checkTicketLoose(token, ticket)` —— 先走 `checkTicket`，认不出再拿 `reclaimToken` 找托管座位比票（托管后座位 token 已是 ai-*，正常验票必然认不出）。`ApiRouter` 里 ready / addAi / next 用 `checkSeat`；roll / manage / reclaim 用 `checkTicketLoose`（这三条要能对托管座位生效）。前端 `home.js` 的 ready / addAi / next 与 `dice.js` 的 roll 补 `ticket: S.ticket`。
+- **109**：`newRoomPools` 加 `synchronized`（判上限与占位进同一把锁）；`cleanup` 统一成「先 `r.close()` 结账，再 remove + releaseRoomPools」，无真人和超时两种都走这条；`createRoom` 从建 Room 起整段包 `try`，`catch (RuntimeException)` 里 `releaseRoomPools(id)` 再抛。
+- **110**：删 6 个纯重复的 —— `status`（与 phase 重复）、`myToken`（与 S.token 重复，座位凭据不该再抄一份）、`turnSeconds`（与 remainingSeconds 重复；设置页读的是 settings.turnSeconds，那条保留）、`myFlowers/myFlowersOut/myMelds`（与 players[mySeat] 里的 flowers/flowersOut/melds 完全重复，2.0.164 的花牌修复读的就是 players 那一份）。剩下 3 个（dealerDice / roundIndex / waitingSeats）在 `check_api_fields.py` 里建 `RESERVED` 登记表写清用途，脚本反向校验「登记了但服务端已经不下发」也算失败。
+- **115**：改成先 `&` 后 `<`，顺手把 `>` `"` `'` 一起转。
+- **116**：复核结论是这条不成立 —— `addCallback` 现在只在 `onCreate` 里出现一次，`rebuildAfterRenderGone` 不重跑 `onCreate`。仍然把回调存成字段 `backCallback`、注册前先 `remove()`，给以后有人把注册挪进 `createWebView` 兜底。
+
+### 三、验证
+
+- `releaseCheck OK: 2.0.166 (2000166), 缓存串 20261207z73, 番型表 30 项对得上`；`testDebugUnitTest` 140 条全绿（新增 2 条）。
+- 新增单测：`SeatTicketTest.托管之后拿原设备token加票_宽松验票放行`（普通验票认不出、宽松验票认得出、空票/错票/无关 token 全拒）；`CloseLedgerTest.连续两次托管先输后赢_公共科目不会被划平`（第一次 -10，第二次回到 0；旧代码会是 +10）。
+- `python scripts/check_api_fields.py`：顶层字段 83 → 77，「服务端下发但前端一次没读」9 个清零，3 个备用字段带用途登记。
+- 真机：小米 13 / Android 16，`install -r` 2.0.166 成功。
+
+### 四、这一轮没做的
+
+- BUG-108 没写「接口层」单测（ApiRouter 要 Android 环境），靠 `Room.checkTicketLoose` 的单测 + 真机冒烟兜；`roll` 走的是宽松验票，托管中摇醒这条真机没单独走一遍。
+- BUG-114 的双机验证要第二台手机（03 页 S-06），这轮只确认了「被动掉出不再退进程」这条代码路径和主动离开仍走 stopLan。
+- BUG-109 的并发上限没有真并发压测，只把判上限与占位收进同一把锁。
