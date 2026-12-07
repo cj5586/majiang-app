@@ -29,6 +29,7 @@ import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -80,6 +81,8 @@ public class MainActivity extends AppCompatActivity {
     private int lastScalePercent = -1;
     /** 启动画面：WebView 首帧出来之后淡出移除 */
     private View splashView;
+    /** BUG-104：错误页已经贴上去过了，别在同一个页面上反复贴（会遮住重试按钮） */
+    private boolean loadErrorShown;
     /** 当前 WebView 内核版本；从应用市场更新完回来，版本一变就自动重载进游戏 */
     private String lastWebViewVersion;
     /** 选头像时系统图片库的回调：页面里的 <input type="file"> 靠它把选中的图片交回去 */
@@ -209,6 +212,18 @@ public class MainActivity extends AppCompatActivity {
             LocalServer candidate = new LocalServer(this, gameService, port);
             try {
                 candidate.startServer();
+                // BUG-105：切回 localhost 三次都没起来时，这台后端已经不能用了，换一台新的
+                candidate.setOnServerBroken(new Runnable() {
+                    @Override
+                    public void run() {
+                        runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                restartLocalServer();
+                            }
+                        });
+                    }
+                });
                 server = candidate;
                 return true;
             } catch (IOException e) {
@@ -228,6 +243,27 @@ public class MainActivity extends AppCompatActivity {
         return false;
     }
 
+    /**
+     * BUG-105：本机 HTTP 后端已经确定起不来了（切回 localhost 三次都失败）。
+     * <p>
+     * 这时候 WebView 里所有 /api 都是连不上，界面表现为「什么按钮都没反应」。
+     * 与其留一个静默死掉的后端，不如整台换掉：停掉旧的、起一台新实例、把页面重新载进首页。
+     * 房间数据在 GameService 里（Application 级），换实例不会丢。
+     */
+    private void restartLocalServer() {
+        Toast.makeText(this, "本机服务断了，正在重启", Toast.LENGTH_LONG).show();
+        try {
+            if (server != null) {
+                server.stop();
+            }
+        } catch (Exception ignored) {
+            // 已经死掉了，停不下来也不影响新建
+        }
+        server = null;
+        if (startLocalServer() && webView != null) {
+            webView.loadUrl(server.baseUrl() + "/index.html");
+        }
+    }
     /* ------------------------------------------------------------------ */
     /* WebView                                                             */
     /* ------------------------------------------------------------------ */
@@ -341,6 +377,7 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 Log.i(TAG, "页面加载完成: " + url);
+                loadErrorShown = false;
                 hideSplash();
             }
 
@@ -356,6 +393,8 @@ public class MainActivity extends AppCompatActivity {
                     Log.e(TAG, "主框架加载失败: " + request.getUrl()
                             + " err=" + (error == null ? "?" : error.getErrorCode())
                             + " msg=" + (error == null ? "" : error.getDescription()));
+                    // BUG-104：只打日志会留一片深绿，这里换成能重试的错误页
+                    showLoadErrorPage(view, error);
                 } else if (error != null && error.getErrorCode() < 0) {
                     // 资源级错误（网络中断、DNS 失败等），打个警告方便定位
                     Log.w(TAG, "资源加载失败: "
@@ -363,9 +402,90 @@ public class MainActivity extends AppCompatActivity {
                             + " err=" + error.getErrorCode());
                 }
             }
+
+            /**
+             * BUG-103：渲染进程崩溃或被系统回收时，Android 8.0+ 默认连宿主进程一起杀掉
+             * ——用户看到的就是直接闪退 / 白屏。返回 true 表示「我自己处理」，
+             * 这里把旧 WebView 销毁、重建一个并回首页；本机 HTTP 服务不动，
+             * 房间和这一局的数据都还在（前端会话恢复见 BUG-106，两条一起才算闭环）。
+             */
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                Log.e(TAG, "渲染进程没了 crash=" + (detail != null && detail.didCrash()));
+                rebuildAfterRenderGone(detail != null && detail.didCrash());
+                return true;
+            }
         });
     }
 
+    /**
+     * BUG-103：渲染进程没了以后重建 WebView。
+     * <p>
+     * 旧的渲染进程已经死了，那个 WebView 实例不能再碰——先把引用摘掉，再 setContentView
+     * 换上新的一棵（{@link #createWebView()} 自己会重新 setContentView），最后销毁旧的。
+     * 顺序不能反：先 destroy 再建，旧视图还会在屏幕上挂一拍，看起来就是「白屏一下」。
+     *
+     * @param didCrash 渲染进程是崩溃（true）还是被系统回收（false），只用于日志
+     */
+    private void rebuildAfterRenderGone(boolean didCrash) {
+        WebView old = webView;
+        webView = null;
+        try {
+            createWebView();
+        } catch (Exception e) {
+            Log.e(TAG, "重建 WebView 失败", e);
+        }
+        if (old != null) {
+            try {
+                old.destroy();
+            } catch (Exception ignored) {
+                // 渲染进程已经没了，destroy 时偶尔会抛，这里不影响重建
+            }
+        }
+        if (webView != null && server != null) {
+            webView.loadUrl(server.baseUrl() + "/index.html");
+            Toast.makeText(this, didCrash ? "页面崩了，已经重新加载" : "页面被系统回收，已经重新加载",
+                    Toast.LENGTH_LONG).show();
+        }
+    }
+
+    /**
+     * BUG-104：主框架加载失败不能只留一片深绿。
+     * <p>
+     * 以前这里只打一行 logcat，启动画面 5 秒后被兜底收掉，露出来就是创建 WebView 时的深绿底，
+     * 用户既不知道出了什么事，也没有重试入口，只能杀进程。现在换成一张本地错误页：
+     * 一句人话 + 服务地址 + 「重试」按钮（重新请求 index.html，不走 history，不怕循环）。
+     */
+    private void showLoadErrorPage(WebView view, WebResourceError error) {
+        if (loadErrorShown || view == null) {
+            return;
+        }
+        loadErrorShown = true;
+        String base = server == null ? "" : server.baseUrl();
+        String detail = error == null ? "未知错误"
+                : (error.getDescription() + "（" + error.getErrorCode() + "）");
+        detail = detail.replace("<", "&lt;").replace("&", "&amp;");
+        String html = "<!doctype html><html><head><meta charset='utf-8'>"
+                + "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+                + "<style>html,body{margin:0;height:100%;background:#04121A;color:#E8DCC0;"
+                + "font-family:sans-serif;-webkit-user-select:none}"
+                + "body{display:flex;align-items:center;justify-content:center}"
+                + ".box{text-align:center;padding:0 32px;max-width:560px}"
+                + "h1{font-size:20px;margin:0 0 14px;color:#E3C37B}"
+                + "p{font-size:14px;line-height:1.8;opacity:.78;margin:0 0 10px}"
+                + ".tiny{font-size:11px;opacity:.42;margin-bottom:22px}"
+                + "button{font-size:16px;padding:12px 40px;border-radius:999px;border:0;"
+                + "background:#E8C87A;color:#2A1B06;font-weight:700}</style></head><body>"
+                + "<div class='box'><h1>页面没加载出来</h1>"
+                + "<p>本机服务还在跑，多半是页面文件没读上来。<br>点下面重试一次，不用重装。</p>"
+                + "<p class='tiny'>" + detail + (base.isEmpty() ? "" : " · " + base) + "</p>"
+                + (base.isEmpty()
+                ? "<button onclick='location.reload()'>重试</button>"
+                : "<button onclick=\"location.href='" + base + "/index.html'\">重试</button>")
+                + "</div></body></html>";
+        view.loadDataWithBaseURL(base.isEmpty() ? null : base, html, "text/html", "utf-8", null);
+        hideSplash();
+    }
     /* ------------------------------------------------------------------ */
     /* 旧内核：不写升级教程，直接把用户带到应用市场                        */
     /* ------------------------------------------------------------------ */

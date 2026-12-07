@@ -331,7 +331,8 @@ async function pollOnce() {
             delay = 180;
         } else if (view.phase === 'TURN' && view.currentSeat === view.mySeat) {
             // 轮到我、等我出牌：这段时间服务端不会自己动，问得再勤内容也一样。
-            // 放慢到 900ms，读秒仍然约一秒一跳；AI 或别人行动时保持 380ms 不变
+            // BUG-112：基线是 util.js 的 POLL_MS（700ms），这里放慢到 900ms。
+            // 读秒是前端本地 250ms 自己走的表（不靠轮询），问得慢一点也不影响数字跳动。
             delay = 900;
         }
     } catch (e) {

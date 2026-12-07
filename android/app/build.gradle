@@ -13,8 +13,8 @@ android {
         targetSdk = 34
         // 版本号规则：1.<小版本>.<构建号>，构建号 0-999，满 1000 进小版本；大改版才升 2.x
         // versionCode = 主*1000000 + 次*1000 + 构建号，保证单调递增且随进位自然增长
-        versionCode = 2000161
-        versionName = "2.0.161"
+        versionCode = 2000162
+        versionName = "2.0.162"
     }
 
     buildTypes {
@@ -78,6 +78,13 @@ tasks.register('checkAssets') {
             }
             int dot = lower.lastIndexOf('.')
             def ext = dot < 0 ? '' : lower.substring(dot + 1)
+            // BUG-111：首三字节 EF BB BF = 带 BOM。BOM 是合法 UTF-8，老门禁拦不住，
+            // 但编辑器一存就把 BOM 带回来，js 在部分老内核上还会让第一条语句失效。
+            def head = f.bytes
+            if (head.length >= 3 && (head[0] & 0xFF) == 0xEF
+                    && (head[1] & 0xFF) == 0xBB && (head[2] & 0xFF) == 0xBF) {
+                bad << "不该带 BOM：${f}"
+            }
             if (ext == 'css' || ext == 'js' || ext == 'html') {
                 try {
                     decoder.reset()

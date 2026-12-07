@@ -61,6 +61,10 @@ public class LocalServer extends NanoHTTPD {
     private final int port;
     /** LAN 模式下监听 0.0.0.0 而不是 127.0.0.1 */
     private volatile boolean lanBind;
+    /** BUG-105：切回 localhost 三次都没起来 —— 后端已经没了，宿主必须重建 */
+    private volatile boolean serverBroken;
+    /** 后端彻底起不来时通知宿主（MainActivity 会换一台新实例） */
+    private volatile Runnable onServerBroken;
 
     /**
      * 房主侧蓝牙桥（非空表示蓝牙房间已开）
@@ -98,6 +102,32 @@ public class LocalServer extends NanoHTTPD {
         this.router = new ApiRouter(this.context, gameService);
         this.port = port;
         this.lanBind = false;
+        // BUG-105：不再靠反射改 NanoHTTPD 的私有 hostname（R8 一改名就废）。
+        // 绑到哪个地址由这只 socket 自己决定，切换 LAN 只是换个布尔值再重启监听。
+        setServerSocketFactory(new ServerSocketFactory() {
+            @Override
+            public java.net.ServerSocket create() throws IOException {
+                return new BindAwareSocket();
+            }
+        });
+    }
+
+    /** BUG-105：按 lanBind 决定绑 0.0.0.0 还是 127.0.0.1，NanoHTTPD 传进来的地址一概不管 */
+    private class BindAwareSocket extends java.net.ServerSocket {
+        BindAwareSocket() throws IOException {
+            super();
+        }
+
+        @Override
+        public void bind(java.net.SocketAddress endpoint) throws IOException {
+            bind(endpoint, 50);
+        }
+
+        @Override
+        public void bind(java.net.SocketAddress endpoint, int backlog) throws IOException {
+            java.net.InetAddress host = java.net.InetAddress.getByName(lanBind ? "0.0.0.0" : "127.0.0.1");
+            super.bind(new java.net.InetSocketAddress(host, port), backlog);
+        }
     }
 
     /**
@@ -262,13 +292,32 @@ public class LocalServer extends NanoHTTPD {
         // 把 HTTP 监听也切回 localhost（停掉 0.0.0.0 监听）
         if (lanBind) {
             try { super.stop(); } catch (Exception ignored) {}
-            try {
-                java.lang.reflect.Field hostField = NanoHTTPD.class.getDeclaredField("hostname");
-                hostField.setAccessible(true);
-                hostField.set(this, "127.0.0.1");
-                start(SOCKET_READ_TIMEOUT, false);
-            } catch (Exception e) {
-                Log.w(TAG, "切回 localhost 失败", e);
+            // BUG-105：以前这一步反射失败只留一行 Log.w，之后 WebView 所有 /api 全连不上，
+            // 界面看起来就是「全功能失灵」。现在重试三次；还不行就标记后端已坏并通知宿主重建。
+            lanBind = false;
+            boolean back = false;
+            for (int attempt = 0; attempt < 3 && !back; attempt++) {
+                try {
+                    start(SOCKET_READ_TIMEOUT, false);
+                    back = true;
+                } catch (Exception e) {
+                    Log.w(TAG, "切回 localhost 失败（第 " + (attempt + 1) + " 次）", e);
+                    try {
+                        Thread.sleep(200L);
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                    }
+                }
+            }
+            if (!back) {
+                serverBroken = true;
+                Log.e(TAG, "切回 localhost 三次都失败：后端已停，等宿主重建");
+                Runnable cb = onServerBroken;
+                if (cb != null) {
+                    cb.run();
+                }
+            } else {
+                serverBroken = false;
             }
         }
         lanBind = false;
@@ -276,6 +325,15 @@ public class LocalServer extends NanoHTTPD {
     }
 
     /** 是否在 LAN 模式下（0.0.0.0 监听 + WS + UDP 都在跑） */
+    /** BUG-105：后端彻底起不来时通知宿主（宿主会换一台新实例并重载页面） */
+    public void setOnServerBroken(Runnable cb) {
+        this.onServerBroken = cb;
+    }
+
+    /** 后端是否已经确定不可用（切回 localhost 三次都没起来） */
+    public boolean isServerBroken() {
+        return serverBroken;
+    }
     public boolean isLanMode() { return lanBind;
     }
 
@@ -327,16 +385,20 @@ public class LocalServer extends NanoHTTPD {
         } catch (Exception e) {
             Log.w(TAG, "停 localhost HTTP 时的小异常", e);
         }
+        // BUG-105：绑 0.0.0.0 由 BindAwareSocket 按 lanBind 决定，不再反射改私有 hostname
         lanBind = true;
         try {
-            java.lang.reflect.Field hostField = NanoHTTPD.class.getDeclaredField("hostname");
-            hostField.setAccessible(true);
-            hostField.set(this, "0.0.0.0");
-            Log.i(TAG, "反射切换 hostname → 0.0.0.0");
-        } catch (Exception e) {
-            Log.w(TAG, "反射修改 host 失败", e);
+            start(SOCKET_READ_TIMEOUT, false);
+        } catch (IOException e) {
+            // 起不来就别把 lanBind 留在 true，否则 isLanMode() 会骗前端说「已经在联机模式」
+            lanBind = false;
+            try {
+                start(SOCKET_READ_TIMEOUT, false);
+            } catch (IOException ignored) {
+                // 连本机都起不来，交给宿主兜（onServerBroken 重建）
+            }
+            throw e;
         }
-        start(SOCKET_READ_TIMEOUT, false);
         Log.i(TAG, "✓ LAN HTTP 已启动：0.0.0.0:" + port);
 
         // --- 第二步：起 WebSocket（端口冲突时自动 +1） ---
