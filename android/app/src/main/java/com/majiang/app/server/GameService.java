@@ -5,6 +5,7 @@ import com.majiang.app.majiang.room.ApiException;
 import com.majiang.app.majiang.room.Room;
 import com.majiang.app.majiang.room.ScoreArchive;
 import com.majiang.app.majiang.rule.GameSettings;
+import com.majiang.app.security.RunLog;
 
 import java.util.ArrayList;
 import java.util.Map;
@@ -221,6 +222,8 @@ public class GameService {
             } catch (Throwable t) {
                 android.util.Log.w("GameService", "房间 " + e.getKey() + " 关闭落账失败", t);
             }
+            RunLog.i("ROOM", "room=" + e.getKey() + " op=purge reason="
+                    + (noHuman ? "no-human" : "idle-1h"));
             rooms.remove(e.getKey());
             releaseRoomPools(e.getKey());
         }
@@ -278,6 +281,9 @@ public class GameService {
             room.setLastEvent("人已到齐，点「准备」开始牌局");
         }
         rooms.put(id, room);
+        // OO-11：建房留痕（建房是整条时间线的起点，后面按 room= 就能串起来）
+        RunLog.i("ROOM", "room=" + id + " op=create single=" + (single ? 1 : 0)
+                + " host=" + playerName + " seat0=" + (host == null ? "-" : host.getSeat()));
         return room;
         } catch (RuntimeException ex) {
             releaseRoomPools(id);
@@ -310,6 +316,7 @@ public class GameService {
             throw new ApiException("房间已满（4 人）");
         }
         room.setLastEvent(playerName + " 加入房间");
+        RunLog.i("ROOM", "room=" + room.getId() + " op=join name=" + playerName + " seat=" + p.getSeat());
         return p;
     }
 

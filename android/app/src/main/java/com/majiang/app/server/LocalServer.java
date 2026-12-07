@@ -793,8 +793,10 @@ public class LocalServer extends NanoHTTPD {
             }
         }
 
+        // OO-13：把来源地址一起带进去 —— 撞号限频要知道是谁在试
         ApiRouter.Result result = router.handle(
-                session.getMethod().name(), uri, session.getParameters(), body);
+                session.getMethod().name(), uri, session.getParameters(), body,
+                session.getRemoteIpAddress());
 
         // LAN 模式下，如果写操作标记了需要广播，把新房间状态推给所有加入者
         if (lanBind && result.broadcastRoomId != null && wsServer != null) {

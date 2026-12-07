@@ -37,6 +37,8 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.majiang.app.security.RunLog;
+
 import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.WindowCompat;
@@ -622,6 +624,7 @@ public class MainActivity extends AppCompatActivity {
                 return "{\"ok\":false,\"msg\":\"stopLan异常: " + t.getMessage() + "\"}";
             }
             if (wasLan) {
+                RunLog.i("APP", "op=quit trigger=stopLan");
                 quitAppAfterLan();
             }
             return "{\"ok\":true}";
@@ -636,6 +639,8 @@ public class MainActivity extends AppCompatActivity {
          */
         @JavascriptInterface
         public String stopLanQuiet() {
+            // BUG-114：被动掉出走这条，进程留着 —— 日志里能和「主动离开」分开对
+            RunLog.i("APP", "op=lan-stop quiet=1");
             try {
                 if (server != null) {
                     server.stopLan();
@@ -649,6 +654,7 @@ public class MainActivity extends AppCompatActivity {
 
         /** 联机收摊：先回一句悄悄话，再把进程收掉（爸爸 2026-12-07 口径） */
         private void quitAppAfterLan() {
+            RunLog.i(TAG, "op=quit finishAndRemoveTask");
             MainActivity.this.runOnUiThread(() -> {
                 Toast.makeText(MainActivity.this, "联机已结束，程序退出", Toast.LENGTH_SHORT).show();
                 try {

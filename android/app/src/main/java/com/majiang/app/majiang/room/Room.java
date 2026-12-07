@@ -7,6 +7,7 @@ import com.majiang.app.majiang.engine.GamePlayer;
 import com.majiang.app.majiang.engine.GameResult;
 import com.majiang.app.majiang.rule.GameSettings;
 import com.majiang.app.majiang.wallet.LedgerKey;
+import com.majiang.app.security.RunLog;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -101,6 +102,27 @@ public class Room {
     /** 注入「房间已经解散，把我也从表里删掉」的回调 */
     public void setOnDissolved(Runnable onDissolved) {
         this.onDissolved = onDissolved;
+    }
+
+    /**
+     * OO-11：房间生命周期埋点。
+     *
+     * <p>一行一条，形如 {@code room=123456 op=deal hand=3 dealer=1 seats=4}，导出运行日志后
+     * 按 {@code room=} 一搜就是这间房的完整时间线 ——「房间突然没了」「App 自己退了」这类
+     * 问题不用再靠猜时间点。
+     *
+     * <p>只记一局一条级别的大事（建房 / 开局 / 托管 / 收回 / 结算 / 解散 / 退进程），
+     * 不记每一张出牌：日志得留出地方给真正的异常。埋点写不进去也不许影响牌局。
+     *
+     * @param op     动作，如 deal / managed / reclaim / settle / dissolve
+     * @param detail 补充信息，可空
+     */
+    private void trace(String op, String detail) {
+        try {
+            RunLog.i("ROOM", "room=" + id + " op=" + op + (detail == null ? "" : " " + detail));
+        } catch (Throwable ignore) {
+            // 埋点只是辅助手段，写不进去就算了
+        }
     }
 
     private ScheduledExecutorService timers() {
@@ -817,6 +839,8 @@ public class Room {
         if (game != null) {
             game.onSeatTakenOver();
         }
+        trace("managed", "seat=" + seat + " quitPenalty=" + playing
+                + " reason=" + (reason == null || reason.isEmpty() ? "-" : reason));
         touch();
         return true;
     }
@@ -896,6 +920,8 @@ public class Room {
                 game.onSeatReclaimed();
             }
             touch();
+            trace("reclaim", "seat=" + p.getSeat() + " refund=" + refund
+                    + " byAction=" + byAction);
             if (refund) {
                 persistScoresNow();
             }
@@ -1073,6 +1099,7 @@ public class Room {
             game.abort();
         }
         status = Status.FINISHED;
+        trace("dissolve", "human=" + hasHuman() + " seats=" + playerCount());
     }
 
     /**
@@ -1317,6 +1344,8 @@ public class Room {
         game.idleTakeover = this::onIdleTakeover;
         game.setTimerScheduler(timerScheduler);
         status = Status.PLAYING;
+        trace("deal", "hand=" + handNo + " dealer=" + dealerSeat + " seats=" + playerCount()
+                + (singlePlayer ? " single=1" : ""));
         lastEvent = handName() + " 开始（" + (tableNo > 1 ? "第 " + tableNo + " 桌 · " : "")
                 + roundWind() + "风圈）";
         touch();
@@ -2090,6 +2119,7 @@ public class Room {
         }
         // 散场这一笔必须当场落（BUG-036）：房间马上要没了，等合并写就等于不写
         scoreArchive.flushNow();
+        trace("settle", "diff=" + diff + " hands=" + handNo);
     }
 
     public synchronized void checkFinished() {

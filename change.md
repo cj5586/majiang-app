@@ -3508,3 +3508,109 @@ O-07 的动作幂等：前端每手带 `seq`（`table.js` 里 `S.actSeq = (S.act
 - BUG-108 没写「接口层」单测（ApiRouter 要 Android 环境），靠 `Room.checkTicketLoose` 的单测 + 真机冒烟兜；`roll` 走的是宽松验票，托管中摇醒这条真机没单独走一遍。
 - BUG-114 的双机验证要第二台手机（03 页 S-06），这轮只确认了「被动掉出不再退进程」这条代码路径和主动离开仍走 stopLan。
 - BUG-109 的并发上限没有真并发压测，只把判上限与占位收进同一把锁。
+
+## 第八十九节 2.0.167：动优化点 —— 账本自检 · 缓存串自动生成 · 删副露侧栏死代码
+
+爸爸 2026-12-07 口径：bug 清完再动优化点。这一版做 02 页三条（OO-08 / OO-03 / OO-14），
+顺手把 OO-07 的状态按 2.0.165 的实际做法更新掉。
+
+### 一、OO-08 账本自检：为什么不按「玩家合计 + 科目 == 真实合计」写
+
+原建议那个等式在代码里是**恒等**的：`persistScoresAtClose` 写的是 booked，`diff = Σ(booked - actual)`，
+科目又记 `-diff`，两边相加永远为 0 —— 落账代码写错也照样成立，等于装了个永远绿灯的检查。
+
+真正会出错的是「账面和该记的差了一份」，所以改成**两本独立累加的账互对**：
+
+- `s:managed-diff`：实际写进账本的值（会被钳位、被覆盖、被裁）；
+- `s:managed-diff-raw`：每次散场按 `-diff` 原样累加，**不读现值**。
+- 两者必须恒等。不等 → `GameService.start` 写 `Log.w("LEDGER", ...)`，`/api/security/status`
+  返回 `ledgerDiff` / `ledgerOk`，`message` 直接变成「账本异常：托管差额两本账差 N 分…」，
+  设置页那一栏就会红起来。
+- 老账本没有影子账：第一次 `auditTwoBook` 用实际余额当起点，差记 0，不误报。
+
+踩到的坑：`peek()` 内部会 `syncFromDisk()` 按磁盘回灌内存，第一次写成
+「写 managed-diff → peek raw」把刚写还没落盘的那一本冲掉了，两条单测当场红。
+改成**两本账的现值都在同一批写之前读完**（Room.persistScoresAtClose 里两个 peek 挨着）。
+
+### 二、OO-03 缓存串自动生成
+
+`build.gradle` 新增 `stampCacheBust`：按 `当天日期 + z + versionName 的构建号` 回写
+`index.html` 里所有 `?v=`，`releaseCheck` 依赖它先跑，再校验形状（`\d{8}z\d+`）与一致性。
+已经是目标串就不动文件。这一版构建就自动从 `20261207z73` 刷成 `20261207z167`，57 处一次到位 ——
+以后手改版本号不再需要数着 57 处替换。
+
+### 三、OO-14 删副露侧栏死代码
+
+`table.js` 里 `renderMeldSides` / `renderMeldSide` / `splitMelds` / `sidePlayer` / `sideHeadHTML`
+整段 114 行全删（2.0.164 去掉调用以后就没人调了）；`tiles.js` 那句注释同步改成「已整段删掉」。
+`node --check` 通过。
+
+### 四、验证
+
+- `releaseCheck OK: 2.0.167 (2000167), 缓存串 20261207z167, 番型表 30 项对得上`；
+- `testDebugUnitTest` 140 条全绿（含 `CloseLedgerTest` 的科目 -10 → 0 那条，正好卡住双账逻辑）；
+- 真机：小米 13 / Android 16，`install -r` 2.0.167 成功；设置页「数据安全」一栏仍是「数据正常」。
+
+### 五、这一轮没做的
+
+- OO-01（GameView.build 移出锁）、OO-02（举报入口）、OO-06（联机二维码）、OO-11（生命周期埋点）、
+  OO-13（join 限频）都还没动；OO-09 / OO-10 / OO-12 要么要长任务机器、要么要 CI runner，本地做不了。
+- OO-05（广告 SDK / 改文案）还等爸爸拍板。
+
+## 第九十节 2.0.168：房间时间线埋点 · 撞号限频 · 广告先搁
+
+爸爸 2026-12-07 口径：广告那块牵扯资质，先别动，等口径齐了再说；其余优化点继续。
+这一版做 OO-11（生命周期埋点）、OO-13（join 撞号限频），并把 OO-05 在清单里改成「暂缓」。
+
+### 一、OO-11 关键生命周期埋点
+
+RunLog 早就有（O-29 那次做的，500 条内存 + 512KB 磁盘轮转、设置页可导出），
+一直是「出事才写」。这次把房间时间线也接进去，一行一条、字段固定：
+
+```
+12-07 14:22:03.115 I/ROOM room=141708 op=create single=1 host=爸爸 seat0=0
+12-07 14:22:05.006 I/ROOM room=141708 op=deal hand=1 dealer=2 seats=4 single=1
+12-07 14:25:11.402 I/ROOM room=141708 op=managed seat=1 quitPenalty=true reason=掉线
+12-07 14:25:40.887 I/ROOM room=141708 op=reclaim seat=1 refund=true byAction=true
+12-07 14:31:02.550 I/ROOM room=141708 op=settle diff=-2 hands=4
+12-07 14:31:02.553 I/ROOM room=141708 op=dissolve human=false seats=4
+```
+
+落点：`Room.trace()` 一处私有方法，被开局（deal）、托管（managed）、收回（reclaim）、
+散场结账（settle）、解散（dissolve）调用；建房 / 加入 / 回收删房在 `GameService`；
+退进程在 `MainActivity`（`op=quit` 与 `op=lan-stop quiet=1` 分开记，BUG-114 的主动/被动一眼能分）。
+
+刻意**不记每一张出牌**：RunLog 的定位是「把有用的几行从几万行里捞出来」，
+一局一条级别的大事才叫有用。埋点整体包了 try/catch，写日志炸了也不许影响牌局。
+
+以后「房间突然没了」「App 自己退了」这类问题，导出日志按 `room=` 一搜就是完整时间线，
+不用再靠「大概是几点」「可能是托管」猜。
+
+### 二、OO-13 join 撞号限频
+
+口令按爸爸口径不做，那至少挡住「拿一万个号挨个撞」：
+
+- 新增 `security/JoinThrottle`：按来源 IP 记一分钟窗口内的撞空次数，满 10 次这一分钟就拒，
+  回「试得太频繁了，等一分钟再试」；撞满那一下往 RunLog 记一条 `W/JOIN`（谁在扫、最后一次撞的房号）。
+- 只数「房间不存在」——房间满了、已经开局是正常失败，不计；真正记错房号输错一两次的人不受影响。
+- `LocalServer.serveApi` 把 `session.getRemoteIpAddress()` 传进 `ApiRouter.handle(...)`；
+  来源地址用 ThreadLocal 带着走（NanoHTTPD 一请求一线程，用成员变量会串到别人身上）。
+  单机进程内调用、单测没有来源地址，限频自动跳过。
+- 表只存在内存里、重启即清，超过 64 条顺手清过期的，不会长成内存洞。
+
+为什么单独抽一个类：限频逻辑放在 ApiRouter 里没法单测（ApiRouter 构造要 Context）。
+`JoinThrottleTest` 四个用例把口径钉住：9 次放行 / 第 10 次告警并拒 / 同窗口只告警一次 /
+窗口过期恢复 / 不同来源各算各的 / 无来源不限。
+
+### 三、验证
+
+- `releaseCheck OK: 2.0.168 (2000168), 缓存串 20261207z168, 番型表 30 项对得上`
+  （缓存串这次是 `stampCacheBust` 自己刷的，没手改 —— OO-03 生效）；
+- `testDebugUnitTest` **144 条全绿**（2.0.167 是 140，新增 JoinThrottleTest 4 条）；
+- 真机：小米 13 装 2.0.168，注入建房 + 准备，房间 141708 正常开局（phase=DEAL, hand=1），
+  说明埋点调用点没破坏流程；日志文件内容抽查时设备掉线，下次连上补一眼。
+
+### 四、清单口径变化
+
+- OO-05（广告 SDK / 改文案）：**暂缓**，爸爸 2026-12-07 定「牵扯资质，先不动，等好了再说」。
+  代码保持现状（本地占位），文案也不改，等资质齐了再决定接 SDK 还是改口径。

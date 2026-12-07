@@ -29,6 +29,7 @@ import com.majiang.app.majiang.wallet.PayOrder;
 import com.majiang.app.majiang.wallet.WalletStore;
 import com.majiang.app.security.ArchiveHealth;
 import com.majiang.app.security.EnvGuard;
+import com.majiang.app.security.JoinThrottle;
 import com.majiang.app.security.RunLog;
 import com.majiang.app.security.TamperLog;
 
@@ -72,6 +73,21 @@ public class ApiRouter {
     private static final int ACTION_LIMIT = 60;
     /** 座位 token → {窗口起点, 窗口内动作数}，只在内存里，重启即清 */
     private final Map<String, long[]> actionWindow = new java.util.concurrent.ConcurrentHashMap<>();
+    /**
+     * OO-13：撞号限频的窗口长度。房间号只有 6 位，一万个号挨个试是可行的，
+     * 但同一个人一分钟撞 10 次就不像「记错房号」了。
+     */
+    private static final long JOIN_WINDOW_MS = 60 * 1000L;
+    /** OO-13：同一来源一分钟内允许撞空几次，超过就一分钟内一律拒 */
+    private static final int JOIN_FAIL_LIMIT = 10;
+    /** OO-13：撞号的窗口计数，逻辑在 {@link JoinThrottle} 里（单独一个类好单测） */
+    private final JoinThrottle joinThrottle = new JoinThrottle(JOIN_WINDOW_MS, JOIN_FAIL_LIMIT);
+    /**
+     * 当前请求的来源 IP。由 {@code LocalServer} 在 handle 时放进来，线程内有效。
+     * <p>用 ThreadLocal 不用成员变量：NanoHTTPD 一个线程一个请求，共用成员会串到别人身上。
+     * 单测直接调 handle 时没有来源，限频自动跳过。
+     */
+    private static final ThreadLocal<String> REMOTE_IP = new ThreadLocal<>();
     /** 充值比例：1 元 = 20 分，跟网页版 WalletController 保持一致 */
     private static final int POINTS_PER_YUAN = 20;
     /**
@@ -192,6 +208,17 @@ public class ApiRouter {
      * @param body   POST 的原始请求体（可能是 null）
      */
     public Result handle(String method, String path, Map<String, List<String>> query, String body) {
+        return handle(method, path, query, body, null);
+    }
+
+    /**
+     * OO-13：带来源地址的入口 —— 撞号限频要知道是谁在试。
+     *
+     * @param remote 来源 IP，可为 null（单机进程内调用 / 单测）
+     */
+    public Result handle(String method, String path, Map<String, List<String>> query, String body,
+                         String remote) {
+        REMOTE_IP.set(remote);
         try {
             return dispatch(method, path, query, body);
         } catch (ApiException e) {
@@ -201,6 +228,8 @@ public class ApiRouter {
             // O-29：光在 logcat 里没用，玩家导出时得能看到这一条
             RunLog.e("api", "接口处理异常 " + method + " " + path, e);
             return json(fail("服务器异常：" + e.getMessage()));
+        } finally {
+            REMOTE_IP.remove();
         }
     }
 
@@ -286,6 +315,35 @@ public class ApiRouter {
         return t.length() > 20 ? t.substring(0, 20) : t;
     }
 
+
+    /**
+     * OO-13：这个来源还能不能再试一次入座。计数逻辑全在 {@link JoinThrottle}。
+     *
+     * @param ip 来源地址，null / 空表示不限制
+     * @return 还能试返回 true
+     */
+    private boolean joinAllowed(String ip) {
+        return joinThrottle.allowed(ip, System.currentTimeMillis());
+    }
+
+    /**
+     * OO-13：记一次「房号撞空」，到达阈值时往运行日志里留一条（设置页导出能看到来源）。
+     *
+     * @param ip     来源地址，null / 空不记
+     * @param roomId 试过的房号
+     */
+    private void noteJoinMiss(String ip, String roomId) {
+        if (ip == null || ip.isEmpty()) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (joinThrottle.miss(ip, now)) {
+            // 同一窗口只报一次：撞够阈值那一下记一条，导出运行日志时能看出是谁在扫
+            RunLog.w("JOIN", "来源 " + ip + " 一分钟内撞了 " + joinThrottle.count(ip, now)
+                    + " 次房号（最后一次 " + roomId + "），后面的请求先拒掉");
+        }
+    }
+
     private Result joinRoom(String body) {
         JoinRequest req = parse(body, JoinRequest.class);
         if (req == null) {
@@ -295,8 +353,22 @@ public class ApiRouter {
         // 加入者带了设备 token 就用他的：LAN 模式下服务端在本机（房主），
         // 直接用 deviceIdentity 会把所有加入者都识别成房主本人，永远占不到新座位
         String joinToken = req.deviceToken == null ? "" : req.deviceToken.trim();
-        GamePlayer me = gameService.joinRoom(req.roomId, playerName,
-                joinToken.isEmpty() ? deviceIdentity.token() : joinToken);
+        // OO-13：先看这个来源这一分钟撞空几次，撞够了直接拒，不再往下遍历房间表
+        String ip = REMOTE_IP.get();
+        if (!joinAllowed(ip)) {
+            throw new ApiException("试得太频繁了，等一分钟再试");
+        }
+        GamePlayer me;
+        try {
+            me = gameService.joinRoom(req.roomId, playerName,
+                    joinToken.isEmpty() ? deviceIdentity.token() : joinToken);
+        } catch (ApiException e) {
+            // 只有「房间不存在」算撞号；房间满了、已经开局这些是正常失败，不计
+            if (e.getMessage() != null && e.getMessage().contains("房间不存在")) {
+                noteJoinMiss(ip, req.roomId);
+            }
+            throw e;
+        }
         Room room = gameService.require(req.roomId);
         // BUG-073：把加入者的头像 / 称号 / VIP 记到座位上，别人才看得见
         applyProfile(room, me, req.avatar, req.title, req.vip);
