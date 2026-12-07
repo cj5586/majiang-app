@@ -88,7 +88,9 @@ function bindHome() {
                 if (!lanInfo.ok) {
                     throw new Error((lanInfo.msg || 'LAN 启动失败'));
                 }
-                S.lanIp = lanInfo.ip;
+                S.lanIp = lanInfo.ip;                // 记下这局是联机：离开时要把 LAN 收掉、退进程（2026-12-07 爸爸口径）
+                markLanSession(true);
+
                 S.lanPort = lanInfo.port;
                 S.lanWsPort = lanInfo.wsPort;
                 $('homeMsg').textContent = '联机已就绪 · 房间号 ' + data.roomId
@@ -151,7 +153,9 @@ function bindHome() {
                 }
             });
             $('homeMsg').textContent = '已加入 ' + target.roomId;
+            markLanSession(true);
             enterRoom(target.roomId, joinData.token, joinData.ticket);
+
             // 端口转发时约定 WS 端口 = HTTP 端口 + 1（18888 → 18889）；连不上就靠轮询
             if (typeof LanWs !== 'undefined') {
                 LanWs.connect('ws://' + host + ':' + (port + 1));
@@ -188,7 +192,9 @@ function bindHome() {
             }
         });
         $('homeMsg').textContent = '已加入 ' + target.roomId;
+        markLanSession(true);
         enterRoom(target.roomId, joinData.token, joinData.ticket);
+
         if (typeof LanWs !== 'undefined') {
             var wsPort = target.wsPort || 8889;
             LanWs.connect('ws://' + ip + ':' + wsPort);

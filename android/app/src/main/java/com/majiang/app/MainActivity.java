@@ -15,6 +15,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Process;
 import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.Gravity;
@@ -587,17 +588,43 @@ public class MainActivity extends AppCompatActivity {
             }
         }
 
-        /** 房主调用：退出 LAN 模式，停 WS 和 UDP 广播 */
+        /**
+         * 房主调用：退出 LAN 模式，停 WS 和 UDP 广播。
+         *
+         * <p>2026-12-07 爸爸口径：联机这场结束就直接退进程，不能把 8888 一直对全网开着。
+         * 所以只要这次调用真是在 LAN 模式里收摊，停完服务就把 App 关掉。
+         */
         @JavascriptInterface
         public String stopLan() {
+            boolean wasLan = false;
             try {
+                wasLan = server != null && server.isLanMode();
                 if (server != null) {
                     server.stopLan();
                 }
-                return "{\"ok\":true}";
             } catch (Throwable t) {
+                Log.e(TAG, "stopLan 异常", t);
                 return "{\"ok\":false,\"msg\":\"stopLan异常: " + t.getMessage() + "\"}";
             }
+            if (wasLan) {
+                quitAppAfterLan();
+            }
+            return "{\"ok\":true}";
+        }
+
+        /** 联机收摊：先回一句悄悄话，再把进程收掉（爸爸 2026-12-07 口径） */
+        private void quitAppAfterLan() {
+            MainActivity.this.runOnUiThread(() -> {
+                Toast.makeText(MainActivity.this, "联机已结束，程序退出", Toast.LENGTH_SHORT).show();
+                try {
+                    MainActivity.this.finishAndRemoveTask();
+                } catch (Throwable t) {
+                    MainActivity.this.finish();
+                }
+                // finish 之后服务端线程和 WebView 还在，手动收一下，别留后台监听
+                new Handler(Looper.getMainLooper()).postDelayed(
+                        () -> Process.killProcess(Process.myPid()), 700);
+            });
         }
 
         /**

@@ -128,6 +128,30 @@ function tryResumeSeat() {
         });
 }
 
+/* 2026-12-07 爸爸口径：联机这局收摊就不能再把 8888 对全网开着。
+ * 建房 / 加入成功时打一个标记（刷新页面也认），离开联机房时据此停 LAN、退进程。 */
+var LAN_SESSION_KEY = 'qingdao.mahjong.lanSession';
+
+function markLanSession(on) {
+    try {
+        if (on) {
+            localStorage.setItem(LAN_SESSION_KEY, '1');
+        } else {
+            localStorage.removeItem(LAN_SESSION_KEY);
+        }
+    } catch (e) {
+        // 隐私模式下 localStorage 可能不可写，退成「本次有效」
+    }
+}
+
+function isLanSession() {
+    try {
+        return localStorage.getItem(LAN_SESSION_KEY) === '1';
+    } catch (e) {
+        return false;
+    }
+}
+
 function leaveToHome(notice) {
     stopPolling();
     S.pollBusy = false;
@@ -178,10 +202,28 @@ function leaveToHome(notice) {
     var sync = function () {
         refreshWallet(true);
     };
+    // 联机房收摊：先让服务端把「离开」处理完，再停 LAN。
+    // 房主这一停，原生端会把进程退掉 —— 不能让 8888 一直对全网开着。
+    var lanSession = isLanSession();
+    var shutLan = function () {
+        if (!lanSession) {
+            return;
+        }
+        markLanSession(false);
+        try {
+            if (window.MajiangNative && window.MajiangNative.stopLan) {
+                window.MajiangNative.stopLan();
+            }
+        } catch (e) {
+            // 浏览器里没有原生桥，忽略
+        }
+    };
     if (leaving && leaving.then) {
-        leaving.then(sync).catch(sync);
+        leaving.then(function () { sync(); shutLan(); })
+            .catch(function () { sync(); shutLan(); });
     } else {
         sync();
+        shutLan();
     }
 }
 

@@ -20,8 +20,9 @@ import java.util.concurrent.ScheduledExecutorService;
 /**
  * BUG-070 / BUG-051：托管与收回。
  *
- * <p>口径（用户拍板）：断线立刻电脑接管，人回来接着打；不回来，分已经扣过了，
- * 电脑替他打出来的分也不再往回加；在线但一直没动静的也转托管，一操作就取消。
+ * <p>口径（用户拍板，2026-12-07 再确认）：托管就等于跑了 —— 当场按中途退出扣 2 分，
+ * 电脑替他打的输赢一概不记到他头上；牌局没散人就回来，这 2 分退回、托管期间输赢作废，
+ * 接着自己打；不回来就散房。
  */
 public class ManagedSeatTest {
 
@@ -38,6 +39,14 @@ public class ManagedSeatTest {
             }
         }
         return null;
+    }
+
+    private static String disk(File dir) {
+        try {
+            return new String(Files.readAllBytes(new File(dir, "scores.json").toPath()), "UTF-8");
+        } catch (Exception e) {
+            return "读不到：" + e;
+        }
     }
 
     @Test
@@ -157,7 +166,7 @@ public class ManagedSeatTest {
     }
 
     @Test
-    public void 托管期间电脑打的分不写回本人账本() throws Exception {
+    public void 托管当场按退出扣两分且电脑打的分不写回本人账本() throws Exception {
         File dir = Files.createTempDirectory("mj-managed").toFile();
         ScoreArchive archive = new ScoreArchive(dir, "test-key-only3");
         ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
@@ -170,21 +179,58 @@ public class ManagedSeatTest {
 
             GamePlayer jia = byName(room, "甲");
             jia.setTotalScore(11);
-            // 托管那一刻 11 分；之后电脑替他胡了一把，账面涨到 40
+            // 2026-12-07 爸爸口径：托管就等于跑了，当场扣 2 分并立刻落账
             assertTrue(room.markManaged(jia.getSeat(), "掉线"));
+            assertEquals("托管当场扣 2 分", 9, jia.getTotalScore());
+            assertEquals("扣的分马上写进账本", 9, archive.peek(jia.getLedgerKey()));
+
+            // 之后电脑替他胡了一把，账面涨到 40 —— 但这与他无关
             jia.setScore(29);
             jia.setTotalScore(40);
-
-            room.persistScoresAtClose();
-            assertEquals("电脑替他赢的分不往回加", 11, archive.peek(jia.getLedgerKey()));
-            // 旁边那个自己打的人照常落账
             GamePlayer yi = byName(room, "乙");
             yi.setTotalScore(9);
+
             room.persistScoresAtClose();
-            assertEquals(9, archive.peek(yi.getLedgerKey()));
+            assertEquals("电脑替他赢的分不往回加 | 盘=" + disk(dir),
+                    9, archive.peek(jia.getLedgerKey()));
+            // 旁边那个自己打的人照常落账
+            assertEquals("自己打的人照常落账", 9, archive.peek(yi.getLedgerKey()));
+            // 托管座位那部分差额记进公共科目，账本整体仍然平（9 + 9 + 31 = 49）
+            assertEquals("差额记公共科目 | 盘=" + disk(dir),
+                    31, archive.peek(Room.MANAGED_POOL_KEY));
+        } finally {
+            scheduler.shutdownNow();
+        }
+    }
+
+    @Test
+    public void 托管没到散场人就回来扣的两分退回() throws Exception {
+        File dir = Files.createTempDirectory("mj-managed-back").toFile();
+        ScoreArchive archive = new ScoreArchive(dir, "test-key-only3b");
+        ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+        try {
+            Room room = new Room("r6", "测试房", new GameSettings(), false, scheduler, 0);
+            room.setScoreArchive(archive);
+            room.addHuman("甲", "t1");
+            room.addHuman("乙", "t2");
+            markPlaying(room);
+
+            GamePlayer jia = byName(room, "甲");
+            jia.setTotalScore(11);
+            assertTrue(room.markManaged(jia.getSeat(), "掉线"));
+            assertEquals(9, jia.getTotalScore());
+
+            // 托管期间电脑替他打亏了，账面掉到 2 —— 回来一样作废
+            jia.setTotalScore(2);
+            assertTrue("牌局没结束，回来的座位要收回去", room.reclaim("t1", true));
+            assertEquals("回到托管那一刻的分，扣的 2 分退回", 11, jia.getTotalScore());
+            assertEquals("退分马上落账", 11, archive.peek(jia.getLedgerKey()));
+
+            room.persistScoresAtClose();
+            assertEquals("收回以后照常按实际分落账", 11, archive.peek(jia.getLedgerKey()));
+            assertEquals("没有托管差额就不该有公共科目", -1, archive.peek(Room.MANAGED_POOL_KEY));
         } finally {
             scheduler.shutdownNow();
         }
     }
 }
-

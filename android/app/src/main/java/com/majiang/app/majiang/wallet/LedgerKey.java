@@ -24,6 +24,11 @@ public final class LedgerKey {
     private static final String DEVICE = "d:";
     /** 昵称退路前缀 */
     private static final String NAME = "n:";
+    /**
+     * 系统科目前缀（2026-12-07）：不是玩家，是账本用来吸差额的公共科目
+     * （例如「托管差额」）。它不是老账，读出时必须保留。
+     */
+    private static final String SYSTEM = "s:";
 
     private LedgerKey() {
     }
@@ -68,6 +73,17 @@ public final class LedgerKey {
      * @return 老账返回 true
      */
     public static boolean isLegacy(String key) {
-        return key != null && !key.startsWith(DEVICE) && !key.startsWith(NAME);
+        return key != null && !key.startsWith(DEVICE) && !key.startsWith(NAME)
+                && !key.startsWith(SYSTEM);
+    }
+
+    /**
+     * 系统科目 → 账本键（不是玩家，用来吸差额，保证账本整体平）。
+     *
+     * @param code 科目代号
+     * @return 键
+     */
+    public static String ofSystem(String code) {
+        return SYSTEM + code;
     }
 }

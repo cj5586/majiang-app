@@ -47,6 +47,11 @@ public class Room {
     private static final int LOAN_AD_SECONDS = 30;
     /** 牌局没打完就退出，扣多少分（每退一次扣一次） */
     public static final int QUIT_PENALTY = 2;
+    /**
+     * 托管差额的公共科目键（2026-12-07）：托管 / 中途退出的人，电脑替他打的输赢不记本人，
+     * 但账本必须仍然平，这笔差额就记在这里，不摊给其他三家。
+     */
+    public static final String MANAGED_POOL_KEY = LedgerKey.ofSystem("managed-diff");
     /** 广告票有效期：领了票一直不用（中途退桌又回来）就作废，得重新看 */
     private static final long LOAN_TICKET_TTL_MS = 10 * 60 * 1000L;
 
@@ -546,6 +551,10 @@ public class Room {
                             // 分不够扣也要写成负数：截到 0 等于把这笔账抹掉，四个人的分数就不零和了。
                             // 负数靠看广告借分 / 充值补正，才能继续坐桌（BUG-057 口径）
                             p.setTotalScore(p.getTotalScore() - QUIT_PENALTY);
+                            // 2026-12-07：主动退出与托管同一口径 —— 扣完这 2 分，这一局后面
+                            // 电脑替他打的输赢都不再记到他头上，散场按这个快照写账。
+                            p.setManagedPenalty(true);
+                            p.setManagedFromScore(p.getTotalScore());
                             lastEvent = p.getName() + " 中途退出，扣 " + QUIT_PENALTY + " 分";
                             // BUG-036：退出扣分是「不能不落地」的一笔，走立刻写
                             persistScoresNow();
@@ -756,14 +765,29 @@ public class Room {
         p.setManaged(true);
         p.setManagedOffline(false);
         p.setReclaimToken(p.getToken());
-        // 托管那一刻的分：散场落账按这个写，电脑替他赢的输的一概不往回加
+        // 2026-12-07 爸爸口径：托管就等于「跑了」，不管是因为掉线还是发呆，
+        // 当场按中途退出扣 QUIT_PENALTY；牌局还没结束人就回来，这 2 分在 reclaim() 里退回，
+        // 托管期间电脑替他打的输赢一并作废。
+        // 只看房间在不在打，不看 game 是否为空：单机还没有 Game 实例时也算在局中
+        boolean playing = status == Status.PLAYING
+                && (game == null || game.getPhase() != Game.Phase.FINISHED);
+        if (playing) {
+            p.setTotalScore(p.getTotalScore() - QUIT_PENALTY);
+            p.setManagedPenalty(true);
+        }
+        // 托管那一刻的分：散场落账按这个写（已经是扣过分的那个数），
+        // 电脑替他赢的输的一概不往回加
         p.setManagedFromScore(p.getTotalScore());
         p.setTookOverFromHuman(true);
+        lastEvent = p.getName() + (reason == null || reason.isEmpty() ? " 一直没动静" : " " + reason)
+                + (playing ? "，按中途退出扣 " + QUIT_PENALTY + " 分（回来再退）" : "，电脑托管");
+        if (playing) {
+            // 扣的这一笔必须马上落盘：下一句 setAi(true) 之后账本就跳过这一座了
+            persistScoresNow();
+        }
         p.setAi(true);
         p.setDisconnected(false);
         p.setOfflineSince(0);
-        lastEvent = p.getName() + (reason == null || reason.isEmpty() ? " 一直没动静" : " " + reason)
-                + "，电脑托管（点一下就接回来）";
         if (game != null) {
             game.onSeatTakenOver();
         }
@@ -823,6 +847,7 @@ public class Room {
                 continue;
             }
             String original = p.getReclaimToken();
+            boolean refund = p.isManagedPenalty();
             p.setToken(original);
             p.setAi(false);
             p.setManaged(false);
@@ -832,11 +857,22 @@ public class Room {
             p.setDisconnected(false);
             p.setOfflineSince(0);
             p.setLastSeen(System.currentTimeMillis());
-            lastEvent = p.getName() + " 回来了，接着自己打";
+            if (refund) {
+                // 2026-12-07：牌局还没结束就回来了 —— 托管时按退出扣的 2 分退回，
+                // 托管期间电脑替他打的输赢作废（回到托管那一刻的分再加回这 2 分）。
+                p.setTotalScore(p.getManagedFromScore() + QUIT_PENALTY);
+                p.setManagedPenalty(false);
+                lastEvent = p.getName() + " 回来了，扣的 " + QUIT_PENALTY + " 分已退回，接着自己打";
+            } else {
+                lastEvent = p.getName() + " 回来了，接着自己打";
+            }
             if (game != null) {
                 game.onSeatReclaimed();
             }
             touch();
+            if (refund) {
+                persistScoresNow();
+            }
             return true;
         }
         return false;
@@ -1961,20 +1997,28 @@ public class Room {
         if (scoreArchive == null) {
             return;
         }
+        int diff = 0;
         for (GamePlayer p : seats) {
             // 写：还在座上的真人，或者中途转电脑的那几座（BUG-046）；
             // 纯电脑座位不记账
             if (p == null || (p.isAi() && !p.isTookOverFromHuman())) {
                 continue;
             }
-            if (p.isManaged()) {
-                // BUG-070 口径（用户拍板）：托管期间电脑替他赢的、输的分都不往回加。
-                // 写托管那一刻的快照 —— 退出扣的分早就扣过，这一局之后的分与他无关。
-                scoreArchive.putDeferred(p.getLedgerKey(), p.getManagedFromScore());
-            } else {
-                // 主动退出（BUG-046）：这一局按荒庄算出来的进出仍要写上，四个人的分才零和
-                scoreArchive.putDeferred(p.getLedgerKey(), p.getTotalScore());
-            }
+            int actual = p.getTotalScore();
+            // 2026-12-07 爸爸口径：托管 / 中途退出就等于「跑了」——当场已扣 QUIT_PENALTY，
+            // 之后电脑替他打的输赢与他无关，账本写托管那一刻的快照。
+            int booked = p.isManagedPenalty() ? p.getManagedFromScore() : actual;
+            scoreArchive.putDeferred(p.getLedgerKey(), booked);
+            diff += booked - actual;
+        }
+        if (diff != 0) {
+            // 这一局托管座位那部分进出不能凭空消失，也不能摊到别家头上：
+            // 记进「托管差额」公共科目，四个玩家的账加起来仍然是平的。
+            // 注意 peek() 会先按磁盘回灌内存，所以这里要先把玩家那几笔写下去再读，否则刚写的分被冲掉。
+            scoreArchive.flushNow();
+            int pool = scoreArchive.peek(MANAGED_POOL_KEY);
+            // 记的是「本该记到他头上、但不记了」的那部分：玩家账本合计 + 这个科目 == 实际合计
+            scoreArchive.putDeferred(MANAGED_POOL_KEY, (pool < 0 ? 0 : pool) - diff);
         }
         // 散场这一笔必须当场落（BUG-036）：房间马上要没了，等合并写就等于不写
         scoreArchive.flushNow();
