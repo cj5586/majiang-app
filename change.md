@@ -3414,3 +3414,35 @@ BUG-038 当年只做到「节奏 / 判负」两类拆开，没做到房间之间
 - 清单第二批 BUG-106 / 108 / 109 / 110 未动。
 - 托管差额公共科目 `s:managed-diff` 只做到「账本平」，没有对外展示入口（爸爸说积分无所谓，先不加 UI）。
 - 问题清单 Excel（`麻将App_问题清单_20261207.xlsx`）本轮仍未回写，等爸爸说什么时候写。
+
+## 第八十六节 2.0.164：自己扭出去的花牌不显示（玩家路径）
+
+爸爸 2026-12-07 报「扭的花牌没有展示出来」，明确是**玩家自己**扭的花，不是别家。测试工程师也提了同一条。
+
+### 一、根因
+
+牌桌上「自己这一块」的画法和三家对手不是同一条路：
+
+- 三家对手走 `renderOpp`（`assets/js/table/table.js` 168 起），里面把副露和花牌拼在一起：`meldsHTML(...) + flowersHTML(p,'tiny')`，所以对手扭出去的花一直正常。
+- 自己走 `renderGame` 里单独那一段（`table.js` 783 起），只写了 `meldsHTML(me.melds,'small')` —— **完全没拼 `me.flowersOut`**。花牌被扭出去后（服务端 `NiuFlow.doNiuHua` 把它从 hand 移到 flowersOut），手牌里没了、门前又不画，等于整张消失。
+
+一层层排除过的（都不是原因，记下来省得下次重查）：
+- 服务端：`GamePlayer.addTile` 花牌同时进 hand 和 `flowers`；`doNiuHua` 移出 hand、进 `flowersOut`；`GameView` 161-162 行每帧下发 `flowers`/`flowersOut`（`{id,code,name}`），我自己那两份走 248-250 行 `myFlowers/myFlowersOut`。数据是全的。
+- 前端函数：`flowerTilesHTML` 读 `p.flowersOut` 逐张 `tileHTML(code)`，图片 `images/tiles/34.png?v=7`、`35.png?v=7` 都在包里，真机实测 `naturalWidth=144` 加载正常。
+- CSS：`.flower-row`、`.meld-side .flower-row .tile.tiny`、`#game.t2 .t2-mymelds .tile` 都在。
+- 真机复现（2.0.163）：给 `S.view.players[mySeat].flowersOut` 注入一张 `{id:9901,code:34}` 再 `renderGame`，`#myMelds` 里 **0 张**牌；同样注入给下家，`#meldRight` 里画得出来。一对照就是自己这一块漏了。
+
+### 二、改法
+
+- `table.js`（`renderGame` 里自己那段）：副露之外再拼一份 `flowerTilesHTML(me,'small')`，有花才包一层 `.flower-row`，和副露同一行、同一套牌面尺寸；有花时 `myMelds` 自然不再是空节点（`:empty` 隐藏规则不会误伤）。
+- `assets/js/core/tiles.js`（`repaintFaces`）：删掉 `renderMeldSides(view)` 调用。那套是旧的左右侧栏布局，会把 `renderOpp` 画好的 `meldLeft/meldRight` 改写成「上家+我」，牌面预计算完那一拍桌上会闪一下错位；`renderGame` 本来就不调它，属于遗留死路。
+
+### 三、验证
+
+- `releaseCheck OK: 2.0.164 (2000164), 缓存串 20261207z71, 番型表 30 项对得上`；`testDebugUnitTest` 全绿。
+- 真机（小米 13 / Android 16，2.0.164）：开单机局进房间，往自己 `flowersOut` 注入 1 张春 → `#myMelds .flower-row .tile` = 1 张；注入春+夏 → 2 张。2.0.163 上同样注入是 0 张。
+
+### 四、这一轮没做的
+
+- 真机没等到自然摸到花牌那一手（单机连打几局只撞到过一次春，那局没抓到后续帧），上面是注入数据验的渲染链；等爸爸哪局真扭一次，看牌桌左下角手牌前面那一行有没有花牌即可。
+- 问题清单 Excel 仍未回写。

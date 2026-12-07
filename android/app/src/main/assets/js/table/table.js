@@ -783,6 +783,12 @@ function renderGame(view) {
     var myMeldsEl = $('myMelds');
     if (myMeldsEl) {
         var myMeldsHTML = (typeof meldsHTML === 'function' && me.melds && me.melds.length) ? meldsHTML(me.melds, 'small') : '';
+        // 自己扭出去的花牌也得摆在自己门前：以前这一段只画吃碰杠扭，
+        // 花牌一扭就从桌上消失了（对家反倒画得出来），看着像「扭了没算」
+        var myFlowersHTML = (typeof flowerTilesHTML === 'function') ? flowerTilesHTML(me, 'small') : '';
+        if (myFlowersHTML) {
+            myMeldsHTML += '<div class="flower-row">' + myFlowersHTML + '</div>';
+        }
         if (myMeldsEl.innerHTML !== myMeldsHTML) {
             myMeldsEl.innerHTML = myMeldsHTML;
         }
