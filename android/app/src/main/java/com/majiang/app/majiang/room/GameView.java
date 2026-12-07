@@ -91,7 +91,8 @@ public final class GameView {
         }
         view.put("rolledSeats", rolledSeats);
         // 投骰子等多久会自动替你摇：0 表示不催你（桌上只剩一个真人，只在 3 分钟后兜底）
-        view.put("rollWaitSeconds", room.singleHumanNow() ? 0 : Room.ROLL_WAIT_MS / 1000);
+        // 单机但人在看牌也显示读秒（2026-12-07 B）：切后台才给 0，前端就别催
+        view.put("rollWaitSeconds", (room.singleHumanNow() && !room.clientWatching()) ? 0 : Room.ROLL_WAIT_MS / 1000);
         view.put("tableNo", room.getTableNo());
         // 局名：东一局 / 南一局 / 西一局 / 北一局 / 东二局 …（连庄不变）
         view.put("handName", room.handName());

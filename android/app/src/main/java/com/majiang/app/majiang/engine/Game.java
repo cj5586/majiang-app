@@ -533,6 +533,21 @@ public class Game {
             aiFlow.scheduleTimeout();
         }
     }
+    /**
+     * 前端又来拉状态了（单机推送时 4 秒一次）。
+     * <p>
+     * 2026-12-07：单机局也读 15 秒，但只对「正在看牌」的人读——切后台时 AiFlow 不排表，
+     * deadline 会过期停在那儿。人回来这一下要把读秒续上，否则牌桌会一直停在
+     * 「轮到你出牌」等 3 分钟兜底。表还在走（deadline 未到）就什么都不做，别把数字顶回 15。
+     */
+    public void onClientSeen() {
+        synchronized (lock) {
+            if (phase == Phase.FINISHED || deadline > System.currentTimeMillis()) {
+                return;
+            }
+            aiFlow.scheduleTimeout();
+        }
+    }
 
     /**
      * 等待中的响应窗口 — public 便于 RoomSnapshot 跨包 restore

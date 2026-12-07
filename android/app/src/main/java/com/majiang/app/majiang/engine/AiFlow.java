@@ -47,6 +47,9 @@ public class AiFlow {
      */
     public static final long IDLE_FALLBACK_MS = 180_000L;
 
+    /** 前端多久没来拉状态就算「人不在」：轮询最快 700ms、单机推送兜底 4 秒，8 秒够宽松 */
+    public static final long CLIENT_ALIVE_MS = 8_000L;
+
     /**
      * 这一拍是不是在等桌上唯一的那个真人。
      * <p>
@@ -77,6 +80,34 @@ public class AiFlow {
     }
 
     /**
+     * 桌上唯一那个真人，前端最近还在拉状态吗（8 秒内有过一次）。
+     * <p>
+     * 2026-12-07 爸爸定 B：单机自己也读 15 秒。但「读秒」只对**正在看牌**的人有意义——
+     * 切后台 / 锁屏以后没人看得见数字，替他动手就是白扔一手牌。
+     * 所以单机局的催与不催，看这一座最近有没有轮询，而不是看桌上有几个真人。
+     */
+    private boolean singleHumanAttentive() {
+        if (!g.singleHumanNow()) {
+            return false;
+        }
+        long now = System.currentTimeMillis();
+        if (g.phase == Phase.TURN || g.phase == Phase.ROLL_HUN) {
+            GamePlayer p = g.players.get(g.currentSeat);
+            return p != null && !p.isAi() && now - p.getLastSeen() < CLIENT_ALIVE_MS;
+        }
+        if (g.pending != null) {
+            for (Integer s : g.pending.options.keySet()) {
+                if (!g.pending.responses.containsKey(s)) {
+                    GamePlayer p = g.players.get(s);
+                    if (p != null && !p.isAi() && now - p.getLastSeen() < CLIENT_ALIVE_MS) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+    /**
      * 响应窗口里第一个还没表态的真人座位（托管用；没有就 -1）。
      */
     private int firstWaitingHumanSeat() {
@@ -102,7 +133,7 @@ public class AiFlow {
         if (g.scheduler == null || g.phase == Phase.FINISHED) {
             return;
         }
-        if (waitingOnlyHuman()) {
+        if (waitingOnlyHuman() && !singleHumanAttentive()) {
             // 单机等真人：不显示读秒（deadline 清 0），但留一只 3 分钟的假死兜底
             g.deadline = 0;
             scheduleFallback();
@@ -126,7 +157,7 @@ public class AiFlow {
             return;
         }
         // 单机里那个真人还没动手：既不重新起表，也不补排到旧 deadline 上
-        if (waitingOnlyHuman()) {
+        if (waitingOnlyHuman() && !singleHumanAttentive()) {
             g.deadline = 0;
             scheduleFallback();
             return;
@@ -146,7 +177,7 @@ public class AiFlow {
      */
     private void scheduleAt(long dueAt) {
         // 单机等真人：不排 15 秒那种「替他动手」的任务，只留假死兜底
-        if (waitingOnlyHuman()) {
+        if (waitingOnlyHuman() && !singleHumanAttentive()) {
             g.deadline = 0;
             scheduleFallback();
             return;
@@ -202,7 +233,7 @@ public class AiFlow {
             return;
         }
         // 兜一层：单机等真人时，旧任务漏进来一律不许替他出牌；只有假死兜底能越过
-        if (!force && waitingOnlyHuman()) {
+        if (!force && waitingOnlyHuman() && !singleHumanAttentive()) {
             return;
         }
         if (force && waitingOnlyHuman()) {
@@ -246,7 +277,8 @@ public class AiFlow {
                 return;
             }
             TileItem t = pool.get(g.random.nextInt(pool.size()));
-            g.log(p.getName() + " 操作超时");
+            // 单机读秒到点：说清楚是「替你打了一张」，别让人以为牌自己飞了
+            g.log(g.singleHumanNow() ? "读秒到点，先替你打一张" : p.getName() + " 操作超时");
             g.turnFlow.doDiscard(g.currentSeat, t, true);
         } else if (g.pending != null) {
             for (Integer s : g.pending.options.keySet()) {

@@ -112,11 +112,11 @@ public class TurnDeadlineTest {
     }
 
     /**
-     * BUG-068：单机局（桌上只剩一个真人）轮到他时，15 秒到了也不许替人出牌，
-     * 而且不能挂读秒（deadline 必须是 0）。
+     * 2026-12-07 爸爸定 B：单机局也读 15 秒——只要人在看牌（前端 8 秒内拉过状态）。
+     * <p>到点照样替他打一张，不能出现「数字停在那儿、牌桌不动」。
      */
     @Test
-    public void 只剩一个真人时超时也不替他出牌() throws Exception {
+    public void 单机在看牌时照常读秒并替他出牌() throws Exception {
         ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(2);
         try {
             List<GamePlayer> players = new ArrayList<>();
@@ -131,16 +131,51 @@ public class TurnDeadlineTest {
             GamePlayer me = players.get(0);
             me.getHand().add(new TileItem(0, 0));   // 一万
             me.getHand().add(new TileItem(1, 1));   // 二万
+            // 刚刚轮询过 = 人正在看牌
+            me.setLastSeen(System.currentTimeMillis());
 
             assertTrue("一真人三电脑就该算单机", game.singleHumanNow());
             game.aiFlow.scheduleTimeout();
-            assertEquals("单机不许显示读秒", 0L, game.deadline);
+            assertTrue("人在看牌时要挂读秒，deadline=" + game.deadline,
+                    game.deadline > System.currentTimeMillis());
 
-            // 等过 1 秒的超时线：牌不能少、也不能进弃牌堆
+            // 等过 1 秒的超时线：必须已经替他打出一张
             Thread.sleep(1_600L);
-            assertEquals("单机局到点也不能替你出牌", 2, me.getHand().size());
-            assertTrue("单机局不该有牌被丢出去", me.getDiscards().isEmpty());
-            assertEquals(0L, game.deadline);
+            assertTrue("读秒到点要替他打一张",
+                    !me.getDiscards().isEmpty() || game.phase == Game.Phase.FINISHED);
+        } finally {
+            scheduler.shutdownNow();
+        }
+    }
+
+    /**
+     * 反过来：单机局但前端已经很久没拉状态（切后台 / 锁屏），不许催、不许挂读秒。
+     * <p>挂在后台被 15 秒一次地自动出牌，等于整局白送。
+     */
+    @Test
+    public void 单机切后台时不催也不挂读秒() throws Exception {
+        ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(2);
+        try {
+            List<GamePlayer> players = new ArrayList<>();
+            for (int seat = 0; seat < 4; seat++) {
+                players.add(new GamePlayer(seat, "P" + seat, "t" + seat, seat != 0));
+            }
+            Game game = new Game(settings(), players, new Random(1), scheduler, 0, null);
+            game.actionTimeoutSeconds = 1;
+            game.phase = Game.Phase.TURN;
+            game.currentSeat = 0;
+            GamePlayer me = players.get(0);
+            me.getHand().add(new TileItem(0, 0));
+            me.getHand().add(new TileItem(1, 1));
+            // 一分钟前拉过状态 = 人已经不在看了
+            me.setLastSeen(System.currentTimeMillis() - 60_000L);
+
+            game.aiFlow.scheduleTimeout();
+            assertEquals("人不在就别挂读秒", 0L, game.deadline);
+
+            Thread.sleep(1_600L);
+            assertEquals("人不在时不许替他出牌", 2, me.getHand().size());
+            assertTrue("人不在时不该有牌被丢出去", me.getDiscards().isEmpty());
         } finally {
             scheduler.shutdownNow();
         }

@@ -1063,6 +1063,10 @@ public class Room {
         }
         // BUG-070：人还在轮询但手上 3 分钟没动作，就把这一座转托管
         checkIdleManaged(System.currentTimeMillis());
+        // 2026-12-07：切后台回来时读秒表已经作废（AiFlow 不给不在看牌的人排表），这里续上
+        if (game != null) {
+            game.onClientSeen();
+        }
         return me;
     }
 
@@ -1390,6 +1394,22 @@ public class Room {
     public boolean singleHumanNow() {
         return humanCount() <= 1;
     }
+    /**
+     * 桌上那个真人，前端最近还在拉状态吗（8 秒内有过一次）。
+     * <p>
+     * 2026-12-07：单机局现在也读秒（爸爸定 B），但只对正在看牌的人读。
+     * 切后台 / 锁屏时没人看得见数字，催出来的「自动一手」纯属白扔牌——
+     * 所以「催不催」看这一座最近有没有轮询，而不是看桌上有几个真人。
+     */
+    public synchronized boolean clientWatching() {
+        long now = System.currentTimeMillis();
+        for (GamePlayer p : seats) {
+            if (p != null && !p.isAi() && now - p.getLastSeen() < AiFlow.CLIENT_ALIVE_MS) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     /** 真人迟迟不投骰：到点自动投，牌局不会卡在开局 */
     private void scheduleAutoRoll(int token) {
@@ -1401,7 +1421,8 @@ public class Room {
         // 以前这里也排 9 秒，玩家还在看提示，骰子就自己滚完了，
         // 紧接着一句「等不到人投骰」——看着就是「我还没投呢，怎么出数了」。
         // BUG-068：不催不等于永远不兜底，客户端切后台时得有人把牌局推下去，所以留 3 分钟。
-        long waitMs = singleHumanNow() ? IDLE_FALLBACK_MS : ROLL_WAIT_MS;
+        // 单机但人在看牌：照联机一样读 15 秒，到点自己摇（2026-12-07 爸爸定 B）
+        long waitMs = (singleHumanNow() && !clientWatching()) ? IDLE_FALLBACK_MS : ROLL_WAIT_MS;
         try {
             scheduler.schedule(() -> {
                 synchronized (this) {
