@@ -530,12 +530,12 @@ function clearLinkPath() {
  * @returns {number[][]} 8×25 占位表，1 = 有牌挡着
  */
 function linkOccupancy(tiles) {
-    var value = LINK_ROWS + LINK_PAD * 2;
-    var value2 = LINK_COLS + LINK_PAD * 2;
+    var R = LINK_ROWS + LINK_PAD * 2;
+    var C = LINK_COLS + LINK_PAD * 2;
     var occ = [];
-    for (var index = 0; index < value; index++) {
+    for (var index = 0; index < R; index++) {
         var row = [];
-        for (var index2 = 0; index2 < value2; index2++) {
+        for (var index2 = 0; index2 < C; index2++) {
             var rr = index - LINK_PAD;
             var cc = index2 - LINK_PAD;
             var inside = rr >= 0 && rr < LINK_ROWS && cc >= 0 && cc < LINK_COLS;
@@ -562,8 +562,8 @@ function linkOccupancy(tiles) {
  */
 function linkFindPath(tiles, r1, c1, r2, c2) {
     var occ = linkOccupancy(tiles);
-    var itemCount = occ.length;
-    var length = occ[0].length;
+    var R = occ.length;
+    var C = occ[0].length;
     var sr = r1 + LINK_PAD;
     var sc = c1 + LINK_PAD;
     var tr = r2 + LINK_PAD;
@@ -574,10 +574,10 @@ function linkFindPath(tiles, r1, c1, r2, c2) {
     var dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
     var best = [];
     var from = [];
-    for (var index = 0; index < itemCount; index++) {
+    for (var index = 0; index < R; index++) {
         var bRow = [];
         var fRow = [];
-        for (var index = 0; index < length; index++) {
+        for (var index = 0; index < C; index++) {
             bRow.push([9, 9, 9, 9]);
             fRow.push([null, null, null, null]);
         }
@@ -589,7 +589,7 @@ function linkFindPath(tiles, r1, c1, r2, c2) {
     for (var d0 = 0; d0 < 4; d0++) {
         var rr = sr + dirs[d0][0];
         var cc = sc + dirs[d0][1];
-        while (rr >= 0 && rr < itemCount && cc >= 0 && cc < length && !occ[rr][cc]) {
+        while (rr >= 0 && rr < R && cc >= 0 && cc < C && !occ[rr][cc]) {
             if (best[rr][cc][d0] > 0) {
                 best[rr][cc][d0] = 0;
                 from[rr][cc][d0] = [sr, sc, -1];
@@ -609,13 +609,13 @@ function linkFindPath(tiles, r1, c1, r2, c2) {
         head += 1;
         var r0 = st[0];
         var c0 = st[1];
-        var value2 = st[2];
+        var value = st[2];
         var turns = st[3];
         if (r0 === tr && c0 === tc) {
             continue;
         }
         for (var nd = 0; nd < 4; nd++) {
-            if (nd === value2) {
+            if (nd === value) {
                 continue;
             }
             var nt = turns + 1;
@@ -624,10 +624,10 @@ function linkFindPath(tiles, r1, c1, r2, c2) {
             }
             var nr = r0 + dirs[nd][0];
             var nc = c0 + dirs[nd][1];
-            while (nr >= 0 && nr < itemCount && nc >= 0 && nc < length && !occ[nr][nc]) {
+            while (nr >= 0 && nr < R && nc >= 0 && nc < C && !occ[nr][nc]) {
                 if (best[nr][nc][nd] > nt) {
                     best[nr][nc][nd] = nt;
-                    from[nr][nc][nd] = [r0, c0, value2];
+                    from[nr][nc][nd] = [r0, c0, value];
                     queue.push([nr, nc, nd, nt]);
                 }
                 if (nr === tr && nc === tc) {

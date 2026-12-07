@@ -389,10 +389,10 @@ function measureTone(src, fallback, done) {
             var white = 0;
             var ink = 0;
             for (var byteIndex = 0; byteIndex < value2.length; byteIndex += 4) {
-                var elementNode = relLum(value2[byteIndex], value2[byteIndex + 1], value2[byteIndex + 2]);
+                var L = relLum(value2[byteIndex], value2[byteIndex + 1], value2[byteIndex + 2]);
                 // 白字 #fdf3e2 相对亮度约 0.90，墨字 #2a1c0c 约 0.014
-                white += (0.90 + 0.05) / (elementNode + 0.05);
-                ink += (elementNode + 0.05) / (0.014 + 0.05);
+                white += (0.90 + 0.05) / (L + 0.05);
+                ink += (L + 0.05) / (0.014 + 0.05);
             }
             done(ink > white ? 'light' : 'dark');
         } catch (e) {

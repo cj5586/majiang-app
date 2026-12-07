@@ -818,39 +818,39 @@ function buildShareCard(list) {
     }
     var rate = total ? Math.round(wins * 100 / total) : 0;
 
-    var value2 = 720;
+    var W = 720;
     var PAD = 46;
     var rowH = 66;
     var headH = 372;
     var footH = 92;
-    var value3 = headH + rows.length * rowH + footH;
+    var H = headH + rows.length * rowH + footH;
     var canvas = document.createElement('canvas');
-    canvas.width = value2;
-    canvas.height = value3;
+    canvas.width = W;
+    canvas.height = H;
     var ctx = canvas.getContext('2d');
 
     /* ---- 绒面底色：中间亮、四角压黑 ---- */
-    var bg = ctx.createLinearGradient(0, 0, value2 * 0.35, value3);
+    var bg = ctx.createLinearGradient(0, 0, W * 0.35, H);
     bg.addColorStop(0, '#123a2c');
     bg.addColorStop(0.5, '#0b241b');
     bg.addColorStop(1, '#05100c');
     ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, value2, value3);
-    var glow = ctx.createRadialGradient(value2 / 2, 150, 20, value2 / 2, 150, value2 * 0.8);
+    ctx.fillRect(0, 0, W, H);
+    var glow = ctx.createRadialGradient(W / 2, 150, 20, W / 2, 150, W * 0.8);
     glow.addColorStop(0, 'rgba(212,175,55,.10)');
     glow.addColorStop(1, 'rgba(212,175,55,0)');
     ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, value2, value3);
+    ctx.fillRect(0, 0, W, H);
 
     /* ---- 金线双框 + 四角小方块 ---- */
     ctx.strokeStyle = 'rgba(212,175,55,.55)';
     ctx.lineWidth = 2;
-    ctx.strokeRect(18, 18, value2 - 36, value3 - 36);
+    ctx.strokeRect(18, 18, W - 36, H - 36);
     ctx.strokeStyle = 'rgba(212,175,55,.16)';
     ctx.lineWidth = 1;
-    ctx.strokeRect(28, 28, value2 - 56, value3 - 56);
+    ctx.strokeRect(28, 28, W - 56, H - 56);
     ctx.fillStyle = 'rgba(212,175,55,.75)';
-    var corners = [[18, 18], [value2 - 18, 18], [18, value3 - 18], [value2 - 18, value3 - 18]];
+    var corners = [[18, 18], [W - 18, 18], [18, H - 18], [W - 18, H - 18]];
     for (index = 0; index < corners.length; index++) {
         ctx.beginPath();
         ctx.arc(corners[index][0], corners[index][1], 3.5, 0, Math.PI * 2);
@@ -886,10 +886,10 @@ function buildShareCard(list) {
     ctx.textAlign = 'right';
     ctx.font = 'bold 20px sans-serif';
     ctx.fillStyle = 'rgba(240,220,168,.9)';
-    ctx.fillText('战 绩 单', value2 - PAD, 98);
+    ctx.fillText('战 绩 单', W - PAD, 98);
     ctx.font = '13px sans-serif';
     ctx.fillStyle = 'rgba(255,255,255,.38)';
-    ctx.fillText('本机记录 · 打完自动记一手', value2 - PAD, 124);
+    ctx.fillText('本机记录 · 打完自动记一手', W - PAD, 124);
 
     /* ---- 分隔线：中间一颗菱形 ---- */
     var lineY = 162;
@@ -897,12 +897,12 @@ function buildShareCard(list) {
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(PAD, lineY);
-    ctx.lineTo(value2 / 2 - 14, lineY);
-    ctx.moveTo(value2 / 2 + 14, lineY);
-    ctx.lineTo(value2 - PAD, lineY);
+    ctx.lineTo(W / 2 - 14, lineY);
+    ctx.moveTo(W / 2 + 14, lineY);
+    ctx.lineTo(W - PAD, lineY);
     ctx.stroke();
     ctx.save();
-    ctx.translate(value2 / 2, lineY);
+    ctx.translate(W / 2, lineY);
     ctx.rotate(Math.PI / 4);
     ctx.fillStyle = 'rgba(212,175,55,.8)';
     ctx.fillRect(-4.5, -4.5, 9, 9);
@@ -918,12 +918,12 @@ function buildShareCard(list) {
     ctx.fillStyle = 'rgba(255,255,255,.5)';
     var last = list[list.length - 1];
     var since = last && last.t ? historyTime(last.t) : '';
-    ctx.fillText('最近 ' + total + ' 局' + (since ? ' · 自 ' + since : ''), value2 - PAD, 202);
+    ctx.fillText('最近 ' + total + ' 局' + (since ? ' · 自 ' + since : ''), W - PAD, 202);
 
     /* ---- 四格数据：一块横向卡片，竖线隔开 ---- */
     var bandX = PAD;
     var bandY = 226;
-    var bandW = value2 - PAD * 2;
+    var bandW = W - PAD * 2;
     var bandH = 104;
     shareRoundRect(ctx, bandX, bandY, bandW, bandH, 14);
     ctx.fillStyle = 'rgba(255,255,255,.045)';
@@ -965,16 +965,16 @@ function buildShareCard(list) {
     ctx.fillText('手 数', PAD + 8, headRowY);
     ctx.fillText('结 果', PAD + 130, headRowY);
     ctx.textAlign = 'right';
-    ctx.fillText('我 的 得 失', value2 - PAD - 10, headRowY);
+    ctx.fillText('我 的 得 失', W - PAD - 10, headRowY);
     ctx.strokeStyle = 'rgba(212,175,55,.22)';
     ctx.beginPath();
     ctx.moveTo(PAD, headRowY + 10);
-    ctx.lineTo(value2 - PAD, headRowY + 10);
+    ctx.lineTo(W - PAD, headRowY + 10);
     ctx.stroke();
 
     for (index = 0; index < rows.length; index++) {
         var value = rows[index];
-        var value3 = headH + index * rowH;
+        var value2 = headH + index * rowH;
         var who;
         var fans;
         if (value.draw || value.huang) {
@@ -994,37 +994,37 @@ function buildShareCard(list) {
         var delta = value.myDelta || 0;
 
         if (index % 2 === 1) {
-            shareRoundRect(ctx, PAD - 4, value3 + 3, value2 - PAD * 2 + 8, rowH - 6, 10);
+            shareRoundRect(ctx, PAD - 4, value2 + 3, W - PAD * 2 + 8, rowH - 6, 10);
             ctx.fillStyle = 'rgba(255,255,255,.03)';
             ctx.fill();
         }
         ctx.textAlign = 'left';
         ctx.font = '15px sans-serif';
         ctx.fillStyle = 'rgba(240,220,168,.85)';
-        ctx.fillText(value.handNo ? '第 ' + value.handNo + ' 手' : '—', PAD + 8, value3 + 28);
+        ctx.fillText(value.handNo ? '第 ' + value.handNo + ' 手' : '—', PAD + 8, value2 + 28);
         ctx.font = '12px sans-serif';
         ctx.fillStyle = 'rgba(255,255,255,.38)';
-        ctx.fillText(historyTime(value.t), PAD + 8, value3 + 49);
+        ctx.fillText(historyTime(value.t), PAD + 8, value2 + 49);
 
         ctx.font = 'bold 18px sans-serif';
         ctx.fillStyle = '#f2e8d2';
-        ctx.fillText(shareClipText(ctx, who, 300), PAD + 130, value3 + 28);
+        ctx.fillText(shareClipText(ctx, who, 300), PAD + 130, value2 + 28);
         ctx.font = '13px sans-serif';
         ctx.fillStyle = 'rgba(212,175,55,.8)';
-        ctx.fillText(shareClipText(ctx, fans, 300), PAD + 130, value3 + 49);
+        ctx.fillText(shareClipText(ctx, fans, 300), PAD + 130, value2 + 49);
 
         ctx.textAlign = 'right';
         ctx.font = 'bold 27px sans-serif';
         ctx.fillStyle = delta < 0 ? '#e0917c' : (delta > 0 ? '#7fc8a0' : 'rgba(255,255,255,.55)');
-        ctx.fillText(fmtScore(delta), value2 - PAD - 10, value3 + 36);
+        ctx.fillText(fmtScore(delta), W - PAD - 10, value2 + 36);
         ctx.font = '12px sans-serif';
         ctx.fillStyle = 'rgba(255,255,255,.36)';
-        ctx.fillText('总 ' + (value.myScore || 0), value2 - PAD - 10, value3 + 55);
+        ctx.fillText('总 ' + (value.myScore || 0), W - PAD - 10, value2 + 55);
 
         ctx.strokeStyle = 'rgba(255,255,255,.07)';
         ctx.beginPath();
-        ctx.moveTo(PAD, value3 + rowH - 1);
-        ctx.lineTo(value2 - PAD, value3 + rowH - 1);
+        ctx.moveTo(PAD, value2 + rowH - 1);
+        ctx.lineTo(W - PAD, value2 + rowH - 1);
         ctx.stroke();
     }
 
@@ -1039,7 +1039,7 @@ function buildShareCard(list) {
     ctx.textAlign = 'center';
     ctx.font = '13px sans-serif';
     ctx.fillStyle = 'rgba(212,175,55,.55)';
-    ctx.fillText('青 岛 麻 将 · 本 机 实 时 记 录', value2 / 2, value3 - 42);
+    ctx.fillText('青 岛 麻 将 · 本 机 实 时 记 录', W / 2, H - 42);
     return canvas;
 }
 
