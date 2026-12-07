@@ -259,6 +259,8 @@ function enterRoom(roomId, token, ticket) {
     S.netDown = false;
     // O-01：换了房间，上一桌的状态版本号作废，别拿旧号码去问新房间
     S.stateSeq = 0;
+    // P1：动作序号也从服务端起点重新起步（第一帧 state 回来时用 view.actSeq 填）
+    S.actSeq = 0;
     // 默认不当成单机推送局：只有 home.js 单机开局、且 WS 真连上了才会置 true
     S.soloPush = false;
     // 进新房间先把上一桌的聊天清干净
@@ -354,6 +356,10 @@ async function pollOnce() {
             }
         }
         S.pollFail = 0;
+        // P1：动作序号跟着服务端走 —— 刷新 / 重进房间后本地从 1 数起会被当成重复请求丢回快照
+        if (typeof view.actSeq === 'number' && view.actSeq > (S.actSeq || 0)) {
+            S.actSeq = view.actSeq;
+        }
         S.view = view;
         // 调试面板用：轮询次数与最后一次成功时间，用来判断推送失效后兜底有没有在工作
         S.pollCount = (S.pollCount || 0) + 1;

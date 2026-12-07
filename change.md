@@ -3446,3 +3446,28 @@ BUG-038 当年只做到「节奏 / 判负」两类拆开，没做到房间之间
 
 - 真机没等到自然摸到花牌那一手（单机连打几局只撞到过一次春，那局没抓到后续帧），上面是注入数据验的渲染链；等爸爸哪局真扭一次，看牌桌左下角手牌前面那一行有没有花牌即可。
 - 问题清单 Excel 仍未回写。
+
+## 第八十七节 2.0.165：动作序号从服务端起点接着数（P1 点牌没反应）
+
+爸爸 2026-12-07 定的口径就两句：`state()` 里下发一个 `actSeq` 起点，前端 `enterRoom` 时拿它初始化 `S.actSeq`。
+
+### 一、为什么会「点了没反应」
+
+O-07 的动作幂等：前端每手带 `seq`（`table.js` 里 `S.actSeq = (S.actSeq || 0) + 1`），服务端 `Room.markActionSeq` 按 token 记最后处理过的号，`ApiRouter.action` 先问 `isReplayAction(token, seq)`，`seq <= last` 就当重复请求，**不执行**，只回当前快照。
+
+问题在 `S.actSeq` 只活在页面内存里：页面刷新、被系统回收、重进房间都会归零，第一手又从 1 发；服务端已经记到十几 —— 这一手被判重复丢掉，回的还是「原来的样子」。玩家看到的就是「点了没反应、牌打不出去」，反复点也一样（永远是 1）。
+
+### 二、改法（两处，各一行左右）
+
+- `Room` 加 `lastActionSeqOf(token)`：读这座最后处理过的号，没有给 0。
+- `ApiRouter.state(roomId, token, ticket, since)`：拼完 `view` 之后 `view.put("actSeq", room.lastActionSeqOf(token))`，再算 `ViewDigest`。
+- 前端 `nav.js`：`enterRoom` 里 `S.actSeq = 0`（跟着房间一起重置）；`pollOnce` 拿到帧后 `if (typeof view.actSeq === 'number' && view.actSeq > (S.actSeq || 0)) S.actSeq = view.actSeq;` —— 只往上取，不回退，发出去还没回来的那手不会被服务端的旧值冲掉。
+
+### 三、验证
+
+- 单测：`ActionSeqTest` 新增 `重进房间拿起点接着数就不再被当成重复`（本地发 1 会被吞 → 起点下发 12 → 13 能执行 → 没动作的座位起点 0）；`testDebugUnitTest` 全绿，`releaseCheck OK: 2.0.165 (2000165), 缓存串 20261207z72`。
+- 真机（小米 13 / 2.0.165，房间 318489）：出牌一手后 `view.actSeq = 2`、`S.actSeq = 2`；把 `S.actSeq` 手动清零（模拟刷新/重进房间）再拉一帧，`S.actSeq` 自己回到 2 —— 也就是刷新之后不会从 1 重数，动作不会再被判重复。
+
+### 四、这一轮没做的
+
+- 没做「服务端兜底放行」：比如同一座位连续几次被判重复就放宽一次。爸爸的口径是前端拿起点这一条，先按最小改法走。

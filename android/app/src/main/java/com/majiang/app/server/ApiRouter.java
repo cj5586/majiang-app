@@ -1578,6 +1578,9 @@ public class ApiRouter {
         room.reclaim(token, false);
         checkSeat(room, token, ticket);
         Map<String, Object> view = state(room, token);
+        // P1：这一座的动作序号起点。前端 seq 只活在页面内存里，刷新 / 重进房间会从 1 重数，
+        // 而服务端已经记到十几，会被当重复请求丢掉（点了没反应），所以把起点一起带下去
+        view.put("actSeq", room.lastActionSeqOf(token));
         int seq = ViewDigest.of(view);
         view.put("seq", seq);
         view.put("unchanged", false);

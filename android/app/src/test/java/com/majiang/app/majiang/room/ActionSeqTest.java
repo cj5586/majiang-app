@@ -1,5 +1,6 @@
 package com.majiang.app.majiang.room;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -42,6 +43,18 @@ public class ActionSeqTest {
         assertFalse("seq=0 表示老客户端，不参与幂等判断", room.isReplayAction("t1", 0));
         assertFalse("负数同理", room.isReplayAction("t1", -1));
         assertFalse("没 token 也不拦", room.isReplayAction(null, 3));
+    }
+
+    @Test
+    public void 重进房间拿起点接着数就不再被当成重复() {
+        Room room = newRoom();
+        room.markActionSeq("t1", 12);
+        // 刷新 / 重进房间后前端本地归零，第一手又发 1 —— 服务端当重复丢掉，玩家点了没反应
+        assertTrue("本地从 1 重数会被吞掉（这是要修的现象）", room.isReplayAction("t1", 1));
+        // 现在 state 把起点带下去，前端拿它初始化自己的计数
+        assertEquals("state 下发的起点必须是这一座最后处理过的号", 12, room.lastActionSeqOf("t1"));
+        assertFalse("起点 +1 发出去要能真的执行", room.isReplayAction("t1", room.lastActionSeqOf("t1") + 1));
+        assertEquals("没打过动作的座位起点是 0", 0, room.lastActionSeqOf("t9"));
     }
 
     @Test

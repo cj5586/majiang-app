@@ -208,6 +208,25 @@ public class Room {
     }
 
     /**
+     * 这一座已经处理到第几个动作序号（P1：重进房间要接着数，不能从 1 重新来）。
+     *
+     * <p>前端把 seq 只存在页面内存里：刷新、被系统回收、重进房间都会归零，
+     * 第一次动作又从 1 发，而服务端已经记到十几 —— 会被 {@link #isReplayAction}
+     * 当成「重复请求」直接丢回快照，玩家表现就是点了没反应、牌打不出去。
+     * 所以状态接口要把这个起点带下去，前端拿它初始化自己的计数。
+     *
+     * @param token 座位凭据
+     * @return 最后处理过的序号；没处理过给 0
+     */
+    public int lastActionSeqOf(String token) {
+        if (token == null) {
+            return 0;
+        }
+        Integer last = lastActionSeq.get(token);
+        return last == null ? 0 : last;
+    }
+
+    /**
      * 记一位玩家的档案摘要，只用于显示。
      *
      * @param seat   座位号
