@@ -3750,10 +3750,14 @@ if (!info || !info.exists) { throw new Error('房主这台机器上没有房间 
 - 单测 **147 条全绿**（`build/test-results/testDebugUnitTest` 汇总 tests=147 / failures=0 / errors=0，
   本轮没加新测试：改动集中在 `ApiRouter` 的路由分支和前端进房路径，`ApiRouter` 构造要 `Context`，台架上测不了，
   限频本身已被 `JoinThrottleTest` 4 条覆盖）；
-- 真机：构建完成后设备（40a77941）从 adb 掉线，静置数分钟未恢复，本轮真机复验未完成 ——
-  2.0.170 的接口改动按代码推演为准，装回设备后需复验这三条：
-  `GET /api/rooms` 回「已下线」、`GET /api/rooms/{真实房号}` 回 `{"exists":true}`、
-  `GET /api/rooms/999999` 连打 11 次后开始被限频。
+- 真机（小米 13，装上 2.0.170 后 WebView 注入）：中途设备掉过一次（adb `offline`），`adb kill-server` 重启后恢复，
+  三条都验到了 ——
+  - `GET /api/rooms` → `{"success":false,"message":"房间列表已下线，请用房号加入"}`；
+  - `GET /api/rooms/384709`（刚建的房的真号）→ `{"success":true,"data":{"exists":true}}`；
+    老的 `GET /api/rooms/384709/exists` 同样只回 `{"exists":true}`，房名 / 人数 / 开局状态都没了；
+  - `GET /api/rooms/999998` 连打 11 次：前 10 次 `exists:false`，第 11 次「试得太频繁了，等一分钟再试」。
+- 大厅实拍（联机房 664858）：地址行显示 `进房填：192.168.0.55:8888 664858`，
+  「复制地址」复制的就是这一整行。
 
 ### 五、留给测试的
 
