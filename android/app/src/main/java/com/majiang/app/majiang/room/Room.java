@@ -85,6 +85,15 @@ public class Room {
     private final long[] chatAt = new long[4];
 
     /**
+     * 每个座位「最后一次真的动手」的时间：出牌、过、吃碰杠胡、摇骰、聊天都算一次。
+     * <p>不能拿 {@code lastSeen} 顶替——那是轮询心跳，人只要开着页面就一直在刷新，
+     * 拿它判「3 分钟没动」永远判不到点，托管就形同虚设。
+     * <p>0 表示这一座还没动过手，由 {@link #lastActAt(int)} 懒记成当前时刻，
+     * 免得开局第一次判就当成「已经 3 分钟没动」。
+     */
+    private final long[] seatActAt = new long[4];
+
+    /**
      * BUG-029 时代限过「一局只能借一次」，爸爸 2026-12-04 改了口径：
      * 欠得多就多看几次广告，每看一段只给一份借分，所以这个上限作废。
      */
@@ -934,6 +943,8 @@ public class Room {
             p.setDisconnected(false);
             p.setOfflineSince(0);
             p.setLastSeen(System.currentTimeMillis());
+            // 刚把座位收回来，托管计时从这一刻重新算，别一回来就被判 3 分钟没动
+            noteSeatAct(p.getSeat());
             if (refund) {
                 // 2026-12-07：牌局还没结束就回来了 —— 托管时按退出扣的 2 分退回，
                 // 托管期间电脑替他打的输赢作废（回到托管那一刻的分再加回这 2 分）。
@@ -958,8 +969,39 @@ public class Room {
     }
 
     /**
-     * BUG-070：巡检一遍，谁在线却 3 分钟没动过，就转托管。
+     * 某座最后一次动手的时间；从没动过手就先记成现在（懒初始化）。
+     *
+     * @param seat 座位号，越界时直接给当前时间
+     * @return 毫秒时间戳
+     */
+    private long lastActAt(int seat) {
+        long now = System.currentTimeMillis();
+        if (seat < 0 || seat >= seatActAt.length) {
+            return now;
+        }
+        if (seatActAt[seat] <= 0) {
+            seatActAt[seat] = now;
+        }
+        return seatActAt[seat];
+    }
+
+    /**
+     * 记一笔「这一座真的动了手」。
+     * <p>托管巡检只看这个时间：出牌、过、吃碰杠胡、摇骰、聊天都算动手。
+     *
+     * @param seat 座位号
+     */
+    private void noteSeatAct(int seat) {
+        if (seat >= 0 && seat < seatActAt.length) {
+            seatActAt[seat] = System.currentTimeMillis();
+        }
+    }
+
+    /**
+     * BUG-070：巡检一遍，谁在线却 3 分钟没动过手，就转托管。
      * <p>由状态轮询顺路调（不另起线程）：有人还在轮询就说明这房间活着。
+     * <p>判的是「最后一次动手」而不是「最后一次轮询」：玩家一直盯着屏幕、一直有轮询，
+     * 但手上 3 分钟一张牌没出，就该把这一座交给电脑——这正是爸爸要的那条口径。
      *
      * @param now 当前时间
      * @return 这一拍转了几个
@@ -974,7 +1016,7 @@ public class Room {
             if (p == null || p.isAi() || p.isManaged() || p.isDisconnected()) {
                 continue;
             }
-            if (now - p.getLastSeen() >= IDLE_MANAGE_MS) {
+            if (now - lastActAt(seatIndex) >= IDLE_MANAGE_MS) {
                 if (markManaged(seatIndex, "3 分钟没动")) {
                     managedSeats++;
                 }
@@ -983,10 +1025,19 @@ public class Room {
         return managedSeats;
     }
 
-    /** 房间里还有没有真人（没有就整间收掉，别留电脑空转） */
+    /**
+     * 房间里还有没有真人（没有就整间收掉，别留电脑空转）。
+     * <p>托管（掉线 / 长时间不动）不算「人不在了」：座位还记着原设备 token，人一操作就收回来。
+     * 以前只看 {@code !isAi()}，单机里唯一那个真人被托管后就判成「一个真人都不剩」，
+     * 清理任务当场把房间删掉 —— 玩家抬头就是「房间不存在或已解散」，还白扣了 2 分。
+     * 主动退出的座位在 {@code quitByToken} 里已经把 managed 清了，不会算在这里。
+     */
     public synchronized boolean hasHuman() {
         for (GamePlayer p : seats) {
-            if (p != null && !p.isAi()) {
+            if (p == null) {
+                continue;
+            }
+            if (!p.isAi() || p.isManaged()) {
                 return true;
             }
         }
@@ -1050,6 +1101,8 @@ public class Room {
         if (chatSeat >= 0 && chatSeat < chatAt.length) {
             chatAt[chatSeat] = chatNow;
         }
+        // 人在牌桌上开口说话，说明没走开：托管计时跟着重置
+        noteSeatAct(chatSeat);
         chatSeq++;
         Map<String, Object> item = new LinkedHashMap<>();
         item.put("seq", chatSeq);
@@ -1345,6 +1398,8 @@ public class Room {
         handNo++;
         handSeq++;
         Arrays.fill(loanUsed, 0);
+        // 新一局从头算托管计时：上一局动手的旧时间不能带进来
+        Arrays.fill(seatActAt, 0L);
         // 只有开局 / 换新桌时才摇骰定庄；庄家连庄、下家坐庄都直接沿用座位
         if (diceDecide) {
             for (int seatIndex = 0; seatIndex < 4; seatIndex++) {
@@ -1715,6 +1770,10 @@ public class Room {
         if (status == Status.PLAYING) {
             return "本局还没结束";
         }
+        // 点「继续」本身就是一次真实操作：先把这一座从托管里收回来（扣的 2 分一并退回），
+        // 再清「本局结束还没回来」的座位。顺序反过来就成了「人明明回来了，座位却被当没回来清掉」，
+        // 单机房里唯一那个真人一走这条，房间会被判成没真人当场解散。
+        reclaim(token, true);
         // BUG-070 口径（爸爸 2026-12-04）：托管只保到本局结束。
         // 这局打完了人还没回来，座位就收掉，别再让电脑替他打下一局——房主重新加人。
         int dropped = dropManagedSeats();
@@ -2029,6 +2088,8 @@ public class Room {
         if (!game.act(p.getSeat(), action)) {
             return "当前不能执行该操作";
         }
+        // 这一手是真的点了（不是引擎替打），把「最后一次动手」往后推
+        noteSeatAct(p.getSeat());
         if (game.getPhase() == Game.Phase.FINISHED) {
             status = Status.FINISHED;
             lastEvent = "本局结束";

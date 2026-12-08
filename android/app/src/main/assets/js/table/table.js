@@ -718,9 +718,10 @@ function renderGame(view) {
  * 动作按钮摆出来之后，没人点就自己走。
  *
  * <p>吃 / 碰 / 杠 / 扭 / 不胡 这些按钮以前会一直挂在牌桌上，另外三家干等着。
- * 现在给 15 秒：到点先把这一手「过」掉（能过就过），再把整座交给电脑托管，
- * 后面摸什么打什么全由它替你出。想接回来点胶囊上的「托管中」，
- * 走的就是 BUG-051 那一套 reclaim。
+ * 现在给 15 秒：到点先把这一手「过」掉（能过就过），牌局接着往下走。
+ * <p>整座交给电脑是另一档：连续 3 分钟一次都没动手，服务端 {@code Room.checkIdleManaged} 才托管，
+ * 那时按中途退出扣 2 分；想接回来点胶囊上的「托管中」，走的就是 BUG-051 那一套 reclaim。
+ * 15 秒就扣 2 分太狠（手慢、接个电话就中招，清单 S-02 也是这个意见），所以这里不再直接托管。
  */
 var CLAIM_IDLE_MS = 15000;
 var claimClockKey = '';
@@ -758,7 +759,7 @@ function tickClaimClock() {
         return;
     }
     var left = Math.max(0, Math.ceil((claimClockAt + CLAIM_IDLE_MS - Date.now()) / 1000));
-    el.textContent = left + ' 秒后交给电脑';
+    el.textContent = left + ' 秒后自动替你打';
     // O-19：最后 5 秒来一串两短震，提醒「再不动就交给电脑了」
     if (left <= 5 && left > 0 && !claimClockWarned) {
         claimClockWarned = true;
@@ -824,14 +825,8 @@ async function onClaimIdle() {
             S.busyAt = 0;
         }
     }
-    try {
-        await api('/api/rooms/' + S.roomId + '/manage', {
-            body: {token: S.token, ticket: S.ticket}
-        });
-        toast('15 秒没动，这一座先交给电脑；点胶囊上的「托管中」就接回来');
-    } catch (e) {
-        // 托管没成功也别在牌桌上弹红条，下一次轮询还在
-    }
+    // 这里只把这一手过掉，不把整座交出去：真托管要按「中途退出」扣 2 分，
+    // 手慢一次就被扣太狠。连续 3 分钟一次都没动手时，服务端 Room.checkIdleManaged 才会托管。
     pollOnce();
 }
 

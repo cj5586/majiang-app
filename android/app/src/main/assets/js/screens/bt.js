@@ -287,9 +287,12 @@ window.__btDisconnected = function (reason) {
 
 function btTryReconnect() {
     if (btReconnectCount >= 3) {
-        toast('蓝牙重连失败，请回到首页重新连接', true);
+        // BUG-126：原来这里调的 hideRoom() 全工程从来没定义过，bt.js 又是 'use strict'，
+        // 执行到这里直接抛 ReferenceError，后面的收尾一行都跑不到：页面停在蓝牙面板、
+        // 按钮还是 disabled，只能强杀 App。改成走已有的回首页入口 —— 它会一并停蓝牙、
+        // 清掉座位与轮询，回到首页可以重新连。
         localStorage.removeItem('__bt_session');
-        hideRoom();
+        leaveToHome('蓝牙重连失败，请回首页重新连接', true);
         return;
     }
     btReconnectCount++;

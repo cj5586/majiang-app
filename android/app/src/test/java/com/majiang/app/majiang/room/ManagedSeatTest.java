@@ -156,7 +156,9 @@ public class ManagedSeatTest {
             f.set(room, Room.Status.FINISHED);
 
             // 清座以后一个真人都不剩：房间要结账并喊解散，不能留三家电脑空转
-            assertNull(room.nextHand("t1"));
+            // 这里用一个不匹配托管座位的 token 模拟「托管的人没回来，由别人推进下一局」；
+            // 若用他本人的 token，等于他自己点了继续 —— 那是「回来了」，座位会先被收回。
+            assertNull(room.nextHand("t-none"));
             assertTrue("没有真人必须解散", dissolved[0]);
             assertFalse("解散后房间里不该还有真人", room.hasHuman());
             assertNull("托管那一位的座位已经清掉", byName(room, "甲"));
