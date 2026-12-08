@@ -13,8 +13,8 @@ android {
         targetSdk = 34
         // 版本号规则：1.<小版本>.<构建号>，构建号 0-999，满 1000 进小版本；大改版才升 2.x
         // versionCode = 主*1000000 + 次*1000 + 构建号，保证单调递增且随进位自然增长
-        versionCode = 2000171
-        versionName = "2.0.171"
+        versionCode = 2000172
+        versionName = "2.0.172"
     }
 
     buildTypes {
@@ -100,6 +100,18 @@ tasks.register('checkAssets') {
     }
 }
 tasks.named('preBuild').configure { dependsOn 'checkAssets' }
+
+// OO-16：前端门禁 —— 单测、语法、约定三条一起跑，提测前必过。
+// 这一轮之前，npm test 5 条红的用例（link.test.mjs）能一路躺在主干上，就是门禁里没有前端测试。
+// 逃生开关：gradle ... -PskipFrontendTest（机器上没装 node 时用，正常提测别用）。
+tasks.register('frontendCheck', Exec) {
+    group = 'verification'
+    description = 'OO-16：node --check 语法 + 前端约定检查 + node --test 单测'
+    onlyIf { !project.hasProperty('skipFrontendTest') }
+    workingDir project.rootProject.projectDir.parentFile
+    commandLine 'cmd', '/c',
+            'node scripts/check_js_syntax.mjs && node scripts/check_js_conventions.mjs && node --test test/*.test.mjs'
+}
 
 // O-42 发版门禁：版本号三处必须一致，缓存串也必须跟版本号对得上。
 // 以前全靠人记——手改 build.gradle 的 versionCode/versionName、main.js 的 APP_VERSION、
@@ -206,6 +218,15 @@ tasks.register('stampCacheBust') {
         def stamp = new Date().format('yyyyMMdd') + 'z' + buildNo
         def f = file('src/main/assets/index.html')
         def html = f.text
+        // S-11：CI 里想「只校验不写」，加 -PstampCheckOnly 就不再回写文件，工作区保持干净
+        if (project.hasProperty('stampCheckOnly')) {
+            def current = (html =~ /\?v=([0-9a-zA-Z]+)/).collect { it[1] } as Set
+            println "缓存串只校验不写：当前 ${current}，期望 ${stamp}"
+            if (current.size() != 1 || current.first() != stamp) {
+                println "（跨天或改版本号后第一次构建必然不一样，属正常；要真刷请去掉 -PstampCheckOnly）"
+            }
+            return
+        }
         def updated = html.replaceAll(/\?v=[0-9a-zA-Z]+/, '?v=' + stamp)
         if (updated != html) {
             f.text = updated
@@ -213,7 +234,10 @@ tasks.register('stampCacheBust') {
         }
     }
 }
-tasks.named('releaseCheck').configure { dependsOn 'stampCacheBust' }
+tasks.named('releaseCheck').configure {
+    dependsOn 'stampCacheBust'
+    dependsOn 'frontendCheck'
+}
 tasks.named('preBuild').configure { dependsOn 'releaseCheck' }
 
 // AI 强度回归台架（BUG-085）：

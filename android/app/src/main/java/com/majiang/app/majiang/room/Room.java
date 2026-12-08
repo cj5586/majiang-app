@@ -94,6 +94,15 @@ public class Room {
     private final long[] seatActAt = new long[4];
 
     /**
+     * 本房间「最后一次真人动手」的时间戳，给清理任务判僵尸房用（OO-17）。
+     * <p>和 {@link #seatActAt} 的区别是：这本账只认真人，托管座位（{@code isAi() == true}）
+     * 不记。全员托管、代打引擎又卡在 PLAYING 的时候，靠它才能判出
+     * 「这桌已经 30 分钟没人真动过手」，否则两条清理路径都进不去，房间一直挂着。
+     * <p>0 表示还没有真人动过手；开局 {@code startHand()} 会先记成开局那一刻。
+     */
+    private volatile long lastHumanActAt;
+
+    /**
      * BUG-029 时代限过「一局只能借一次」，爸爸 2026-12-04 改了口径：
      * 欠得多就多看几次广告，每看一段只给一份借分，所以这个上限作废。
      */
@@ -993,7 +1002,13 @@ public class Room {
      */
     private void noteSeatAct(int seat) {
         if (seat >= 0 && seat < seatActAt.length) {
-            seatActAt[seat] = System.currentTimeMillis();
+            long now = System.currentTimeMillis();
+            seatActAt[seat] = now;
+            GamePlayer player = seats[seat];
+            // 只有真人算数：电脑代打、托管中的座位都不该让「僵尸房」判定重新计时
+            if (player != null && !player.isAi() && !player.isManaged()) {
+                lastHumanActAt = now;
+            }
         }
     }
 
@@ -1023,6 +1038,29 @@ public class Room {
             }
         }
         return managedSeats;
+    }
+
+    /**
+     * OO-17：一局打了很久、却没有任何真人再动过手 —— 用来收掉「全员托管卡在 PLAYING」的僵尸房。
+     *
+     * <p>为什么需要这一条：{@code hasHuman()} 现在把托管座位也算成「人还在」（这是对的，
+     * 否则一托管就散房），于是清理任务的两条路径（没人 / 非 PLAYING 且超时）都进不去；
+     * 万一代打引擎卡住，这间房既不会结束也不会被删，只能等玩家真回来。
+     * <p>平时不会触发：只要有一个真人出过牌，计时就重新开始。
+     *
+     * @param now   当前时间
+     * @param ttlMs 允许「真人一直不操作」的最长时长
+     * @return true 表示这是一间该收掉的僵尸房
+     */
+    public synchronized boolean idlePlayingTooLong(long now, long ttlMs) {
+        if (status != Status.PLAYING) {
+            return false;
+        }
+        if (lastHumanActAt <= 0) {
+            // 还没有真人动过手，判不出「多久没动」，交给其它清理路径
+            return false;
+        }
+        return now - lastHumanActAt >= ttlMs;
     }
 
     /**
@@ -1400,6 +1438,8 @@ public class Room {
         Arrays.fill(loanUsed, 0);
         // 新一局从头算托管计时：上一局动手的旧时间不能带进来
         Arrays.fill(seatActAt, 0L);
+        // 开局这一刻本身就有人在操作，僵尸房计时从这儿起算
+        lastHumanActAt = System.currentTimeMillis();
         // 只有开局 / 换新桌时才摇骰定庄；庄家连庄、下家坐庄都直接沿用座位
         if (diceDecide) {
             for (int seatIndex = 0; seatIndex < 4; seatIndex++) {

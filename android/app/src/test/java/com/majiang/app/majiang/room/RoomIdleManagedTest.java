@@ -170,4 +170,81 @@ public class RoomIdleManagedTest {
             scheduler.shutdownNow();
         }
     }
+
+    /** 直接改「最后一次真人动手」的时间，省得等真过 30 分钟 */
+    private static void setLastHumanActAt(Room room, long at) throws Exception {
+        Field f = Room.class.getDeclaredField("lastHumanActAt");
+        f.setAccessible(true);
+        f.setLong(room, at);
+    }
+
+    @Test
+    public void 开着局却半小时没人真动手_按僵尸房收掉() throws Exception {
+        ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+        try {
+            Room room = new Room("r11", "单机房", new GameSettings(), true, scheduler, 0);
+            room.addHuman("甲", "t1");
+            room.addAi();
+            room.addAi();
+            room.addAi();
+            attachPlayingGame(room, scheduler);
+
+            long now = System.currentTimeMillis();
+            long ttl = 30L * 60 * 1000;
+            setLastHumanActAt(room, now - ttl - 1000L);
+
+            // 全员托管卡在 PLAYING：hasHuman 说「人还在」、stale 又只收非 PLAYING，
+            // 两条清理路径都进不去，只能靠这条兜底
+            assertTrue(room.hasHuman());
+            assertTrue("半小时没人真动手，该收", room.idlePlayingTooLong(now, ttl));
+        } finally {
+            scheduler.shutdownNow();
+        }
+    }
+
+    @Test
+    public void 刚有人出过牌就不算僵尸房() throws Exception {
+        ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+        try {
+            Room room = new Room("r12", "单机房", new GameSettings(), true, scheduler, 0);
+            room.addHuman("甲", "t1");
+            room.addAi();
+            room.addAi();
+            room.addAi();
+            attachPlayingGame(room, scheduler);
+
+            long now = System.currentTimeMillis();
+            long ttl = 30L * 60 * 1000;
+            setLastHumanActAt(room, now - 60_000L);
+            assertFalse("一分钟前还出过牌，不能收", room.idlePlayingTooLong(now, ttl));
+        } finally {
+            scheduler.shutdownNow();
+        }
+    }
+
+    @Test
+    public void 没开局的或没真人动过手的房间都不按僵尸房处理() throws Exception {
+        ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+        try {
+            long now = System.currentTimeMillis();
+            long ttl = 30L * 60 * 1000;
+
+            // ① 还在等人：状态不是 PLAYING
+            Room waiting = new Room("r13", "等人的房", new GameSettings(), false, scheduler, 0);
+            waiting.addHuman("甲", "t1");
+            setLastHumanActAt(waiting, now - ttl - 1000L);
+            assertFalse("没开局的房间交给 idle-1h 那条", waiting.idlePlayingTooLong(now, ttl));
+
+            // ② 开着局，但还没有真人动过手（lastHumanActAt 仍是 0）
+            Room fresh = new Room("r14", "刚开局", new GameSettings(), false, scheduler, 0);
+            fresh.addHuman("乙", "t2");
+            fresh.addAi();
+            fresh.addAi();
+            fresh.addAi();
+            attachPlayingGame(fresh, scheduler);
+            assertFalse("判不出「多久没动」，不能收", fresh.idlePlayingTooLong(now, ttl));
+        } finally {
+            scheduler.shutdownNow();
+        }
+    }
 }

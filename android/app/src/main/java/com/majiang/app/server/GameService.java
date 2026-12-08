@@ -33,6 +33,14 @@ public class GameService {
     private static final long AI_DELAY_SINGLE_MS = 2000;
     /** 房间空闲回收时间 */
     private static final long ROOM_TTL_MS = 60 * 60 * 1000L;
+
+    /**
+     * OO-17：一局打到一半、真人却整整 30 分钟没动过手，也当僵尸房收掉。
+     * <p>只管「全员托管卡在 PLAYING」这种极端情况：hasHuman() 把托管算成人在，
+     * 上面那条 stale 又只收非 PLAYING 的房间，两条路都进不去，房就一直挂着。
+     * <p>平时不触发 —— 只要有一个真人出过牌，计时就重来；正常一局也就几分钟。
+     */
+    private static final long PLAYING_IDLE_MS = 30 * 60 * 1000L;
     /**
      * O-04：每房独立调度池的房数上限。
      *
@@ -216,7 +224,10 @@ public class GameService {
             boolean noHuman = !r.hasHuman();
             boolean stale = !noHuman && now - r.getLastActive() > ROOM_TTL_MS
                     && r.getStatus() != Room.Status.PLAYING;
-            if (!noHuman && !stale) {
+            // OO-17：开着局却没人真动过手（全员托管 + 引擎卡住），也收
+            boolean zombiePlaying = !noHuman && !stale
+                    && r.idlePlayingTooLong(now, PLAYING_IDLE_MS);
+            if (!noHuman && !stale && !zombiePlaying) {
                 continue;
             }
             // BUG-109：删房只有一条路径 —— 和 dissolveIfNoHuman 一样先 close() 结账再摘掉。
@@ -227,7 +238,7 @@ public class GameService {
                 Log.w("GameService", "房间 " + e.getKey() + " 关闭落账失败", t);
             }
             RunLog.i("ROOM", "room=" + e.getKey() + " op=purge reason="
-                    + (noHuman ? "no-human" : "idle-1h"));
+                    + (noHuman ? "no-human" : zombiePlaying ? "playing-idle-30m" : "idle-1h"));
             rooms.remove(e.getKey());
             releaseRoomPools(e.getKey());
         }

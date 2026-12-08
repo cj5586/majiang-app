@@ -4355,3 +4355,116 @@ if (now - p.getLastSeen() >= IDLE_MANAGE_MS) { markManaged(...) }
   设置项 `#setVibrate` 默认开（`core/settings.js:47`）。真机实测 `navigator.vibrate(30)` 与
   `[20,60,20]` 都返回 `true`，logcat 没有「Blocked call to navigator.vibrate」——
   这条拦截只在「页面还没被真实点过」时出现，进牌局点过按钮就不会再触发。
+
+## 第九十六节 2.0.172：把「同类问题别再躺到主干上」这件事做进构建里
+
+爸爸 2026-12-08「测试那边来说 bug 都验过了，可以搞优化的问题了」。这一轮挑的是
+02 页里三条高优先级、且**收益确定、风险低**的工程项（OO-15 / OO-16 / OO-17），
+外加 03 页 S-11 的一个构建开关。产品体验类的优化（OO-01 锁外序列化、OO-06 二维码、
+OO-09 压测、OO-10 e2e）没动，理由写在最后。
+
+### 一、OO-15：前端约定门禁（嵌套同名 / 单字母变量）
+
+2.0.170 的 BUG-122~125 四条 P1 全是「两层循环都写了 `var index`」——语法合法、
+`node --check` 也过、当时的单测也没覆盖，最后只能上真机才看出来。这类问题靠肉眼守不住。
+
+新增 `scripts/check_js_conventions.mjs`，卡两条：
+
+1. **嵌套循环变量不能同名**：把注释、字符串、模板串抹成等长空白（保住行号）后，
+   逐个找 `for (...)` 的循环变量与循环体范围，判断内层 for 是否落在外层 for 的体内、
+   且变量同名。这里不能只按「同名出现两次」判——那样会把不同函数里两次同名的 for 全算成错，
+   第一版脚本误报了 612 条，实际只有 0 条。
+2. **变量声明不能是单个字母**：`var W` / `var H` / `var R` / `var C` / `var L` 这类，
+   阿里规约和爸爸的要求都不允许。`S` 明确豁免——它是全项目共用的前端状态对象
+   （视图、房间、token 都在里头），几十个文件都在引用，改名风险远大于收益，脚本里写明了理由。
+
+现存告警清了 7 处（都是局部量，改成语义词）：
+
+| 文件 | 原名 | 改成 |
+| --- | --- | --- |
+| `core/history.js` | `W` / `H`（战绩单画布宽高，33 处引用） | `canvasWidth` / `canvasHeight` |
+| `screens/link.js` | `R` / `C`（占位表行列数，12 处引用） | `rowCount` / `columnCount` |
+| `core/settings.js` | `L`（相对亮度，3 处引用） | `luminance` |
+
+### 二、OO-16：releaseCheck 挂上前端三件套
+
+以前 `releaseCheck`（`build.gradle:108`）只校验版本四处一致 + 缓存串形状 + 番型表，
+**不跑 npm test、不跑 node --check**。2.0.170 那轮 `link.test.mjs` 5 条红的用例
+能一路躺在主干上，就是门禁里没有前端测试。
+
+现在：
+
+- 新增 gradle 任务 `frontendCheck`（`Exec`），工作目录是工程根，依次跑
+  `scripts/check_js_syntax.mjs`（41 个 js 全量 `node --check`）→
+  `scripts/check_js_conventions.mjs`（上面那两条）→ `node --test test/*.test.mjs`（18 条纯函数单测）；
+- `releaseCheck` 增加 `dependsOn 'frontendCheck'`，而 `preBuild` 本来就依赖 `releaseCheck`
+  —— 等于**每次提测构建都必跑**，改坏主流程会当场红；
+- 逃生开关 `-PskipFrontendTest`：机器上没装 node 时用，正常提测别用。
+
+构建实测输出：
+
+```
+> Task :app:frontendCheck
+前端语法检查通过：41 个 js 文件
+前端约定检查通过：41 个文件，无嵌套同名循环变量、无单字母变量
+# pass 18  # fail 0
+> Task :app:stampCacheBust
+缓存串已刷新：?v=20261208z172
+> Task :app:releaseCheck
+releaseCheck OK: 2.0.172 (2000172), 缓存串 20261208z172, 番型表 30 项对得上
+```
+
+`package.json` 同步加了三个脚本：`npm run check:js`（只查语法）、`npm run lint:js`（只查约定）、
+`npm run check`（三条一起）。
+
+### 三、OO-17：全员托管卡在 PLAYING 的僵尸房，也给一条收尾路径
+
+2.0.171 把 `hasHuman()` 改成「托管座位也算人还在」（否则一托管就散房，这是对的），
+副作用是 `GameService.cleanup()` 的两条路径都进不去了：
+
+- `noHuman`：托管算人在 → 永远 false；
+- `stale`：只收 `status != PLAYING` 的房间 → 正在打的房也进不去。
+
+万一代打引擎卡住，这间房既不会结束也不会被删，只能等玩家真回来。补法：
+
+- `Room` 新增一本只认真人的账 `lastHumanActAt`：`noteSeatAct()` 里只在
+  `!isAi() && !isManaged()` 时更新它（托管座位、电脑代打都不该让计时重来），
+  `startHand()` 开局记一次，避免「刚开局就被判 30 分钟没人动」；
+- 新增 `Room.idlePlayingTooLong(now, ttlMs)`：`PLAYING` 且真人超过 ttl 没动手才为真，
+  `lastHumanActAt == 0`（还没人动过手）直接返回 false，交给其它路径；
+- `GameService` 加常量 `PLAYING_IDLE_MS = 30 分钟`，`cleanup()` 多一个分支，
+  命中时和别的路径一样先 `close()` 结账再摘房，日志 `op=purge reason=playing-idle-30m`。
+
+平时不会触发：正常一局几分钟就结束，只要有一个真人出过牌，计时就重新开始。
+
+### 四、S-11：构建只想校验、不想改工作区，加 `-PstampCheckOnly`
+
+`stampCacheBust` 用 `new Date()` 生成 `?v=` 并回写 `index.html`：同一天重复构建不脏，
+跨天第一次构建必改文件，CI 里要求工作区干净、或想从 commit 复现产物时会被卡住。
+现在加 `-PstampCheckOnly`：只打印「当前 / 期望」两个缓存串，不回写文件。
+
+### 五、验证
+
+- **单测 154 / 0 / 0**（1 skipped，是既有用例）。新增 `RoomIdleManagedTest` 三条：
+  `开着局却半小时没人真动手_按僵尸房收掉`、`刚有人出过牌就不算僵尸房`、
+  `没开局的或没真人动过手的房间都不按僵尸房处理`；该文件现在 7 条全绿。
+- **构建**：`releaseCheck OK: 2.0.172 (2000172)`，缓存串 `20261208z172`，番型表 30 项对上；
+  前端三件套在 `preBuild` 阶段自动跑过（见上面输出）。
+- **真机**（小米 13 / Android 16，已装 2.0.172）：首页「玩家 32 分」、右下 `v2.0.172`；
+  连连看棋盘 23×6 完整铺满 138 张、HUD「剩余 138 / 已消 0」——
+  说明 `rowCount` / `columnCount` 那 12 处引用没改坏。
+- **未验完**：验到一半 ADB 掉线（`adb devices` 变成 `no devices`，`kill-server` 重启也没回来，
+  USB 物理连接问题，不是应用问题）。还差两项：①连连看点一对可连通同牌看能否消掉；
+  ②战绩页那张 canvas 卡片（`canvasWidth` / `canvasHeight` 那 33 处）画出来是否正常。
+  设备接回后补验，若这两项有问题当轮就回滚改名。
+
+### 六、为什么没动 OO-01 / OO-06 / OO-09 / OO-10
+
+- **OO-01（GameView.build 移出临界区）**：`build()` 里读的是 room/game 的几十个 getter，
+  真要「先拿不可变快照再序列化」，等于要给这些状态再抽一层快照结构，改动面覆盖整个房间层，
+  收益只是「出牌延迟更稳」。没有实测数据支撑这个收益，本轮不动，等压测（OO-09）有数字再决定。
+- **OO-06（IP:端口:房间号 二维码）**：要引一个二维码库，离线环境下得自己实现编码，
+  属于「新功能」而不是「优化」，单独排一轮。
+- **OO-09（压测）**：需要能跑长任务的机器 + 连续 100 局，本轮没条件。
+- **OO-10（Playwright e2e）**：要引依赖，当前工程刻意保持「零依赖、node --test 直接跑」，
+  引 playwright 会破坏这个约定，先和爸爸对一下再动。
