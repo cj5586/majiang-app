@@ -841,7 +841,7 @@ function stopRewardedAd() {
 
 /** 首页底栏四个文字入口：直接转发到已有按钮，不新增逻辑 */
 function bindHomeFoot() {
-    var value = {
+    var footTarget = {
         rules: 'btnOpenRules',
         history: 'btnOpenHistory',
         skin: 'btnOpenSettings',
@@ -850,7 +850,7 @@ function bindHomeFoot() {
     document.querySelectorAll('#home .home-foot .ft').forEach(function (btn) {
         // 用 onclick 覆盖式绑定，refreshHomeRules 每次刷新都会调它也不会重复绑定
         btn.onclick = function () {
-            var target = $(k[this.getAttribute('data-foot')]);
+            var target = $(footTarget[this.getAttribute('data-foot')]);
             if (target) {
                 target.click();
             }

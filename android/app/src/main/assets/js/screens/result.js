@@ -310,22 +310,22 @@ function stopResultFx() {
 /** 排三束烟花的位置和每颗火星的方向；每轮重排一次，位置才会换地方 */
 function makePlan(w, h) {
     var plan = [];
-    for (var index = 0; index < 3; index++) {
+    for (var burstIndex = 0; burstIndex < 3; burstIndex++) {
         var colors = ['#ffd960', '#ffb347', '#ff7ad9', '#7ce7ff', '#b9ff7c', '#fff2c8'];
         var base = colors[(Math.random() * colors.length) | 0];
-        var value = w < 700 ? 12 : 15;
+        var dotCount = w < 700 ? 12 : 15;
         var dots = [];
-        for (var index = 0; index < value; index++) {
-            var value2 = (Math.PI * 2 / value) * index + Math.random() * .24;
+        for (var dotIndex = 0; dotIndex < dotCount; dotIndex++) {
+            var startAngle = (Math.PI * 2 / dotCount) * dotIndex + Math.random() * .24;
             dots.push({
-                a: value2,
+                a: startAngle,
                 c: Math.random() < .22 ? '#fff6d8' : base,
                 r: 34 + Math.random() * 52,
                 s: 4.5 + Math.random() * 4.5
             });
         }
         plan.push({
-            x: w * (.2 + index * .3 + Math.random() * .08),
+            x: w * (.2 + burstIndex * .3 + Math.random() * .08),
             y: h * (.13 + Math.random() * .16),
             dots: dots
         });
@@ -344,19 +344,19 @@ function fxPaint(t) {
     }
     var frag = document.createDocumentFragment();
     var fall = 10 * t * t;
-    for (var index = 0; index < R_FX.plan.length; index++) {
-        var burst = R_FX.plan[index];
-        for (var index = 0; index < burst.dots.length; index++) {
-            var value = burst.dots[index];
+    for (var burstIndex = 0; burstIndex < R_FX.plan.length; burstIndex++) {
+        var burst = R_FX.plan[burstIndex];
+        for (var dotIndex = 0; dotIndex < burst.dots.length; dotIndex++) {
+            var dot = burst.dots[dotIndex];
             var el = document.createElement('i');
-            var size = value.s * (1.35 - .55 * t);
-            var rr = value.r * t;
-            el.style.left = (burst.x + Math.cos(value.a) * rr) + 'px';
-            el.style.top = (burst.y + Math.sin(value.a) * rr + fall) + 'px';
+            var size = dot.s * (1.35 - .55 * t);
+            var rr = dot.r * t;
+            el.style.left = (burst.x + Math.cos(dot.a) * rr) + 'px';
+            el.style.top = (burst.y + Math.sin(dot.a) * rr + fall) + 'px';
             el.style.width = size + 'px';
             el.style.height = size + 'px';
             el.style.opacity = (1 - .5 * t).toFixed(2);
-            el.style.background = 'radial-gradient(circle, #fff 0%, ' + value.c + ' 45%, rgba(0,0,0,0) 72%)';
+            el.style.background = 'radial-gradient(circle, #fff 0%, ' + dot.c + ' 45%, rgba(0,0,0,0) 72%)';
             frag.appendChild(el);
         }
     }

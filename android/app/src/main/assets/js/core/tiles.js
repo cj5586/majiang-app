@@ -92,58 +92,61 @@ var FACE_NUDGE = {
 
 /** 找出图片里非透明、非纯白的范围，把图案整体挪到正中；本来居中就返回 null */
 function centeredFace(code, img) {
-    var naturalWidth = img.naturalWidth;
-    var naturalHeight = img.naturalHeight;
-    if (!naturalWidth || !naturalHeight) {
+    var imageWidth = img.naturalWidth;
+    var imageHeight = img.naturalHeight;
+    if (!imageWidth || !imageHeight) {
         return null;
     }
-    var sw = Math.max(8, Math.round(naturalWidth / 2));
-    var sh = Math.max(8, Math.round(naturalHeight / 2));
+    // 先用一半尺寸探一遍像素：全尺寸扫太慢，挪动量按比例还原就够了
+    var sampleWidth = Math.max(8, Math.round(imageWidth / 2));
+    var sampleHeight = Math.max(8, Math.round(imageHeight / 2));
     var probe = document.createElement('canvas');
-    probe.width = sw;
-    probe.height = sh;
-    var pg = probe.getContext('2d');
-    pg.drawImage(img, 0, 0, sw, sh);
+    probe.width = sampleWidth;
+    probe.height = sampleHeight;
+    var probeCtx = probe.getContext('2d');
+    probeCtx.drawImage(img, 0, 0, sampleWidth, sampleHeight);
     var data;
     try {
-        data = pg.getImageData(0, 0, sw, sh).data;
-    } catch (e) {
+        data = probeCtx.getImageData(0, 0, sampleWidth, sampleHeight).data;
+    } catch (err) {
         return null;
     }
-    var minX = sw, maxX = -1, minY = sh, maxY = -1;
-    for (var index = 0; index < sh; index++) {
-        for (var index2 = 0; index2 < sw; index2++) {
-            var naturalWidth = (index * sw + index2) * 4;
-            if (data[naturalWidth + 3] < 16) {
-                continue;
+    // 在探针图里圈出有内容的最小矩形
+    var minX = sampleWidth, maxX = -1, minY = sampleHeight, maxY = -1;
+    for (var rowIndex = 0; rowIndex < sampleHeight; rowIndex++) {
+        for (var columnIndex = 0; columnIndex < sampleWidth; columnIndex++) {
+            var pixelIndex = (rowIndex * sampleWidth + columnIndex) * 4;
+            if (data[pixelIndex + 3] < 16) {
+                continue;   // 全透明
             }
-            if (data[naturalWidth] > 246 && data[naturalWidth + 1] > 246 && data[naturalWidth + 2] > 246) {
-                continue;
+            if (data[pixelIndex] > 246 && data[pixelIndex + 1] > 246 && data[pixelIndex + 2] > 246) {
+                continue;   // 纯白
             }
-            if (index2 < minX) minX = index2;
-            if (index2 > maxX) maxX = index2;
-            if (index < minY) minY = index;
-            if (index > maxY) maxY = index;
+            if (columnIndex < minX) { minX = columnIndex; }
+            if (columnIndex > maxX) { maxX = columnIndex; }
+            if (rowIndex < minY) { minY = rowIndex; }
+            if (rowIndex > maxY) { maxY = rowIndex; }
         }
     }
     if (maxX < minX || maxY < minY) {
         return null;
     }
-    var dx = (minX + maxX + 1) * (naturalWidth / sw) / 2 - naturalWidth / 2;
-    var dy = (minY + maxY + 1) * (naturalHeight / sh) / 2 - naturalHeight / 2;
+    // 内容中心与图心的偏差，按「原图/探针」的比例还原到原图尺度
+    var offsetX = (minX + maxX + 1) * (imageWidth / sampleWidth) / 2 - imageWidth / 2;
+    var offsetY = (minY + maxY + 1) * (imageHeight / sampleHeight) / 2 - imageHeight / 2;
     // 手动补偿：正的 x/y 表示把图案往右下挪
     var nudge = FACE_NUDGE[code];
     if (nudge) {
-        dx -= nudge.x;
-        dy -= nudge.y;
+        offsetX -= nudge.x;
+        offsetY -= nudge.y;
     }
-    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) {
-        return null;
+    if (Math.abs(offsetX) < 1 && Math.abs(offsetY) < 1) {
+        return null;   // 本来就居中，不用重画
     }
     var out = document.createElement('canvas');
-    out.width = naturalWidth;
-    out.height = naturalHeight;
-    out.getContext('2d').drawImage(img, -Math.round(dx), -Math.round(dy));
+    out.width = imageWidth;
+    out.height = imageHeight;
+    out.getContext('2d').drawImage(img, -Math.round(offsetX), -Math.round(offsetY));
     return out.toDataURL('image/png');
 }
 
@@ -286,18 +289,20 @@ function meldLayIndex(m, seat) {
 function meldsHTML(melds, size, seat, fresh) {
     var html = '';
     var from = typeof fresh === 'number' ? fresh : (melds || []).length;
-    for (var index = 0; index < (melds || []).length; index++) {
-        var value = melds[index];
-        var isNiu = isNiuMeld(value);
+    for (var meldIndex = 0; meldIndex < (melds || []).length; meldIndex++) {
+        var meld = melds[meldIndex];
+        var isNiu = isNiuMeld(meld);
         var tag = isNiu
             ? '<span class="tag">扭</span>'
-            : (value.type === 'AN_GANG' ? '<span class="tag">暗</span>' : '');
-        var lay = meldLayIndex(value, seat);
+            : (meld.type === 'AN_GANG' ? '<span class="tag">暗</span>' : '');
+        var lay = meldLayIndex(meld, seat);
         // 扭的副露张数没谱，允许换行；自己的副露在手牌上方整行摊开，不会再被侧栏裁掉
-        html += '<div class="meld' + (isNiu ? ' niu' : '') + (index >= from ? ' fresh' : '') + '">' + tag;
-        for (var index = 0; index < value.tiles.length; index++) {
+        html += '<div class="meld' + (isNiu ? ' niu' : '') + (meldIndex >= from ? ' fresh' : '') + '">' + tag;
+        for (var tileIndex = 0; tileIndex < meld.tiles.length; tileIndex++) {
             // 别人给的那张不躺倒，直接扣成牌背：位置本身就能说明是谁给的，也不挡旁边的牌
-            html += tileHTML(value.tiles[index].code, {size: size, cls: index === lay ? 'face-down' : ''});
+            html += tileHTML(meld.tiles[tileIndex].code, {
+                size: size, cls: tileIndex === lay ? 'face-down' : ''
+            });
         }
         html += '</div>';
     }

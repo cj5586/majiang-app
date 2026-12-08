@@ -358,11 +358,13 @@ function applyTone(tone) {
 
 /** WCAG 相对亮度，0~1 */
 function relLum(r, g, b) {
-    var value = function (v) {
-        v = v / 255;
-        return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    var channelLum = function (channelValue) {
+        var scaledValue = channelValue / 255;
+        return scaledValue <= 0.03928
+            ? scaledValue / 12.92
+            : Math.pow((scaledValue + 0.055) / 1.055, 2.4);
     };
-    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+    return 0.2126 * channelLum(r) + 0.7152 * channelLum(g) + 0.0722 * channelLum(b);
 }
 
 /**

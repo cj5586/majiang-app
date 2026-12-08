@@ -94,8 +94,8 @@ async function refreshWallet(silent) {
  * @returns {number} 分数；没记过就是 0
  */
 function cachedBalance() {
-    var value = readStore(WALLET_CACHE_KEY);
-    return typeof value === 'number' ? v : 0;
+    var cached = readStore(WALLET_CACHE_KEY);
+    return typeof cached === 'number' ? cached : 0;
 }
 
 /**
@@ -135,11 +135,6 @@ async function renameWallet(from, to) {
  *
  * @param {number} balance 分数
  */
-function walletBalance() {
-    var value = readStore(WALLET_CACHE_KEY);
-    return typeof value === 'number' ? v : 0;
-}
-
 function renderWalletBalance(balance) {
     var home = $('homeBalance');
     if (home) {
@@ -234,7 +229,7 @@ function syncWalletPreview() {
     // 余额后面的「≈ ¥X」提示
     var yuanHint = $('walletYuanHint');
     if (yuanHint) {
-        yuanHint.textContent = Math.floor(walletBalance() / WALLET_RATE);
+        yuanHint.textContent = Math.floor(cachedBalance() / WALLET_RATE);
     }
     var picks = document.querySelectorAll('#walletPicks button');
     for (var index = 0; index < picks.length; index++) {
@@ -391,8 +386,8 @@ function bindWallet() {
     for (var index = 0; index < channels.length; index++) {
         channels[index].addEventListener('click', function () {
             walletChannel = this.getAttribute('data-channel');
-            for (var index = 0; index < channels.length; index++) {
-                channels[index].classList.toggle('active', channels[index] === this);
+            for (var resetIndex = 0; resetIndex < channels.length; resetIndex++) {
+                channels[resetIndex].classList.toggle('active', channels[resetIndex] === this);
             }
         });
     }

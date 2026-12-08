@@ -487,7 +487,7 @@ function fillProfileStats() {
         return;
     }
     // 先摆本机缓存的分，接口回来再覆盖
-    scoreEl.textContent = String(walletBalance());
+    scoreEl.textContent = String(cachedBalance());
     profileStats().then(function (s) {
         if (handsEl) {
             handsEl.textContent = String(s.played);

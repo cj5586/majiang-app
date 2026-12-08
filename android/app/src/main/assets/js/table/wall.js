@@ -202,15 +202,15 @@ function renderWalls(view) {
 
     // 这一帧牌墙有没有真的变：没变就别重算尺寸（见函数末尾）
     var wallChanged = false;
-    for (var index = 0; index < WALL_SIDES.length; index++) {
-        var side = WALL_SIDES[index];
+    for (var sideIndex = 0; sideIndex < WALL_SIDES.length; sideIndex++) {
+        var side = WALL_SIDES[sideIndex];
         var list = slots[side];
         // 摸牌顺时针推进：底从右到左、左从下到上、顶从左到右、右从上到下，
         // 底和左两边的 DOM 顺序与摸牌顺序相反，这里反过来摆
         var domOrder = (side === 'wallBottom' || side === 'wallLeft') ? list.slice().reverse() : list;
         var html = '';
-        for (var index = 0; index < domOrder.length; index++) {
-            var slot = domOrder[index];
+        for (var slotIndex = 0; slotIndex < domOrder.length; slotIndex++) {
+            var slot = domOrder[slotIndex];
             var pos = posOf(slot);
             var cls = 'wally';
             var style = '';

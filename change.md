@@ -4180,3 +4180,68 @@ APK 产物与上一版一致，改的是「看得懂、改得动」。
 
 - 命名风格还没统一到「同类同后缀」（比如 `xxxIndex` / `xxxCount` 混用），下次动到哪个文件顺手统一；
 - `BtClient` 与 `BtRelay` 的 `readFrame` / `readFully` / `encode` 仍各有一套，等蓝牙那条链下次要改时再合。
+
+## 第九十四节 2.0.170：改名的后遗症一起收掉（头像 / 连连看 / 定庄提示 / 牌面）
+
+爸爸 2026-12-08 报了四件事：首页右上角头像不对、连连看不好使、投骰定庄还没结束就提示
+谁是庄家、牌桌的牌上没有东西。前三个里有两个是上一轮改名的后遗症，第四个也是。
+
+查法：不再靠肉眼翻 diff，写了一个按**作用域链**找「引用但本作用域没声明」的检查器
+（`scan_scope2.py`），和一个找「嵌套 for 用了同名循环变量」的检查器
+（`scan_nested_for.py`）。改名器当时只按花括号配对换名字，**没做同名冲突检测**，
+所以出现了两类硬伤：一个名字改一半、内层新名字把外层老名字覆盖。
+
+### 一、四条现象对应的根因
+
+| 现象 | 真正的根因 | 后果 |
+| --- | --- | --- |
+| 首页头像还是「爸」字 | `wallet.js` 的 `cachedBalance` / `walletBalance` 里 `v` 没跟着改名 | `fillProfileStats` 抛错 → `loadPlayerProfile` 中断 → 后面的 `renderHomeChip()` 永远执行不到 |
+| 连连看进得去、牌消不掉 | `linkBoardFrom` 内层循环变量也改成了 `index`，压住外层 | 棋盘只生成 1 行，`tiles[1]` 直接 undefined |
+| 同上，寻路必失败 | `linkFindPath` 的 `best` / `from` 两张矩阵同样只建了 1 行 | 一对牌都消不了 |
+| 定庄还没摇完就说谁坐庄 | `playDealerDice` 摇完立刻写「点大坐庄：X 以 N 点坐庄」，还给庄家那行加了 `win` 高亮 | 骰子过场还在，结论先出来了 |
+| 牌桌的牌面没有东西 | `centeredFace` 里像素索引 `i` 被改名成 `naturalWidth`，和外层「图片宽度」同名 | 裁剪画布的宽高变成一个像素下标值，34 张牌面全画坏 |
+
+### 二、连带修掉的同类问题
+
+四个现象之外，同一类「嵌套同名」还压坏了四处：
+
+- `tiles.js` 的 `meldsHTML`：外层遍历副露、内层遍历牌，都叫 `index` →
+  **只渲染第一副露**，后面的碰、杠全不显示；
+- `wall.js` 的牌墙绘制：外层四面墙、内层每面的牌，都叫 `index` →
+  **只画一面墙**；
+- `result.js` 的结算烟花：`makePlan` 只排 1 束（本该 3 束），`fxPaint` 只画 1 束；
+- `linkClockText`：`s` 没改名，连连看结算计时直接报错；
+- `home.js` 底栏四个入口：`k` 没改名，规则/战绩/皮肤/语音四个入口点了就崩；
+- `relLum`：局部函数 `f` 没改名，这是判「墨字还是白字」的基础，所有配色都从它取。
+
+现在这些的命名：`sideIndex`/`slotIndex`、`meldIndex`/`tileIndex`、`burstIndex`/`dotIndex`、
+`rowIndex`/`columnIndex`、`footTarget`、`channelLum`。
+
+### 三、顺手清理
+
+- `walletBalance()` 与 `cachedBalance()` 是同一段「读缓存分数」的两个副本，
+  调用点只有两处 → 删掉 `walletBalance`，统一走 `cachedBalance`；
+  它上面那条错位的 javadoc（写的是「把分数刷到界面上」，实际刷界面的是
+  `renderWalletBalance`）挪回正确的方法上；
+- `playDealerDice` 去掉 `view` 参数、`diceRowHTML` 去掉 `view` 参数（都没用到），
+  随之无用的 `dealer`、`max`、`maxCount` 一起删。
+
+### 四、验证
+
+- 40 个 js 全量 `node --check` 通过；
+- `scan_scope2.py` 只剩 `result.js` 5 处烟花粒子属性名（`a`/`c`/`s`/`x`/`y` 是对象 key，不是变量）；
+- `scan_nested_for.py` 归零；
+- `assembleDebug testDebugUnitTest`：`releaseCheck OK`，单测 **147 / 0 / 0**；
+- 真机（小米 13）逐项复验：
+  - 首页头像 → 变成自选头像图，不再是「爸」；
+  - 连连看 → 棋盘 6 × 23 = 138 格齐整，点两张同牌 `left` 138 → 136、`pairs` 1；
+  - 牌桌 → 手牌 13 张带牌面、牌墙 84 张、左侧「扭 中發白」+「西 西」两组副露都在；
+  - 定庄面板 → 只剩「四家各摇两颗骰子比点数定庄」这类引导，不再提前报谁坐庄；
+  - 结算烟花 → `makePlan` 出 3 束、每束 15 火星、位置 237/519/862。
+
+### 五、留给下一步
+
+- 改名器的「新名字不能和本作用域链上已有名字重名」这条检查要补进工具里，
+  否则下次批量改名还会撞（这次是靠事后扫描抓出来的）；
+- 同函数内串行 for 循环共用 `index` 还有几十处（各自独立、无害），
+  下次动到哪个文件顺手改成 `xxxIndex`，不单独开一轮。

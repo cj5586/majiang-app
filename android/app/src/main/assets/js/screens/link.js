@@ -224,9 +224,9 @@ function linkForcePair(board) {
 function linkBoardFrom(pool) {
     var board = [];
     var count = 0;
-    for (var index = 0; index < LINK_ROWS; index++) {
+    for (var rowIndex = 0; rowIndex < LINK_ROWS; rowIndex++) {
         var row = [];
-        for (var index = 0; index < LINK_COLS; index++) {
+        for (var columnIndex = 0; columnIndex < LINK_COLS; columnIndex++) {
             row.push(pool[count]);
             count += 1;
         }
@@ -574,10 +574,10 @@ function linkFindPath(tiles, r1, c1, r2, c2) {
     var dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
     var best = [];
     var from = [];
-    for (var index = 0; index < R; index++) {
+    for (var rowIndex = 0; rowIndex < R; rowIndex++) {
         var bRow = [];
         var fRow = [];
-        for (var index = 0; index < C; index++) {
+        for (var columnIndex = 0; columnIndex < C; columnIndex++) {
             bRow.push([9, 9, 9, 9]);
             fRow.push([null, null, null, null]);
         }
@@ -786,9 +786,9 @@ function useLinkShuffle() {
 /** 毫秒转 m:ss（结算时显示「用了多久」，不是倒计时） */
 function linkClockText(ms) {
     var sec = Math.max(0, Math.round(ms / 1000));
-    var value = Math.floor(sec / 60);
-    var value2 = sec % 60;
-    return value + ':' + (value2 < 10 ? '0' + s : value2);
+    var minutePart = Math.floor(sec / 60);
+    var secondPart = sec % 60;
+    return minutePart + ':' + (secondPart < 10 ? '0' + secondPart : secondPart);
 }
 
 /**

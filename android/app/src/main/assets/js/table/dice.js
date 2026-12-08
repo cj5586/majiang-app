@@ -243,33 +243,30 @@ function preloadDiceFx() {
     }
 }
 
-function diceRowHTML(r, view) {
-    return '<div class="dice-row" data-seat="' + r.seat + '">'
-        + '<span class="dice-who">' + escapeHtml(r.name) + '</span>'
+/** 定庄骰一行占位：谁家、两颗骰子位、合计点数 */
+function diceRowHTML(roll) {
+    return '<div class="dice-row" data-seat="' + roll.seat + '">'
+        + '<span class="dice-who">' + escapeHtml(roll.name) + '</span>'
         + '<span class="dice-pair-mini"></span>'
         + '<span class="dice-total">…</span>'
         + '</div>';
 }
 
-function playDealerDice(view, rolls, done) {
+/**
+ * 四家依次摇骰：过场里只把点数摇出来，不提前点明谁坐庄
+ * （坐庄结果等牌桌自己标；过场抢先把结论写出来，摇骰还没走完就已经「剧透」了）。
+ *
+ * @param rolls 四家的点数 [{seat, name, a, b, total}]
+ * @param done  四家都摇完的回调
+ */
+function playDealerDice(rolls, done) {
     var box = $('diceRows');
-    box.innerHTML = rolls.map(function (r) { return diceRowHTML(r, view); }).join('');
+    box.innerHTML = rolls.map(function (roll) { return diceRowHTML(roll); }).join('');
     var rows = box.children;
     var count = 0;
     function next() {
         if (count >= rolls.length) {
-            var dealer = playerBySeat(view, view.dealerSeat) || {};
-            var max = 0;
-            var maxCount = 0;
-            for (var index = 0; index < rolls.length; index++) max = Math.max(max, rolls[index].total);
-            for (var index = 0; index < rolls.length; index++) if (rolls[index].total === max) maxCount++;
-            for (var index = 0; index < rows.length; index++) if (rolls[index].seat === view.dealerSeat) rows[index].classList.add('win');
-            $('dealerNote').innerHTML = '点大坐庄：<b>' + escapeHtml(dealer.name || '?') + '</b>'
-                + (dealer.wind ? '（' + dealer.wind + '家）' : '') + ' 以 <b>' + max + '</b> 点坐庄'
-                + (maxCount > 1 ? '，同点由前位坐庄' : '')
-                + (view.tableNo > 1
-                    ? '<br>第 <b>' + view.tableNo + '</b> 桌开桌，重新摇骰定庄（第 1 圈东风）'
-                    : '<br>确认庄家（东风）后，庄家连庄不换庄，输了换下家，4 圈打完换新桌');
+            $('dealerNote').innerHTML = '';
             if (done) done();
             return;
         }
@@ -316,7 +313,7 @@ function playDealerDiceOverlay(view) {
     $('hunNote').innerHTML = '';
     $('hunDiceBox').innerHTML = '';
     $('hunDiceBlock').classList.add('hidden');
-    playDealerDice(view, rolls, function () { later(hideDice, 1800); });
+    playDealerDice(rolls, function () { later(hideDice, 1800); });
 }
 
 function playHunDiceOverlay(view) {
