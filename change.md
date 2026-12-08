@@ -4330,3 +4330,28 @@ if (now - p.getLastSeen() >= IDLE_MANAGE_MS) { markManaged(...) }
 - `checkIdleManaged` 走的是「每次轮询顺路巡检」，玩家把页面切后台、轮询停了就由掉线那条（60 秒）接管，
   两条路径的分工别再混；
 - 清单 OO-15 / OO-16（前端 `npm test` 与 `no-shadow` 门禁进 releaseCheck）仍未做。
+
+### 八、扣听与震动的现场核实（不改代码，只验链路）
+
+爸爸问「现在还有扣听提示、震动这些功能都好使吗」，逐条查了：
+
+- **扣听角标**：`css/tile.css:179` 的 `.tile.can-ting::after` 是右上角金底角标（`content:"听"`），
+  `:198` 的 `.tile.can-ting[data-ting]::after` 用 `attr(data-ting)` 把它写成「听N」；
+  `table/hand.js` 按 `view.tingDiscardIds` 与 `view.tingHints` 给牌打 `can-ting` + `data-ting`。
+  真机用 CDP 把假的 `tingDiscardIds/tingHints` 塞进 `renderHand()`，DOM 回读
+  `marked:1 / attr:"听3" / title:"打这张扣听，听 一万、二万、三万（3 张）"` —— 渲染这层是通的。
+- **点击扣听**：`table/bind.js:205-226`，`isTingTile && openConfirm` 时弹确认框，否则直接出牌。
+  真机在轮到自己那一手把一张牌临时标成可扣听再点它，弹层如期出现：
+  `title:「扣听」`、`text:「打出「2万」并扣听？扣听后整手手牌锁死，此后摸什么打什么，只能自摸胡。」`、
+  按钮 `扣听 / 只出牌`，点「只出牌」弹层正常关闭、牌没有发出去。
+- **为什么常常看不到**：`Game.java:1018` 起写着扣听只在「自己一张牌都还没打出过」时开一次，
+  打出第一张之后这一局再也不会下发 `tingDiscardIds`（实测连等 16 拍都是 0）。不是功能丢了。
+- **服务端**：`Game.tingDiscardIds/tingHints` 经 `GameView.java:254-268` 下发，`TingCacheTest` 4 条
+  （同手牌只算一次 / 扣听牌与提示同一批 / 手牌一变缓存作废 / 换牌面提示跟着换）随 151 条全绿。
+- **震动**：`core/util.js:96` 的 `haptic(ms)` —— 没有 `navigator.vibrate` 直接返回、
+  `loadSettings().vibrate === false` 直接返回、调用包在 try/catch 里。调用点 3 处：
+  轮到自己（`table/table.js:613`，按「局号+摸到的牌+余牌」去重）、
+  托管倒数最后 5 秒（`:766`，`[20,60,20]`，只震一次）、吃碰杠扭按钮冒出（`:788`，30ms）。
+  设置项 `#setVibrate` 默认开（`core/settings.js:47`）。真机实测 `navigator.vibrate(30)` 与
+  `[20,60,20]` 都返回 `true`，logcat 没有「Blocked call to navigator.vibrate」——
+  这条拦截只在「页面还没被真实点过」时出现，进牌局点过按钮就不会再触发。
