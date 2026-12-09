@@ -381,47 +381,52 @@ extension WebViewController: WKNavigationDelegate {
         // 页面加载完再设一次：pageZoom 在首次加载后可能被内核重置
         applyPageScale()
         #if DEBUG
-        // 只在 Debug 里有：把布局实测值钉在屏幕左上角，配合 CI 的模拟器截图看尺寸对不对。
-        // 真机 / Release 不会出现（这份代码在 #if DEBUG 里）。
-        runJS(Self.diagOverlayScript)
+        // 只在 Debug 里有：页面稳定后量一遍关键容器尺寸打到控制台，
+        // CI 跑模拟器时从 app.log 里就能读到，不用连 Xcode 看。
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) { [weak self] in
+            self?.webView?.evaluateJavaScript(Self.diagScript) { result, error in
+                if let text = result as? String {
+                    Log.info("DIAG", text)
+                } else if let error = error {
+                    Log.warn("DIAG", "测量失败 \(error.localizedDescription)")
+                }
+            }
+        }
         #endif
         Log.info("NAV", "页面加载完成")
     }
 
-    /// 布局诊断浮层：屏幕 / 视口 / 设置弹窗实测高度，直接印在页面上，截图就能读
-    private static let diagOverlayScript = """
+    /// 量视口 / 页面 / 设置弹窗的实际高度与滚动量，拼成一行给日志
+    private static let diagScript = """
     (function () {
-      var old = document.getElementById('mjDiag');
-      if (old) old.parentNode.removeChild(old);
-      function rect(el) {
+      function one(sel) {
+        var el = typeof sel === 'string' ? document.querySelector(sel) : sel;
         if (!el) return 'null';
         var r = el.getBoundingClientRect();
-        return [r.top, r.bottom, r.height].map(function (v) { return Math.round(v); }).join('/')
-          + ' ch:' + el.clientHeight + ' sh:' + el.scrollHeight;
+        var cs = getComputedStyle(el);
+        return 'top' + Math.round(r.top) + ',bot' + Math.round(r.bottom)
+          + ',h' + Math.round(r.height) + ',ch' + el.clientHeight + ',sh' + el.scrollHeight
+          + ',cssH' + cs.height + ',pos' + cs.position + ',disp' + cs.display;
       }
-      var box = document.createElement('div');
-      box.id = 'mjDiag';
-      box.style.cssText = 'position:fixed;left:0;top:0;z-index:99999;background:rgba(0,0,0,.82);'
-        + 'color:#9f9;font:11px/1.45 -apple-system,monospace;padding:4px 6px;pointer-events:none;'
-        + 'white-space:pre;border-bottom-right-radius:6px;';
-      var wait = 0;
-      function draw() {
-        var card = document.querySelector('#settingsModal .modal-card.st-card')
-                || document.querySelector('#settingsModal .modal-card');
-        var grid = document.querySelector('#settingsModal .st-grid');
-        var body = document.body;
-        box.textContent =
-          'win ' + window.innerWidth + 'x' + window.innerHeight + ' dpr' + (window.devicePixelRatio || 1)
-          + ' vv' + Math.round((window.visualViewport ? window.visualViewport.scale : 1) * 100) + '%'
-          + '\\nbody h' + body.scrollHeight + ' ch' + body.clientHeight
-          + '\\ncard top/bot/h ' + rect(card)
-          + '\\ngrid ' + rect(grid);
-        if (wait++ < 6) requestAnimationFrame(draw);
-      }
-      document.documentElement.appendChild(box);
-      draw();
-      setTimeout(draw, 800);
-      setTimeout(draw, 2000);
+      var html = document.documentElement, body = document.body;
+      return [
+        'vp ' + window.innerWidth + 'x' + window.innerHeight + ' dpr' + (window.devicePixelRatio || 1)
+          + ' vvScale' + (window.visualViewport ? window.visualViewport.scale.toFixed(2) : '?')
+          + ' vvH' + (window.visualViewport ? Math.round(window.visualViewport.height) : '?'),
+        'html ' + one(html),
+        'body ' + one(body) + ' scrollY' + Math.round(window.scrollY),
+        'modal ' + one('#settingsModal'),
+        'modalInner ' + one('#settingsModal > *'),
+        'card ' + one('#settingsModal .modal-card'),
+        'cardIn ' + one('#settingsModal .modal-card > *'),
+        'grid ' + one('#settingsModal .st-grid'),
+        'side ' + one('#settingsModal .st-side'),
+        'panels ' + one('#settingsModal .st-panels'),
+        'open=' + (function () {
+          var m = document.querySelector('#settingsModal');
+          return m ? (m.classList.contains('show') || m.classList.contains('on') || m.classList.contains('active')) : 'none';
+        })()
+      ].join(' | ');
     })();
     """
 
