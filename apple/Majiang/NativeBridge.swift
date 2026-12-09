@@ -39,9 +39,6 @@ final class NativeBridge {
     private let qrLock = NSLock()
     private var qrSeq = 0
 
-    /// 需要牌局引擎才能工作的能力（单机推送、开房、蓝牙中转）
-    private let engineMissing = "{\"ok\":false,\"msg\":\"iOS 版牌局引擎尚未接入（见 apple/README.md）\"}"
-
     func handle(method: String, args: [Any]) -> String {
         switch method {
 
@@ -54,14 +51,19 @@ final class NativeBridge {
         // MARK: 单机推送
 
         case "startSoloPush":
-            // 安卓这里是「起本机 WebSocket + 状态巡检」，依赖 Java 的牌局服务
-            return engineMissing
+            // 安卓这里是「起本机 WebSocket + 状态巡检」。iOS 单机不走 WS：
+            // 页面本来就跑在本机 HTTP 服务上，直接用 /api/rooms/{id}/state 轮询，
+            // 所以这里只要保证牌局运行环境和接口路由已经就绪，回 ok 即可。
+            _ = GameRuntime.shared
+            return "{\"ok\":true}"
 
         // MARK: 局域网
 
         case "startLan":
-            // 开房必须有 HTTP + WS + 牌局 API，等引擎移植后再打开
-            return engineMissing
+            // 开房靠 HTTP + 牌局 API；iOS 这份没有 WS 广播，联机加入者走同一套
+            // /api/rooms/** 轮询（见 README 十三节）。这里把运行环境起起来，回 ok。
+            _ = GameRuntime.shared
+            return "{\"ok\":true}"
 
         case "stopLan":
             // iOS 没有 finishAndRemoveTask 这种「直接收进程」的玩法，

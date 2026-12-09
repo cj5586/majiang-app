@@ -50,6 +50,10 @@
 		CC000000000000000000002C /* Room.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000002D /* Room.swift */; };
 		CC000000000000000000002D /* GameView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000002E /* GameView.swift */; };
 		CC000000000000000000002E /* PlayStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000002F /* PlayStats.swift */; };
+		CC000000000000000000002F /* GameService.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000030 /* GameService.swift */; };
+		CC0000000000000000000030 /* ApiRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000031 /* ApiRouter.swift */; };
+		CC0000000000000000000031 /* ViewDigest.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000032 /* ViewDigest.swift */; };
+		CC0000000000000000000032 /* GameRuntime.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000033 /* GameRuntime.swift */; };
 		CC0000000000000000000009 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000009 /* Assets.xcassets */; };
 		CC000000000000000000000A /* www in Resources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000008 /* www */; };
 /* End PBXBuildFile section */
@@ -92,6 +96,10 @@
 		BB000000000000000000002D /* Room.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Room.swift; sourceTree = "<group>"; };
 		BB000000000000000000002E /* GameView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameView.swift; sourceTree = "<group>"; };
 		BB000000000000000000002F /* PlayStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayStats.swift; sourceTree = "<group>"; };
+		BB0000000000000000000030 /* GameService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameService.swift; sourceTree = "<group>"; };
+		BB0000000000000000000031 /* ApiRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApiRouter.swift; sourceTree = "<group>"; };
+		BB0000000000000000000032 /* ViewDigest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewDigest.swift; sourceTree = "<group>"; };
+		BB0000000000000000000033 /* GameRuntime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameRuntime.swift; sourceTree = "<group>"; };
 		BB0000000000000000000008 /* www */ = {isa = PBXFileReference; lastKnownFileType = folder; path = www; sourceTree = "<group>"; };
 		BB0000000000000000000009 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		BB000000000000000000000A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -183,6 +191,8 @@
 				BB0000000000000000000023 /* Game.swift */,
 				AA0000000000000000000012 /* AI */,
 				AA0000000000000000000013 /* Room */,
+				AA0000000000000000000014 /* Server */,
+				BB0000000000000000000033 /* GameRuntime.swift */,
 			);
 			path = Engine;
 			sourceTree = "<group>";
@@ -214,6 +224,16 @@
 				BB000000000000000000002F /* PlayStats.swift */,
 			);
 			path = Room;
+			sourceTree = "<group>";
+		};
+		AA0000000000000000000014 /* Server */ = {
+			isa = PBXGroup;
+			children = (
+				BB0000000000000000000030 /* GameService.swift */,
+				BB0000000000000000000031 /* ApiRouter.swift */,
+				BB0000000000000000000032 /* ViewDigest.swift */,
+			);
+			path = Server;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -329,6 +349,10 @@
 				CC000000000000000000002C /* Room.swift in Sources */,
 				CC000000000000000000002D /* GameView.swift in Sources */,
 				CC000000000000000000002E /* PlayStats.swift in Sources */,
+				CC000000000000000000002F /* GameService.swift in Sources */,
+				CC0000000000000000000030 /* ApiRouter.swift in Sources */,
+				CC0000000000000000000031 /* ViewDigest.swift in Sources */,
+				CC0000000000000000000032 /* GameRuntime.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

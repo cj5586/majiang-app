@@ -55,6 +55,9 @@ final class LocalHTTPServer {
     /// 原生方法分发：方法名 + 参数数组 -> JSON 字符串（由 NativeBridge 注入）
     var nativeHandler: ((String, [Any]) -> String)?
 
+    /// 牌局接口：/api/** 交给它（由 GameRuntime 注入；为空时回一句「尚未接入」）
+    var apiRouter: ApiRouter?
+
     private init() {
         // www 以「蓝色文件夹引用」进 Bundle，所以是 Bundle/main.bundle/www
         if let url = Bundle.main.url(forResource: "www", withExtension: nil) {
@@ -355,8 +358,17 @@ final class LocalHTTPServer {
                          keepAlive: keepAlive)
         }
 
-        // 4) 牌局 API：后端还没移植，回一句前端能解析的话
+        // 4) 牌局 API：房间 / 打牌 / 战绩 / 本机存档，全部交给 ApiRouter
         if path == "/api" || path.hasPrefix("/api/") {
+            if let router = apiRouter {
+                let (payload, contentType) = router.handle(method, path,
+                                                           Self.queryParams(target), body)
+                return Reply(status: 200, reason: "OK",
+                             contentType: contentType,
+                             body: Data(payload.utf8),
+                             extra: ["Cache-Control": "no-store"],
+                             keepAlive: keepAlive)
+            }
             let payload = "{\"success\":false,\"message\":\"iOS 版牌局服务尚未接入，详见 apple/README.md\"}"
             return Reply(status: 200, reason: "OK",
                          contentType: "application/json; charset=utf-8",
@@ -606,6 +618,19 @@ final class LocalHTTPServer {
             return []
         }
         return list
+    }
+
+    /// 解析查询串：token=…&since=…，值要 percent-decode（房号 / 昵称里可能有中文与空格）
+    static func queryParams(_ target: String) -> [String: String] {
+        guard let mark = target.firstIndex(of: "?") else { return [:] }
+        var out: [String: String] = [:]
+        for pair in target[target.index(after: mark)...].split(separator: "&") {
+            let parts = pair.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+            guard let key = String(parts[0]).removingPercentEncoding else { continue }
+            let raw = parts.count > 1 ? String(parts[1]) : ""
+            out[key] = raw.removingPercentEncoding ?? raw
+        }
+        return out
     }
 
     private static let httpDateFormatter: DateFormatter = {

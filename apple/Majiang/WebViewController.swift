@@ -88,6 +88,9 @@ final class WebViewController: UIViewController {
         bridge.host = self
         self.bridge = bridge
 
+        // 牌局运行环境：账本 / 胜率 / 房间管理 / 接口路由，整份进程里只建一次
+        LocalHTTPServer.shared.apiRouter = GameRuntime.shared.router
+
         LocalHTTPServer.shared.nativeHandler = { [weak bridge] method, args in
             guard let bridge = bridge else {
                 return "{\"ok\":false,\"msg\":\"原生桥已释放\"}"
