@@ -609,3 +609,45 @@ wsl -d Ubuntu-22.04 -u root -e bash -lc "cd /mnt/d/project/majiang-app && SWIFTC
   的服务端握手，仍然只能真机验。
 - `LanScanner` 里 `sa_len` / `sin_len` 是达尔文专有字段，Linux 编不过去，所以它也在 shim 名单里；
   真机上这段才是生效的那份。
+
+## 十四、真机安装路线：免费 Apple ID + Sideloadly（7 天重签）
+
+2026-12-09 定：**不办 99 美元账号**，先免费账号把功能在真机上验一轮。
+完整步骤、报错对照表、免费账号的次数限制都写在 `tools/sideload/README.md`，这里只记工程这边必须配合的几件事。
+
+### 1. 为什么这次改了 Bundle ID
+
+`com.majiang.app` → **`com.cj5586.majiang`**（`project.pbxproj` 的 Debug / Release 两处都改了）。
+
+免费 Apple ID 每 7 天只能注册 **10 个 App ID**，而且 `com.majiang.app` 这种大众名很可能已经被别的开发者占了。
+撞上就是一句 "An App ID with Identifier ... is not available"，签名直接过不去。
+改成一个带了自己标识的、唯一的名字，一次定死不来回改——**重签时 Bundle ID 一变，
+玩家手机里等于多装了一个新 App，之前的积分账本和胜率都看不见了**。
+
+### 2. 工程里不能有任何 entitlements
+
+免费签名只能带最基础的能力。App Groups、Push、iCloud、Associated Domains 一律不行。
+本工程**一个 `.entitlements` 都没写**（`SecureJsonFile` 用默认 Keychain access group，不需要声明），
+这是刻意的，别为了"顺手加个 App Group 共享数据"把它加回来。
+
+### 3. CI 出的包是「未签名」的，这是对的
+
+`ios-build.yml` 用 `CODE_SIGNING_ALLOWED=NO` 编，再把 `.app` 塞进 `Payload/` 打 zip 成 ipa。
+打包时额外做了两件事：
+
+- 剥掉 `_CodeSignature` 和 `embedded.mobileprovision`：留着旧签名残留，Sideloadly 重签会偶发
+  `invalid signature`；
+- 附一份 `版本清单.txt`（Bundle ID / 版本 / 最低系统 / 大小 / SHA256 / 提交号），
+  和一份 `README.md`（就是上面那份安装说明），一起打进 artifact。
+
+### 4. 版本清单里为什么专门列 Bundle ID
+
+Sideloadly 报错时第一件事就是核对它。重签、换机、换 Apple ID 之后 Bundle ID 必须还是
+`com.cj5586.majiang`，否则装上去是个空 App。
+
+### 5. 7 天的代价与归宿
+
+- 自测够用：首次插线签一次、第 8 天再签一次，`Documents` 和 Keychain 都保留。
+- 要给测试同事、要发 TestFlight、要上架卖（买断版真正的商业模型），**必须 99 美元账号**。
+  到那一步再回头改 `ios-build.yml`：加证书 + 描述文件 secrets，`xcodebuild archive` + `-exportArchive`，
+  或者走 `xcodebuild -exportMethod app-store`。

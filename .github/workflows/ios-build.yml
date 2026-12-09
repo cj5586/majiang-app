@@ -84,6 +84,7 @@ jobs:
             -scheme Majiang \
             -configuration Release \
             -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
@@ -91,7 +92,12 @@ jobs:
             DEVELOPMENT_TEAM="" \
             2>&1 | tee build.log
 
-      - name: 打成 ipa
+      # 免费 Apple ID 路线（爸爸 2026-12-09 定）：出不签名的 ipa，回到 Windows 用 Sideloadly 现签，7 天有效。
+      # 所以 ipa 里两样东西必须干净：
+      #   1) 不留旧签名残留（_CodeSignature / embedded.mobileprovision），否则 Sideloadly 重签会报 invalid signature
+      #   2) Bundle ID 必须是固定且唯一的（com.cj5586.majiang）——免费账号每 7 天只能注册 10 个 App ID，
+      #      换来换去会撞上限；重签时 Bundle ID 一变，玩家之前的积分和胜率就"看不见"了
+      - name: 打成 ipa（未签名，给 Sideloadly 吃）
         working-directory: apple
         run: |
           set -euo pipefail
@@ -106,10 +112,38 @@ jobs:
           cp -R "$APP" out/Payload/
           # 未签名包要剥掉旧的签名残留，否则 Sideloadly 重签时偶尔会报 invalid signature
           rm -rf "out/Payload/$APP_NAME/_CodeSignature" || true
+          rm -f "out/Payload/$APP_NAME/embedded.mobileprovision" || true
           cd out
           zip -qry "$APP_NAME-unsigned.ipa" Payload
           ls -lh
           unzip -l "$APP_NAME-unsigned.ipa" | head -n 20
+
+          # 一起打包：安装说明 + 一份可核对的清单（Sideloadly 报错时先看这几个字段对不对得上）
+          cp ../tools/sideload/README.md ./
+          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "Payload/$APP_NAME.app/Info.plist")
+          SHORT_VER=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "Payload/$APP_NAME.app/Info.plist")
+          BUILD_VER=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "Payload/$APP_NAME.app/Info.plist")
+          MIN_OS=$(/usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" "Payload/$APP_NAME.app/Info.plist" || echo 15.0)
+          SHA=$(shasum -a 256 "$APP_NAME-unsigned.ipa" | awk '{print $1}')
+          SIZE=$(du -h "$APP_NAME-unsigned.ipa" | awk '{print $1}')
+          cat > 版本清单.txt <<EOF
+          青岛麻将 · iOS 未签名包（免费 Apple ID 路线）
+          ------------------------------------------------
+          Bundle ID        : $BUNDLE_ID   ← 重签时必须保持一致，否则等于装了个新 App
+          版本             : $SHORT_VER (build $BUILD_VER)
+          最低系统         : iOS $MIN_OS
+          ipa 大小         : $SIZE
+          SHA256           : $SHA
+          打包时间(UTC)    : $(date -u '+%Y-%m-%d %H:%M:%S')
+          Git 提交         : ${GITHUB_SHA}
+          签名有效期       : 7 天（免费 Apple ID），到期按 README 第四节重签
+          EOF
+          cat 版本清单.txt
+          echo "### 本次产物" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          cat 版本清单.txt >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          echo "装法见 artifact 里的 \`README.md\`（Windows + Sideloadly，7 天重签）。" >> "$GITHUB_STEP_SUMMARY"
 
       - name: 留一份编译日志（失败时也能下载）
         if: always()
@@ -120,10 +154,13 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-      - name: 上传 ipa
+      - name: 上传 ipa（未签名，配合 Sideloadly 用）
         uses: actions/upload-artifact@v4
         with:
-          name: Majiang-unsigned-ipa
-          path: apple/out/*.ipa
+          name: Majiang-ipa-unsigned-${{ github.run_number }}
+          path: |
+            apple/out/*.ipa
+            apple/out/README.md
+            apple/out/版本清单.txt
           if-no-files-found: error
           retention-days: 30

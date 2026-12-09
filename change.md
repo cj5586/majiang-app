@@ -11094,3 +11094,46 @@ iOS 的页面装在本机（`127.0.0.1`），系统相机扫开只会在 Safari 
 `UIKit` / `WebKit` / `Network` / `CryptoKit` / `Security`，只能在 macOS 上编；`LanScanner` 的
 `sa_len` / `sin_len` 是达尔文专有字段。类型检查通过也不代表跑得对：`WKWebView` 脚本消息时序、
 Keychain 首启、相机授权、`NWProtocolWebSocket` 服务端握手，仍然只能真机验。
+
+## 一百一十一、iOS 走免费 Apple ID 侧载：定 Bundle ID、出未签名包、写安装说明
+
+### 一、口径
+
+爸爸定：**先不办 99 美元账号**，用免费 Apple ID 通过 Sideloadly 侧载到真机，**7 天重签一次**。
+所以这条链路上要配合的工程改动都归到这一节。
+
+### 二、Bundle ID 从 com.majiang.app 改成 com.cj5586.majiang
+
+免费账号每 7 天只能注册 10 个 App ID，`com.majiang.app` 这种名字很可能已被别的开发者占用，
+撞上就是 "An App ID with Identifier ... is not available"。改成带自己标识的唯一名字，一次定死。
+`project.pbxproj` 里 Debug / Release 两处都改了。
+
+**重签时 Bundle ID 不能变**：一变，手机上就是另一个 App，之前的积分账本、胜率全看不到。
+
+### 三、工程里没有 entitlements，是刻意的
+
+免费签名带不了 App Groups / Push / iCloud / Associated Domains。本工程一个 `.entitlements` 都没有，
+`SecureJsonFile` 用默认 Keychain access group，不需要声明。后面别顺手加回来。
+
+### 四、ios-build.yml 出的包
+
+- `CODE_SIGNING_ALLOWED=NO` 编出 `.app` → `Payload/` → zip 成 `Majiang-unsigned.ipa`；
+- 打包前 `rm -rf _CodeSignature` + `rm -f embedded.mobileprovision`：留旧签名残留会让 Sideloadly
+  偶发报 `invalid signature`；
+- 补 `-destination 'generic/platform=iOS'`，避免在无模拟器的构建机上落到错误目标；
+- artifact 从 `Majiang-unsigned-ipa` 改成 `Majiang-ipa-unsigned-<run_number>`，里面多两份文件：
+  `版本清单.txt`（Bundle ID / 版本 / 最低系统 / 大小 / SHA256 / git 提交 / 打包时间）和
+  `README.md`（安装说明）。Sideloadly 报错时先核对清单里的 Bundle ID。
+- 摘要写进 `$GITHUB_STEP_SUMMARY`，跑完不用下载也能看见版本和大小。
+
+### 五、新增 tools/sideload/README.md
+
+Windows 侧完整流程：装 Apple Devices 驱动 → 装 Sideloadly → iPhone 开开发者模式（iOS 16+）→
+拖 ipa、填 Apple ID、点 Start → 设置里信任开发者证书 → 第 8 天原样重签。
+含免费账号五条硬限制（7 天 / 3 个 App / 每 7 天 10 个 App ID / 2 张证书 / 3 台设备）和七条常见报错对照。
+另提了 AltStore 这条路（常开电脑可自动续签）。
+
+### 六、什么时候必须上 99 美元账号
+
+测试同事不插线、走 TestFlight、真正上架卖（买断版就是这个模型）。到那步再改 CI：
+证书 + 描述文件进 secrets，`archive` + `-exportArchive`。
