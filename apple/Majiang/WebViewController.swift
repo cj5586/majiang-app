@@ -473,7 +473,15 @@ extension WebViewController: WKNavigationDelegate {
             if (out.length > 6) break;
           }
           return out.join(' ; ') || 'none';
-        })()
+        })(),
+        // 牌桌：整块画面有没有铺满视口，底部那块黑是从哪开始的
+        'game ' + one('#game'),
+        't2bg ' + one('.t2-bg'),
+        'shell ' + one('.table-shell'),
+        'hud ' + one('.t2-hud'),
+        'myArea ' + one('#meBox'),
+        'handRow ' + one('.t2-handrow'),
+        'river ' + one('#pool')
       ].join(' | ');
     })();
     """
@@ -490,7 +498,23 @@ extension WebViewController: WKNavigationDelegate {
         let script = Self.tourScript(step)
         Log.info("TOUR", "导览步骤 \(step)")
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { [weak self] in
-            self?.runJS(script)
+            guard let self = self else { return }
+            self.runJS(script)
+            // 点到目标页之后再量一遍尺寸：首页那套探针在牌桌/房间页上同样有用
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5.0) { [weak self] in
+                self?.webView?.evaluateJavaScript(Self.diagScript) { result, error in
+                    if let text = result as? String {
+                        var start = text.startIndex
+                        while start < text.endIndex {
+                            let end = text.index(start, offsetBy: 180, limitedBy: text.endIndex) ?? text.endIndex
+                            Log.info("DIAG2", "\(step): " + String(text[start..<end]))
+                            start = end
+                        }
+                    } else if let error = error {
+                        Log.warn("DIAG2", "\(step) 测量失败 \(error.localizedDescription)")
+                    }
+                }
+            }
         }
     }
 
@@ -520,8 +544,9 @@ extension WebViewController: WKNavigationDelegate {
         case "table":
             return "(function(){\(clickById("btnSingleStart"))})();"
         case "table-play":
-            // 单机对局先落到「房间等待」，点「准备」才真发牌
-            return "(function(){\(clickById("btnSingleStart")) setTimeout(function(){\(clickById("btnReady"))}, 2500);})();"
+            // 单机对局先落到「房间等待」，点「准备」才真发牌；发牌后先把新手引导点掉，看牌桌本体
+            return "(function(){\(clickById("btnSingleStart")) setTimeout(function(){\(clickById("btnReady"))}, 2500);"
+                + "setTimeout(function(){\(clickById("btnTutorialSkip"))}, 5000);})();"
         default:
             return "0;"
         }
