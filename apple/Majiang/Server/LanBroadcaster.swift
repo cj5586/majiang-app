@@ -122,7 +122,7 @@ final class LanBroadcaster {
         var host = in_addr()
         guard inet_pton(AF_INET, ip, &host) == 1 else { return }
         addr.sin_addr = host
-        let size = Int32(MemoryLayout<sockaddr_in>.size)
+        let size = socklen_t(MemoryLayout<sockaddr_in>.size)
         data.withUnsafeBytes { (buf: UnsafeRawBufferPointer) in
             guard let base = buf.baseAddress else { return }
             _ = withUnsafePointer(to: &addr) { ptr in

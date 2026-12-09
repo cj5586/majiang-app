@@ -34,7 +34,7 @@ final class WebViewController: UIViewController {
     private var retryWork: DispatchWorkItem?
 
     /// 紧凑布局下牌桌需要的最小高度（CSS px），与 responsive.css 的断点对应
-    private let compactNeedHeight: CGFloat = 580
+    private static let compactNeedHeight: CGFloat = 580
 
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
     override var prefersStatusBarHidden: Bool { true }
@@ -236,7 +236,7 @@ final class WebViewController: UIViewController {
         case ..<407: return 69
         case ..<424: return 71
         case ..<440: return 74
-        default: return min(100, max(76, Int((height * 100 / compactNeedHeight).rounded())))
+        default: return min(100, max(76, Int((height * 100 / Self.compactNeedHeight).rounded())))
         }
     }
 
