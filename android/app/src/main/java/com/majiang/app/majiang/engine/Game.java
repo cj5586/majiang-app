@@ -264,6 +264,7 @@ public class Game {
     }
     int turnToken;
     long deadline;
+    /** 轮到人动手的兜底秒数，取房间规则里的 turnSeconds（设置页 5~60，默认 15）。 */
     int actionTimeoutSeconds = 15;
     /**
      * 现在桌上还剩几个真人。
