@@ -3929,8 +3929,8 @@ html #settingsModal .set-grid-rules { gap: 10px 16px !important; }
 }
 
 /* 扫码进房（OO-06）：白底方块码，卡片窄一点，老人一只手也拿得稳。
-   码本身由 qrDrawToCanvas 画成 240×240，这里只负责摆正，别再按宽度拉伸——
-   二维码拉伸后模块边长不等，相机就扫不出来了。 */
+   码本身由 qrDrawToCanvas 按屏幕物理像素画（约 240 见方），这里只负责摆正，
+   宽高不要写死——位图被拉伸后模块边长不等，相机就扫不出来了。 */
 #joinQrModal .modal-card.join-qr-card {
     width: min(92vw, 340px) !important;
 }
@@ -3942,8 +3942,8 @@ html #settingsModal .set-grid-rules { gap: 10px 16px !important; }
     padding: 12px 16px 18px !important;
 }
 #joinQrModal .join-qr-canvas {
-    width: 240px !important;
-    height: 240px !important;
+    width: auto !important;
+    height: auto !important;
     max-width: 100% !important;
     background: #ffffff !important;
     border-radius: 8px !important;

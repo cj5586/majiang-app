@@ -17,29 +17,29 @@
 
     样式按职责拆分，加载顺序就是层叠顺序；
          响应式放最后，才能盖掉前面的基础尺寸；改动只动对应的那一个文件 -->
-    <link href="/css/base.css?v=20261209z179" rel="stylesheet"/>
-    <link href="/css/home.css?v=20261209z179" rel="stylesheet"/>
-    <link href="/css/modal.css?v=20261209z179" rel="stylesheet"/>
-    <link href="/css/lobby.css?v=20261209z179" rel="stylesheet"/>
-    <link href="/css/table.css?v=20261209z179" rel="stylesheet"/>
-    <link href="/css/river.css?v=20261209z179" rel="stylesheet"/>
-    <link href="/css/wall.css?v=20261209z179" rel="stylesheet"/>
-    <link href="/css/tile.css?v=20261209z179" rel="stylesheet"/>
-    <link href="/css/me.css?v=20261209z179" rel="stylesheet"/>
-    <link href="/css/panels.css?v=20261209z179" rel="stylesheet"/>
-    <link href="/css/dice.css?v=20261209z179" rel="stylesheet"/>
-    <link href="/css/link.css?v=20261209z179" rel="stylesheet"/>
-    <link href="/css/skins.css?v=20261209z179" rel="stylesheet"/>
-    <link href="/css/responsive.css?v=20261209z179" rel="stylesheet"/>
-    <link href="/css/redesign.css?v=20261209z179" rel="stylesheet"/>
-    <link href="/css/v2.css?v=20261209z179" rel="stylesheet"/>
+    <link href="/css/base.css?v=20261209z182" rel="stylesheet"/>
+    <link href="/css/home.css?v=20261209z182" rel="stylesheet"/>
+    <link href="/css/modal.css?v=20261209z182" rel="stylesheet"/>
+    <link href="/css/lobby.css?v=20261209z182" rel="stylesheet"/>
+    <link href="/css/table.css?v=20261209z182" rel="stylesheet"/>
+    <link href="/css/river.css?v=20261209z182" rel="stylesheet"/>
+    <link href="/css/wall.css?v=20261209z182" rel="stylesheet"/>
+    <link href="/css/tile.css?v=20261209z182" rel="stylesheet"/>
+    <link href="/css/me.css?v=20261209z182" rel="stylesheet"/>
+    <link href="/css/panels.css?v=20261209z182" rel="stylesheet"/>
+    <link href="/css/dice.css?v=20261209z182" rel="stylesheet"/>
+    <link href="/css/link.css?v=20261209z182" rel="stylesheet"/>
+    <link href="/css/skins.css?v=20261209z182" rel="stylesheet"/>
+    <link href="/css/responsive.css?v=20261209z182" rel="stylesheet"/>
+    <link href="/css/redesign.css?v=20261209z182" rel="stylesheet"/>
+    <link href="/css/v2.css?v=20261209z182" rel="stylesheet"/>
     <!-- iOS 适配：安全区变量、惯性滚动、点按高亮、字号自适应，安卓那份没有这个文件 -->
-    <link href="/css/ios.css?v=20261209z179" rel="stylesheet"/>
+    <link href="/css/ios.css?v=20261209z182" rel="stylesheet"/>
 </head>
 <body data-theme="sea">
 <!-- iOS 同步桥：把 MajiangNative.xxx() 转发到本机 HTTP 的 /__native 接口，
      保持和安卓 @JavascriptInterface 一样的「同步返回 JSON 字符串」语义 -->
-<script src="/js/core/ios-bridge.js?v=20261209z179"></script>
+<script src="/js/core/ios-bridge.js?v=20261209z182"></script>
 <!-- WebView 内核自检：内核低于 Chrome 57 时排版会散架，别给白屏，直接带用户去应用市场更新 -->
 <div id="compatNotice" style="display:none;position:fixed;left:0;top:0;right:0;bottom:0;z-index:99999;background:#12161c;color:#f4e7c5;font:16px/1.7 -apple-system,'PingFang SC','Microsoft YaHei',sans-serif;padding:8vh 8vw;text-align:center;">
     <h2 style="font-size:22px;margin:0 0 18px;color:#e3c37b;">还差一步就能玩</h2>
@@ -112,58 +112,58 @@
     页面结构不写在这里：各块放在 js/views/*.js，由 mountViews() 插到 body 开头。
     脚本共享同一个全局作用域，顺序即依赖顺序，别在文件里重复声明同名变量。
 -->
-<script src="/js/core/util.js?v=20261209z179"></script>
-<script src="/js/core/qrcode.js?v=20261209z179"></script>
-<script src="/js/core/video.js?v=20261209z179"></script>
-<script src="/js/core/net.js?v=20261209z179"></script>
-<script src="/js/core/tiles.js?v=20261209z179"></script>
-<script src="/js/core/settings.js?v=20261209z179"></script>
-<script src="/js/core/audio.js?v=20261209z179"></script>
+<script src="/js/core/util.js?v=20261209z182"></script>
+<script src="/js/core/qrcode.js?v=20261209z182"></script>
+<script src="/js/core/video.js?v=20261209z182"></script>
+<script src="/js/core/net.js?v=20261209z182"></script>
+<script src="/js/core/tiles.js?v=20261209z182"></script>
+<script src="/js/core/settings.js?v=20261209z182"></script>
+<script src="/js/core/audio.js?v=20261209z182"></script>
 <!-- 语音包索引：三副嗓子逐句录好的 m4a 文件清单，脚本生成，见 D:\tts\gen_voice_pack.py -->
-<script src="/js/core/voice-pack.js?v=20261209z179"></script>
+<script src="/js/core/voice-pack.js?v=20261209z182"></script>
 <!-- 开场口诀的录音索引：骰子点数凑出来的句子单独录，见 D:\tts\gen_deal_rhymes.py -->
-<script src="/js/core/deal-voice.js?v=20261209z179"></script>
+<script src="/js/core/deal-voice.js?v=20261209z182"></script>
 <!-- 牌桌嘴替：出牌、碰杠胡时插的那几句俏皮话，语料跟声音引擎分开 -->
-<script src="/js/core/banter.js?v=20261209z179"></script>
-<script src="/js/core/skin-sets.js?v=20261209z179"></script>
+<script src="/js/core/banter.js?v=20261209z182"></script>
+<script src="/js/core/skin-sets.js?v=20261209z182"></script>
 <!-- 付费版：支付模块整份不进包，用 paid-wallet.js 顶同一批全局函数（分数走 /api/wallet，见底补 20） -->
-<script src="/js/core/paid-wallet.js?v=20261209z179"></script>
-<script src="/js/core/markdown.js?v=20261209z179"></script>
+<script src="/js/core/paid-wallet.js?v=20261209z182"></script>
+<script src="/js/core/markdown.js?v=20261209z182"></script>
 <!-- 最近战绩：只写本机 localStorage，结算时记一条，首页/设置里查看 -->
-<script src="/js/core/history.js?v=20261209z179"></script>
-<script src="/js/core/profile.js?v=20261209z179"></script>
-<script src="/js/core/lan-ws.js?v=20261209z179"></script>
+<script src="/js/core/history.js?v=20261209z182"></script>
+<script src="/js/core/profile.js?v=20261209z182"></script>
+<script src="/js/core/lan-ws.js?v=20261209z182"></script>
 
-<script src="/js/views/home.js?v=20261209z179"></script>
-<script src="/js/views/modals.js?v=20261209z179"></script>
-<script src="/js/views/lobby.js?v=20261209z179"></script>
-<script src="/js/views/table.js?v=20261209z179"></script>
-<script src="/js/views/dice.js?v=20261209z179"></script>
-<script src="/js/views/result.js?v=20261209z179"></script>
-<script src="/js/views/link.js?v=20261209z179"></script>
-<script src="/js/views/mount.js?v=20261209z179"></script>
+<script src="/js/views/home.js?v=20261209z182"></script>
+<script src="/js/views/modals.js?v=20261209z182"></script>
+<script src="/js/views/lobby.js?v=20261209z182"></script>
+<script src="/js/views/table.js?v=20261209z182"></script>
+<script src="/js/views/dice.js?v=20261209z182"></script>
+<script src="/js/views/result.js?v=20261209z182"></script>
+<script src="/js/views/link.js?v=20261209z182"></script>
+<script src="/js/views/mount.js?v=20261209z182"></script>
 
-<script src="/js/screens/nav.js?v=20261209z179"></script>
-<script src="/js/screens/bt.js?v=20261209z179"></script>
+<script src="/js/screens/nav.js?v=20261209z182"></script>
+<script src="/js/screens/bt.js?v=20261209z182"></script>
 <!-- App 返回键 / 前后台统一入口：安卓壳通过 evaluateJavascript 调用 -->
-<script src="/js/screens/app-back.js?v=20261209z179"></script>
-<script src="/js/screens/home.js?v=20261209z179"></script>
-<script src="/js/screens/link.js?v=20261209z179"></script>
-<script src="/js/screens/lobby.js?v=20261209z179"></script>
+<script src="/js/screens/app-back.js?v=20261209z182"></script>
+<script src="/js/screens/home.js?v=20261209z182"></script>
+<script src="/js/screens/link.js?v=20261209z182"></script>
+<script src="/js/screens/lobby.js?v=20261209z182"></script>
 <!-- 新手引导：第一次进牌桌讲三步；main.js 的 initTutorial 依赖这里的函数 -->
-<script src="/js/screens/tutorial.js?v=20261209z179"></script>
-<script src="/js/table/table.js?v=20261209z179"></script>
-<script src="/js/table/hand.js?v=20261209z179"></script>
-<script src="/js/table/wall.js?v=20261209z179"></script>
-<script src="/js/table/effects.js?v=20261209z179"></script>
+<script src="/js/screens/tutorial.js?v=20261209z182"></script>
+<script src="/js/table/table.js?v=20261209z182"></script>
+<script src="/js/table/hand.js?v=20261209z182"></script>
+<script src="/js/table/wall.js?v=20261209z182"></script>
+<script src="/js/table/effects.js?v=20261209z182"></script>
 <!-- 胡牌 AI 大片：按牌型分档播视频，播完/跳过再弹结算 -->
-<script src="/js/table/win-fx.js?v=20261209z179"></script>
-<script src="/js/table/dice.js?v=20261209z179"></script>
-<script src="/js/screens/result.js?v=20261209z179"></script>
-<script src="/js/table/bind.js?v=20261209z179"></script>
-<script src="/js/table/chat.js?v=20261209z179"></script>
+<script src="/js/table/win-fx.js?v=20261209z182"></script>
+<script src="/js/table/dice.js?v=20261209z182"></script>
+<script src="/js/screens/result.js?v=20261209z182"></script>
+<script src="/js/table/bind.js?v=20261209z182"></script>
+<script src="/js/table/chat.js?v=20261209z182"></script>
 
-<script src="/js/main.js?v=20261209z179"></script>
+<script src="/js/main.js?v=20261209z182"></script>
 
 </body>
 </html>

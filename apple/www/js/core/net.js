@@ -8,12 +8,20 @@
  */
 var apiBase = '';
 
+/** 浏览器版设备 token 的落盘键（扫码进房走的就是这条路） */
+var BROWSER_DEVICE_TOKEN_KEY = 'mj_browser_device_token';
+
 /**
  * 取本机设备 token（Android 壳通过 MajiangNative 暴露）。
  *
  * 联机加入时房主的服务器就是 API 服务端，它拿到的 deviceIdentity 是「房主自己」的。
  * 加入者必须把自己的 token 带在请求体里，否则会被当成房主本人（同一个 token 直接命中
- * 已在座的房主，永远占不到新座位）。浏览器调试拿不到桥接对象，返回空串由服务端兜底。
+ * 已在座的房主，永远占不到新座位）。
+ *
+ * <p>扫码进房时页面是拿浏览器打开的，没有 MajiangNative——以前这里直接返回空串，
+ * 服务端就退回「房主自己的 deviceIdentity」，扫码那人等于顶着房主的身份进桌，
+ * 座位和分数都被接管。所以浏览器里必须自己造一个身份：随机一次、落 localStorage，
+ * 刷新后还是同一个人（不落盘的话每刷新一次就多占一个座）。
  */
 function myDeviceToken() {
     try {
@@ -24,10 +32,25 @@ function myDeviceToken() {
                 return info.deviceToken;
             }
         }
-    } catch (e) {
-        /* 忽略：拿不到就让服务端按默认逻辑处理 */
+    } catch (error) {
+        /* 忽略：桥接对象在浏览器里本来就不存在，往下走浏览器身份 */
     }
-    return '';
+    try {
+        var stored = localStorage.getItem(BROWSER_DEVICE_TOKEN_KEY);
+        if (stored) {
+            return stored;
+        }
+    } catch (error) {
+        /* 隐私模式下读不到，退回临时身份（刷新会换人，可接受） */
+    }
+    var browserToken = 'web-' + Date.now().toString(36) + '-'
+        + Math.random().toString(36).slice(2, 10);
+    try {
+        localStorage.setItem(BROWSER_DEVICE_TOKEN_KEY, browserToken);
+    } catch (error) {
+        /* 存不了就只为这一次请求用 */
+    }
+    return browserToken;
 }
 
 async function api(path, options) {
@@ -59,7 +82,7 @@ async function api(path, options) {
         race = new Promise(function (_, reject) {
             timer = setTimeout(function () {
                 timedOut = true;
-                if (ctrl) { try { ctrl.abort(); } catch (e) {} }
+                if (ctrl) { try { ctrl.abort(); } catch (error) {} }
                 reject(new Error('网络超时，请重试'));
             }, timeout);
         });
@@ -69,18 +92,18 @@ async function api(path, options) {
         var json;
         try {
             json = await res.json();
-        } catch (e) {
+        } catch (error) {
             throw new Error('服务器返回异常');
         }
         if (!json.success) {
             throw new Error(json.message || '操作失败');
         }
         return json.data;
-    } catch (e) {
+    } catch (error) {
         if (timedOut) {
             throw new Error('网络超时，请重试');
         }
-        throw e;
+        throw error;
     } finally {
         if (timer) {
             clearTimeout(timer);
