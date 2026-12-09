@@ -11187,3 +11187,54 @@ Mach-O cffaedfe (arm64)   www 资源 639 个   无 _CodeSignature / embedded.mob
 
 真机（ipa 未签名，靠 Sideloadly + 免费 Apple ID，7 天）；`WKWebView` 消息时序、Keychain 首启、
 相机/本地网络授权、`NWProtocolWebSocket` 握手；App Store 那条要 99 美元账号 + 签名 secrets。
+
+## 一百一十三、没有真机也能回归：GitHub 上跑模拟器冒烟，一晚上抓出 4 个真问题
+
+爸爸问「我没真机怎么测」。答案是：GitHub 的 macOS runner 自带 Xcode 和 iPhone 模拟器，
+编译模拟器版 + `simctl` 装上去跑 + 定时截图，截图当证据回传，一样能看真页面。
+
+### 一、流水线 `ios-sim-smoke.yml`
+
+- 编译：`-sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO`
+- 选机：`simctl list devices available -j` 里挑第一台 iPhone（这行必须写成单行 `python3 -c`，
+  多行 heredoc 会把 YAML 缩进打断，实测直接跑不起来）
+- 起机：`simctl boot` + `simctl bootstatus -b`
+- 装机启动：`simctl install` → `simctl launch com.cj5586.majiang`
+- 取证：3/7/13/20 秒各一张 `simctl io screenshot`，同时后台 `simctl spawn ... log stream` 收日志
+- 产物：artifact `sim-smoke-<run_number>`，含 4 张截图 + `app.log` + 进程状态
+
+截图注意：App 是横屏，`simctl` 截出来是竖屏帧缓冲、内容躺倒，
+本地用 `System.Drawing` 的 `RotateFlip(Rotate270FlipNone)` 转正（`Rotate90` 会上下颠倒）。
+
+### 二、抓到的 4 个问题（都已修）
+
+1. 设置页还留着「再充 100 元升 VIP1」——`views/modals.js` 的静态模板漏删，买断版不能有这行。
+2. 设置页上下两头被切（「牌局分 / 总局 / 胜率」正好切在屏幕下沿）。
+   根因：`#settingsModal .modal-card.st-card` 是 `height:92vh`，而 WKWebView 开了 `pageZoom` 之后
+   `vh` 和 `position:fixed;inset:0` 的容器高度对不上（实测可视区 381、100vh 落地 552）。
+   修法：`css/ios.css` 里把弹窗高度改成按容器百分比算（`height:100%; max-height:100%`）。
+3. 页面缩放的**方向写反了**：`pageZoom` 写 0.69 实测是放大到 1.45 倍（`visualViewport.scale` 报 1.45），
+   所以整页字都偏大、弹窗内容顶不下。改成 `pageZoom = 100/percent` 之后，设置页六颗 tab、
+   牌局分那一排、字号三档和说明全部在屏内，字号也回到正常观感。
+4. `index.html` 里有一段注释的开合被删掉了（`样式按职责拆分……` 那两行），浏览器当正文渲染，
+   页面最顶上一直漏出一行说明文字。补回 `<!--` 和 `-->` 即可。
+
+### 三、为了量尺寸，壳层留了一个 Debug 探针
+
+`WebViewController.didFinish` 里 `#if DEBUG` 注入一段测量脚本，把 `innerWidth/innerHeight`、
+`visualViewport.scale`、`#settingsModal` 与其卡片的 `top/bottom/height/clientHeight/scrollHeight`
+打进控制台（`Log.info("DIAG", ...)`），CI 的 `app.log` 里直接能读到。Release 包里没有这段。
+
+### 四、怎么复跑
+
+`gh workflow run ios-sim-smoke.yml --repo cj5586/majiang-app --ref app`（走本地隧道
+`HTTPS_PROXY=http://127.0.0.1:18080`），产物用 `gh api .../artifacts/<id>/zip` 取。
+本轮四张转正截图在 `dist/sim7/sim-out/up-*.png`。
+
+### 五、还没做到的
+
+- 模拟器碰不到的：相机/相册授权、本地网络权限弹窗、`NWProtocolWebSocket` 真握手、Keychain 首启、
+  Sideloadly 整条签名链、7 天到期重签。
+- 目前只看到首启的设置页（首页在大厅后面露了一角）。想直接看大厅/牌桌，得先绕过首启设置页
+  （往容器里预置 `local-profile.json` 带昵称，路径 `simctl get_app_container booted com.cj5586.majiang data`）。
+- 买断版还剩 VIP 字样（桌面 `meVip`、座位 `seat-vip`、设置卡 `profileVip`），去不去要爸爸拍板。
