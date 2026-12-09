@@ -32,6 +32,8 @@
 		CC000000000000000000001A /* DealFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000001B /* DealFlow.swift */; };
 		CC000000000000000000001B /* NiuFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000001C /* NiuFlow.swift */; };
 		CC000000000000000000001C /* TurnFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000001D /* TurnFlow.swift */; };
+		CC000000000000000000001D /* ClaimFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000001E /* ClaimFlow.swift */; };
+		CC000000000000000000001E /* ResponseFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000001F /* ResponseFlow.swift */; };
 		CC0000000000000000000009 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000009 /* Assets.xcassets */; };
 		CC000000000000000000000A /* www in Resources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000008 /* www */; };
 /* End PBXBuildFile section */
@@ -56,6 +58,8 @@
 		BB000000000000000000001B /* DealFlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DealFlow.swift; sourceTree = "<group>"; };
 		BB000000000000000000001C /* NiuFlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NiuFlow.swift; sourceTree = "<group>"; };
 		BB000000000000000000001D /* TurnFlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TurnFlow.swift; sourceTree = "<group>"; };
+		BB000000000000000000001E /* ClaimFlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaimFlow.swift; sourceTree = "<group>"; };
+		BB000000000000000000001F /* ResponseFlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResponseFlow.swift; sourceTree = "<group>"; };
 		BB0000000000000000000008 /* www */ = {isa = PBXFileReference; lastKnownFileType = folder; path = www; sourceTree = "<group>"; };
 		BB0000000000000000000009 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		BB000000000000000000000A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -139,6 +143,8 @@
 				BB000000000000000000001B /* DealFlow.swift */,
 				BB000000000000000000001C /* NiuFlow.swift */,
 				BB000000000000000000001D /* TurnFlow.swift */,
+				BB000000000000000000001E /* ClaimFlow.swift */,
+				BB000000000000000000001F /* ResponseFlow.swift */,
 				AA0000000000000000000012 /* AI */,
 			);
 			path = Engine;
@@ -249,6 +255,8 @@
 				CC000000000000000000001A /* DealFlow.swift in Sources */,
 				CC000000000000000000001B /* NiuFlow.swift in Sources */,
 				CC000000000000000000001C /* TurnFlow.swift in Sources */,
+				CC000000000000000000001D /* ClaimFlow.swift in Sources */,
+				CC000000000000000000001E /* ResponseFlow.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

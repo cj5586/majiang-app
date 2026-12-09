@@ -429,8 +429,8 @@ CI 里多了一步 `swiftc` 编译 `Rule/*.swift` + `Tests/RuleCheck/main.swift`
 | `NiuFlow` | 523 | `Engine/NiuFlow.swift` | ✅ 已搬 |
 | `DealFlow` | 281 | `Engine/DealFlow.swift` | ✅ 已搬 |
 | `TurnFlow` | 262 | `Engine/TurnFlow.swift` | ✅ 已搬 |
-| `ClaimFlow` | 256 | — | 待搬 |
-| `ResponseFlow` | 221 | — | 待搬 |
+| `ClaimFlow` | 256 | `Engine/ClaimFlow.swift` | ✅ 已搬 |
+| `ResponseFlow` | 221 | `Engine/ResponseFlow.swift` | ✅ 已搬 |
 | `SettleFlow` | 312 | — | 待搬 |
 | `AiFlow` | 465 | — | 待搬 |
 | `Game` | 1194 | — | 待搬 |
