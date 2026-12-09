@@ -97,7 +97,7 @@ jobs:
           for STEP in home settings rule sound color desktop tile history lobby table table-play; do
             xcrun simctl terminate "$UDID" com.cj5586.majiang >/dev/null 2>&1 || true
             xcrun simctl launch "$UDID" com.cj5586.majiang -mjTour "$STEP" || echo "launch 失败：$STEP"
-            if [ "$STEP" = "table-play" ]; then sleep 22; else sleep 12; fi
+            if [ "$STEP" = "table-play" ]; then sleep 45; else sleep 12; fi
             ALIVE=$(xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -ci majiang || true)
             echo "步骤 $STEP 存活进程数=$ALIVE"
             xcrun simctl io "$UDID" screenshot "../sim-out/page-$STEP.png" >/dev/null 2>&1 || \

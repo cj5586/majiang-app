@@ -560,7 +560,7 @@ extension WebViewController: WKNavigationDelegate {
                 + "setTimeout(function(){\(clickById("btnTutorialSkip"))}, 4500);"
                 + "setTimeout(function(){ var n=0; var iv=setInterval(function(){ n+=1;"
                 + "var b=document.getElementById('btnRollDice'); if(b && !b.disabled){ b.click(); }"
-                + "if(n>7){ clearInterval(iv); } }, 2500); }, 5500);})();"
+                + "if(n>19){ clearInterval(iv); } }, 2000); }, 5500);})();"
         default:
             return "0;"
         }
