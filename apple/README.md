@@ -707,3 +707,21 @@ www 资源 639 个    无 _CodeSignature    无 embedded.mobileprovision
   届时把 `ios-build.yml` 换成带签名的版本即可，未签名那套留着做冒烟测试。
 - `push-via-api.js` 建出来的 commit 与本地 HEAD 的 SHA 不同（committer / 时间由 GitHub 生成），
   tree 内容一致。别用 SHA 去对账，用内容。
+
+## 十六、没有真机也能回归：模拟器冒烟流水线（2026-12-09）
+
+`.github/workflows/ios-sim-smoke.yml` 在 GitHub 的 macOS runner 上编模拟器版 →
+`simctl` 装进 iPhone 模拟器 → 启动 → 3/7/13/20 秒截四张图 → 连日志一起传 artifact。
+`gh workflow run ios-sim-smoke.yml --repo cj5586/majiang-app --ref app` 即可复跑，
+产物 `gh api repos/cj5586/majiang-app/actions/artifacts/<id>/zip` 下载。
+
+截图是竖屏帧缓冲（App 横屏），本地用 `RotateFlip(Rotate270FlipNone)` 转正。
+
+这一轮它抓出的 4 个问题：买断版残留「再充 100 元升 VIP1」；设置页上下被切（`vh` 与
+`fixed;inset:0` 容器在 `pageZoom` 下不一致，改为按容器百分比，落在 `css/ios.css` 第 9 节）；
+`pageZoom` 方向写反（写 0.69 实际放大 1.45 倍，改成 `100/percent`）；`index.html` 注释开合被删、
+顶部漏出正文。壳层另留了 `#if DEBUG` 的尺寸探针（`Log.info("DIAG", ...)`），Release 里没有。
+
+碰不到的仍是真机那些：相机/相册与本地网络授权、`NWProtocolWebSocket` 真握手、Keychain 首启、
+Sideloadly 签名与 7 天重签。想直接在模拟器里看大厅/牌桌，得往容器里预置
+`local-profile.json`（带昵称）绕开首启设置页。
