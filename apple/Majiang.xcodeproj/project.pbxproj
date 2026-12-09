@@ -44,6 +44,11 @@
 		CC0000000000000000000026 /* LowAiStrategy.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000027 /* LowAiStrategy.swift */; };
 		CC0000000000000000000027 /* MidAiStrategy.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000028 /* MidAiStrategy.swift */; };
 		CC0000000000000000000028 /* HighAiStrategy.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000029 /* HighAiStrategy.swift */; };
+		CC0000000000000000000029 /* LedgerKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000002A /* LedgerKey.swift */; };
+		CC000000000000000000002A /* SecureJsonFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000002B /* SecureJsonFile.swift */; };
+		CC000000000000000000002B /* ScoreArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000002C /* ScoreArchive.swift */; };
+		CC000000000000000000002C /* Room.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000002D /* Room.swift */; };
+		CC000000000000000000002D /* GameView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000002E /* GameView.swift */; };
 		CC0000000000000000000009 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000009 /* Assets.xcassets */; };
 		CC000000000000000000000A /* www in Resources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000008 /* www */; };
 /* End PBXBuildFile section */
@@ -80,6 +85,11 @@
 		BB0000000000000000000027 /* LowAiStrategy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LowAiStrategy.swift; sourceTree = "<group>"; };
 		BB0000000000000000000028 /* MidAiStrategy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MidAiStrategy.swift; sourceTree = "<group>"; };
 		BB0000000000000000000029 /* HighAiStrategy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HighAiStrategy.swift; sourceTree = "<group>"; };
+		BB000000000000000000002A /* LedgerKey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerKey.swift; sourceTree = "<group>"; };
+		BB000000000000000000002B /* SecureJsonFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecureJsonFile.swift; sourceTree = "<group>"; };
+		BB000000000000000000002C /* ScoreArchive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScoreArchive.swift; sourceTree = "<group>"; };
+		BB000000000000000000002D /* Room.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Room.swift; sourceTree = "<group>"; };
+		BB000000000000000000002E /* GameView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameView.swift; sourceTree = "<group>"; };
 		BB0000000000000000000008 /* www */ = {isa = PBXFileReference; lastKnownFileType = folder; path = www; sourceTree = "<group>"; };
 		BB0000000000000000000009 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		BB000000000000000000000A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -170,6 +180,7 @@
 				BB0000000000000000000022 /* AiFlow.swift */,
 				BB0000000000000000000023 /* Game.swift */,
 				AA0000000000000000000012 /* AI */,
+				AA0000000000000000000013 /* Room */,
 			);
 			path = Engine;
 			sourceTree = "<group>";
@@ -188,6 +199,18 @@
 				BB0000000000000000000029 /* HighAiStrategy.swift */,
 			);
 			path = AI;
+			sourceTree = "<group>";
+		};
+		AA0000000000000000000013 /* Room */ = {
+			isa = PBXGroup;
+			children = (
+				BB000000000000000000002A /* LedgerKey.swift */,
+				BB000000000000000000002B /* SecureJsonFile.swift */,
+				BB000000000000000000002C /* ScoreArchive.swift */,
+				BB000000000000000000002D /* Room.swift */,
+				BB000000000000000000002E /* GameView.swift */,
+			);
+			path = Room;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -297,6 +320,11 @@
 				CC0000000000000000000026 /* LowAiStrategy.swift in Sources */,
 				CC0000000000000000000027 /* MidAiStrategy.swift in Sources */,
 				CC0000000000000000000028 /* HighAiStrategy.swift in Sources */,
+				CC0000000000000000000029 /* LedgerKey.swift in Sources */,
+				CC000000000000000000002A /* SecureJsonFile.swift in Sources */,
+				CC000000000000000000002B /* ScoreArchive.swift in Sources */,
+				CC000000000000000000002C /* Room.swift in Sources */,
+				CC000000000000000000002D /* GameView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
