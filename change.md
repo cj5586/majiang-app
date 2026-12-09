@@ -4982,5 +4982,6 @@ Java Heap 53400 KB → 16520 KB —— 10000 次请求的临时对象全被回�
 
 - 单测 **158 / 0 / 0**（1 skipped），新增 `ViewDigestTest.只有读秒变号码不变`；
 - `releaseCheck OK: 2.0.175 (2000175)`，缓存串 `20261209z175`；
+- 回归：真机点牌出牌后 0.7 秒内手牌 DOM 14 → 13、牌墙 81 → 80、轮次转到下一家，同时两次轮询之间本地读秒自己从 15s 走到 14s —— 增量帧既不吞真实变化，也没让读秒停摆；
 - 压测脚本（临时，`C:\Users\PC\AppData\Local\Temp\mjui`）：`load_http.mjs`（并发档）、
   `load_light.mjs` / `load_light2.mjs`（增量档）、`diag_state.mjs`（单请求体积与串行耗时）。
