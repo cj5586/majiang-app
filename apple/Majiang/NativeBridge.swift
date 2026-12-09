@@ -99,7 +99,8 @@ final class NativeBridge {
             return "{\"ok\":false,\"msg\":\"iPhone 读不到已配对设备，请用「局域网加入」\"}"
 
         case "btHostStart", "btConnect":
-            return engineMissing
+            // 爸爸拍板：入口留着，点了给一句明确的说明（比「引擎未接入」更能指路）
+            return "{\"ok\":false,\"msg\":\"iOS 版暂不支持蓝牙联机，请用「创建房间 / 搜索加入」走同一 Wi-Fi\"}"
 
         case "btHostStop", "btDisconnect", "btStopAll":
             return "{\"ok\":true}"

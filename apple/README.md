@@ -310,7 +310,7 @@ pwsh -File apple/tools/convert-media.ps1 -WhatIfOnly   # 只列清单
 | iOS-B02 | P0 | Ogg 全哑，牌桌没声音 | **已解决** | 423 条 `.ogg` → `.m4a`，`www` 里 0 ogg / 0 mp3，见第七节 |
 | iOS-B03 | P1 | 15 秒没动就整座托管并扣 2 分 | **已解决** | `www/js/table/table.js` 跟着安卓 2.0.171 的 `onClaimIdle`，只 PASS 这一手 |
 | iOS-B04 | P2 | `www` 落后安卓三个版本 | **已解决** | 从 git HEAD（2.0.173 的 assets）同步 179 个文件，滞后 js 已归零 |
-| iOS-B05 | P1 | `DEVELOPMENT_TEAM` 为空，Mac 上签名过不去 | **待爸爸给 Team ID** | 填进 pbxproj 两处即可（免费账号也有一位 10 位 ID） |
+| iOS-B05 | P1 | `DEVELOPMENT_TEAM` 为空，Mac 上签名过不去 | **暂不填（无开发者账号）** | 爸爸确认暂无 Apple 开发者账号：先按 CI 出未签名 ipa 装真机；有账号后填 pbxproj 两处（第 306、330 行）即可 |
 | iOS-B06 | P1 | WebContent 进程被回收后整屏空白 | **已解决** | `WebViewController.webViewWebContentProcessDidTerminate` 重载首页 |
 | iOS-B07 | P2 | Release 包仍开 `isInspectable` | **已解决** | 用 `#if DEBUG` 包住，只在调试包里开 |
 | iOS-B08 | P2 | 存战绩图卡页面最长 25 秒 | **已解决** | 原生回 `pending`，写相册完再 `__iosBridgeResult` 推回；页面不冻 |
@@ -349,11 +349,11 @@ pwsh -File apple/tools/convert-media.ps1 -WhatIfOnly   # 只列清单
 | --- | --- | --- |
 | S-i01 | iPhone 版做不做完整对局 | 未定。不做完整对局的话，首版就是「看界面 + 单机练习」，B01 可以不做 |
 | S-i02 | 低于 20 分静默补 500 | 保留（`paid-wallet.js`），规则已写进第六节 |
-| S-i03 | 蓝牙入口是否隐藏 | 未动。桥已经回「iOS 版蓝牙联机尚未接入」，入口还在页面上 |
+| S-i03 | 蓝牙入口是否隐藏 | 已定：入口留着，点了明确提示「iOS 版暂不支持蓝牙联机，请走同一 Wi-Fi」 |
 | S-i04 | iPad 发不发 | 已按建议先只发 iPhone（`family = "1"`） |
 | S-i05 | 语音转码还是现场合成 | 已按建议先转码（425 个 m4a） |
 | S-i06 | iOS 是否单独起 1.0.0 版本线 | 已定：继续跟安卓（现 2.0.179） |
-| S-i07 | 分发方式（TestFlight / Ad Hoc / 企业签） | 未定。出包流程三条路都写在 `tools/build-ipa.md` |
+| S-i07 | 分发方式（TestFlight / Ad Hoc / 企业签） | 已定：暂无开发者账号，先走 CI 出未签名 ipa + Sideloadly 自签装真机；有账号后再补 Team ID 与上架 |
 
 ---
 
