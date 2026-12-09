@@ -651,3 +651,59 @@ Sideloadly 报错时第一件事就是核对它。重签、换机、换 Apple ID
 - 要给测试同事、要发 TestFlight、要上架卖（买断版真正的商业模型），**必须 99 美元账号**。
   到那一步再回头改 `ios-build.yml`：加证书 + 描述文件 secrets，`xcodebuild archive` + `-exportArchive`，
   或者走 `xcodebuild -exportMethod app-store`。
+
+## 十五、CI 真的跑通了：第一次在 macOS 上编出可安装的 ipa
+
+2026-12-09。前面十三节是"用 Linux 版 Swift 编了四层"，这一节是**壳层也被真编译器验过**——
+GitHub 的 `macos-15` 机子上第一次 `xcodebuild` 成功，产出了 18.5 MB 的未签名 ipa。
+
+### 1. 通道是怎么打通的
+
+- 私有仓库 `https://github.com/cj5586/majiang-app`（分支 `app`），`gh auth login` 网页授权（device code）。
+- 第一次取消了：`runs-on: macos-14` 报 **"The configuration 'macos-14-arm64-us-xl' is not supported"**，
+  免费账号拿不到那个 arm64 XL 机型。换成 **`macos-15`** 就正常排队了。
+- 本机 `github.com` 主站经常整段不通，`git push` 时断时续，所以推送改走 `api.github.com`
+  的 Git Data API（见 `tools/github/README.md`），工作流触发、读日志、下产物也全走 API。
+
+### 2. 第一次编译抓到的三批真错
+
+| 批次 | 错误 | 改法 |
+| --- | --- | --- |
+| pbxproj | 13 个文件（`Room/*`、`Server/*`、`GameRuntime.swift`）被挂在了 **Engine 分组**下，路径解析成 `Majiang/Engine/Room/…`，Xcode 直接报 *Build input files cannot be found* | 把 Room / Server / GameRuntime 三个 child 从 Engine 分组挪到 Majiang 分组 |
+| `WebViewController.swift:239` | `compactNeedHeight` 是 `private let` 实例属性，却在 `static func zoomPercent` 里用 | 改 `private static let`，调用点写 `Self.compactNeedHeight` |
+| `Server/LanBroadcaster.swift:130` | `sendto` 最后一个参数在 Darwin 上是 `socklen_t`（UInt32），传的是 `Int32` | `let size = socklen_t(MemoryLayout<sockaddr_in>.size)` |
+
+Linux 那套类型检查（十三节）抓不到这三条：第一条是**工程文件**问题，后两条落在用
+`Darwin` / `UIKit` 的文件里，Linux 上没有这些模块。这就是"必须有台 macos 机"的地方。
+
+### 3. 流水线现在的样子
+
+所有步骤绿：`Set up job → 取代码 → 构建机环境 → 前端副本一致性 → 媒体自检 → 前端语法检查 →
+规则层对账 → 编译（不签名） → 打成 ipa → 留编译日志 → 上传 ipa`。
+
+产物 artifact 里三样东西：`Majiang-unsigned.ipa`、`版本清单.txt`、`README.md`（Sideloadly 安装说明）。
+本轮产物核对过：
+
+```
+CFBundleIdentifier      = com.cj5586.majiang
+CFBundleShortVersionString = 2.0.182   CFBundleVersion = 1
+CFBundleDisplayName     = 青岛麻将        MinimumOSVersion = 15.0
+Mach-O magic            = cffaedfe（arm64）
+www 资源 639 个    无 _CodeSignature    无 embedded.mobileprovision
+```
+
+### 4. 顺手补提交的安卓侧改动
+
+工作流第 4 步是"前端副本一致性"。上一轮我把安卓侧的 4 个共享文件同步进了 `apple/www`，
+但**只提交了 iOS 那边**，CI 上两边内容自然对不上（红）。已补提交
+`android/…/js/main.js`、`js/core/net.js`、`js/core/qrcode.js`、`css/v2.css`，
+四个文件与 `apple/www` 逐字节一致。
+
+### 5. 还没验的
+
+- **真机**：ipa 没签名，要 Sideloadly 现签（免费 Apple ID，7 天）。上机后 `WKWebView` 的脚本消息
+  时序、Keychain 首启、相机授权、本地网络权限、`NWProtocolWebSocket` 握手才第一次真正跑起来。
+- **App Store 那条**：买断上架要 99 美元账号 + 证书/描述文件进 secrets，`archive` + `-exportArchive`。
+  届时把 `ios-build.yml` 换成带签名的版本即可，未签名那套留着做冒烟测试。
+- `push-via-api.js` 建出来的 commit 与本地 HEAD 的 SHA 不同（committer / 时间由 GitHub 生成），
+  tree 内容一致。别用 SHA 去对账，用内容。

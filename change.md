@@ -11137,3 +11137,53 @@ Windows 侧完整流程：装 Apple Devices 驱动 → 装 Sideloadly → iPhone
 
 测试同事不插线、走 TestFlight、真正上架卖（买断版就是这个模型）。到那步再改 CI：
 证书 + 描述文件进 secrets，`archive` + `-exportArchive`。
+
+## 一百一十二、iOS 流水线打通：macOS 上第一次编出 ipa，修三批真错
+
+### 一、通道
+
+- 私有仓库 `cj5586/majiang-app`，分支 `app`。`gh auth login` 走 device code（两次：第二次补 `workflow` 权限，
+  没有它 GitHub 拒绝推送 `.github/workflows/*.yml`）。
+- `runs-on: macos-14` 报 **"The configuration 'macos-14-arm64-us-xl' is not supported"**，免费账号拿不到
+  arm64 XL 机型 → 改 **`macos-15`**。
+- 本机 `github.com` 主站经常整段不通（DNS 指到 20.205.243.166 连不上，140.82.112.4 只是偶尔通），
+  `git push` 时断时续 → 推送改走 `api.github.com` 的 Git Data API（`apple/tools/github/`），
+  触发构建 / 读日志 / 下产物也全走 API。加了 `gh-tunnel.js`（本地 CONNECT 隧道，把 github.com
+  固定到可用 IP）给 `gh` 用。
+
+### 二、首批编译错误（Linux 那套检查抓不到的）
+
+1. **pbxproj 分组挂错**：13 个文件（`Room/*`、`Server/*`、`GameRuntime.swift`）的 child 被放在
+   **Engine 分组**里，路径解析成 `Majiang/Engine/Room/…`，Xcode 报
+   *Build input files cannot be found*。改挂到 Majiang 分组后消失。
+2. `WebViewController.swift:239`：`compactNeedHeight` 是实例属性，却在 `static func zoomPercent` 里引用
+   → 改 `private static let` + `Self.`。
+3. `Server/LanBroadcaster.swift:130`：`sendto` 末参在 Darwin 上是 `socklen_t`(UInt32)，原来传 `Int32`
+   → 改 `socklen_t(MemoryLayout<sockaddr_in>.size)`。
+
+### 三、结果
+
+十一步全绿（含规则层 123 项对账在 macOS 上同样通过），产出 18.5 MB 未签名 ipa。核对：
+
+```
+CFBundleIdentifier=com.cj5586.majiang  版本 2.0.182(build 1)  最低 iOS 15.0
+Mach-O cffaedfe (arm64)   www 资源 639 个   无 _CodeSignature / embedded.mobileprovision
+```
+
+### 四、补提交安卓侧 4 个共享文件
+
+上一轮只提交了 iOS 侧的副本，CI 的"前端副本一致性"因此红。补提交
+`android/…/js/main.js`、`js/core/net.js`、`js/core/qrcode.js`、`css/v2.css`（与 `apple/www` 逐字节一致）。
+
+### 五、工具沉淀
+
+- `apple/tools/github/push-via-api.js`：拿远端 tree 与本地 `git ls-tree -r HEAD` 比对 blob SHA，
+  只传差异文件，再建 tree/commit/挪 ref；失败自动重试。注意 API 建的 commit 与本地 SHA 不同
+  （committer/时间由 GitHub 生成），内容一致。
+- `apple/tools/github/gh-tunnel.js`：本地 CONNECT 隧道，把 `github.com` 固定到可用 IP，只监听回环。
+- `apple/tools/github/README.md`：日常顺序与兜底说明。
+
+### 六、还没验
+
+真机（ipa 未签名，靠 Sideloadly + 免费 Apple ID，7 天）；`WKWebView` 消息时序、Keychain 首启、
+相机/本地网络授权、`NWProtocolWebSocket` 握手；App Store 那条要 99 美元账号 + 签名 secrets。
