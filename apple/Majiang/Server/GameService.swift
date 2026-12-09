@@ -118,6 +118,14 @@ final class GameService {
             rooms.removeValue(forKey: id)
             throw ApiError("房间创建失败")
         }
+        if single {
+            // 单机也要先在等待页点「准备」才开局：三家电脑入座即算准备好，
+            // 玩家点一下准备，四家齐了自动开局（安卓 GameService 同一口径）
+            _ = room.addAi()
+            _ = room.addAi()
+            _ = room.addAi()
+            room.lastEvent = "人已到齐，点「准备」开始牌局"
+        }
         return room
     }
 

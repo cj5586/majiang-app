@@ -47,6 +47,11 @@ final class ApiRouter {
 
     /// 处理一次 /api 请求，返回 (JSON 文本, Content-Type)
     func handle(_ method: String, _ path: String, _ query: [String: String], _ body: Data) -> (String, String) {
+        #if DEBUG
+        let qTok = (query["token"] ?? "").suffix(8)
+        let qTic = (query["ticket"] ?? "").suffix(6)
+        Log.info("API", "→ \(method) \(path) [token…\(qTok) ticket…\(qTic)]")
+        #endif
         do {
             let payload = try dispatch(method, path, query, body)
             // 写操作成功后叫醒所有连着的页面（房主自己的 WebView + 局域网加入者）：
@@ -54,6 +59,15 @@ final class ApiRouter {
             notifyRooms(path)
             return (ApiRouter.encode(payload), "application/json; charset=utf-8")
         } catch let error as ApiError {
+            #if DEBUG
+            let tk = (query["token"] ?? "").suffix(8)
+            let tc = (query["ticket"] ?? "").suffix(6)
+            var bodyHint = ""
+            if let text = String(data: body, encoding: .utf8), !text.isEmpty {
+                bodyHint = String(text.prefix(160))
+            }
+            Log.info("API", "❌ \(method) \(path) token…\(tk) ticket…\(tc) → \(error.message) | body=\(bodyHint)")
+            #endif
             return (ApiRouter.encode(fail(error.message)), "application/json; charset=utf-8")
         } catch {
             return (ApiRouter.encode(fail("操作失败")), "application/json; charset=utf-8")
