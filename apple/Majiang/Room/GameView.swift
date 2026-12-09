@@ -141,6 +141,13 @@ enum GameView {
             pv["ready"] = p.ai || p.ready
             pv["score"] = p.score
             pv["totalScore"] = p.totalScore
+            // 胜率（买断版没有充值 / 借分，胜率是玩家唯一能看的长线数据）
+            if let stats = room.stats {
+                let line = stats.line(p.ledgerKey)
+                pv["hands"] = line.hands
+                pv["wins"] = line.wins
+                pv["winRate"] = Int((line.winRate * 100).rounded())
+            }
             if let game = game {
                 pv["handCount"] = p.hand.count
                 pv["flowers"] = tileList(p.flowers)

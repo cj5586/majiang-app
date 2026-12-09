@@ -120,6 +120,8 @@ final class Room {
     var rollStage = 0
     /// 本机积分账本：入座时恢复、分数变动时落盘
     var scoreArchive: ScoreArchive?
+    /// 本机胜率记录（局数 / 胡牌局数），一局一记
+    var stats: PlayStats?
     var lastActive = Date().timeIntervalSince1970 * 1000
     var lastEvent = ""
     /// 牌桌聊天：按 seq 递增，最多留 60 条，只活在内存里，散桌即清
@@ -902,13 +904,40 @@ final class Room {
     }
 
     /// 四家到齐且都准备了就开局。
-    /// iOS 买断版：没有借分 / 充值，也就没有「分不够不许开局」——照打，结算照实记账。
+    /// iOS 买断版：没有借分 / 充值，也就没有「分不够不许开局」——见底自动补开局分，照打。
     private func startWhenAllReady(_ token: String?) -> String? {
         if status != .waiting || playerCount() < 4 || !allReady() {
             return nil
         }
+        refillScoresIfNeeded()
         startHand()
         return nil
+    }
+
+    /// 分数见底自动补开局分（爸爸 2026-12-09 定：没有分就自动加 20 分，牌局永远接得下去）
+    /// 只在「已经打光 / 打成负分」时补，正常有分不动它；补完立刻落账，别被进程退出吞掉。
+    func refillScoresIfNeeded() {
+        for p in seats {
+            guard let p = p, !p.ai else { continue }
+            if p.totalScore <= 0 {
+                let before = p.totalScore
+                p.totalScore = settings.initialScore
+                lastEvent = "\(p.name) 分数见底（\(before) 分），自动补到 \(settings.initialScore) 分"
+                trace("refill", "seat=\(p.seat) from=\(before)")
+                persistScoresNow()
+            }
+        }
+    }
+
+    /// 记这一局的胜负（胜率用）：真人每局 hands+1，胡了这局 wins+1
+    private func recordHandResult(_ game: Game) {
+        guard let stats = stats, let result = game.result else { return }
+        let winners = result.winners.map { $0.seat }
+        for p in seats {
+            guard let p = p, !p.ai else { continue }
+            stats.record(p.ledgerKey, win: winners.contains(p.seat))
+        }
+        stats.flushNow()
     }
 
     /// 开新的一局：本局序号 +1，需要重新定庄时摇骰子，然后把牌局推起来
@@ -1432,6 +1461,10 @@ final class Room {
         defer { lock.unlock() }
         if status == .playing, let game = game, game.phase == .finished {
             status = .finished
+            // 这一局的胜负记进胜率（买断版不靠借分，胜率是玩家唯一能看的长线数据）
+            recordHandResult(game)
+            // 分数见底自动补开局分，下一局「继续」就能开
+            refillScoresIfNeeded()
             // 结算这一下落盘：玩家看完结算页直接关 App，分也不能丢
             persistScoresNow()
             // 这局结束了人还没回来（只剩电脑），房间到这里就结束，直接删掉重新加人
