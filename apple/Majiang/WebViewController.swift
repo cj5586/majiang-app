@@ -481,7 +481,17 @@ extension WebViewController: WKNavigationDelegate {
         'hud ' + one('.t2-hud'),
         'myArea ' + one('#meBox'),
         'handRow ' + one('.t2-handrow'),
-        'river ' + one('#pool')
+        'river ' + one('#pool'),
+        // 底部那条黑带到底是谁画的：在几个高度上问一句「这个点上是谁」
+        'probe=' + [[375, 300], [375, 330], [375, 345], [375, 360], [375, 378]].map(function (p) {
+          var el = document.elementFromPoint(p[0], p[1]);
+          if (!el) return p.join(',') + ':none';
+          var cs = getComputedStyle(el);
+          return p.join(',') + ':' + (el.id || el.className || el.tagName)
+            + ' bg:' + cs.backgroundColor
+            + ' bgi:' + String(cs.backgroundImage).slice(0, 34)
+            + ' pos:' + cs.position;
+        }).join(' | ')
       ].join(' | ');
     })();
     """
