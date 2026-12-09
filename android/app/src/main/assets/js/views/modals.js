@@ -577,6 +577,25 @@ var VIEW_MODALS = `
         </footer>
     </div>
 </div>
+
+<!-- ============================ 扫码进房 ============================ -->
+<!-- OO-06：码里是本机地址 + 房号，朋友用相机扫开后浏览器直接打开这一桌 -->
+<div class="modal hidden" id="joinQrModal">
+    <div class="modal-mask" id="btnCloseJoinQrMask"></div>
+    <div class="modal-card join-qr-card">
+        <header class="modal-head">
+            <h2>扫码进房</h2>
+            <div class="rules-head-actions">
+                <button class="icon-btn close" id="btnCloseJoinQr" title="关闭">✕</button>
+            </div>
+        </header>
+        <div class="modal-body">
+            <canvas class="join-qr-canvas" id="joinQrCanvas" width="240" height="240"></canvas>
+            <p class="join-qr-link" id="joinQrLink"></p>
+            <p class="join-qr-tip">让朋友用手机相机扫这张码，浏览器会直接打开这一桌；得在同一个 WiFi 下才扫得开。</p>
+        </div>
+    </div>
+</div>
 `;
 
 /* ------------------------------------------------------------------ */

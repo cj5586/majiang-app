@@ -314,6 +314,22 @@ function bindHome() {
         }
     });
 
+    // OO-06：房主出示二维码，朋友用相机扫一下就进房（按钮只在有对外地址时出现）
+    var joinQrButton = $('btnShowJoinQr');
+    if (joinQrButton) {
+        joinQrButton.addEventListener('click', function () {
+            openJoinQr();
+        });
+    }
+    var closeJoinQrButton = $('btnCloseJoinQr');
+    if (closeJoinQrButton) {
+        closeJoinQrButton.addEventListener('click', closeJoinQr);
+    }
+    var joinQrMask = $('btnCloseJoinQrMask');
+    if (joinQrMask) {
+        joinQrMask.addEventListener('click', closeJoinQr);
+    }
+
     // 准备：四家（电脑自动准备）都点了就直接开局，服务端一开局轮询就切到牌桌
     $('btnReady').addEventListener('click', async function () {
         this.disabled = true;

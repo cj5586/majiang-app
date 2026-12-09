@@ -93,6 +93,7 @@ function renderLobby(view) {
     // 没有地址（加入者视角 / 单机）就整行不显示，别留一条空白
     var conn = $('lobbyConn');
     var copyConn = $('btnCopyConn');
+    var joinQrBtn = $('btnShowJoinQr');
     if (conn) {
         var ip = S.lanIp || '';
         var port = S.lanPort || 8888;
@@ -104,11 +105,18 @@ function renderLobby(view) {
             if (copyConn) {
                 copyConn.classList.remove('hidden');
             }
+            // OO-06：有对外地址才谈得上扫码（加入者视角 / 单机没有地址）
+            if (joinQrBtn) {
+                joinQrBtn.classList.remove('hidden');
+            }
         } else {
             conn.textContent = '';
             conn.classList.add('hidden');
             if (copyConn) {
                 copyConn.classList.add('hidden');
+            }
+            if (joinQrBtn) {
+                joinQrBtn.classList.add('hidden');
             }
         }
     }
@@ -218,4 +226,35 @@ function renderLobby(view) {
         $('lobbyHint').textContent = '大家都准备好了，等待开局…';
     }
 }
+/**
+ * OO-06：把「本机地址 + 当前房号」画成二维码挂出来，房主出示给朋友用相机扫。
+ * <p>
+ * 码里是一条网址：扫开后浏览器直接打开的就是这一页（页面本来就是从房主这台
+ * 机器上加载的，同源），进去后按房号自动加入，不用再填地址、也不用手输房号。
+ */
+function openJoinQr() {
+    var ip = S.lanIp || '';
+    if (!ip) {
+        toast('这一桌没有对外地址，扫不了码（加入者视角用不着）', true);
+        return;
+    }
+    if (typeof qrMakeMatrix !== 'function' || typeof qrDrawToCanvas !== 'function') {
+        toast('二维码组件没加载上，先用「复制地址」发给他', true);
+        return;
+    }
+    var port = S.lanPort || 8888;
+    var joinLink = 'http://' + ip + ':' + port + '/?room=' + encodeURIComponent(S.roomId);
+    try {
+        qrDrawToCanvas($('joinQrCanvas'), qrMakeMatrix(joinLink), 240);
+    } catch (error) {
+        toast('二维码生成失败：' + (error && error.message ? error.message : error), true);
+        return;
+    }
+    $('joinQrLink').textContent = joinLink;
+    show($('joinQrModal'));
+}
 
+/** 关掉「扫码进房」弹窗 */
+function closeJoinQr() {
+    hide($('joinQrModal'));
+}
