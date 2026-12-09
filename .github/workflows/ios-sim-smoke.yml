@@ -96,8 +96,10 @@ jobs:
           UDID='${{ steps.pick.outputs.udid }}'
           for STEP in home settings rule sound color desktop tile history lobby table; do
             xcrun simctl terminate "$UDID" com.cj5586.majiang >/dev/null 2>&1 || true
-            xcrun simctl launch "$UDID" com.cj5586.majiang -mjTour "$STEP" >/dev/null 2>&1 || true
+            xcrun simctl launch "$UDID" com.cj5586.majiang -mjTour "$STEP" || echo "launch 失败：$STEP"
             sleep 8
+            ALIVE=$(xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -ci majiang || true)
+            echo "步骤 $STEP 存活进程数=$ALIVE"
             xcrun simctl io "$UDID" screenshot "../sim-out/page-$STEP.png" >/dev/null 2>&1 || \
               xcrun simctl io "$UDID" screenshot --type=png "../sim-out/page-$STEP.png"
             echo "已截图 $STEP"
@@ -111,6 +113,11 @@ jobs:
           UDID='${{ steps.pick.outputs.udid }}'
           xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -i majiang >> ../sim-out/process.txt || echo "进程没找到（可能已退出/崩溃）" >> ../sim-out/process.txt
           cat ../sim-out/process.txt
+          # 崩溃报告：App 半路退出时，原因只在这两个目录里
+          mkdir -p ../sim-out/crash
+          cp -R ~/Library/Logs/DiagnosticReports/Majiang* ../sim-out/crash/ 2>/dev/null || true
+          cp -R ~/Library/Developer/CoreSimulator/Devices/"$UDID"/data/Library/Logs/CrashReporter/* ../sim-out/crash/ 2>/dev/null || true
+          ls -1 ../sim-out/crash 2>/dev/null | head -20 || echo "没有崩溃报告"
           [ -f /tmp/logpid ] && kill "$(cat /tmp/logpid)" 2>/dev/null || true
           echo "==== app.log 尾部 ===="
           tail -n 80 ../sim-out/app.log 2>/dev/null || true
@@ -125,6 +132,7 @@ jobs:
             sim-out/app.log
             sim-out/launch.txt
             sim-out/process.txt
+            sim-out/crash/*
             apple/sim-build.log
           if-no-files-found: warn
           retention-days: 14

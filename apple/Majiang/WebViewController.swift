@@ -215,14 +215,14 @@ final class WebViewController: UIViewController {
     private func applyPageScale() {
         guard webView != nil, view.bounds.height > 0 else { return }
         let percent = Self.zoomPercent(for: view.bounds.height)
-        // WKWebView 的 pageZoom 和视觉缩放是反着的：写 0.69 实测是放大 1.45 倍
-        // （visualViewport.scale 报 1.45、页面 vh 顶到 552 而可视区只有 381）。
-        // 所以这里取倒数，写进去的才是「缩到 69%」。
-        let zoom = 100.0 / CGFloat(percent)
+        // iOS 不缩放：这套前端全是 vh/百分比布局，自己就会跟着视口走；
+        // 一旦开 pageZoom，内核给的 vh 基准和可视区对不上（实测可视 381、100vh 只落地 263），
+        // 弹窗会缩小、首页只占半屏，全都歪。安卓那边 69% 是给固定 px 的旧版式留的，这里不需要。
+        let zoom: CGFloat = 1.0
         // 旋转/后台回来时内核可能把 pageZoom 复位，直接按当前值比对，别只记百分比
         guard abs(webView.pageZoom - zoom) > 0.001 else { return }
         webView.pageZoom = zoom
-        Log.info("SCALE", "视口高 \(Int(view.bounds.height))pt，页面缩放 \(percent)%（pageZoom \(String(format: "%.2f", zoom))）")
+        Log.info("SCALE", "视口高 \(Int(view.bounds.height))pt，页面不缩放（安卓档位 \(percent)% 仅供对照）")
     }
 
     /// 屏高 → 缩放百分比，按机型归到几档（OO-i08）
