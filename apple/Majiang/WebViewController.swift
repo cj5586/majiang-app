@@ -395,6 +395,7 @@ extension WebViewController: WKNavigationDelegate {
                 }
             }
         }
+        runTourStep()
         #endif
         Log.info("NAV", "页面加载完成")
     }
@@ -432,6 +433,52 @@ extension WebViewController: WKNavigationDelegate {
       ].join(' | ');
     })();
     """
+
+    /// 逐页导览：CI 用 `simctl launch <bundle> -mjTour <step>` 指定要看哪一页，
+    /// 加载完点一下对应按钮，等着截图。只在 Debug 里编进去，Release 包不受影响。
+    ///
+    /// 走的是玩家真实路径（点首页按钮 / 切设置 tab），不是硬改页面状态，
+    /// 所以截到的画面和真机点进去看到的是同一套。
+    private func runTourStep() {
+        let args = ProcessInfo.processInfo.arguments
+        guard let key = args.firstIndex(of: "-mjTour"), key + 1 < args.count else { return }
+        let step = args[key + 1]
+        let script = Self.tourScript(step)
+        Log.info("TOUR", "导览步骤 \(step)")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) { [weak self] in
+            self?.runJS(script)
+        }
+    }
+
+    private static func tourScript(_ step: String) -> String {
+        // 首启会自动弹设置页，看首页得先把它关掉（点关闭按钮，走玩家那条路径）
+        let closeSettings = "var s=document.getElementById('btnCloseSettings'); if(s){s.click();}"
+        let openSettings = "var o=document.getElementById('btnOpenSettings'); if(o){o.click();}"
+        let clickById = { (id: String) in
+            "var b=document.getElementById('\(id)'); if(b){b.click();}"
+        }
+        switch step {
+        case "home":
+            return "(function(){\(closeSettings)})();"
+        case "settings":
+            return "(function(){\(openSettings)})();"
+        case "rule", "sound", "color", "desktop", "tile":
+            let index: [String: Int] = ["rule": 1, "sound": 2, "color": 3, "desktop": 4, "tile": 5]
+            let i = index[step] ?? 0
+            return "(function(){\(openSettings) setTimeout(function(){"
+                + "var tabs=document.querySelectorAll('#setTabs .set-tab');"
+                + "if(!tabs.length){tabs=document.querySelectorAll('#settingsModal .st-tabs button');}"
+                + "if(tabs[\(i)]){tabs[\(i)].click();}},1200);})();"
+        case "history":
+            return "(function(){\(clickById("btnOpenHistory"))})();"
+        case "lobby":
+            return "(function(){\(clickById("btnLanHost"))})();"
+        case "table":
+            return "(function(){\(clickById("btnSingleStart"))})();"
+        default:
+            return "0;"
+        }
+    }
 
     /// WebContent 进程被系统回收（内存紧张、长时间后台）后，WKWebView 里就是一整块空底色，
     /// 不重载的话玩家只能杀 App。会话凭据在 localStorage 里，重载不会丢座。

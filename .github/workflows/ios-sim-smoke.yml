@@ -89,6 +89,21 @@ jobs:
           shot 7  04-20s
           ls -lh ../sim-out/
 
+      - name: 逐页截图（首页 / 设置六页 / 战绩 / 联机 / 牌桌）
+        working-directory: apple
+        run: |
+          set -uo pipefail
+          UDID='${{ steps.pick.outputs.udid }}'
+          for STEP in home settings rule sound color desktop tile history lobby table; do
+            xcrun simctl terminate "$UDID" com.cj5586.majiang >/dev/null 2>&1 || true
+            xcrun simctl launch "$UDID" com.cj5586.majiang -mjTour "$STEP" >/dev/null 2>&1 || true
+            sleep 8
+            xcrun simctl io "$UDID" screenshot "../sim-out/page-$STEP.png" >/dev/null 2>&1 || \
+              xcrun simctl io "$UDID" screenshot --type=png "../sim-out/page-$STEP.png"
+            echo "已截图 $STEP"
+          done
+          ls -lh ../sim-out/
+
       - name: 收尾（进程状态 + 日志尾部）
         if: always()
         working-directory: apple
