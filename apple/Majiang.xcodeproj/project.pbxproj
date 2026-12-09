@@ -38,6 +38,12 @@
 		CC0000000000000000000020 /* SettleFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000021 /* SettleFlow.swift */; };
 		CC0000000000000000000021 /* AiFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000022 /* AiFlow.swift */; };
 		CC0000000000000000000022 /* Game.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000023 /* Game.swift */; };
+		CC0000000000000000000023 /* Ai.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000024 /* Ai.swift */; };
+		CC0000000000000000000024 /* AiHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000025 /* AiHelper.swift */; };
+		CC0000000000000000000025 /* BaseAiStrategy.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000026 /* BaseAiStrategy.swift */; };
+		CC0000000000000000000026 /* LowAiStrategy.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000027 /* LowAiStrategy.swift */; };
+		CC0000000000000000000027 /* MidAiStrategy.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000028 /* MidAiStrategy.swift */; };
+		CC0000000000000000000028 /* HighAiStrategy.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000029 /* HighAiStrategy.swift */; };
 		CC0000000000000000000009 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000009 /* Assets.xcassets */; };
 		CC000000000000000000000A /* www in Resources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000008 /* www */; };
 /* End PBXBuildFile section */
@@ -68,6 +74,12 @@
 		BB0000000000000000000021 /* SettleFlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettleFlow.swift; sourceTree = "<group>"; };
 		BB0000000000000000000022 /* AiFlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AiFlow.swift; sourceTree = "<group>"; };
 		BB0000000000000000000023 /* Game.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Game.swift; sourceTree = "<group>"; };
+		BB0000000000000000000024 /* Ai.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Ai.swift; sourceTree = "<group>"; };
+		BB0000000000000000000025 /* AiHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AiHelper.swift; sourceTree = "<group>"; };
+		BB0000000000000000000026 /* BaseAiStrategy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BaseAiStrategy.swift; sourceTree = "<group>"; };
+		BB0000000000000000000027 /* LowAiStrategy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LowAiStrategy.swift; sourceTree = "<group>"; };
+		BB0000000000000000000028 /* MidAiStrategy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MidAiStrategy.swift; sourceTree = "<group>"; };
+		BB0000000000000000000029 /* HighAiStrategy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HighAiStrategy.swift; sourceTree = "<group>"; };
 		BB0000000000000000000008 /* www */ = {isa = PBXFileReference; lastKnownFileType = folder; path = www; sourceTree = "<group>"; };
 		BB0000000000000000000009 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		BB000000000000000000000A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -168,6 +180,12 @@
 				BB0000000000000000000018 /* AiStrategy.swift */,
 				BB0000000000000000000019 /* AiTuning.swift */,
 				BB000000000000000000001A /* AiContext.swift */,
+				BB0000000000000000000024 /* Ai.swift */,
+				BB0000000000000000000025 /* AiHelper.swift */,
+				BB0000000000000000000026 /* BaseAiStrategy.swift */,
+				BB0000000000000000000027 /* LowAiStrategy.swift */,
+				BB0000000000000000000028 /* MidAiStrategy.swift */,
+				BB0000000000000000000029 /* HighAiStrategy.swift */,
 			);
 			path = AI;
 			sourceTree = "<group>";
@@ -273,6 +291,12 @@
 				CC0000000000000000000020 /* SettleFlow.swift in Sources */,
 				CC0000000000000000000021 /* AiFlow.swift in Sources */,
 				CC0000000000000000000022 /* Game.swift in Sources */,
+				CC0000000000000000000023 /* Ai.swift in Sources */,
+				CC0000000000000000000024 /* AiHelper.swift in Sources */,
+				CC0000000000000000000025 /* BaseAiStrategy.swift in Sources */,
+				CC0000000000000000000026 /* LowAiStrategy.swift in Sources */,
+				CC0000000000000000000027 /* MidAiStrategy.swift in Sources */,
+				CC0000000000000000000028 /* HighAiStrategy.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

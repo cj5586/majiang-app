@@ -1,0 +1,119 @@
+//
+//  LowAiStrategy.swift
+//  青岛麻将 · iOS 引擎层 · 电脑玩家
+//
+//  对应安卓 com.majiang.app.majiang.engine.ai.LowAiStrategy（152 行）。
+//  低级电脑：新手陪练。目标不是强，而是「会犯新手错误」：见碰就碰、见吃就吃、能杠就杠、能扭就扭，
+//  258 将和平度 8 只是模糊记得；早巡还会把混牌当普通牌随手打出去。玩家打低级应该能慢慢赚分。
+//
+//  随机一律走这一局自带的 game.random：以前 Java 用 ThreadLocalRandom，同一个种子跑两遍出牌序列不一样，
+//  压测里「某一局卡住」根本复现不出来。
+//
+
+import Foundation
+
+final class LowAiStrategy: BaseAiStrategy {
+
+    /// 随手乱打一张的概率（新手漏看牌效）
+    private static let randomRate = 20
+    /// 在乱打里，把混牌当普通牌打掉的概率 —— 典型的新手失误
+    private static let hunMistakeRate = 12
+    /// 完全忘记 258 / 平度 8 的概率
+    private static let forgetRuleRate = 40
+
+    override func chooseDiscard(_ c: AiContext) -> Action {
+        var candidates: [TileItem] = []
+        for t in c.me.hand where !Tile.isFlower(t.code) {
+            candidates.append(t)
+        }
+        if candidates.isEmpty {
+            return c.me.hand.isEmpty ? Action.of(.pass) : Action.discard(c.me.hand[0].id)
+        }
+        let roll = c.game.random.nextInt(100)
+        if roll < LowAiStrategy.randomRate {
+            // 一小部分是「不知道混牌值钱」，直接把万能牌打出去
+            if roll < LowAiStrategy.hunMistakeRate {
+                for t in candidates where t.code == c.hunCode {
+                    return Action.discard(t.id)
+                }
+            }
+            var pool = candidates.filter { $0.code != c.hunCode }
+            if pool.isEmpty {
+                pool = candidates
+            }
+            return Action.discard(pool[c.game.random.nextInt(pool.count)].id)
+        }
+
+        let has258 = AiHelper.has258Pair(c.realCounts)
+        let forgetRule = c.game.random.nextInt(100) < LowAiStrategy.forgetRuleRate
+        var bestShanten = Int.max
+        var bestKeep = Int.max
+        var best: TileItem? = nil
+        for t in candidates {
+            let code = t.code
+            var real = c.realCounts
+            var hunLeft = c.hun
+            if code == c.hunCode {
+                hunLeft -= 1
+            } else {
+                real[code] -= 1
+            }
+            var shanten = AiHelper.shanten(real, c.meldCount, hunLeft)
+            var keep = AiHelper.keepValue(c.realCounts, code)
+            if !forgetRule {
+                keep += AiHelper.lowSettingKeep(c, code, has258)
+            }
+            // 正常选牌不会主动打混牌（随手乱打那 20% 已经单独处理）
+            if code == c.hunCode {
+                shanten += 1000
+            }
+            if shanten < bestShanten || (shanten == bestShanten && keep < bestKeep) {
+                bestShanten = shanten
+                bestKeep = keep
+                best = t
+            }
+        }
+        return Action.discard(best == nil ? candidates[0].id : best!.id)
+    }
+
+    /// 低级：有副露机会就要，不判断牌型好坏
+    override func decideResponse(_ c: AiContext) -> Action {
+        if c.opts.contains(.gang) {
+            return Action.code(.gang, c.game.pendingCode())
+        }
+        if c.opts.contains(.peng) {
+            return Action.of(.peng)
+        }
+        if c.opts.contains(.chi) {
+            let combos = c.game.chiOptions(c.seat)
+            if !combos.isEmpty {
+                return Action.chi(0)
+            }
+        }
+        return Action.of(.pass)
+    }
+
+    override func shouldNiuHua(_ c: AiContext) -> Bool {
+        return true
+    }
+
+    override func niuWorthwhile(_ c: AiContext, _ combo: [Int], _ tailDraw: Bool) -> Bool {
+        return true
+    }
+
+    override func maxHunPerNiu(_ c: AiContext, _ tailDraw: Bool) -> Int {
+        return Int.max
+    }
+
+    override func shouldAnGang(_ c: AiContext, _ code: Int) -> Bool {
+        return true
+    }
+
+    override func shouldBuGang(_ c: AiContext, _ code: Int) -> Bool {
+        return true
+    }
+
+    override func minTingTiles() -> Int {
+        return 1
+    }
+}
