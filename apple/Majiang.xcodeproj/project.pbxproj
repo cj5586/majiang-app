@@ -29,6 +29,7 @@
 		CC0000000000000000000017 /* AiStrategy.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000018 /* AiStrategy.swift */; };
 		CC0000000000000000000018 /* AiTuning.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000019 /* AiTuning.swift */; };
 		CC0000000000000000000019 /* AiContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000001A /* AiContext.swift */; };
+		CC000000000000000000001A /* DealFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000001B /* DealFlow.swift */; };
 		CC0000000000000000000009 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000009 /* Assets.xcassets */; };
 		CC000000000000000000000A /* www in Resources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000008 /* www */; };
 /* End PBXBuildFile section */
@@ -50,6 +51,7 @@
 		BB0000000000000000000018 /* AiStrategy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AiStrategy.swift; sourceTree = "<group>"; };
 		BB0000000000000000000019 /* AiTuning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AiTuning.swift; sourceTree = "<group>"; };
 		BB000000000000000000001A /* AiContext.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AiContext.swift; sourceTree = "<group>"; };
+		BB000000000000000000001B /* DealFlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DealFlow.swift; sourceTree = "<group>"; };
 		BB0000000000000000000008 /* www */ = {isa = PBXFileReference; lastKnownFileType = folder; path = www; sourceTree = "<group>"; };
 		BB0000000000000000000009 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		BB000000000000000000000A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -130,6 +132,7 @@
 				BB0000000000000000000015 /* GameResult.swift */,
 				BB0000000000000000000016 /* ScoreBook.swift */,
 				BB0000000000000000000017 /* GamePlayer.swift */,
+				BB000000000000000000001B /* DealFlow.swift */,
 				AA0000000000000000000012 /* AI */,
 			);
 			path = Engine;
@@ -237,6 +240,7 @@
 				CC0000000000000000000017 /* AiStrategy.swift in Sources */,
 				CC0000000000000000000018 /* AiTuning.swift in Sources */,
 				CC0000000000000000000019 /* AiContext.swift in Sources */,
+				CC000000000000000000001A /* DealFlow.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

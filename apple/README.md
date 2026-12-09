@@ -427,7 +427,7 @@ CI 里多了一步 `swiftc` 编译 `Rule/*.swift` + `Tests/RuleCheck/main.swift`
 | `ai/AiTuning` | 214 | `Engine/AI/AiTuning.swift` | ✅ 已搬 |
 | `ai/AiContext` | 205 | `Engine/AI/AiContext.swift` | ✅ 已搬 |
 | `NiuFlow` | 523 | — | 待搬 |
-| `DealFlow` | 281 | — | 待搬 |
+| `DealFlow` | 281 | `Engine/DealFlow.swift` | ✅ 已搬 |
 | `TurnFlow` | 262 | — | 待搬 |
 | `ClaimFlow` | 256 | — | 待搬 |
 | `ResponseFlow` | 221 | — | 待搬 |
