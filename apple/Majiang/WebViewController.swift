@@ -389,7 +389,13 @@ extension WebViewController: WKNavigationDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) { [weak self] in
             self?.webView?.evaluateJavaScript(Self.diagScript) { result, error in
                 if let text = result as? String {
-                    Log.info("DIAG", text)
+                    // log stream 会把超长的一条截断（尾部变成 …），分段打才能整条读全
+                    var start = text.startIndex
+                    while start < text.endIndex {
+                        let end = text.index(start, offsetBy: 180, limitedBy: text.endIndex) ?? text.endIndex
+                        Log.info("DIAG", String(text[start..<end]))
+                        start = end
+                    }
                 } else if let error = error {
                     Log.warn("DIAG", "测量失败 \(error.localizedDescription)")
                 }

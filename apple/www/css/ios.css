@@ -160,3 +160,36 @@ textarea:focus {
     display: none !important;
 }
 
+/* ------------------------------ 11. 房间等待页在矮屏上不重叠 ------------------------------ */
+
+/* 横屏 iPhone 的可视高只有 381pt。lb-grid 是 flex:1 抢剩下的高度（实测 193），
+ * 但格子里的房间卡和座位是 grid 项，默认 min-height:auto 会按内容撑到 228，
+ * 撑出去的那 35pt 正好压在 .lb-foot 的三个按钮底下——看上去就是
+ * 「复制房号」压提示文字、「准备」压座位。这里放开收缩，再压一压卡内留白。 */
+.lb-grid > * {
+    min-height: 0 !important;
+}
+
+@media (max-height: 430px) {
+    .room-card {
+        padding: 12px 16px;
+    }
+
+    .room-card .room-code-big {
+        font-size: 36px;
+        margin-top: 6px;
+    }
+
+    .room-card .room-rules {
+        margin-top: 8px;
+    }
+
+    .room-card .room-btns {
+        padding-top: 8px;
+    }
+
+    .lb-foot {
+        margin-top: 8px;
+    }
+}
+
