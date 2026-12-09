@@ -341,6 +341,10 @@ async function pollOnce() {
             // 一帧都没变：只更新版本号和「还活着」的时间戳，界面一个像素都不动。
             // 聊天不算在房间状态里（单独一个接口），所以照样要拉一次，不然安静桌面上聊天会停住
             S.stateSeq = view.seq || S.stateSeq;
+            // 牌面没变，但读秒要跟上：只校准计时器，不重画牌桌
+            if (typeof applyLightTimer === 'function') {
+                applyLightTimer(view);
+            }
             S.pollFail = 0;
             S.pollCount = (S.pollCount || 0) + 1;
             S.pollOkAt = Date.now();

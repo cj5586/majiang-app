@@ -13,9 +13,15 @@ import java.util.Map;
  *
  * <p>只做算术，不拼字符串、不分配大对象——一帧状态大约几千个节点，滚一遍比序列化成 JSON 便宜得多。
  *
+ * <p>唯一的例外是 {@code remainingSeconds}：它每秒都会减一，但它不是牌局状态。
+ * 早年把它一起混进来，结果「一帧没变」的轮询永远判成「变了」，增量接口等于没做。
+ *
  * @author PC
  */
 public final class ViewDigest {
+
+    /** 读秒字段名：它每秒都在变，不算牌局状态，见 {@link #mix}。 */
+    private static final String COUNTDOWN_KEY = "remainingSeconds";
 
     /** 工具类，禁止实例化。 */
     private ViewDigest() {
@@ -46,6 +52,12 @@ public final class ViewDigest {
             Map<?, ?> m = (Map<?, ?>) value;
             int out = seed * 31 + m.size();
             for (Map.Entry<?, ?> e : m.entrySet()) {
+                // 读秒不是牌局状态：它每秒都在变，混进来号码就每秒都变，
+                // 增量接口（unchanged）永远命中不了。牌桌读秒本来就是前端本地跑的，
+                // 服务端这一份只当校准值用，所以这里跳过它。
+                if (COUNTDOWN_KEY.equals(e.getKey())) {
+                    continue;
+                }
                 out = mix(out, e.getKey());
                 out = mix(out, e.getValue());
             }

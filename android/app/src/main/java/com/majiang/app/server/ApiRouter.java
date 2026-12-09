@@ -1785,6 +1785,9 @@ public class ApiRouter {
             Map<String, Object> light = new LinkedHashMap<>();
             light.put("unchanged", true);
             light.put("seq", seq);
+            // 读秒不计入摘要（见 ViewDigest），所以单独带回去：前端拿它校准本地倒计时
+            light.put("remainingSeconds", view.get("remainingSeconds"));
+            light.put("rollWaitSeconds", view.get("rollWaitSeconds"));
             return json(ok(light));
         }
         return json(ok(view));

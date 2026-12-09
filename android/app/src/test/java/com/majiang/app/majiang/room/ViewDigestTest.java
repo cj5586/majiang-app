@@ -69,4 +69,14 @@ public class ViewDigestTest {
     public void 空帧不炸() {
         assertEquals(ViewDigest.of(null), ViewDigest.of(null));
     }
+
+    @Test
+    public void 只有读秒变号码不变() {
+        Map<String, Object> a = frame();
+        Map<String, Object> b = frame();
+        a.put("remainingSeconds", 12);
+        b.put("remainingSeconds", 11);
+        // 读秒每秒都变，它要是进了摘要，增量接口就永远命中不了
+        assertEquals(ViewDigest.of(a), ViewDigest.of(b));
+    }
 }

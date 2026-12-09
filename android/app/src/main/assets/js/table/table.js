@@ -475,6 +475,27 @@ function tickClock() {
     }
 }
 
+/**
+ * 增量帧只更新读秒：牌桌一帧都没变时，服务端只回几十字节（含 remainingSeconds），
+ * 这里把读秒喂给本地计时器做一次校准，牌面一个像素都不重画。
+ *
+ * @param {Object} light 服务端 unchanged 那一小段
+ */
+function applyLightTimer(light) {
+    if (!S.view || !light) {
+        return;
+    }
+    if (typeof light.remainingSeconds === 'number') {
+        S.view.remainingSeconds = light.remainingSeconds;
+    }
+    if (typeof light.rollWaitSeconds === 'number') {
+        S.view.rollWaitSeconds = light.rollWaitSeconds;
+    }
+    if (typeof renderTimer === 'function') {
+        renderTimer(S.view);
+    }
+}
+
 function renderTimer(view) {
     var active = view.phase === 'TURN' || view.phase === 'RESPONSE' || view.phase === 'ROLL_HUN';
     var serverSec = Math.max(0, view.remainingSeconds | 0);

@@ -4735,3 +4735,252 @@ gradle -p android :app:engineLoad -PloadGames=1000 -PloadThreads=4 -PloadSeed=20
 - 真机仍是 ADB 空（`adb devices` 一整轮没有设备），所以这三项等插线：
   ① 定庄过场看庄家是否等到骰子走完才亮；② 锁屏重载后能否续座；③ 上一版遗留的连连看消牌、
   战绩页 canvas 卡片。
+
+## 第一百节 iOS 版：媒体格式统一（ogg / mp3 → m4a）
+
+iPhone 端是 WKWebView，只听 AAC 和 MP3。`www/voices/**` 那 423 条 Ogg Vorbis 在真机上必然全静音 ——
+这一条不解决，「点击出牌有声音」这个最基本的手感就没了。
+
+### 一、先分清哪几个是真不兼容
+
+| 格式 | iOS | 判断依据 |
+|---|---|---|
+| `.ogg`（Ogg Vorbis） | **不能** | WKWebView 无解码器，`canplay` 直接 false |
+| `.mp3` | 能 | AAC/MP3 都在白名单，本不该出问题 |
+| `.mp4` | 能 | ffprobe 实测 19 个全是 `h264 / High / level≤3.1 / yuv420p / 无音轨 / moov 已前置`，iOS 15 设备（A9 起）原生支持 |
+
+结论：**只有 ogg 是真问题**。mp3 顺手也换成 m4a（一套 AAC 走到底，省得以后混进别的容器又出怪声）；
+19 个特效视频一律不重编码 —— 重编码只白掉画质，而番型特效对画质最敏感。
+
+### 二、动了什么
+
+**素材（`apple/www`，安卓那份没动）**
+
+- 423 条 `.ogg` → 同名 `.m4a`：AAC 单声道 64k，保留原采样率（22.05k / 32k）。4.6MB → 4.0MB，转完删源；
+- `audio/bgm.mp3` / `audio/hu.mp3` → `.m4a`：AAC 128k 立体声 44.1k，33.14s / 8.00s，时长一帧不差，转完删源；
+- 结果：`www` 里 0 个 ogg、0 个 mp3，**425 个 m4a**（423 语音 + bgm + hu），19 个 mp4 原样。
+
+**代码里的文件名（只改这四处，全是文件名表）**
+
+| 文件 | 改动 |
+|---|---|
+| `js/core/voice-pack.js` | `.ogg` → `.m4a`，186 处 |
+| `js/core/deal-voice.js` | `.ogg` → `.m4a`，165 处 |
+| `js/core/audio.js` | `audio/bgm.mp3` → `audio/bgm.m4a`，注释里的 `rNN.ogg / nNN.ogg` 一并改成 m4a |
+| `js/table/win-fx.js` | `audio/hu.mp3` → `audio/hu.m4a` |
+
+**工具**
+
+- 新增 `apple/tools/convert-media.ps1`（取代 `convert-voices.ps1`，旧脚本已删）：
+  ogg→m4a、mp3→m4a、mp4 逐个 ffprobe 校验（不在白名单才转 H.264 Baseline）、改四个 js 的引用；
+  支持 `-WhatIfOnly` / `-KeepSource` / `-FFmpeg`，m4a 比源新就跳过，重复跑安全；
+- `sync-www.ps1` 配套：搬安卓资源时**不搬** `.ogg / .mp3`；搬完自动把这四个 js 里的扩展名回填成 `.m4a`；
+  安卓新加了语音而这边还没转，结尾会点名列出缺哪几条。
+
+**原生壳**
+
+`AppDelegate.swift` 加 `AudioSessionManager`：`AVAudioSession` 设 `.playback` + `.mixWithOthers`
+（与安卓一致 —— 静音键拨到静音也出声，同时不打断用户后台的音乐/播客），
+并接 `interruptionNotification`：来电/闹钟打断后系统只把会话置 inactive，不重新 `setActive` 则整局无声。
+`SceneDelegate` 补 `sceneDidEnterBackground`（让出音频会话）、`sceneDidBecomeActive`（先要回会话再 `appResume`），
+打断结束时借现成的 `appPause / appResume` 把 BGM 拉回来。
+
+### 三、踩的坑（留给后来的人）
+
+`convert-media.ps1` 第一版把替换对写成了位置数组 `@(@('.ogg', '.m4a'))`。PowerShell 会把这种嵌套摊平，
+`foreach` 拿到的是字符串 `'.ogg'`，`$pair[0]` 于是变成**首字符 `'.'`**，替换成了「`.` → `o`」：
+
+- `audio.js` 里 `var` → `vur`、`audio/bgm.mp3` → `uudio/bgm.mp3`（3100 处）；
+- `voice-pack.js` / `deal-voice.js` 里 `001.ogg` → `001oogg`（全文件的点都没了）；
+- `win-fx.js` 同样 `var` → `vur`（570 处）。
+
+发现后从 `android/app/src/main/assets` 原样还原这四个文件（它们本来就没被付费版改过），
+再用具名键 `@{from='...'; to='...'}` 逐个串替换，改完与安卓源逐字节比对 —— 除扩展名外完全一致。
+脚本现在有两条护栏：待替换串**至少 3 个字符**，替换后**旧串必须归零**，否则直接 throw。
+
+### 四、验证与没做的
+
+- 索引点名的 117 个文件名，p1/p2/p3 三套嗓子（各 141 个，名字完全一致）全部能对上，0 缺失；
+- 抽检 ffprobe：`aac`，采样率与原文件一致，时长一致（`001.m4a` 0.99s ↔ `001.ogg` 0.99s）；
+- `www` 下 41 个 js 全过 `node --check`；`index.html` 引用 58 个资源仍全在；
+- **没做**：真机听感（有没有爆音、AAC 编码延迟对 0.26s 短句尾巴的影响）、
+  骰子两颗 mp4 同时在 WKWebView 里播（iOS 多路视频并发是已知弱项，播不动会自动降级到静图，这条得真机看）。
+## 第一百零一节 2.0.174 iOS：照测试清单把 Bug 与优化逐条落地
+
+测试工程师在项目根放了 `麻将App_iPhone版_问题清单_20261209.xlsx`（五张子表：`00-iOS说明`、`01-Bug清单` 13 条、
+`02-优化建议` 11 条、`03-意见与待定` 7 条、`04-走查记录` 10 条）。这轮按 **Bug → 优化 → 建议** 的顺序处理，
+能改代码的都改了，需要爸爸拍板的留在第三节。
+
+### 一、Bug（13 条）
+
+| 编号 | 内容 | 处理 |
+|---|---|---|
+| iOS-B01 | P0 牌局引擎没接入 | 没做。这是一次完整后端重写（rule → engine → room → server），量级与安卓主体相当，不是适配能糊过去的 |
+| iOS-B02 | P0 Ogg 全哑 | 已解决，见第一百节：423 条转 m4a，`www` 里 0 ogg / 0 mp3 |
+| iOS-B03 | P1 15 秒没动就整座托管并扣 2 分 | 已解决：`www` 从 git HEAD 同步，`table.js` 拿到了 2.0.171 的 `onClaimIdle` —— 只 PASS 这一手，不交整座 |
+| iOS-B04 | P2 `www` 落后安卓三个版本 | 已解决：从 HEAD 导出 assets（185 个文件）整体同步 179 个，滞后 js 归零 |
+| iOS-B05 | P1 `DEVELOPMENT_TEAM` 为空 | 等 Team ID。不是代码能填的，见第三节 |
+| iOS-B06 | P1 WebContent 进程被回收后整屏空白 | 已解决：补 `webViewWebContentProcessDidTerminate`，回收后自动重载首页（座次在 localStorage，不丢） |
+| iOS-B07 | P2 Release 包还开 `isInspectable` | 已解决：`#if DEBUG` 包住，上线包不再敞着 DOM 与 localStorage |
+| iOS-B08 | P2 存战绩图同步等信号量，最长卡 25 秒 | 已解决：原生立刻回 `{"ok":true,"pending":true}`，写相册完再 `evaluateJavaScript` 调 `window.__iosBridgeResult`；页面不冻 |
+| iOS-B09 | P3 `bt.js` 调未定义的 `hideRoom()` | 已解决：改成 `leaveToHome('蓝牙重连失败，请回首页重新连接', true)`，注释写明 BUG-126 |
+| iOS-B10 | P3 工程 2.0.170 / main.js 2.0.170 / 安卓 2.0.172 三处不一致 | 已解决：`MARKETING_VERSION` 两处与 `main.js` 的 `APP_VERSION` 一起对齐到 **2.0.174** |
+| iOS-B11 | P3 `index.html` 9 行注释 + `dice.css:269` / `wall.css:374` 乱码 | 已解决。能还原的只有机械路径，实测做不到（`cp936` 里 PUA 与 € 对不上，原字节已丢），所以 9 行按上下文重写；两份 css 同一句按原意写回，**同步脚本会自动回填这两行**，不然下次一同步又脏 |
+| iOS-B12 | P2 `scanLan` 卡界面 4~10 秒 | 部分解决：同步等待上限压到 2.5 秒（房主每秒广播，2 秒够收到一包）。「边扫边出」要改前端 UI 与 `link.js` 时序，暂未做 |
+| iOS-B13 | P3 声明支持 iPad，却用 iPhone 的 UA 与缩放阈值 | 已解决：`TARGETED_DEVICE_FAMILY = "1"`，首版只发 iPhone；缩放档位表留了 iPad 的兜底分支 |
+
+### 二、优化建议（11 条）
+
+| 编号 | 内容 | 处理 |
+|---|---|---|
+| OO-i01 | keep-alive + Last-Modified/ETag | 做了。`LocalHTTPServer` 整份重写：单连接最多复用 64 个请求、`Keep-Alive: timeout=15`、`If-None-Match`/`If-Modified-Since` 回 304 |
+| OO-i02 | 后缀区间 Range 与 416 | 做了。`0-499` / `500-` / `-500` 三种写法都支持，多段（带逗号）按 RFC 忽略 Range 整份 200，非法区间回 416 并带 `Content-Range: bytes */总长` |
+| OO-i03 | 静态文件整份进内存 | 做了。`serveFile` 只读文件属性，内容交给 `sendStream` 按 256KB 从 `FileHandle` 分块发出去 |
+| OO-i04 | 端口 8888 固定，建议 `.any` | 半做。8888 被占已自动退到系统分配端口（bind 超时也从 3s 压到 1.5s）；仍只绑 `127.0.0.1` —— 静态资源不该让同一 Wi-Fi 的其它设备读 |
+| OO-i05 | 同步 XHR 桥改异步 | 部分做。`saveImage` 已改异步回执；`scanLan` 只压时长 —— 真正异步要重排 `link.js` 的等待逻辑 |
+| OO-i06 | `index.html` 57 处 `?v=` 手写 | 做了。`sync-www.ps1` 按 `main.js` 的 `APP_VERSION` + 当天日期自动重打全部 `?v=`（这轮打成了 `?v=20261209z174`） |
+| OO-i07 | 语音转码做成打包前置自检 | 做了。`sync-www.ps1 -RequireCleanMedia`：`www` 里只要还有 `.ogg/.mp3` 直接 throw；CI 加了「媒体自检」步骤，没过直接红 |
+| OO-i08 | pageZoom 按机型分档 | 做了。`WebViewController.zoomPercent(for:)` 查档表（320→56、375→64、390~402→67/69、414~428→71、430~440→74），表外退回 `屏高×100/580` 夹 76~100 |
+| OO-i09 | 加载失败自动重试 | 做了。失败先 1.5 秒后自拉一次，仍失败才出错误页；`didFinish` 时撤销重试 |
+| OO-i10 | 一键导出诊断包 | 做了。`/api/log/export` 直挂 `NativeBridge.exportDiagnostics`：版本、系统、机型标识、屏幕、端口、脱敏设备 token + 最近 500 条日志，写成 txt 落 `Documents/诊断包`，再弹系统分享面板。`Log` 为此加了环形缓冲（`Log.dump()`），页面 console 走 `Log.page` 只进缓冲不打控制台 |
+| OO-i11 | 同步脚本加「iOS 落后」差异报告 | 做了。每次同步都报两段：`安卓有、iOS 还缺` 与 `iOS 有、安卓当前源里没有`（后者这轮报了 44 个皮肤图，是安卓工作区还没提交的新皮肤，iOS 领先，不是残留） |
+
+### 三、要爸爸拍板的（还没动）
+
+| 编号 | 事项 | 现在的状态 |
+|---|---|---|
+| iOS-B05 | `DEVELOPMENT_TEAM` 填什么 | 空着。填上你的 Apple 团队 ID（免费账号也有 10 位），pbxproj 两处 |
+| S-i01 | iPhone 版做不做完整对局 | 没定。不做的话首版就是「看界面 + 单机练习」，B01 可以不做 |
+| S-i03 | 蓝牙入口是否隐藏 | 没动。桥已经回「iOS 版蓝牙联机尚未接入」，但首页入口还在，点了会弹提示 |
+| S-i06 | iOS 是否单独起 1.0.0 版本线 | 没定。现在跟安卓对齐在 2.0.174，App Store 首版一般会想用 1.0.0 |
+| S-i07 | 分发方式 TestFlight / Ad Hoc / 企业签 | 没定。三条路都写在 `apple/tools/build-ipa.md` |
+
+`S-i02`（低于 20 分静默补 500）、`S-i04`（只发 iPhone）、`S-i05`（先转码不现场合成）已按清单里的建议执行。
+
+### 四、这一轮改到的文件
+
+**原生（`apple/Majiang/`）**
+
+| 文件 | 改动 |
+|---|---|
+| `LocalHTTPServer.swift` | 整份重写：keep-alive / 304 / 三种 Range / 416 / 流式发送 / `/api/log/export` 路由；bind 超时 1.5s |
+| `WebViewController.swift` | 进程回收兜底、失败自动重试、`isInspectable` 只在 DEBUG、缩放分档、开屏存屏幕快照、console 走 `Log.page` |
+| `NativeBridge.swift` | `saveImage` 改异步 + `__iosBridgeResult` 回执、`exportDiagnostics`、`presentFile`、`scanLan` 上限 2.5s、屏幕快照静态字段 |
+| `Log.swift` | 加 500 条环形缓冲与 `dump()`，`Log.page()` 给页面 console 用 |
+| `Info.plist` | `UIFileSharingEnabled` + `LSSupportsOpeningDocumentsInPlace`（诊断包能在「文件」App 里看到） |
+| `project.pbxproj` | `MARKETING_VERSION` 2.0.174（两处）、`TARGETED_DEVICE_FAMILY` → `"1"` |
+
+**前端（`apple/www`）**
+
+| 文件 | 改动 |
+|---|---|
+| `index.html` | 9 行乱码注释按原意重写；57 处 `?v=` 换成 `20261209z174` |
+| `css/dice.css`、`css/wall.css` | 那句 `Chrome < 84 不认 flex gap` 注释写回（另外 `dice.css:54` 那句是正常的，别跟着改） |
+| `js/core/ios-bridge.js` | `__iosBridgeResult` 入口、`saveImage` 认 `pending` 打 `silent` + 「正在保存…」、设置页「导出运行日志」说明改成 iOS 的说法 |
+| `js/core/history.js` | `silent` 时不重复报「已存到相册」 —— 这个文件因此进了 `sync-www.ps1` 的 skip 清单 |
+
+**工具与文档**
+
+- `apple/tools/sync-www.ps1`：skip 加 `history.js`；新增缓存串自动重打、乱码注释回填、`-RequireCleanMedia`、
+  两边文件清单差异报告；
+- `apple/tools/build-ipa.md`：补「出包前两条自检」，改掉还提 `convert-voices.ps1` 的地方；
+- `.github/workflows/ios-build.yml`：加「媒体自检（不能有 ogg / mp3）」与「前端语法检查」两步；
+- `apple/README.md`：版本号 2.0.174、只发 iPhone、缩放分档、异步桥、诊断包，并新增第九节「问题清单整改」。
+
+### 五、验证
+
+- `apple/www` 下 41 个 js 全过 `node --check`；`index.html` 引用 58 个资源全在；
+- `www` 里 0 个 `.ogg`、0 个 `.mp3`，425 个 `.m4a` + 19 个 `.mp4`；
+- 8 个 Swift 文件去注释去字符串后花括号/圆括号全平衡（`LocalHTTPServer` 63/63、`NativeBridge` 55/55 等）；
+- `sync-www.ps1` 用 HEAD 导出的 assets 实跑一遍：重打了缓存串、回填了两行乱码注释、差异报告两段都对；
+- **没验证的**：Swift 一次都没编译过（Windows 上没有 Xcode），第一次 CI 大概率还有报错，错误贴给我照改。
+
+---
+
+## 第一百零二节 2.0.175：真机复核四件、接口层压测第一次真跑、增量接口原来一直没命中
+
+爸爸这轮只说了一句「好了」——设备插回来了。于是先把 2.0.174 遗留的真机验证收尾，
+再把「下一轮压测」里必须用设备的接口层跑掉，压测当场抓出增量接口一个真问题，顺手修掉。
+
+### 一、真机复核（小米 13，`40a77941`，Android 16）
+
+1. **定庄过场**（BUG-127 的收尾）：用 `probe_dealer2.js` 让脚本自己走完「回首页 → 开单机 →
+   准备 → 立刻点骰子 → 每 80ms 采样 12 秒」。四次点数分别在 3.87 / 5.39 / 6.92 / 8.51 秒落定，
+   **每一拍 `#infoDealer` 都是「待定」、四家座位卡与自己的风位/胶囊/徽章的庄标记全是 N**，
+   直到 10.43 秒才出现「玩家·东」。换一局（庄家是张大爷）复跑一次，7.95 秒才亮「张大爷·东」。
+2. **重载续座**：`probe_seat.js` 探状态后 `location.reload()`，重连拿到 `S.roomId=663247`、
+   整份视图在手，落在结算页而不是首页；`probe_next_reload.js` 点「继续」后再 reload，
+   查到 `{"room":"663247","phase":"本局结束","handCards":13}`。两次都没被踢回首页。
+3. **连连看消牌**：不再只看代码。`linkFindPair(LINK.tiles)` 找到一对 `(4,9)/(4,10)`（都是牌 0），
+   按玩家路径 `linkTap` 点两下：剩余 138 → 136、`pairs` 0 → 1、两格变 `null`、
+   提示「消掉一对，继续！」，顶部计数同步成「136 / 1 / 0-3」，截图里那一对确实没了。
+4. **战绩页 canvas**：`openHistoryShare()` 生成 720×992、dataURL 约 924 KB 的图，弹窗正常打开。
+   图按比例缩进卡片（129×178），但只占卡片宽不到一半（见本节第六条的待定项）。
+
+### 二、接口层压测：第一次真跑
+
+`LocalServer.DEFAULT_PORT = 8888`，`adb forward tcp:18088 tcp:8888` 之后
+`GET /api/security/status` 先通一下，然后照第九十七节第四节的口径压：
+
+| 档位 | 请求 | 墙钟 | 吞吐 | P50 | P95 | P99 | 失败 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 50 并发 × 200 | 10000 | 148.06 秒 | 67.5 次/秒 | 236.1 ms | 2480.2 ms | 9488.7 ms | 226（`ECONNRESET`，2.26%） |
+| 100 并发 × 100 | 10000 | 192.13 秒 | 52.0 次/秒 | 747.9 ms | 8157.4 ms | 19036.8 ms | 756（`ECONNRESET`，7.56%） |
+
+100 并发吞吐反而比 50 低（67.5 → 52），是明确的饱和信号：单机房间只有一个 `Game`，
+所有 `state` 都要拿同一把房间锁，再排队构建同一份视图。
+
+**内存没有跟着涨**：`dumpsys meminfo` 的 TOTAL PSS 301031 KB → 263861 KB，
+Java Heap 53400 KB → 16520 KB —— 10000 次请求的临时对象全被回收，没有泄漏迹象。
+
+### 三、压测当场抓到的真问题：增量接口从来没命中过
+
+第九十七节登记过一笔：单请求响应体 26 KB。当时以为是「视图本来就大」，压测一量才发现
+**`since` 带回去永远是全量**：`ViewDigest` 是对整帧内容滚哈希，而帧里带 `remainingSeconds`，
+它每秒减一 —— 号码每秒都变，`since` 自然永远对不上，「没变化就回一小段」这条路径等于没做。
+
+这解释了线上一直存在的两个体感：安静桌面上一秒一个 7.5 KB 的包、以及手机发烫。
+
+修法（四处）：
+
+1. `ViewDigest` 的 Map 分支跳过 `remainingSeconds`（新常量 `COUNTDOWN_KEY`）。
+   读秒不是牌局状态，牌桌的读秒本来就是前端本地 250ms 自己跑的，服务端那份只当校准值；
+2. `ApiRouter.state` 的 unchanged 分支把 `remainingSeconds` / `rollWaitSeconds` 单独带回去，
+   前端照样能校准，不会因为「一帧没变」就停表；
+3. `table.js` 新增 `applyLightTimer(light)`：只把读秒写回 `S.view` 并调一次 `renderTimer`，
+   牌面一个像素都不重画；
+4. `nav.js` 的 unchanged 分支在更新 `S.stateSeq` 之后调 `applyLightTimer(view)`。
+
+### 四、修后实测（同一房间，坐在自己回合的静止窗口，带 `since` 连打 40 次）
+
+| 分组 | 次数 | 平均响应 | 耗时均值 |
+| --- | --- | --- | --- |
+| `unchanged` | 32 / 40 | **101 字节** | 19.1 ms |
+| 全量帧 | 8 / 40 | 7537 字节 | 18.4 ms |
+
+- 稳态轮询带宽 **7520 → 101 字节，省 98.7%**；第 33 次开始回全量，正好是读秒归零、自动出牌那一下，
+  说明「有动作就全量」的判据也还准；
+- **耗时没降**（19.1 ms vs 18.4 ms）：unchanged 只是不发那 7.4 KB，服务端仍然要 `GameView.build`
+   一遍再算摘要 —— 省的是带宽和序列化，不是 CPU。
+
+### 五、这一层的诚实标注
+
+- **P99 9.5 秒 / 19 秒不能被当成「牌局卡」**：那是 50~100 个客户端同时打一个单机房间的排队时间，
+  真实一桌最多 4 个人在轮询；单帧真成本约 18~20 ms（含 adb 转发往返），不是 236 ms；
+- **`ECONNRESET` 2.26% / 7.56%** 出现在高压档，是服务端在饱和时直接断连，不是「请求算错」；
+- **想真降 CPU 得给房间一个廉价版本号（动作计数器）**，`since` 一对上就直接回 light、连 build 都省。
+  代价是「漏一处计数，客户端就永远停在旧画面上」—— 现有内容哈希就是为躲这个坑才这么设计的。
+  这条进 03 页待定，不在本轮硬上。
+- 压测数字里 adb 转发占多少无法拆分出来，只能作为「相对对比」用，不能当绝对服务端性能。
+
+### 六、待定（本轮不改，记在清单里）
+
+- 战绩图在弹窗里只占卡片宽约 40%（整图可见的代价）。要么把弹窗放大，要么允许按宽度铺满后上下滑动。
+- 连连看「点一对能连的牌」已经真机验过，但「连不上时的提示」与「洗牌/提示次数扣减」还没逐条点。
+
+### 七、验证
+
+- 单测 **158 / 0 / 0**（1 skipped），新增 `ViewDigestTest.只有读秒变号码不变`；
+- `releaseCheck OK: 2.0.175 (2000175)`，缓存串 `20261209z175`；
+- 压测脚本（临时，`C:\Users\PC\AppData\Local\Temp\mjui`）：`load_http.mjs`（并发档）、
+  `load_light.mjs` / `load_light2.mjs`（增量档）、`diag_state.mjs`（单请求体积与串行耗时）。
