@@ -83,6 +83,30 @@ fi
 
 if [ "$fail" -eq 0 ]; then
   echo "全部通过：规则层对账 OK，引擎层 / 房间层 / 接口层类型检查无错。"
-  echo "注意：这仍然不是「iPhone 能装」的证明——壳层（UIKit / WebKit）只能在 macOS 上编。"
+fi
+
+# 4) 壳层只能过语法：UIKit / WebKit / Network / Darwin 在 Linux 上没有定义，
+#    但 swiftc -parse 只走词法+语法分析，不看模块能不能找到，所以能抓漏括号、
+#    少逗号、字符串没闭合、修饰符写错这类纯语法错。
+echo "== 壳层：语法解析（只能查语法，查不到类型/模块） =="
+shell_files=("$APPLE"/Majiang/LocalHTTPServer.swift \
+             "$APPLE"/Majiang/Server/WsServer.swift \
+             "$APPLE"/Majiang/Server/LanBroadcaster.swift \
+             "$APPLE"/Majiang/LanScanner.swift \
+             "$APPLE"/Majiang/Room/SecureJsonFile.swift \
+             "$APPLE"/Majiang/WebViewController.swift \
+             "$APPLE"/Majiang/NativeBridge.swift \
+             "$APPLE"/Majiang/AppDelegate.swift \
+             "$APPLE"/Majiang/SceneDelegate.swift \
+             "$APPLE"/Majiang/QRScanner.swift)
+if ! "$SWIFTC" -parse "${shell_files[@]}" 2>"$OUT/shell-err.txt"; then
+  echo "壳层语法错误：" >&2
+  grep -E ': error:' "$OUT/shell-err.txt" | head -40 >&2
+  fail=1
+fi
+
+if [ "$fail" -eq 0 ]; then
+  echo "结论：语法和类型都没抓到问题。这仍然不是「iPhone 能装」的证明——"
+  echo "壳层的类型、布局、相机、Keychain、WKWebView 时序只能在 macOS / 真机上验。"
 fi
 exit $fail

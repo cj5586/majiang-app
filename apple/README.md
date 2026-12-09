@@ -602,8 +602,9 @@ wsl -d Ubuntu-22.04 -u root -e bash -lc "cd /mnt/d/project/majiang-app && SWIFTC
 ### 5. 仍然没验证的
 
 - 壳层 10 个文件（`AppDelegate`、`SceneDelegate`、`WebViewController`、`NativeBridge`、`QRScanner`、
-  `LocalHTTPServer`、`WsServer`、`LanBroadcaster`、`SecureJsonFile`、`LanScanner`）没编过：
+  `LocalHTTPServer`、`WsServer`、`LanBroadcaster`、`SecureJsonFile`、`LanScanner`）的**类型**没验过：
   依赖 `UIKit` / `WebKit` / `Network` / `CryptoKit` / `Security`，只有 macOS 能编。
+  只做了一步 `swiftc -parse`（纯语法，不过模块），这 10 个文件没报语法错。
 - 类型对 ≠ 跑得对：`WKWebView` 的脚本消息时序、Keychain 首启、相机权限、`NWProtocolWebSocket`
   的服务端握手，仍然只能真机验。
 - `LanScanner` 里 `sa_len` / `sin_len` 是达尔文专有字段，Linux 编不过去，所以它也在 shim 名单里；

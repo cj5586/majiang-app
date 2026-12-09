@@ -8,7 +8,7 @@ iOS 壳层（`UIKit` / `WebKit` / `Network`）只能在 macOS 上编，但**真�
 | 引擎 | `Majiang/Engine/*.swift` + `Engine/AI/*.swift`（24） | ✅ 能编 |
 | 房间 | `Majiang/Room/*.swift`（含 SecureJsonFile 替身） | ✅ 能编 |
 | 接口 | `Server/ApiRouter`、`GameService`、`ViewDigest`、`LanHost`、`GameRuntime` 等 | ✅ 能编 |
-| 壳 | `AppDelegate`、`WebViewController`、`NativeBridge`、`QRScanner`、`LocalHTTPServer`、`WsServer`、`LanBroadcaster`、`SecureJsonFile`、`LanScanner` | ❌ 只能在 macOS 上编 |
+| 壳 | `AppDelegate`、`WebViewController`、`NativeBridge`、`QRScanner`、`LocalHTTPServer`、`WsServer`、`LanBroadcaster`、`SecureJsonFile`、`LanScanner` | ⚠️ 只能 `swiftc -parse` 查语法（漏括号、少逗号、字符串没闭合）；类型和模块只能在 macOS 上编 |
 
 ## 怎么跑
 
