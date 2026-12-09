@@ -215,11 +215,14 @@ final class WebViewController: UIViewController {
     private func applyPageScale() {
         guard webView != nil, view.bounds.height > 0 else { return }
         let percent = Self.zoomPercent(for: view.bounds.height)
-        let zoom = CGFloat(percent) / 100.0
+        // WKWebView 的 pageZoom 和视觉缩放是反着的：写 0.69 实测是放大 1.45 倍
+        // （visualViewport.scale 报 1.45、页面 vh 顶到 552 而可视区只有 381）。
+        // 所以这里取倒数，写进去的才是「缩到 69%」。
+        let zoom = 100.0 / CGFloat(percent)
         // 旋转/后台回来时内核可能把 pageZoom 复位，直接按当前值比对，别只记百分比
         guard abs(webView.pageZoom - zoom) > 0.001 else { return }
         webView.pageZoom = zoom
-        Log.info("SCALE", "视口高 \(Int(view.bounds.height))pt，页面缩放 \(percent)%")
+        Log.info("SCALE", "视口高 \(Int(view.bounds.height))pt，页面缩放 \(percent)%（pageZoom \(String(format: "%.2f", zoom))）")
     }
 
     /// 屏高 → 缩放百分比，按机型归到几档（OO-i08）
