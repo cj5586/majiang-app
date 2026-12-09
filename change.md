@@ -4644,3 +4644,94 @@ gradle -p android :app:engineLoad -PloadGames=1000 -PloadThreads=4 -PloadSeed=20
 
 另外 2.0.172 的两项真机验证也还悬着：连连看「点一对可连通同牌能不能消掉」、
 战绩页 canvas 卡片渲染（`canvasWidth` / `canvasHeight` 那 33 处改名）。装上 2.0.173 时一起看。
+---
+
+## 第九十九节 2.0.174：定庄骰没摇完不许报庄，外加一轮死代码清理
+
+### 一、定庄「剧透」到底漏在哪儿
+
+爸爸的原话：定庄的提示还在，骰子还没投完，就已经告诉谁是庄了。
+
+上一版（2.0.160 前后）加过一层 `dealerPending`，思路是对的，判据错了：
+
+    function dealerPending(view) {
+        return !!(view.awaitRoll && view.rollKind === 'DEALER');
+    }
+
+`awaitRoll` 的意思是「服务端正在等某个真人点自己的骰子」。问题在 `Room.rollDice`：
+**最后一个真人点完的那一瞬间，服务端立刻 `awaitRoll = false; rollStage = 2;`**，
+然后才 `scheduleStage(4200ms, enterOpenDealerRoll)` —— 这 4.2 秒是给前端播
+「四家依次摇出来」的。于是过场播到一半，判据已经变 false，庄家立刻被涂金、写进 HUD。
+
+超时自动替摇也一样（`scheduleAutoRoll` → 走同一条路），所以点得慢的玩家反而更早看见答案。
+
+**修法：把「定庄过场播完」单独记成一个状态，别再借 `awaitRoll`。**
+
+`Room` 新增：
+
+    private volatile boolean dealerRevealed = true;
+
+- `beginHand()`：`dealerRevealed = !diceDecide;` —— 要走定庄骰的局先藏着；
+- `!paced()`（测试 / 慢速电脑）：没有过场，直接置 true；
+- `enterOpenDealerRoll()` 第一行：置 true —— 这才是「骰子摇完、可以报庄」的时点。
+
+`GameView` 下发 `dealerPending = !isDealerRevealed()`，前端 `dealerPending(view)` 优先读它，
+老快照（回放 / 历史存档）没有这个字段时退回旧判据，不至于炸。
+
+然后前端把所有「按 dealerSeat 渲染」的地方统一挂上去，一共五处：
+
+1. `renderOpp`：座位卡金底（`isDealer`）—— 原来只判了没摇完，漏了这 4.2 秒；
+2. `renderOpp` 的 `active` 高亮：定庄阶段 `currentSeat` 恰好就是庄家，亮一下等于报答案；
+3. `infoDealer`：显示「待定」，这条原来就有，现在判据准了；
+4. `dealerReason` 那句 toast：同上；
+5. `iAmDealer`：自己的风位金角标 + 金底胶囊 + `meDealer` 徽章 —— 玩家最好奇「我是不是庄」，
+   原来自己这一座直接亮了。另外 `turnInfo` 的发牌文案「正给 XX 抓 X 张」也带了庄家名，一起收掉。
+
+单测新增 `DealerPendingTest`（2 条）：过场没播完 → `dealerPending=true`；播完 → false。
+
+### 二、死代码清理（爸爸这轮额外要求）
+
+用脚本按「全项目出现次数 == 只有定义处那一次」扫了一遍，人工复核后动了这些：
+
+**前端删掉的：**
+
+| 位置 | 东西 | 为什么能删 |
+|---|---|---|
+| `core/settings.js` | `applyTheme()` | 注释还写着「别处还在用这个名字」，实际全项目零调用，早被 `applySkin` 取代 |
+| `core/tiles.js` | `tilesHTML()` | 零调用（还在用的是 `flowerTilesHTML` / `tileHTML`） |
+| `table/dice.js` | `PIPS` + `dieHTML()` | 骰子现在走 mp4 视频（`playDiceFx`），这套 DOM 点面渲染没人用了 |
+| `core/history.js` | `var allSum = histSummary(all);` | 算出来没人读 |
+| `table/table.js` | `var SEAT_COLORS = [...]` | 全局常量，零引用 |
+
+**前端「接上」而不是删的：**
+
+`nav.js` 里的 `tryResumeSeat()` —— 「页面被重载后按 sessionStorage 里的凭据续座」，
+注释把这功能写得很完整，但**全项目没有任何一处调用它**，等于刷新回房从来没生效过。
+这轮在 `main.js` 启动末尾接了一行 `safeInit('tryResumeSeat', tryResumeSeat);`（在 `showScreen('home')` 之后）。
+凭据为空直接 return，不影响正常启动；真正需要它的场合是锁屏回来、WebView 被回收后重载。
+**这条要真机验证一次**：断网 / 杀进程后重进，看是不是回到牌桌且不重复扣分。
+
+**Java 删掉的：**
+
+- `EngineLoadTest.percentile()`：上一轮写压测台架时加的，`summary()` 里一次都没用；
+- `EngineLoadTest` 的 `import static org.junit.Assert.assertTrue;` 与 `import java.util.Arrays;`；
+- `AiHelper.visibleCounts(Game game, int mySeat)` 的 `mySeat`：统计「桌面上看得见的牌」，
+  跟谁问的都一样，参数从头没用过。两个调用点（`BaseAiStrategy`、`HighAiStrategy`）同步改掉。
+
+**查过但故意不删的（写进文档，免得下一轮又被当成垃圾清掉）：**
+
+- `BaseAiStrategy` 里 `maxHunPerNiu(c, tailDraw)`、`discardBias(c, code, visible)`、
+  `defenseGuard(shantenAfter)`、`dangerFor(visible)` 这些「参数在基类里没用」的方法：
+  它们是给三档难度子类重写用的钩子，参数是签名的一部分，删了子类就得跟着改，越改越乱；
+- `synchronized(lock)` 被扫成「方法参数未使用」是正则误判，那是锁对象不是方法；
+- 全局状态对象 `S`（前端）和 `Lombok @Getter/@Setter` 的字段：字段本身只在声明处出现一次，
+  但 getter/setter 是编译期生成的，静态扫描看不出来。
+
+### 三、验证
+
+- 单测 **157 / 0 / 0**（1 skipped）：原 155 条 + `DealerPendingTest` 2 条；
+- `frontendCheck`：41 个 js 全量语法检查通过、嵌套同名与单字母变量 0 条；
+- `releaseCheck OK: 2.0.174 (2000174)`，缓存串随构建刷新；
+- 真机仍是 ADB 空（`adb devices` 一整轮没有设备），所以这三项等插线：
+  ① 定庄过场看庄家是否等到骰子走完才亮；② 锁屏重载后能否续座；③ 上一版遗留的连连看消牌、
+  战绩页 canvas 卡片。

@@ -1,7 +1,6 @@
 package com.majiang.app.majiang.load;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
 
 import com.majiang.app.majiang.engine.Game;
 import com.majiang.app.majiang.engine.GamePlayer;
@@ -11,7 +10,6 @@ import com.majiang.app.majiang.rule.GameSettings;
 import org.junit.Test;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.CountDownLatch;
@@ -168,15 +166,6 @@ public class EngineLoadTest {
     private static double heapUsedMb() {
         Runtime runtime = Runtime.getRuntime();
         return (runtime.totalMemory() - runtime.freeMemory()) / (1024.0 * 1024.0);
-    }
-
-    /** 分位数：先把样本排序，再取第 pct 百分位 */
-    private static long percentile(long[] samples, int pct) {
-        if (samples.length == 0) {
-            return 0;
-        }
-        int index = (int) Math.round((samples.length - 1) * (pct / 100.0));
-        return samples[Math.min(samples.length - 1, Math.max(0, index))];
     }
 
     /** 打印一份能直接抄进文档的结果。 */

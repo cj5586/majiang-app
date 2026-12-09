@@ -73,6 +73,9 @@ public final class GameView {
         // 开局等真人投骰：前端先只出「请投骰子」+ 按钮，玩家点了才滚骰子；
         // 电脑摇骰的局这里是 false，前端直接把动画放完
         view.put("awaitRoll", room.isAwaitRoll());
+        // 定庄骰过场还没播完：庄家早算好了，但界面上必须显示「待定」，
+        // 别让玩家还没投完自己那颗骰子就看见谁坐庄
+        view.put("dealerPending", !room.isDealerRevealed());
         // 摇骰这一步要点几次、每次谁摇：
         // DEALER = 定庄（四家各摇一颗，只开桌那局）；OPEN = 开门第一把（庄家摇）；OPEN2 = 开门第二把（数到的那家摇）
         int stage = room.getRollStage();

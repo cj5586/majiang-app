@@ -1,7 +1,6 @@
 /* 青岛麻将 · 牌桌：对手区、牌河、回合文案、计时条、整桌渲染 */
 'use strict';
 
-var SEAT_COLORS = ['#e3c37b', '#7fd0a8', '#8fb8e8', '#e8a48f'];
 var ACT_LABEL = {
     HU: '胡', PENG: '碰', GANG: '杠', CHI: '吃', PASS: '过',
     DISCARD: '出牌', TING: '扣听', NIU_HUA: '扭花',
@@ -162,12 +161,26 @@ var OPP_PARTS = {
  * dealerSeat 涂金、HUD 写庄名，就等于还没投骰先报了结果。
  */
 function dealerPending(view) {
-    return !!(view && view.awaitRoll && view.rollKind === 'DEALER');
+    if (!view) {
+        return false;
+    }
+    // 服务端说了算：dealerPending 覆盖「四家摇骰」整个过场，包括
+    // 自己那颗点完之后还在摇另外三家的这 4 秒多
+    // （以前只看 awaitRoll，点完就变 false，庄家提前亮出来）。
+    if (typeof view.dealerPending === 'boolean') {
+        return view.dealerPending;
+    }
+    // 老快照（回放 / 历史存档）没有这个字段：退回旧判据
+    return !!(view.awaitRoll && view.rollKind === 'DEALER');
 }
 
 function renderOpp(el, p, view, active) {
     if (!el) {
         return;
+    }
+    // 定庄还没摇完：currentSeat 恰好就是庄家，高亮等于把答案写在脸上，先全灭
+    if (dealerPending(view)) {
+        active = false;
     }
     var parts = OPP_PARTS[el.id] || [];
     var meldBox = parts[0] ? $(parts[0]) : null;
@@ -361,7 +374,8 @@ function discardLineOf(view) {
 function turnInfo(view) {
     var me = view.mySeat;
     if (view.phase === 'DEAL') {
-        var who = playerBySeat(view, view.dealSeat);
+        // 定庄骰还没播完：抓牌是从庄家开始的，这里写名字等于又报了一次庄
+        var who = dealerPending(view) ? null : playerBySeat(view, view.dealSeat);
         var done = (view.dealStep | 0);
         var all = (view.dealBatches | 0);
         return {
@@ -642,7 +656,8 @@ function renderGame(view) {
     }
     setText($('meWind'), me.wind || '');
     // 风位徽章跟着庄家换金底，手牌区也能直接看出自己是不是庄
-    var iAmDealer = me.seat === view.dealerSeat;
+    // 定庄骰没摇完之前一律当闲：不然自己是不是庄也提前露了
+    var iAmDealer = !dealerPending(view) && me.seat === view.dealerSeat;
     var meWindEl = $('meWind');
     if (meWindEl) {
         meWindEl.classList.toggle('dealer', iAmDealer);

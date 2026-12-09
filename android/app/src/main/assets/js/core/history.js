@@ -330,7 +330,6 @@ function renderHistoryPanel(selectIdx) {
     var sum = histSummary(list);
 
     function put(elementId, textValue) { var element = $(elementId); if (element) { element.textContent = textValue; } }
-    var allSum = histSummary(all);
     var winN = 0, loseN = 0, huangN = 0;
     all.forEach(function (h) {
         var value = histKind(h);

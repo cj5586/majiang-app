@@ -45,7 +45,7 @@ public final class HighAiStrategy extends MidAiStrategy {
 
     @Override
     protected int discardBias(AiContext c, int code, int[] visible) {
-        int[] seen = visible == null ? AiHelper.visibleCounts(c.game, c.seat) : visible;
+        int[] seen = visible == null ? AiHelper.visibleCounts(c.game) : visible;
         // 死搭子、孤张都给负分，鼓励优先打掉
         return AiHelper.deadWaitPenalty(c.realCounts, code, seen, c.hunCode) * 12;
     }

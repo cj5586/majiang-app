@@ -198,6 +198,16 @@ public class Room {
     private boolean huangZhuangPending;
     /** 开局等真人点「投骰子」：只出提示不摇骰，点了才摇（等不到就超时自动摇） */
     private volatile boolean awaitRoll;
+
+    /**
+     * 定庄结果是否已经亮出来。
+     * <p>
+     * 四家摇骰定庄的过场要走约 4.2 秒：自己那一颗点完之后服务端就把 {@code awaitRoll} 收掉了，
+     * 但前端还在摇屏幕上那四行。这段时间庄家虽然早就算好了（点数开局就生成），
+     * 也只能显示「待定」——以前只靠 awaitRoll 判断，结局就是骰子还没走完，
+     * 抬头一看庄家已经标出来了。定庄骰播完（进开门那一步）才置 true。
+     */
+    private volatile boolean dealerRevealed = true;
     /** 等待投骰的令牌：超时任务拿它作废旧的那次等待 */
     private int rollToken;
     /**
@@ -1482,12 +1492,15 @@ public class Room {
         boolean waitDealer = hasHumanSeat() && diceDecide;
         awaitRoll = waitDealer;
         rollStage = waitDealer ? 1 : 0;
+        // 这一局要走定庄骰过场，庄家先不算数：播完在 enterOpenDealerRoll 里放开
+        dealerRevealed = !diceDecide;
         rollToken++;
         // 两把骰子得一把一把摇，抓牌要等最后一把：开局先按等待上限按住，摇完才放牌
         game.start(dealerSeat, huangZhuangPending, ROLL_WAIT_MS);
         huangZhuangPending = false;
         if (!paced()) {
             // 不看动画的场合（测试 / 慢速电脑）：两把骰子算一起摇完，牌一次发完
+            dealerRevealed = true;
             game.revealOpenDice1();
             game.revealOpenDice2();
         } else {
@@ -1579,6 +1592,8 @@ public class Room {
      * 播完接着问被数中的那家——不劳玩家替电脑掷。
      */
     private void enterOpenDealerRoll(int token, boolean log) {
+        // 定庄骰已经播完，从这一步起牌桌可以正常标庄
+        dealerRevealed = true;
         if (isHumanSeat(dealerSeat)) {
             awaitRoll = true;
             rollStage = 2;

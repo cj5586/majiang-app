@@ -360,7 +360,7 @@ public abstract class BaseAiStrategy implements AiStrategy {
 
     protected Action chooseDiscard(AiContext c) {
         AiHelper.Route route = AiHelper.planRoute(c);
-        int[] visible = useLiveUkeire() ? AiHelper.visibleCounts(c.game, c.seat) : null;
+        int[] visible = useLiveUkeire() ? AiHelper.visibleCounts(c.game) : null;
         int before = c.shanten();
         boolean aggressive = isAggressive(c, before);
         int bestScore = Integer.MAX_VALUE;

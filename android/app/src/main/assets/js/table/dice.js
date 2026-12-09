@@ -1,25 +1,6 @@
 /* 青岛麻将 · 摇骰：定庄骰、翻混骰的过场动画 */
 'use strict';
 
-var PIPS = {
-    1: [[2, 2]],
-    2: [[1, 1], [3, 3]],
-    3: [[1, 1], [2, 2], [3, 3]],
-    4: [[1, 1], [1, 3], [3, 1], [3, 3]],
-    5: [[1, 1], [1, 3], [2, 2], [3, 1], [3, 3]],
-    6: [[1, 1], [2, 1], [3, 1], [1, 3], [2, 3], [3, 3]]
-};
-
-function dieHTML(value) {
-    var value2 = Math.max(1, Math.min(6, value || 1));
-    var cells = PIPS[value2];
-    var out = '<div class="die">';
-    for (var index = 0; index < cells.length; index++) {
-        out += '<i style="grid-area:' + cells[index][0] + ' / ' + cells[index][1] + '"></i>';
-    }
-    return out + '</div>';
-}
-
 var diceTimers = [];
 
 function clearDiceTimers() {

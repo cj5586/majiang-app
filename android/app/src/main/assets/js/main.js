@@ -2,7 +2,7 @@
 'use strict';
 
 /* 版本号：每改一次就往上加一格，首页右下角显示，装完机一眼认出是不是新包 */
-var APP_VERSION = '2.0.173';
+var APP_VERSION = '2.0.174';
 
 /**
  * 初始化分步容错：某个模块在个别机型上抛错时，不能把后面的绑定一起带崩。
@@ -45,6 +45,10 @@ function init() {    // 内核太老的机器停在说明页，别再往破版�
     safeInit('initChat', initChat);
     safeInit('prepareFaces', prepareFaces);
     safeInit('showScreen', function () { showScreen('home'); });
+    // 页面被重载（锁屏回来、WebView 被回收）时按 sessionStorage 里的凭据续座：
+    // 服务端认 token，房里还在就直接接着打，房间没了就悄悄清掉凭据。
+    // 这个函数一直在 nav.js 里躺着没人调，等于「刷新回房」从来没生效过。
+    safeInit('tryResumeSeat', tryResumeSeat);
     safeInit('initVersionDebug', initVersionDebug);
     safeInit('bindClickFallback', bindClickFallback);
     // 2.0.148：「分数改按手机记」那块一次性告知已整块撤掉（爸爸：这不是给玩家看的东西），

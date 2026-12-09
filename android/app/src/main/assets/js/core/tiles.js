@@ -220,14 +220,6 @@ function tileHTML(code, opts) {
     return '<div class="' + cls.join(' ') + '"' + attrs + '>' + faceHTML(code) + '</div>';
 }
 
-function tilesHTML(list, opts) {
-    var html = '';
-    for (var index = 0; index < (list || []).length; index++) {
-        html += tileHTML(list[index].code, {size: opts && opts.size});
-    }
-    return html;
-}
-
 /**
  * 门前亮着的花牌：扭出去的都在这儿（已经算过分）。
  * 还没扭的花牌就留在手牌里，不再单独摆一趟——它本来就是手上的一张牌。

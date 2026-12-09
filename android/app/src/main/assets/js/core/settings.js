@@ -581,11 +581,6 @@ async function syncSkinsFromServer() {
     }
 }
 
-/** 换主题配色（保留旧入口，别处还在用这个名字） */
-function applyTheme(theme) {
-    applySkin('theme', theme);
-}
-
 /** 设置弹窗当前显示的那一组，下次打开还停在这儿 */
 var settingsTab = 'player';
 

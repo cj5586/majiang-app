@@ -297,9 +297,12 @@ public final class AiHelper {
     }
 
     /**
-     * 牌海里已经见到的牌（四家弃牌 + 副露）
+     * 牌海里已经见到的牌（四家弃牌 + 副露）。
+     * <p>
+     * 统计的是「桌面上看得见的」，跟谁问的都一样，所以不需要座位号——
+     * 以前多的那个参数从头到尾没用上，已经去掉。
      */
-    public static int[] visibleCounts(Game game, int mySeat) {
+    public static int[] visibleCounts(Game game) {
         int[] visible = new int[Tile.KIND_COUNT];
         for (GamePlayer gp : game.getPlayers()) {
             for (TileItem t : gp.getDiscards()) {
