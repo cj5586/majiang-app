@@ -131,3 +131,21 @@ textarea:focus {
     scroll-margin-bottom: 320px;
 }
 
+/* ------------------------------ 9. 弹窗高度按容器算，不按 vh ------------------------------ */
+
+/* WKWebView 开了 pageZoom 之后，vh 是按「未缩放的布局视口」算的，
+ * 横屏 iPhone 上实测：可视区 381，而 100vh 落地 552（1.45 倍，正好是 1/pageZoom）。
+ * 弹窗那个 fixed inset:0 的容器还是按可视区算的，于是照 vh 定高的卡片
+ * 比容器高出近一半，垂直居中之后上下两头都被切掉 ——
+ * 设置页「牌局分 / 总局 / 胜率」那行就是切在屏幕下沿的。
+ * 这里统一改成按容器百分比算，容器本身就是可视区，不会再溢出。 */
+#settingsModal .modal-card.st-card {
+    height: 100% !important;
+    max-height: 100% !important;
+}
+
+.modal .modal-card,
+#overlay .res .panel {
+    max-height: 100% !important;
+}
+
