@@ -303,6 +303,18 @@ final class LocalHTTPServer {
         }
         let headOnly = (method == "HEAD")
 
+        // 0) 跨源放行（联机必需）：加入者的页面跑在他自己的 127.0.0.1 上，
+        //    请求打到房主的 http://房主IP:端口，浏览器按跨源处理。
+        //    POST + application/json 会先发一个 OPTIONS 预检，这里直接回 204。
+        //    只放行 /api/**，静态资源与原生桥不在此列（桥另有 own origin + token 两道）。
+        if path == "/api" || path.hasPrefix("/api/") {
+            if method == "OPTIONS" {
+                return Reply(status: 204, reason: "No Content",
+                             contentType: "text/plain; charset=utf-8",
+                             body: Data(), extra: corsHeaders(headers), keepAlive: keepAlive)
+            }
+        }
+
         // 1) 原生桥：前端同步 XHR 打到这里
         //
         // 安全校验（iOS-B14）：以前只认路径，同一台 iPhone 上任何 App、甚至 Safari 里一个网页，
@@ -365,20 +377,22 @@ final class LocalHTTPServer {
 
         // 4) 牌局 API：房间 / 打牌 / 战绩 / 本机存档，全部交给 ApiRouter
         if path == "/api" || path.hasPrefix("/api/") {
+            var extra = corsHeaders(headers)
+            extra["Cache-Control"] = "no-store"
             if let router = apiRouter {
                 let (payload, contentType) = router.handle(method, path,
                                                            Self.queryParams(target), body)
                 return Reply(status: 200, reason: "OK",
                              contentType: contentType,
                              body: Data(payload.utf8),
-                             extra: ["Cache-Control": "no-store"],
+                             extra: extra,
                              keepAlive: keepAlive)
             }
             let payload = "{\"success\":false,\"message\":\"iOS 版牌局服务尚未接入，详见 apple/README.md\"}"
             return Reply(status: 200, reason: "OK",
                          contentType: "application/json; charset=utf-8",
                          body: Data(payload.utf8),
-                         extra: ["Cache-Control": "no-store"],
+                         extra: extra,
                          keepAlive: keepAlive)
         }
 
@@ -623,6 +637,21 @@ final class LocalHTTPServer {
             return []
         }
         return list
+    }
+
+    /// /api 的跨源响应头：加入者从 127.0.0.1 打房主的 IP，浏览器按跨源处理
+    ///
+    /// <p>回显对方 Origin（不用 `*`）：真机联机时房主可能同时被几台设备打，
+    /// 回显更贴近浏览器预期，也不会把响应错配给别的来源。
+    private func corsHeaders(_ headers: [String: String]) -> [String: String] {
+        let origin = headers["origin"].flatMap { $0.isEmpty ? nil : $0 } ?? "*"
+        return [
+            "Access-Control-Allow-Origin": origin,
+            "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+            "Access-Control-Allow-Headers": "Content-Type",
+            "Access-Control-Max-Age": "600",
+            "Vary": "Origin"
+        ]
     }
 
     /// 解析查询串：token=…&since=…，值要 percent-decode（房号 / 昵称里可能有中文与空格）
