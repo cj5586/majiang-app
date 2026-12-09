@@ -84,6 +84,13 @@ apple/
 再到 Windows 用 Sideloadly 拿免费 Apple ID 重签就能装机 —— 全流程见 `tools/build-ipa.md`。
 （Windows 本地编不出来，Apple 的工具链只在 macOS 上。）
 
+⚠️ **这条 CI 目前跑不起来**：仓库只有一个远端 `origin`（`https://gitee.com/cj5586/majiang.git`），
+Gitee 没有 macOS runner；`.github/workflows/ios-build.yml` 要在 GitHub 上才有机器。
+所以眼下「编译」这件事一步都没验过 —— `Rule` 那六份、`QRScanner`、`LanMonitor`、这一批 `Engine` 文件，
+全是在 Windows 上做静态复核（括号平衡、`node --check`、`check_pbx.py`）写出来的。
+要让引擎接着往下搬而不至于积一堆错，需要二选一：给仓库加一个 GitHub 远端（或建个镜像仓库）让 CI 跑一次，
+或者手上有 Mac 时先 `xcodebuild` 编一次。**在没编通之前，别把这版当成「能跑」**。
+
 ---
 
 ## 三、桥接怎么做的（这段决定了前端一行都没改）
@@ -402,12 +409,46 @@ CI 里多了一步 `swiftc` 编译 `Rule/*.swift` + `Tests/RuleCheck/main.swift`
 规则真要改（RULES.md 第 4 节），顺序是：改安卓 → 重跑 `gen-rule-fixtures.ps1` → 让 Swift 追平到全绿。
 反过来先改 Swift 会失去基准，等于两边一起漂。
 
-### 还没做的
+### engine / room / server：移植进度
 
-`engine`（`Game` 1114 行 + `DealFlow/TurnFlow/ClaimFlow/ResponseFlow/SettleFlow/NiuFlow/AiFlow` + AI 三档）、
-`room`（`Room` 2165 行、`RoomSnapshot`、`GameView`、`ScoreArchive`）、`server`（`ApiRouter` 2745 行、`WsServer`）
-都还没搬。这三块的挂载点在 `NativeBridge` 六处 `engineMissing` 分支和 `LocalHTTPServer.route()` 的 `/api/**` 兜底处，
-接上去的时候不用改前端。
+`room`（`Room` 2286 行、`RoomSnapshot` 505、`GameView` 435、`ScoreArchive` 379）、
+`server`（`ApiRouter`、`WsServer`）都还没搬。挂载点在 `NativeBridge` 六处 `engineMissing` 分支和
+`LocalHTTPServer.route()` 的 `/api/**` 兜底处，接上去不用改前端。
+
+引擎层（`Majiang/Engine/`）已开工，按「谁被谁依赖」自底向上搬：
+
+| 安卓源（`com.majiang.app.majiang.engine`） | 行数 | Swift | 状态 |
+| --- | --- | --- | --- |
+| `Action` | 84 | `Engine/Action.swift` | ✅ 已搬 |
+| `GameResult` | 72 | `Engine/GameResult.swift` | ✅ 已搬 |
+| `ScoreBook` | 67 | `Engine/ScoreBook.swift` | ✅ 已搬 |
+| `GamePlayer` | 245 | `Engine/GamePlayer.swift` | ✅ 已搬 |
+| `ai/AiStrategy` | 40 | `Engine/AI/AiStrategy.swift` | ✅ 已搬 |
+| `ai/AiTuning` | 214 | `Engine/AI/AiTuning.swift` | ✅ 已搬 |
+| `ai/AiContext` | 205 | `Engine/AI/AiContext.swift` | ✅ 已搬 |
+| `NiuFlow` | 523 | — | 待搬 |
+| `DealFlow` | 281 | — | 待搬 |
+| `TurnFlow` | 262 | — | 待搬 |
+| `ClaimFlow` | 256 | — | 待搬 |
+| `ResponseFlow` | 221 | — | 待搬 |
+| `SettleFlow` | 312 | — | 待搬 |
+| `AiFlow` | 465 | — | 待搬 |
+| `Game` | 1194 | — | 待搬 |
+| `ai/AiHelper` | 623 | — | 待搬 |
+| `ai/BaseAiStrategy` | 448 | — | 待搬 |
+| `ai/LowAiStrategy` / `Mid` / `High` | 152 / 68 / 169 | — | 待搬 |
+| `Ai`（门面） | 81 | — | 待搬 |
+
+两条移植口径（踩过就要记）：
+
+- **状态对象一律 `final class`，不用 struct**。Java 里 `GamePlayer` / `Action` 是对象、会被就地改（摸牌、`setAuto`），
+  Swift 用 struct 会改成副本、调用方拿不到变化。纯值对象（`GameResult`、`Meld`）才留 struct。
+- **`Action.tileCode` 默认 0**。Java 里 `int` 默认 0，业务用 `getTileCode() > 0` 判「有没有带牌面编码」
+  （`TurnFlow.java:170`），Swift 照抄默认值与判据，别顺手改成 `!= 0` 或 `Optional<Int>`。
+
+⚠️ 这一批（含二维码）**还没有任何一次真实编译**：Windows 上没有 `swiftc` / `xcodebuild`，
+`.github/workflows/ios-build.yml` 也没有可用的 GitHub 远端（仓库只有 Gitee 的 `origin`）。
+引擎越搬越多，越晚编一次错就越成堆 —— 见「二、编译」末尾的说明。
 
 ---
 
