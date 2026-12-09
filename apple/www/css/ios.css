@@ -161,7 +161,6 @@ textarea:focus {
 }
 
 /* ------------------------------ 11. 房间等待页在矮屏上不重叠 ------------------------------ */
-
 /* 横屏 iPhone 的可视高只有 381pt。lb-grid 是 flex:1 抢剩下的高度（实测 193），
  * 但格子里的房间卡和座位是 grid 项，默认 min-height:auto 会按内容撑到 228，
  * 撑出去的那 35pt 正好压在 .lb-foot 的三个按钮底下——看上去就是
@@ -191,5 +190,14 @@ textarea:focus {
     .lb-foot {
         margin-top: 8px;
     }
+}
+
+/* ------------------------------ 12. 设置面板底部渐隐 ------------------------------ */
+
+/* 设置里六组内容在 381pt 高的横屏上本来就放不完，面板内部是能滚的；
+ * 底部补一点渐隐，滑到底时看得出「下面还有」，不会像被硬切掉半行。 */
+#settingsModal .st-panels .modal-body {
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), rgba(0, 0, 0, .3) 100%);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), rgba(0, 0, 0, .3) 100%);
 }
 

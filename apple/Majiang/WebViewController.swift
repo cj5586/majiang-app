@@ -459,6 +459,20 @@ extension WebViewController: WKNavigationDelegate {
             if (out.length > 6) break;
           }
           return out.join(' ; ') || 'none';
+        })(),
+        // 首页顶部 120px 以内的中大元素：右上那块米色圆到底是谁
+        'topEls=' + (function () {
+          var out = [], els = document.querySelectorAll('#home *');
+          for (var i = 0; i < els.length; i++) {
+            var el = els[i], cs = getComputedStyle(el), r = el.getBoundingClientRect();
+            if (r.top > 120 || r.width < 50 || r.width > 320 || r.height < 40) continue;
+            out.push((el.id || el.className || el.tagName) + '@'
+              + Math.round(r.left) + ',' + Math.round(r.top) + ' '
+              + Math.round(r.width) + 'x' + Math.round(r.height)
+              + ' bg:' + cs.backgroundColor + ' bgi:' + (cs.backgroundImage.slice(0, 24)));
+            if (out.length > 6) break;
+          }
+          return out.join(' ; ') || 'none';
         })()
       ].join(' | ');
     })();
@@ -505,6 +519,9 @@ extension WebViewController: WKNavigationDelegate {
             return "(function(){\(clickById("btnLanHost"))})();"
         case "table":
             return "(function(){\(clickById("btnSingleStart"))})();"
+        case "table-play":
+            // 单机对局先落到「房间等待」，点「准备」才真发牌
+            return "(function(){\(clickById("btnSingleStart")) setTimeout(function(){\(clickById("btnReady"))}, 2500);})();"
         default:
             return "0;"
         }

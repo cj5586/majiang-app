@@ -94,7 +94,7 @@ jobs:
         run: |
           set -uo pipefail
           UDID='${{ steps.pick.outputs.udid }}'
-          for STEP in home settings rule sound color desktop tile history lobby table; do
+          for STEP in home settings rule sound color desktop tile history lobby table table-play; do
             xcrun simctl terminate "$UDID" com.cj5586.majiang >/dev/null 2>&1 || true
             xcrun simctl launch "$UDID" com.cj5586.majiang -mjTour "$STEP" || echo "launch 失败：$STEP"
             sleep 8
