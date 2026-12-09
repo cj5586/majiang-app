@@ -84,12 +84,12 @@ apple/
 再到 Windows 用 Sideloadly 拿免费 Apple ID 重签就能装机 —— 全流程见 `tools/build-ipa.md`。
 （Windows 本地编不出来，Apple 的工具链只在 macOS 上。）
 
-⚠️ **这条 CI 目前跑不起来**：仓库只有一个远端 `origin`（`https://gitee.com/cj5586/majiang.git`），
-Gitee 没有 macOS runner；`.github/workflows/ios-build.yml` 要在 GitHub 上才有机器。
-所以眼下「编译」这件事一步都没验过 —— `Rule` 那六份、`QRScanner`、`LanMonitor`、这一批 `Engine` 文件，
-全是在 Windows 上做静态复核（括号平衡、`node --check`、`check_pbx.py`）写出来的。
-要让引擎接着往下搬而不至于积一堆错，需要二选一：给仓库加一个 GitHub 远端（或建个镜像仓库）让 CI 跑一次，
-或者手上有 Mac 时先 `xcodebuild` 编一次。**在没编通之前，别把这版当成「能跑」**。
+⚠️ **这台机器编不了，且已定：先盲写，不追求当场编译。** 仓库只有一个远端 `origin`（`https://gitee.com/cj5586/majiang.git`），
+Gitee 没有 macOS runner，本机也没有 `swiftc` / `xcodebuild`。所以 `Rule` 六份、`QRScanner`、`LanMonitor`、`Engine` 这一批
+全是在 Windows 上做静态复核（括号平衡、`node --check`、`check_pbx.py`、逐行对照 Java）写出来的。
+
+爸爸 2026-12-09 拍板：**不等编译，继续往下搬**，等将来有 Mac 或 GitHub 远端时再一次性把错误清干净。
+因此写代码时遵守两条，尽量少留坑：①对照 Java 逐行搬，不顺手重构；②能加 `//` 注释标明对应 Java 行号的就标上。
 
 ---
 
@@ -448,7 +448,7 @@ CI 里多了一步 `swiftc` 编译 `Rule/*.swift` + `Tests/RuleCheck/main.swift`
 
 ⚠️ 这一批（含二维码）**还没有任何一次真实编译**：Windows 上没有 `swiftc` / `xcodebuild`，
 `.github/workflows/ios-build.yml` 也没有可用的 GitHub 远端（仓库只有 Gitee 的 `origin`）。
-引擎越搬越多，越晚编一次错就越成堆 —— 见「二、编译」末尾的说明。
+爸爸已拍板：**先盲写、不等编译**（见「二、编译」末尾）。
 
 ---
 
