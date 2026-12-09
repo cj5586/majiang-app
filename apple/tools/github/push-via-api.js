@@ -72,6 +72,13 @@ function git(args, cwd) {
   return execFileSync('git', args, { encoding: 'utf8', cwd, maxBuffer: 64 * 1024 * 1024 });
 }
 
+// 关键：内容要从 git 对象库里取（git cat-file blob），不能读工作区文件。
+// 这台机器 core.autocrlf 会把工作区还原成 CRLF，而 blob 里存的是 LF，
+// 两者 SHA 不同——读工作区会导致「永远在重传」而且把 CRLF 版本推上去。
+function blobBytes(sha, cwd) {
+  return execFileSync('git', ['cat-file', 'blob', sha], { cwd, maxBuffer: 64 * 1024 * 1024 });
+}
+
 function localTree(root) {
   const out = git(['-c', 'core.quotepath=false', 'ls-tree', '-r', 'HEAD'], root); // <mode> <type> <sha>\t<path>
   const map = new Map();
@@ -139,10 +146,10 @@ async function syncOnce() {
 
   const entries = [];
   for (const [p, v] of added) {
-    const buf = fs.readFileSync(path.join(root, p));
+    const buf = blobBytes(v.sha, root);
     const blob = await api('POST', '/git/blobs', { content: buf.toString('base64'), encoding: 'base64' });
     entries.push({ path: p, mode: v.mode === '100755' ? '100755' : '100644', type: 'blob', sha: blob.sha });
-    console.log('上传 ' + p + ' -> ' + blob.sha.slice(0, 8));
+    console.log('上传 ' + p + ' -> ' + blob.sha.slice(0, 8) + (blob.sha === v.sha ? ' (与本地 blob 一致)' : ' (注意：内容 SHA 与本地不一致)'));
   }
   for (const p of deleted) {
     entries.push({ path: p, mode: '100644', type: 'blob', sha: null });
