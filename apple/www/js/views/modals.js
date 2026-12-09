@@ -45,7 +45,6 @@ var VIEW_MODALS = `
                     <div class="pcard-vip">
                         <b id="profileVip">VIP0</b>
                         <span class="pcard-identity" id="profileIdentity">白丁</span>
-                        <span class="pcard-hint" id="stVipHint">再充 100 元升 VIP1</span>
                     </div>
                 </div>
                 <div class="pcard-stats">
