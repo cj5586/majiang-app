@@ -22,6 +22,13 @@
 		CC000000000000000000000F /* HandAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000010 /* HandAnalyzer.swift */; };
 		CC0000000000000000000010 /* NiuRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000011 /* NiuRules.swift */; };
 		CC0000000000000000000012 /* QRScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000013 /* QRScanner.swift */; };
+		CC0000000000000000000013 /* Action.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000014 /* Action.swift */; };
+		CC0000000000000000000014 /* GameResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000015 /* GameResult.swift */; };
+		CC0000000000000000000015 /* ScoreBook.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000016 /* ScoreBook.swift */; };
+		CC0000000000000000000016 /* GamePlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000017 /* GamePlayer.swift */; };
+		CC0000000000000000000017 /* AiStrategy.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000018 /* AiStrategy.swift */; };
+		CC0000000000000000000018 /* AiTuning.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000019 /* AiTuning.swift */; };
+		CC0000000000000000000019 /* AiContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000001A /* AiContext.swift */; };
 		CC0000000000000000000009 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000009 /* Assets.xcassets */; };
 		CC000000000000000000000A /* www in Resources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000008 /* www */; };
 /* End PBXBuildFile section */
@@ -36,6 +43,13 @@
 		BB0000000000000000000006 /* DeviceIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceIdentity.swift; sourceTree = "<group>"; };
 		BB0000000000000000000007 /* LanScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LanScanner.swift; sourceTree = "<group>"; };
 		BB0000000000000000000013 /* QRScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRScanner.swift; sourceTree = "<group>"; };
+		BB0000000000000000000014 /* Action.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Action.swift; sourceTree = "<group>"; };
+		BB0000000000000000000015 /* GameResult.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameResult.swift; sourceTree = "<group>"; };
+		BB0000000000000000000016 /* ScoreBook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScoreBook.swift; sourceTree = "<group>"; };
+		BB0000000000000000000017 /* GamePlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GamePlayer.swift; sourceTree = "<group>"; };
+		BB0000000000000000000018 /* AiStrategy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AiStrategy.swift; sourceTree = "<group>"; };
+		BB0000000000000000000019 /* AiTuning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AiTuning.swift; sourceTree = "<group>"; };
+		BB000000000000000000001A /* AiContext.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AiContext.swift; sourceTree = "<group>"; };
 		BB0000000000000000000008 /* www */ = {isa = PBXFileReference; lastKnownFileType = folder; path = www; sourceTree = "<group>"; };
 		BB0000000000000000000009 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		BB000000000000000000000A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -86,9 +100,10 @@
 				BB0000000000000000000005 /* NativeBridge.swift */,
 				BB0000000000000000000006 /* DeviceIdentity.swift */,
 				BB0000000000000000000007 /* LanScanner.swift */,
-		BB0000000000000000000013 /* QRScanner.swift */,
+				BB0000000000000000000013 /* QRScanner.swift */,
 				BB000000000000000000000B /* Log.swift */,
 				AA0000000000000000000010 /* Rule */,
+				AA0000000000000000000011 /* Engine */,
 				BB0000000000000000000009 /* Assets.xcassets */,
 				BB000000000000000000000A /* Info.plist */,
 			);
@@ -106,6 +121,28 @@
 				BB0000000000000000000011 /* NiuRules.swift */,
 			);
 			path = Rule;
+			sourceTree = "<group>";
+		};
+		AA0000000000000000000011 /* Engine */ = {
+			isa = PBXGroup;
+			children = (
+				BB0000000000000000000014 /* Action.swift */,
+				BB0000000000000000000015 /* GameResult.swift */,
+				BB0000000000000000000016 /* ScoreBook.swift */,
+				BB0000000000000000000017 /* GamePlayer.swift */,
+				AA0000000000000000000012 /* AI */,
+			);
+			path = Engine;
+			sourceTree = "<group>";
+		};
+		AA0000000000000000000012 /* AI */ = {
+			isa = PBXGroup;
+			children = (
+				BB0000000000000000000018 /* AiStrategy.swift */,
+				BB0000000000000000000019 /* AiTuning.swift */,
+				BB000000000000000000001A /* AiContext.swift */,
+			);
+			path = AI;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -193,6 +230,13 @@
 				CC000000000000000000000F /* HandAnalyzer.swift in Sources */,
 				CC0000000000000000000010 /* NiuRules.swift in Sources */,
 		CC0000000000000000000012 /* QRScanner.swift in Sources */,
+				CC0000000000000000000013 /* Action.swift in Sources */,
+				CC0000000000000000000014 /* GameResult.swift in Sources */,
+				CC0000000000000000000015 /* ScoreBook.swift in Sources */,
+				CC0000000000000000000016 /* GamePlayer.swift in Sources */,
+				CC0000000000000000000017 /* AiStrategy.swift in Sources */,
+				CC0000000000000000000018 /* AiTuning.swift in Sources */,
+				CC0000000000000000000019 /* AiContext.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
