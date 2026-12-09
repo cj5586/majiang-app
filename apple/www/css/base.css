@@ -1,0 +1,391 @@
+/* 青岛麻将 · 基础层：主题变量、reset、通用按钮与提?*/
+
+/* =====================================================================
+   青岛麻将 · 样式?
+   ===================================================================== */
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+/* 全站不显示滚动条：内容仍可滑动，但不出现那条灰色的条子?
+   长文档（规则、日志）靠手指拖，短容器本来就滚不动 */
+* {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+*::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+}
+
+:root {
+    --gold: #e3c37b;
+    --gold-2: #b9913f;
+    --text: #eef5f0;
+    --text-dim: #a9c2b4;
+    --danger: #e0574a;
+    /* 面板、按钮的底色与描边：浅色主题（水墨、花窗、草庐）会把它换成深一点的墨色 */
+    --panel-bg: rgba(255, 255, 255, .08);
+    --panel-line: rgba(255, 255, 255, .16);
+}
+
+body {
+    font-family: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", system-ui, sans-serif;
+    color: var(--text);
+    min-height: 100vh;
+    background-color: #05100f;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* =====================================================================
+   主题配色：只管「页面底?+ 金属?+ 文字调子」这一层?
+   牌桌台面?skins.css ?data-desk，牌面花纹见 data-face，三者互不干扰?
+   ?10 套，值统一?CSS 变量，界面别处不要再写死颜色?
+   ===================================================================== */
+
+/* 01 栈桥夜色：海蓝底 + 栈桥插画 */
+body[data-theme="sea"] {
+    background: #04121a url('/images/qingdao.svg') center / cover no-repeat fixed;
+}
+
+/* 02 翡翠绒布：深绿渐变，最接近传统牌桌 */
+body[data-theme="felt"] {
+    background: radial-gradient(circle at 50% -10%, rgba(227, 195, 123, .1), transparent 55%),
+    radial-gradient(circle at 50% 40%, #147052, #0a3a26 62%, #051d14 100%);
+}
+
+/* 03 墨玉暗纹：深蓝夜?*/
+body[data-theme="night"] {
+    --text: #e8eefc;
+    --text-dim: #9fb0d0;
+    --gold: #e3c37b;
+    --gold-2: #b9913f;
+    background: radial-gradient(circle at 78% 8%, rgba(227, 195, 123, .16), transparent 45%),
+    radial-gradient(circle at 15% 90%, rgba(80, 130, 200, .16), transparent 50%),
+    linear-gradient(160deg, #101a33, #070c18 70%);
+}
+
+/* 04 青瓷玉色：龙泉青瓷那种偏冷的青绿 */
+body[data-theme="jade"] {
+    --text: #e9f6f1;
+    --text-dim: #a3c6bd;
+    --gold: #d9cfa6;
+    --gold-2: #a8935c;
+    background: radial-gradient(circle at 50% 0%, rgba(214, 240, 230, .12), transparent 52%),
+    radial-gradient(circle at 50% 46%, #1b5f5b 0%, #0c2e30 62%, #061a1c 100%);
+}
+
+/* 05 紫檀鎏金：紫黑底 + 暖金，夜里最沉的一?*/
+body[data-theme="plum"] {
+    --text: #f1e9f7;
+    --text-dim: #b3a2c4;
+    --gold: #e6c98d;
+    --gold-2: #b08a3f;
+    background: radial-gradient(circle at 62% 10%, rgba(230, 201, 141, .18), transparent 46%),
+    radial-gradient(140% 120% at 20% 100%, #46203f 0%, #1c0f22 60%, #0b0710 100%);
+}
+
+/* 06 朱漆海棠：大漆红，喜?*/
+body[data-theme="lacquer"] {
+    --text: #fdeee8;
+    --text-dim: #cfa79c;
+    --gold: #e8c184;
+    --gold-2: #b3763a;
+    background: radial-gradient(circle at 50% 12%, rgba(255, 180, 120, .2), transparent 50%),
+    linear-gradient(160deg, #5c1d18 0%, #2a0d0c 68%, #140605 100%);
+}
+
+/* 07 水墨烟青：黑白灰，棋牌室里最不抢眼的一?*/
+body[data-theme="ink"] {
+    --text: #eef1f3;
+    --text-dim: #a8b0b6;
+    --gold: #dcd0b4;
+    --gold-2: #a89a78;
+    background: radial-gradient(circle at 30% 20%, rgba(255, 255, 255, .1), transparent 48%),
+    radial-gradient(circle at 50% 45%, #2c3238 0%, #14181c 62%, #0a0c0e 100%);
+}
+
+/* 08 胡桃暖棕：木屋暖?*/
+body[data-theme="sand"] {
+    --text: #fdf3e4;
+    --text-dim: #cbb59a;
+    --gold: #e0bf86;
+    --gold-2: #a97f42;
+    background: radial-gradient(circle at 70% 8%, rgba(240, 200, 140, .2), transparent 46%),
+    linear-gradient(165deg, #4a3524 0%, #2a1d12 70%, #150e08 100%);
+}
+
+/* 09 竹影青碧：竹林的青翠 */
+body[data-theme="bamboo"] {
+    --text: #eefaea;
+    --text-dim: #a9c8a4;
+    --gold: #d8c68f;
+    --gold-2: #a48c46;
+    background: radial-gradient(circle at 50% 0%, rgba(220, 240, 200, .14), transparent 52%),
+    radial-gradient(circle at 50% 46%, #2f6b3f 0%, #14301f 62%, #081a10 100%);
+}
+
+/* 10 琥珀金砂：暖金棕，跟朱漆、胡桃区分开 */
+body[data-theme="amber"] {
+    --text: #fdf1dd;
+    --text-dim: #cdb794;
+    --gold: #edc778;
+    --gold-2: #b8873a;
+    background: radial-gradient(circle at 50% 0%, rgba(255, 205, 120, .24), transparent 52%),
+    linear-gradient(160deg, #4a2f10 0%, #2a1908 66%, #120a03 100%);
+}
+
+/* 11 栈桥实拍：图片套系?
+ *
+ * <p>跟上面十套的区别只在于底子换成了真图：images/skins/青岛景色-bg.jpg?
+ * 图没放进目录也不会白屏——background 是多层的，图加载失败就自动落到第二层的渐变，
+ * 跟上面那些纯色主题长得一样，所以缺图只算「不好看」，不算坏?
+ * 这套会联带着换桌面和牌面（见 settings.js ?SKIN_BUNDLES）?*/
+body[data-theme="stack"] {
+    --text: #fdf3e2;
+    --text-dim: #d9c8a8;
+    --gold: #f1d193;
+    --gold-2: #b1803d;
+    /* png 优先、jpg 兜底：两层地址都写出来，放哪个用哪个，缺的那个只是 404 */
+    background: url('../images/skins/青岛景色-bg.jpg') center / cover no-repeat fixed,
+    radial-gradient(circle at 50% 24%, rgba(241, 209, 147, .18), transparent 54%),
+    linear-gradient(170deg, #17435a 0%, #0a2431 62%, #04121a 100%);
+}
+
+
+
+
+.hidden {
+    display: none !important;
+}
+
+.btn {
+    border: 1px solid var(--panel-line, rgba(255, 255, 255, .16));
+    border-radius: 12px;
+    padding: 11px 20px;
+    font-size: 14px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    color: var(--text);
+    background: var(--panel-bg, rgba(255, 255, 255, .08));
+    transition: transform .08s ease, filter .16s, box-shadow .16s;
+    letter-spacing: .5px;
+    white-space: nowrap;
+    outline: none !important;
+    -webkit-tap-highlight-color: transparent;
+    box-shadow: none;
+}
+
+.btn:focus,
+.btn:focus-visible,
+.btn:active,
+.btn:hover {
+    outline: none !important;
+    box-shadow: none;
+}
+
+.btn:hover {
+    filter: brightness(1.14);
+}
+
+.btn:active {
+    transform: translateY(1px);
+}
+
+.btn.small {
+    padding: 7px 13px;
+    font-size: 12.5px;
+    border-radius: 10px;
+}
+
+.btn.big {
+    padding: 14px 30px;
+    font-size: 16px;
+    border-radius: 14px;
+}
+
+.btn.gold {
+    background: linear-gradient(180deg, #f0d79a, var(--gold) 42%, #bd9440);
+    border-color: rgba(255, 255, 255, .45);
+    color: #2b1d05;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .6);
+}
+
+.btn.ghost {
+    background: rgba(255, 255, 255, .04);
+    border-color: rgba(255, 255, 255, .22);
+}
+
+.btn.danger {
+    background: linear-gradient(180deg, #d9534a, #a8302a);
+}
+
+.btn.ghost-red {
+    background: transparent;
+    border-color: rgba(224, 87, 74, .55);
+    color: #ffb8ae;
+}
+
+.btn:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+    filter: none;
+}
+
+.icon-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 15px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, .18);
+    background: rgba(10, 20, 16, .7);
+    color: var(--text);
+    font-size: 13px;
+    font-family: inherit;
+    cursor: pointer;
+    transition: .18s;
+}
+
+.icon-btn:hover {
+    border-color: var(--gold);
+    color: var(--gold);
+}
+
+.icon-btn.close {
+    padding: 6px 10px;
+    font-size: 14px;
+    line-height: 1;
+}
+
+input[type="text"],
+input[type="number"],
+select {
+    width: 100%;
+    background: rgba(6, 18, 14, .55);
+    border: 1px solid var(--panel-line, rgba(255, 255, 255, .16));
+    border-radius: 11px;
+    color: #fff;
+    padding: 11px 13px;
+    font-size: 14px;
+    font-family: inherit;
+    outline: none;
+    transition: border-color .16s, box-shadow .16s;
+}
+
+input::placeholder {
+    color: rgba(255, 255, 255, .32);
+}
+
+input:focus,
+select:focus {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 3px rgba(227, 195, 123, .16);
+}
+
+select option {
+    background: #0d241c;
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    flex: 1;
+    min-width: 0;
+}
+
+.field > label {
+    font-size: 12.5px;
+    color: var(--text-dim);
+    letter-spacing: .5px;
+}
+
+.row {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.hint {
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--text-dim);
+    line-height: 1.7;
+}
+
+.msg {
+    margin-top: 14px;
+    font-size: 13px;
+    color: #ffb2a5;
+    min-height: 18px;
+    text-align: center;
+}
+
+.card {
+    background: rgba(10, 24, 19, .82);
+    border: 1px solid rgba(227, 195, 123, .22);
+    border-radius: 20px;
+    padding: 24px;
+    margin-top: 20px;
+    box-shadow: 0 22px 50px rgba(0, 0, 0, .4);
+}
+
+.tag {
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: rgba(227, 195, 123, .18);
+    color: var(--gold);
+    margin-left: 5px;
+    vertical-align: middle;
+}
+
+/* 免费版（小程?web-view ??free=1）：不留任何充值、借分、广告入?*/
+body.free .wallet-entry,
+body.free .loan-row,
+body.free #btnLoan {
+    display: none !important;
+}
+
+/* =====================================================================
+   切屏转场：首?/ 等待?/ 牌桌来回切换时淡入并轻轻上浮
+   nav.js 只在真的换屏时挂 .screen-enter?20ms 后摘掉；
+   transform 只存在于动画期间，不影响牌桌手牌尺寸的测量?
+   ===================================================================== */
+#home.screen-enter,
+#lobby.screen-enter,
+#game.screen-enter {
+    animation: screen-in .26s cubic-bezier(.2, .75, .3, 1) both;
+}
+
+@keyframes screen-in {
+    from {
+        opacity: 0;
+        transform: translateY(8px) scale(.985);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #home.screen-enter,
+    #lobby.screen-enter,
+    #game.screen-enter {
+        animation: none;
+    }
+}
+
+
+
+/* Chrome < 84 不认 flex gap，用 margin 代替 */
+@supports not (gap: 1px) {
+}

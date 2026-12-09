@@ -1,0 +1,630 @@
+/* 青岛麻将 · 响应式与矮屏适配 */
+
+/* ------------------------------ 响应�?------------------------------ */
+
+@media (max-width: 860px) {
+    .set-grid {
+        grid-template-columns: 1fr;
+    }
+
+    /* 规则开关在窄屏也保�?4 列两行，别竖排拉太长 */
+    .set-grid-rules {
+        grid-template-columns: repeat(4, 1fr);
+    }
+
+    .table {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
+        padding: 10px;
+        gap: 6px;
+        grid-template-rows: minmax(0, 1fr) auto;
+    }
+
+    .seat-top .opp {
+        height: 118px;
+    }
+
+    .back-row {
+        height: 36px;
+    }
+
+    .my-hand {
+        height: 90px;
+        --hand-w: 46px;
+    }
+
+    #game {
+        min-height: 600px;
+    }
+
+    .pool {
+        --wall-row-w: 11px;
+        --wall-row-h: 16px;
+        --wall-col-w: 16px;
+        --wall-col-h: 11px;
+        --wall-gap: 2px;
+    }
+
+    .tile {
+        --w: 44px;
+    }
+
+    .tile.small {
+        --w: 30px;
+    }
+
+    .tile.tiny {
+        --w: 24px;
+    }
+
+    /* 窄屏统一缩档：牌海和侧栏吃同一个变量，一起缩不会再一边大一边小 */
+    .table {
+        --game-tile-w: 22px;
+    }
+
+    .my-hand .tile {
+        --w: var(--hand-w, 46px);
+    }
+
+    .melds {
+        gap: 5px;
+    }
+
+    .logbar {
+        margin-top: 8px;
+    }
+
+    .seat-list {
+        grid-template-columns: 1fr;
+    }
+
+    .logbar {
+        width: calc(100% - 32px);
+    }
+
+    /* 窄屏也保持够大：�?�?�?不胡是必须一眼看清的按钮 */
+    .center-dock .act {
+        padding: 10px 16px;
+        font-size: 15px;
+        min-height: 44px;
+    }
+}
+
+/* 只有真正的窄窗口（竖�?小窗）才把两张模式卡竖着叠；横屏 828 宽保持左右并�?*/
+@media (max-width: 620px) {
+    .mode-cards {
+        grid-template-columns: 1fr;
+    }
+}
+
+.tile.hun {
+    box-shadow: 0 0 0 2px rgba(227, 195, 123, .9), 0 3px 0 #c6ba98, 0 6px 12px rgba(0, 0, 0, .35);
+}
+
+.tile.hun::after {
+    content: '';
+    position: absolute;
+    left: 2px;
+    top: 2px;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--gold);
+    box-shadow: 0 0 4px rgba(227, 195, 123, .75);
+}
+
+/* 矮屏（笔记本 1366x768 等）：牌墙整体缩一档，避免牌桌超出视口 */
+@media (min-width: 861px) and (max-height: 840px) {
+    .table {
+        grid-template-rows: minmax(330px, 1fr) auto;
+    }
+
+    .pool {
+        --wall-row-w: 12px;
+        --wall-row-h: 17px;
+        --wall-col-w: 17px;
+        --wall-col-h: 12px;
+    }
+}
+
+/* ---------------------------- 头部按钮�?---------------------------- */
+
+.brand-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+/* -------------------- 手机横屏：内核缩�?+ 紧凑布局 -------------------- */
+/*
+ * 缩放�?MainActivity 里交�?WebSettings.setInitialScale，由 WebView 内核算，
+ * 这里只负责把布局压进缩放后的视口�?
+ *
+ * 为什么不�?CSS zoom�?
+ * zoom �?WebView 中会让命中测试与实际绘制位置错位，按钮看得见却点不动�?
+ * 之前「按钮是暗的、点了没反应」就是这个原因。内核缩放没有这个问题，
+ * 而且 CSS 坐标系保持不变，飞牌动画�?getBoundingClientRect 算出的坐标依然准确�?
+ *
+ * 缩放�?CSS 视口高约 580px（而非屏幕�?360dp），所以这里的断点�?700px�?
+ * 桌面窗口高得多，不会命中这一块�?
+ */
+@media (orientation: landscape) and (max-height: 700px) {
+    body {
+        overflow: hidden;
+    }
+
+    /*
+     * 顶栏不整条收掉了：矮屏上它是唯一写「第几桌·东几局 / 圈风 / 谁坐庄」的地方�?
+     * 收掉以后玩家就完全不知道当前是什么局。改成压成一行小字，高度只占 24px 左右�?
+     */
+    .topbar {
+        display: flex;
+        flex-wrap: nowrap;
+        gap: 5px;
+        padding: 0 0 6px;
+        font-size: 12px;
+        overflow: hidden;
+    }
+
+    .topbar .pill {
+        padding: 3px 8px;
+        white-space: nowrap;
+    }
+
+    .topbar .btn.small {
+        padding: 4px 10px;
+        font-size: 11.5px;
+    }
+
+    /* 矮屏先砍次要的：混牌在手牌上方有浮标，事件在牌桌上也有提�?*/
+    .topbar .pill.event,
+    #infoHunPill {
+        display: none;
+    }
+
+    #game {
+        height: 100vh;
+        min-height: 0;
+        max-width: 100%;
+        padding: 6px 10px 8px;
+    }
+
+    .table {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr) auto;
+        padding: 10px;
+        gap: 6px;
+    }
+
+    /* 第一行只�?104px，对家区用桌面尺寸会撑出这一行，压下�?*/
+    .seat-top .opp {
+        height: 96px;
+    }
+
+    /* 我方信息条（风位/庄家/分数/听牌）矮屏也留着，压紧高度就够，别整条藏�?*/
+    .me-head {
+        height: 18px;
+        font-size: 12px;
+        gap: 6px;
+        overflow: hidden;
+    }
+
+    /* 矮屏这一条只有 18px 高，提示字号跟着收一点，免得被裁掉半截 */
+    .me-head .win-hint {
+        font-size: 12px;
+    }
+
+    /* 手牌上方一行再收一点：矮屏省下的高度都留给牌河 */
+    .hand-top {
+        height: 32px;
+        gap: 6px;
+    }
+
+    .hun-float {
+        gap: 5px;
+        padding-right: 7px;
+    }
+
+    .hun-float .tile.mini {
+        --w: 19px;
+    }
+
+    .hun-float .hun-note b {
+        font-size: 11.5px;
+    }
+
+    .hun-float .hun-note i {
+        font-size: 9.5px;
+    }
+
+    .my-hand {
+        height: 104px;
+        margin-top: -30px;
+        padding: 12px 0 4px;
+        --hand-w: 40px;
+    }
+
+    .actions {
+        gap: 6px;
+    }
+
+    /* 紧凑模式（安卓实际视口）按钮不再缩到 13px，保 15px/44px 的可点面�?*/
+    .center-dock .act {
+        padding: 10px 16px;
+        font-size: 15px;
+        min-height: 44px;
+        border-radius: 10px;
+        letter-spacing: 1px;
+    }
+
+    .my-hand .tile {
+        --w: var(--hand-w, 40px);
+    }
+
+    /* 结算：一屏放完，四家的亮牌跟着视口高度缩小 */
+    .overlay {
+        padding: 10px;
+    }
+
+    .result {
+        padding: 12px 16px;
+        gap: 8px;
+        max-height: calc(100vh - 20px);
+    }
+
+    .result h2 {
+        font-size: 18px;
+    }
+
+    .result .summary {
+        font-size: 11.5px;
+    }
+
+    /*
+     * 设置弹窗：矮横屏把卡片摊宽、留白收紧�?
+     * 「声音」那页内容最多，单独排成两列——左边三条音量，右边音色与牌搭子�?
+     * 这样不用上下滑也能一屏看完（除了规则和更新日志，其余页面都不该出现滚动）�?
+     */
+    #settingsModal .modal-card {
+        max-width: min(96vw, 980px);
+        max-height: calc(100vh - 12px);
+    }
+
+    #settingsModal .modal-head {
+        padding: 6px 16px;
+    }
+
+    #settingsModal .modal-head h2 {
+        font-size: 18px;
+        letter-spacing: 3px;
+    }
+
+    #settingsModal .set-tabs {
+        padding: 6px 16px 0;
+    }
+
+    /* 竖排 tab 靠 margin 拉开（flex gap 在老内核里无效），顺手加大点击高度 */
+    #settingsModal .set-tab + .set-tab {
+        margin-top: 8px;
+    }
+
+    #settingsModal .set-tab {
+        padding: 6px 9px;
+        font-size: 11.5px;
+    }
+
+    #settingsModal .modal-body {
+        padding: 8px 16px 10px;
+    }
+
+    #settingsModal .set-group + .set-group {
+        margin-top: 10px;
+        padding-top: 10px;
+    }
+
+    #settingsModal .set-group h3 {
+        margin-bottom: 6px;
+    }
+
+    #settingsModal .hint {
+        margin-top: 6px;
+        font-size: 11px;
+        line-height: 1.5;
+    }
+
+    #settingsModal .field {
+        gap: 5px;
+    }
+
+    #settingsModal select {
+        padding: 8px 11px;
+    }
+
+    #settingsModal .vol-slider {
+        height: 18px;
+    }
+
+    /* 声音页只剩三路音量，单列拉满宽度 */
+    #settingsModal .set-panel[data-tab="sound"]:not(.hidden) {
+        display: block;
+    }
+
+    #settingsModal .set-panel[data-tab="sound"] > .set-group:first-child {
+        grid-row: auto;
+    }
+
+    /*
+     * 套系卡片不压了：正常大小、列数按宽度自适应，装不下就滑动，
+     * 宁可多滑两下，也别缩�?38px 高看不清是什么�?
+     */
+    #settingsModal .skin-grid {
+        grid-template-columns: repeat(auto-fill, minmax(86px, 1fr));
+        gap: 10px;
+    }
+
+    #settingsModal .skin-card {
+        gap: 6px;
+        padding: 7px;
+        font-size: 12px;
+    }
+
+    #settingsModal .theme-thumb,
+    #settingsModal .thumb-img,
+    #settingsModal .thumb-slot .theme-thumb,
+    #settingsModal .thumb-slot .thumb-img {
+        height: 58px;
+    }
+
+    #settingsModal .thumb-tag {
+        left: 4px;
+        top: 4px;
+        font-size: 9px;
+    }
+
+    /*
+     * 等待房间也要能滚：矮横屏上四家座位加按钮会超过一屏，
+     * 以前整页 overflow:hidden，「准备」直接被挡在屏幕下面点不到�?
+     * 座位改成两列，再留出上下滑动；滚动条全站隐藏，手势照样能滑�?
+     */
+    #lobby {
+        height: 100vh;
+        box-sizing: border-box;
+        padding: 10px 18px 18px;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior: contain;
+    }
+
+    #lobby .brand-bar {
+        padding: 0;
+    }
+
+    #lobby .card {
+        margin-top: 10px;
+        padding: 14px 16px;
+    }
+
+    #lobby .seat-list {
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin-top: 10px;
+    }
+
+    #lobby .seat {
+        padding: 8px 10px;
+        gap: 8px;
+    }
+
+    #lobby .seat .avatar {
+        width: 30px;
+        height: 30px;
+        border-radius: 9px;
+        font-size: 12px;
+    }
+
+    #lobby .seat .who {
+        font-size: 12px;
+    }
+
+    #lobby .room-code {
+        font-size: 22px;
+        letter-spacing: 6px;
+    }
+
+    #lobby .row {
+        margin-top: 10px !important;
+    }
+
+    #lobby .hint {
+        margin-top: 6px;
+    }
+
+    #lobby .msg {
+        margin-top: 6px;
+        min-height: 16px;
+    }
+}
+
+/* -------------------- 安卓 Pad 竖屏�?= 800px �?-------------------- */
+/*
+ * 常见安卓 Pad 竖屏分辨率：
+ *   1280×800  (Moto Tab G7 / Galaxy Tab A7 Lite)
+ *   1920×1200 (Galaxy Tab S7 FE / Lenovo P11)
+ *   2048×1536 (iPad Pro 10.5")
+ *
+ * Pad 空间�?�?牌面放大、侧栏加宽、首页模式卡更宽敞�?
+ * 横屏 Pad 自然命中上面�?landscape 断点，这里只管竖�?Pad�?
+ */
+@media (orientation: portrait) and (min-width: 800px) {
+    /* 牌面放大：手�?32px �?Pad 42px；副露牌�?26px �?32px */
+    :root {
+        --tile-w: 42px;
+        --tile-h: 60px;
+        --game-tile-w: 32px;
+        --game-tile-h: 45px;
+        --river-w: 26px;
+    }
+
+    /* 顶栏加大：Pad �?12px 字看不清 */
+    .topbar {
+        padding: 8px 20px 10px;
+        font-size: 15px;
+        gap: 16px;
+    }
+    .topbar .pill {
+        padding: 6px 15px;
+        font-size: 14px;
+    }
+    .topbar .btn.small {
+        padding: 7px 14px;
+        font-size: 13px;
+    }
+
+    /* 牌桌两侧栏加宽：手机 120px �?Pad 200px，副露不用滚 */
+    .seat-col {
+        width: 200px;
+    }
+
+    /* 首页模式卡更宽，双卡间距拉开 */
+    .mode-cards {
+        gap: 28px;
+    }
+
+    /* 大厅座位列表头像更大 */
+    .seat-avatar {
+        width: 100px;
+        height: 100px;
+    }
+    .seat-name {
+        font-size: 16px;
+    }
+    .room-code {
+        font-size: 36px;
+    }
+}
+
+/* -------------------- 小屏横屏（约 720p 手机 / 小模拟器）：结算亮牌单行放满 -------------------- */
+/*
+ * 触发条件只看高度 �?400px�?080p 横屏（安卓实�?/ 大模拟器）视口高度约 410px 以上�?
+ * 完全不会命中，结算牌面保持原尺寸�?
+ *
+ * 小屏结算一行要放：14 张手牌（含副露）+ 最�?2 张花 + 座位�?+ 进出分�?
+ * 原来牌宽 9vh�?2px，一行放不下，花牌被挤成竖排、行高被撑开，压到下一家�?
+ * 这里把牌宽降一档，并允许再按比例缩几像素兜底，保证四家永远一行放完�?
+ */
+@media (orientation: landscape) and (max-height: 400px) {
+    /* 小屏顶栏放不下全部按钮，但「聊�?/ 退出」不能被顶出屏幕�?
+       间距和内边距各收一档，最长的房间信息 pill 允许省略，功能按钮全部留在一行里 */
+    .topbar {
+        gap: 3px;
+        font-size: 11px;
+    }
+
+    .topbar .pill {
+        padding: 3px 6px;
+        font-size: 11px;
+    }
+
+    .topbar .pill:first-child {
+        flex: 0 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .topbar .btn.small {
+        padding: 4px 7px;
+        font-size: 11px;
+    }
+
+    .topbar .btn.icon-only {
+        min-width: 30px;
+        padding: 4px 7px;
+        font-size: 14px;
+    }
+
+    /* 小屏高度本来就紧：四行摊开很容易放不下。改成从上往下排、行距收紧，
+       放不下就整块纵向滚动，行内绝不再压缩�?reveal-row �?flex:none�?*/
+    .reveal-hands {
+        justify-content: flex-start;
+        gap: 6px;
+        overflow-y: auto;
+        overflow-x: hidden;
+        -webkit-overflow-scrolling: touch;
+        padding-right: 2px;
+    }
+
+    .reveal-row {
+        gap: 3px;
+        padding: 2px 6px;
+    }
+
+    .reveal-row .rv-who {
+        max-width: 86px;
+        padding: 2px 5px;
+        font-size: 10px;
+    }
+
+    .reveal-row .rv-delta {
+        gap: 5px;
+        padding-left: 4px;
+        font-size: 11px;
+    }
+
+    .reveal-row .rv-delta .left {
+        font-size: 10.5px;
+    }
+
+    .reveal-row .rv-hand .tile {
+        --w: clamp(18px, 6.4vh, 25px);
+    }
+
+    .reveal-row .rv-melds .tile {
+        --w: clamp(17px, 6vh, 24px);
+    }
+
+    .reveal-row .rv-flowers .tile {
+        --w: clamp(16px, 5.6vh, 22px);
+    }
+
+    /* 花牌永远和手牌同一行，不再竖着叠（之前被挤成一列，看着像跑到手牌上面去了） */
+    .reveal-row .rv-flowers {
+        flex-wrap: nowrap;
+        margin-left: 3px;
+        padding-left: 4px;
+    }
+
+    /* 再窄一点的机器：牌按比例继续缩，height �?aspect-ratio 跟着宽度走，不会变形 */
+    .reveal-row .rv-hand .tile,
+    .reveal-row .rv-melds .tile,
+    .reveal-row .rv-flowers .tile {
+        flex: 0 1 auto;
+        height: auto;
+        aspect-ratio: 1 / 1.42;
+        min-width: 10px;
+    }
+}
+
+
+
+/* Chrome < 84 不认 flex gap，用 margin 代替 */
+@supports not (gap: 1px) {
+}
+
+/* 老 WebView 兜底 */
+/* responsive.css 在所有 CSS 最后加载，这里的声明会覆盖前面所有文件里的 clamp 声明。
+   选择器必须跟 responsive.css 自己 media query 里用的一模一样，优先级才压得住 */
+@supports not (width: clamp(1px, 2vw, 3px)) {
+    .reveal-row .rv-hand .tile { --w: 30px; }
+    .reveal-row .rv-melds .tile { --w: 27px; }
+    .reveal-row .rv-flowers .tile { --w: 25px; }
+}
+@supports not (aspect-ratio: 1/1) {
+    .side-avatar { height: 50px; width: 35px; }
+    /* responsive.css media query 里写了 height: auto + aspect-ratio: 1/1.42，
+       Chrome 88 以下不认 aspect-ratio 时 height 会塌成 0。恢复 tile.css 的 calc 公式 */
+    .reveal-row .rv-hand .tile,
+    .reveal-row .rv-melds .tile,
+    .reveal-row .rv-flowers .tile {
+        height: calc(var(--w) * 1.42);
+    }
+}

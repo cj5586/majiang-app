@@ -48,3 +48,14 @@ probe-temp.html
 # 轮询状态快照
 .test-report-snapshot.json
 .issue-snapshot-*.json
+# iOS / Xcode（apple/）
+*.xcuserstate
+xcuserdata/
+DerivedData/
+*.moved-aside
+*.hmap
+*.ipa
+*.dSYM.zip
+# iOS 构建产物（工作流会在 apple/ 下生成）
+apple/build/
+apple/out/

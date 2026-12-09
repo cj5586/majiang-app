@@ -1,0 +1,108 @@
+name: iOS Build
+
+# 用途：在没有 Mac 的机器上出一份 iPhone 能装的 .ipa
+#   - 这里构建出来的是「未签名」的 ipa，装到真机要靠 Sideloadly / AltStore 用 Apple ID 重签
+#   - 触发：手动点 Run workflow，或者往 apple/ 推代码时自动跑
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'apple/**'
+      - '.github/workflows/ios-build.yml'
+  pull_request:
+    paths:
+      - 'apple/**'
+
+jobs:
+  build:
+    # macos-14 = Apple silicon + Xcode 15.x，够跑 iOS 15.0 的部署目标
+    runs-on: macos-14
+    timeout-minutes: 30
+
+    steps:
+      - name: 取代码
+        uses: actions/checkout@v4
+
+      - name: 看看构建机环境
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          sw_vers
+
+      # 媒体自检（OO-i07）：.ogg / .mp3 在 iPhone 上是哑的，而静音在真机上最难发现。
+      # 只要 apple/www 里还留着这两种扩展名就直接红，不出静音的包。
+      - name: 媒体自检（不能有 ogg / mp3）
+        run: |
+          set -euo pipefail
+          BAD=$(find apple/www -type f \( -iname '*.ogg' -o -iname '*.mp3' \) | head -n 20)
+          if [ -n "$BAD" ]; then
+            echo "::error::apple/www 里还有 iPhone 放不出来的音频："
+            echo "$BAD"
+            echo "在本地跑 pwsh -File apple/tools/convert-media.ps1 转成 m4a 再提交"
+            exit 1
+          fi
+          echo "媒体格式干净：0 个 ogg / 0 个 mp3"
+          echo "m4a: $(find apple/www -type f -iname '*.m4a' | wc -l) 个，mp4: $(find apple/www -type f -iname '*.mp4' | wc -l) 个"
+
+      # 前端脚本先过一遍语法：node --check 比 Xcode 报错早十秒，定位也直接（文件名 + 行号）
+      - name: 前端语法检查
+        run: |
+          set -euo pipefail
+          fail=0
+          while IFS= read -r f; do
+            node --check "$f" || fail=1
+          done < <(find apple/www/js -type f -name '*.js')
+          exit $fail
+
+      - name: 编译（不签名）
+        working-directory: apple
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project Majiang.xcodeproj \
+            -scheme Majiang \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            2>&1 | tee build.log
+
+      - name: 打成 ipa
+        working-directory: apple
+        run: |
+          set -euo pipefail
+          APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -n 1)
+          if [ -z "$APP" ]; then
+            echo "没有产出 .app，编译步骤应该是失败了"
+            exit 1
+          fi
+          echo "产物：$APP"
+          APP_NAME=$(basename "$APP" .app)
+          rm -rf out && mkdir -p out/Payload
+          cp -R "$APP" out/Payload/
+          # 未签名包要剥掉旧的签名残留，否则 Sideloadly 重签时偶尔会报 invalid signature
+          rm -rf "out/Payload/$APP_NAME/_CodeSignature" || true
+          cd out
+          zip -qry "$APP_NAME-unsigned.ipa" Payload
+          ls -lh
+          unzip -l "$APP_NAME-unsigned.ipa" | head -n 20
+
+      - name: 留一份编译日志（失败时也能下载）
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: apple/build.log
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: 上传 ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: Majiang-unsigned-ipa
+          path: apple/out/*.ipa
+          if-no-files-found: error
+          retention-days: 30

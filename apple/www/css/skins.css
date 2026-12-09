@@ -1,0 +1,316 @@
+/* 青岛麻将 · 皮肤层：桌面（data-desk）、牌面（data-face，正反成套）
+ * 图片套系由 skin-sets.js 按部位注入，这里只留手写的几套。
+ *
+ * 三层各走各的 data-*，跟页面主题（data-theme）互不影响：
+ * 想要「水墨页面 + 金銮殿桌面 + 缠枝莲牌面 + 樱花牌背」也配得出来。
+ * 不选皮肤时这里一条都不命中，牌桌仍是原来那副样子。
+ */
+
+/* ============================== 桌面 ============================== */
+/* 一套桌面 = 台面主色（core/mid/edge）+ 顶部反光（glow）+ 外圈木边（rim）+ 图案（art） */
+
+/* 翡翠绒布：默认那套 */
+body[data-desk="felt"] {
+    --desk-core: #146b4a;
+    --desk-mid: #0b3f2a;
+    --desk-edge: #062318;
+    --desk-glow: rgba(38, 160, 110, .5);
+    --desk-rim: #4a2f1b;
+    --desk-rim-2: #170e06;
+    --desk-art: repeating-linear-gradient(45deg, rgba(255, 255, 255, .022) 0 2px, transparent 2px 4px);
+}
+
+/* 墨林深绿：比翡翠更沉的林间绿 */
+body[data-desk="forest"] {
+    --desk-core: #0f4a37;
+    --desk-mid: #08281d;
+    --desk-edge: #04140f;
+    --desk-glow: rgba(70, 150, 120, .42);
+    --desk-rim: #23201a;
+    --desk-rim-2: #120b06;
+    --desk-art: radial-gradient(ellipse at 50% 120%, rgba(120, 200, 160, .12), transparent 60%);
+}
+
+/* 酒红缎面：暗红桌布，光从上头斜下来 */
+body[data-desk="wine"] {
+    --desk-core: #6a1d29;
+    --desk-mid: #3a0f17;
+    --desk-edge: #190609;
+    --desk-glow: rgba(255, 120, 130, .32);
+    --desk-rim: #43201a;
+    --desk-rim-2: #140705;
+    --desk-art: repeating-linear-gradient(115deg, rgba(255, 220, 220, .05) 0 3px, transparent 3px 9px);
+}
+
+/* 靛蓝夜桌：老棋牌室那种蓝呢子 */
+body[data-desk="indigo"] {
+    --desk-core: #1b3a6b;
+    --desk-mid: #10233f;
+    --desk-edge: #060d18;
+    --desk-glow: rgba(110, 170, 255, .38);
+    --desk-rim: #1d2b3a;
+    --desk-rim-2: #0d0b13;
+    --desk-art: repeating-linear-gradient(45deg, rgba(255, 255, 255, .03) 0 2px, transparent 2px 5px);
+}
+
+/* 胡桃木纹：木纹横着走 */
+body[data-desk="wood"] {
+    --desk-core: #4a3020;
+    --desk-mid: #2b1a10;
+    --desk-edge: #150c07;
+    --desk-glow: rgba(255, 200, 130, .3);
+    --desk-rim: #6b4a2a;
+    --desk-rim-2: #120a04;
+    --desk-art: repeating-linear-gradient(96deg, rgba(0, 0, 0, .12) 0 1px, transparent 1px 7px),
+        repeating-linear-gradient(90deg, rgba(255, 220, 170, .05) 0 2px, transparent 2px 21px);
+}
+
+/* 黑檀光面：深到发亮，只留一圈高光 */
+body[data-desk="onyx"] {
+    --desk-core: #1f2429;
+    --desk-mid: #101417;
+    --desk-edge: #050708;
+    --desk-glow: rgba(220, 220, 240, .22);
+    --desk-rim: #2c3033;
+    --desk-rim-2: #000;
+    --desk-art: radial-gradient(ellipse at 50% 30%, rgba(255, 255, 255, .1), transparent 55%);
+}
+
+/* 金銮殿：明黄桌面 + 回字金格，皇帝那一桌 */
+body[data-desk="palace"] {
+    --desk-core: #a8781e;
+    --desk-mid: #7a4e10;
+    --desk-edge: #3f2606;
+    --desk-glow: rgba(255, 226, 140, .45);
+    --desk-rim: #6d3a12;
+    --desk-rim-2: #2a1406;
+    --desk-art: repeating-linear-gradient(90deg, rgba(120, 60, 10, .18) 0 2px, transparent 2px 30px),
+        repeating-linear-gradient(0deg, rgba(120, 60, 10, .18) 0 2px, transparent 2px 30px),
+        radial-gradient(circle at 50% 50%, rgba(255, 235, 170, .22), transparent 62%);
+}
+
+/* 市井草庐：粗麻布桌面，竹篱笆边，平民那一桌 */
+body[data-desk="folk"] {
+    --desk-core: #8a7443;
+    --desk-mid: #5d4a25;
+    --desk-edge: #2e2410;
+    --desk-glow: rgba(255, 230, 170, .26);
+    --desk-rim: #4a3a1c;
+    --desk-rim-2: #1a1408;
+    --desk-art: repeating-linear-gradient(45deg, rgba(90, 60, 20, .12) 0 1px, transparent 1px 5px),
+        repeating-linear-gradient(-45deg, rgba(90, 60, 20, .1) 0 1px, transparent 1px 7px);
+}
+
+/* 江南园林：青石桌面 + 花窗菱格 */
+body[data-desk="jiangnan"] {
+    --desk-core: #4b5f5c;
+    --desk-mid: #2f403e;
+    --desk-edge: #16211f;
+    --desk-glow: rgba(200, 230, 225, .26);
+    --desk-rim: #3a3730;
+    --desk-rim-2: #14120e;
+    --desk-art: repeating-linear-gradient(45deg, rgba(255, 255, 255, .06) 0 1px, transparent 1px 30px),
+        repeating-linear-gradient(-45deg, rgba(255, 255, 255, .06) 0 1px, transparent 1px 30px);
+}
+
+/* 敦煌沙丘：赭黄桌面 + 沙纹一圈圈 */
+body[data-desk="dunhuang"] {
+    --desk-core: #9b5f2a;
+    --desk-mid: #6b3c16;
+    --desk-edge: #331a08;
+    --desk-glow: rgba(255, 190, 110, .38);
+    --desk-rim: #5a2d10;
+    --desk-rim-2: #1e0e04;
+    --desk-art: repeating-radial-gradient(circle at 50% 55%, rgba(255, 230, 180, .07) 0 3px, transparent 3px 26px);
+}
+
+/* 栈桥实拍：整张台面是一张图（images/skins/青岛景色-desk.jpg）。
+ * 第一层放图，后面几层渐变只是图没加载出来时的兜底，牌照样能打。
+ * 台面中间要留干净，牌和副露都压在画面上，图太花就看不清牌了。 */
+body[data-desk="stack"] {
+    --desk-core: #146b4a;
+    --desk-mid: #0b3f2a;
+    --desk-edge: #062318;
+    --desk-glow: rgba(38, 160, 110, .34);
+    --desk-rim: #5b3a1d;
+    /* 实拍桌面：png 优先、jpg 兜底，缺的那个只是 404 */
+    --desk-art: url('../images/skins/青岛景色-desk.jpg'),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, .022) 0 2px, transparent 2px 4px);
+    --desk-art-size: cover, auto;
+}
+
+/* ============================== 牌面 ============================== */
+/* 一套牌面 = 牌身底色（ground）+ 四周花纹（art）+ 描边（border）+ 牌脚厚度（3d） */
+
+/* 象牙素面：默认那套，什么都不加。
+ * 牌背跟着牌面走：正反成套，玩家只挑一张牌面，反面自动配上 */
+body[data-face="ivory"] {
+    --face-ground: linear-gradient(180deg, #fffef9 0%, #fdf9ec 58%, #eae1c6 100%);
+    --face-art: none;
+    --face-border: #d9cfb4;
+    --face-3d: #c6ba98;
+    --face-hi: #fff;
+    --back-bg: linear-gradient(180deg, #fdf6e6, #d9c9a6);
+    --back-art: repeating-linear-gradient(90deg, rgba(150, 120, 70, .18) 0 1px, transparent 1px 5px);
+    --back-art-size: auto;
+    --back-edge: rgba(255, 255, 255, .7);
+}
+
+/* 青玉：玉色底 + 一圈水波线 */
+body[data-face="jade"] {
+    --face-ground: repeating-linear-gradient(112deg, rgba(120, 175, 150, .1) 0 6px, transparent 6px 17px),
+        linear-gradient(180deg, #fbfffa 0%, #eef8ef 56%, #d5e9dc 100%);
+    --face-art: none;
+    --face-border: #b9d2c2;
+    --face-3d: #a3c0b0;
+    --face-hi: #fff;
+    --back-bg: linear-gradient(180deg, #37a874, #0e4530);
+    --back-art: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, .22) 0 1px, transparent 1.6px);
+    --back-art-size: 6px 6px;
+    --back-edge: rgba(255, 255, 255, .24);
+}
+
+/* 竹节：淡青底 + 竹节横纹 */
+body[data-face="bamboo"] {
+    --face-ground: repeating-linear-gradient(0deg, rgba(150, 170, 108, .16) 0 2px, transparent 2px 26px),
+        linear-gradient(180deg, #feffef 0%, #f5f6db 58%, #e2e3bd 100%);
+    --face-art: none;
+    --face-border: #c8c9a0;
+    --face-3d: #b5b68c;
+    --face-hi: #fff;
+    --back-bg: linear-gradient(180deg, #6fae63, #2b5f34);
+    --back-art: repeating-linear-gradient(115deg, rgba(255, 255, 255, .2) 0 1px, transparent 1px 6px),
+        repeating-linear-gradient(65deg, rgba(10, 40, 15, .25) 0 1px, transparent 1px 9px);
+    --back-art-size: auto;
+    --back-edge: rgba(230, 255, 220, .3);
+}
+
+/* 绢帛：米黄绢面 + 织纹斜线 */
+body[data-face="silk"] {
+    --face-ground: repeating-linear-gradient(45deg, rgba(198, 176, 138, .12) 0 1px, transparent 1px 8px),
+        repeating-linear-gradient(-45deg, rgba(198, 176, 138, .12) 0 1px, transparent 1px 8px),
+        linear-gradient(180deg, #fffdf6 0%, #faf0dc 58%, #ecdcbe 100%);
+    --face-art: none;
+    --face-border: #d7c3a0;
+    --face-3d: #c2ac86;
+    --face-hi: #fff;
+    --back-bg: linear-gradient(180deg, #f7e7c8, #c9a97c);
+    --back-art: repeating-linear-gradient(45deg, rgba(120, 80, 40, .16) 0 1px, transparent 1px 7px),
+        repeating-linear-gradient(-45deg, rgba(120, 80, 40, .16) 0 1px, transparent 1px 7px);
+    --back-art-size: auto;
+    --back-edge: rgba(255, 245, 220, .65);
+}
+
+/* 青石：灰底 + 石纹点 */
+body[data-face="stone"] {
+    --face-ground: repeating-linear-gradient(38deg, rgba(120, 128, 132, .1) 0 2px, transparent 2px 12px),
+        linear-gradient(180deg, #fbfbfa 0%, #eef0ef 58%, #dde1e0 100%);
+    --face-art: none;
+    --face-border: #c2c8c7;
+    --face-3d: #aab1b0;
+    --face-hi: #fff;
+    --back-bg: linear-gradient(180deg, #2b2b33, #0b0b10);
+    --back-art: repeating-linear-gradient(45deg, rgba(227, 195, 123, .3) 0 1px, transparent 1px 7px),
+        repeating-linear-gradient(-45deg, rgba(227, 195, 123, .22) 0 1px, transparent 1px 7px);
+    --back-art-size: auto;
+    --back-edge: rgba(227, 195, 123, .38);
+}
+
+/* 檀木：木色底 + 年轮横纹 */
+body[data-face="sandal"] {
+    --face-ground: repeating-linear-gradient(88deg, rgba(180, 132, 78, .12) 0 2px, transparent 2px 11px),
+        linear-gradient(180deg, #fff8ec 0%, #f7e6c9 58%, #e6cda4 100%);
+    --face-art: none;
+    --face-border: #d2b389;
+    --face-3d: #bd9c6f;
+    --face-hi: #fffaf0;
+    --back-bg: linear-gradient(180deg, #6b4526, #2a1a0d);
+    --back-art: repeating-radial-gradient(circle at 50% 45%, rgba(255, 210, 150, .16) 0 2px, transparent 2px 9px),
+        repeating-linear-gradient(84deg, rgba(0, 0, 0, .18) 0 1px, transparent 1px 8px);
+    --back-art-size: auto;
+    --back-edge: rgba(255, 215, 160, .3);
+}
+
+/* 缠枝莲：米白底，四周一圈缠枝纹 */
+body[data-face="lotus"] {
+    --face-ground: linear-gradient(180deg, #fffdf7 0%, #fdf6e6 60%, #f2e6c9 100%);
+    --face-art: radial-gradient(ellipse at 50% 50%, transparent 0 56%, rgba(178, 140, 66, .34) 56% 60%, transparent 60%),
+        repeating-linear-gradient(90deg, rgba(178, 140, 66, .2) 0 2px, transparent 2px 12px),
+        radial-gradient(circle at 50% 4%, rgba(178, 140, 66, .28) 0 2px, transparent 2.4px);
+    --face-art-size: auto, auto, 10px 10px;
+    --face-border: #dcc79b;
+    --face-3d: #bfa372;
+    --face-hi: #fff;
+    --back-bg: linear-gradient(180deg, #c33b4a, #7a1622);
+    --back-art: radial-gradient(circle at 50% 42%, rgba(255, 215, 150, .5) 0 2px, transparent 2.6px),
+        repeating-linear-gradient(45deg, rgba(255, 215, 150, .16) 0 1px, transparent 1px 8px);
+    --back-art-size: 10px 10px, auto;
+    --back-edge: rgba(255, 220, 160, .45);
+}
+
+/* 动漫：粉蓝网点 + 星芒，二次元那一套 */
+body[data-face="anime"] {
+    --face-ground: linear-gradient(160deg, #fdf7ff 0%, #eef3ff 50%, #ffe8f3 100%);
+    --face-art: radial-gradient(circle at 50% 50%, rgba(140, 170, 255, .32) 0 1.4px, transparent 1.8px),
+        radial-gradient(circle at 50% 50%, transparent 0 60%, rgba(255, 150, 200, .35) 60% 63%, transparent 63%);
+    --face-art-size: 9px 9px, auto;
+    --face-border: #d7c8f5;
+    --face-3d: #b5a4e0;
+    --face-hi: #fff;
+    --back-bg: linear-gradient(160deg, #cfe0ff, #ffd9ec);
+    --back-art: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, .8) 0 1px, transparent 1.4px),
+        radial-gradient(circle at 30% 30%, rgba(140, 170, 255, .45) 0 1.4px, transparent 1.8px);
+    --back-art-size: 8px 8px, 12px 12px;
+    --back-edge: rgba(255, 255, 255, .7);
+}
+
+/* 女伶：粉紫光斑 + 花瓣，舞台灯打下来的那种 */
+body[data-face="diva"] {
+    --face-ground: linear-gradient(165deg, #fff6fb 0%, #ffe9f4 48%, #f3dcf0 100%);
+    --face-art: radial-gradient(circle at 72% 22%, rgba(255, 170, 210, .55), transparent 42%),
+        radial-gradient(circle at 24% 82%, rgba(190, 160, 255, .4), transparent 46%),
+        repeating-linear-gradient(90deg, rgba(230, 150, 190, .16) 0 1px, transparent 1px 11px);
+    --face-border: #e8c4de;
+    --face-3d: #c8a0c4;
+    --face-hi: #fff;
+    --back-bg: linear-gradient(180deg, #fbd6e3, #cf6d90);
+    --back-art: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, .55) 0 1.2px, transparent 1.8px),
+        radial-gradient(circle at 30% 70%, rgba(255, 210, 230, .6) 0 1.6px, transparent 2.2px);
+    --back-art-size: 7px 7px, 11px 11px;
+    --back-edge: rgba(255, 255, 255, .55);
+}
+
+/* 宫廷：宫墙红牌身 + 描金回纹边 */
+body[data-face="palace"] {
+    --face-ground: linear-gradient(180deg, #fff6ee 0%, #ffe6d4 58%, #f3c9ad 100%);
+    --face-art: radial-gradient(ellipse at 50% 50%, transparent 0 55%, rgba(170, 60, 30, .35) 55% 59%, transparent 59%),
+        repeating-linear-gradient(90deg, rgba(190, 150, 60, .3) 0 2px, transparent 2px 10px),
+        repeating-linear-gradient(0deg, rgba(190, 150, 60, .3) 0 2px, transparent 2px 10px);
+    --face-border: #d9a87e;
+    --face-3d: #b8764a;
+    --face-hi: #fff4e8;
+    --back-bg: linear-gradient(180deg, #8f1f1f, #3d0a0a);
+    --back-art: repeating-linear-gradient(90deg, rgba(255, 215, 150, .28) 0 1px, transparent 1px 9px),
+        repeating-linear-gradient(0deg, rgba(255, 215, 150, .22) 0 1px, transparent 1px 9px);
+    --back-art-size: auto;
+    --back-edge: rgba(255, 215, 150, .5);
+}
+
+/* 帝王花纹：牌身是一张图（images/skins/青岛景色-face.jpg）。
+ * 牌上的字和花色还是 images/tiles 里的切图，压在底图上；底图只露四周那一圈，
+ * 所以花纹画在边上、中间留白、人物很淡，不然字认不出来。 */
+body[data-face="crown"] {
+    /* 牌面底图：png 优先、jpg 兜底 */
+    --face-bg: url('../images/skins/青岛景色-face.jpg') center / cover no-repeat,
+    linear-gradient(180deg, #fffdf4 0%, #f8f0da 60%, #e8d9b8 100%);
+    --face-ground: linear-gradient(180deg, #fffdf4 0%, #f8f0da 60%, #e8d9b8 100%);
+    --face-art: none;
+    --face-border: #d8b56a;
+    --face-3d: #bb9852;
+    --face-hi: #fffdf6;
+    --back-bg: linear-gradient(180deg, #3a2a12, #120b04);
+    --back-art: repeating-linear-gradient(45deg, rgba(255, 215, 140, .22) 0 1px, transparent 1px 8px),
+        repeating-linear-gradient(-45deg, rgba(255, 215, 140, .16) 0 1px, transparent 1px 8px);
+    --back-art-size: auto;
+    --back-edge: rgba(255, 215, 140, .45);
+}

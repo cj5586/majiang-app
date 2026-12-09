@@ -1,0 +1,376 @@
+/* 青岛麻将 · 牌墙：四段牌墙、混牌浮标、摸牌过场 */
+
+/* 混牌浮标摆在手牌上方（容器样式见 me.css 的 .hun-float）：
+   一张翻牌 +「混 五万」+ 骰点 */
+.hun-card {
+    position: relative;
+    flex: none;
+}
+
+.hun-flag {
+    position: absolute;
+    left: -6px;
+    top: -5px;
+    font-style: normal;
+    font-size: 9px;
+    line-height: 1;
+    padding: 2px 3px;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, .6);
+    color: var(--gold);
+    border: 1px solid rgba(227, 195, 123, .6);
+}
+
+.hun-note {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.35;
+    white-space: nowrap;
+}
+
+.hun-note b {
+    color: var(--gold);
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+.hun-note i {
+    font-style: normal;
+    font-size: 10.5px;
+    color: rgba(230, 240, 233, .55);
+}
+
+/* 摸牌过场：那一张牌从牌墙飞向摸牌的人，抓牌看得到过程 */
+.fly-tile {
+    position: fixed;
+    z-index: 70;
+    pointer-events: none;
+    border-radius: 3px;
+    /* 牌背底纹跟 --back-bg 走：设置里换牌背（含「栈桥实拍」联动），牌墙、背牌、飞行牌一起换 */
+    background: var(--back-bg, linear-gradient(176deg, #7fc59f 0%, #4aa87a 40%, #14603f 100%));
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .28),
+        0 0 0 1px rgba(255, 226, 150, .5),
+        0 4px 10px rgba(0, 0, 0, .35);
+}
+
+/* 四家面前的牌墙（两两一叠） */
+.pool-mid {
+    display: flex;
+    flex: 1;
+    gap: 6px;
+    min-height: 0;
+    /* 牌墙贴着四家：左右两段贴在牌池两边（上家、下家），上下两段贴着对家和我的那边 */
+}
+
+.pool-center {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    min-height: 0;
+}
+
+/* 牌墙尺寸全部走变量：断点只改基准尺寸，JS 再按可用空间乘一个缩放系数，
+   保证 18 叠（庄家那段）在任何窗口下都完整画得下、不被裁掉 */
+.pool {
+    /* 一叠牌 = 牌宽（沿墙）× 牌长（进深，1.42 倍宽）。
+       上下两段进深朝里（竖着立），左右两段进深朝里（横躺），四段围成一圈 */
+    --wall-row-w: 14px;
+    --wall-row-h: 20px;
+    --wall-col-w: 20px;
+    --wall-col-h: 14px;
+    --wall-gap: 3px;
+    --wall-scale-row: 1;
+    --wall-scale-col: 1;
+}
+
+.wall-row {
+    display: flex;
+    gap: calc(var(--wall-gap) * var(--wall-scale-row));
+    align-items: center;
+    justify-content: center;
+    height: calc(var(--wall-row-h) * var(--wall-scale-row));
+    flex: none;
+    pointer-events: none;
+}
+
+.wall-col {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--wall-gap) * var(--wall-scale-col));
+    align-items: center;
+    justify-content: center;
+    width: calc(var(--wall-col-w) * var(--wall-scale-col));
+    flex: none;
+    pointer-events: none;
+}
+
+/* 牌墙固定槽位：牌数变化只显隐，不改变尺寸，桌面不会跟着抖 */
+/* 牌背底纹认 --back-bg：换牌背时桌面中间这一圈牌墙跟着一起换，不再永远是那块绿 */
+.wally {
+    position: relative;
+    flex: none;
+    border-radius: 3px;
+    background: var(--back-bg, linear-gradient(176deg, #4aa87a 0%, #2b8a62 26%, #14603f 62%, #0a3a27 100%));
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .3),
+        inset 0 -2px 0 rgba(0, 0, 0, .28),
+        0 2px 4px rgba(0, 0, 0, .5);
+}
+
+.wall-row .wally {
+    width: calc(var(--wall-row-w) * var(--wall-scale-row));
+    height: calc(var(--wall-row-h) * var(--wall-scale-row));
+}
+
+.wall-col .wally {
+    width: calc(var(--wall-col-w) * var(--wall-scale-col));
+    height: calc(var(--wall-col-h) * var(--wall-scale-col));
+}
+
+/* 已经摸走的位置：占位但不显示，保证牌墙和桌面大小恒定 */
+.wally.off {
+    visibility: hidden;
+}
+
+/* 翻开混牌的那一叠：牌本身摆进牌堆了，这里只点一个金点，位置还看得出来 */
+.wally.pin {
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .3),
+        inset 0 -2px 0 rgba(0, 0, 0, .28),
+        0 0 0 1px rgba(227, 195, 123, .95),
+        0 0 8px rgba(227, 195, 123, .7);
+    background: var(--back-bg, linear-gradient(176deg, #7fc59f 0%, #4aa87a 40%, #14603f 100%));
+}
+
+.wally.pin::before {
+    content: "";
+    position: absolute;
+    inset: auto;
+    left: 50%;
+    top: 50%;
+    width: 5px;
+    height: 5px;
+    margin: -2.5px 0 0 -2.5px;
+    border-radius: 50%;
+    background: #ffe9a6;
+    box-shadow: 0 0 6px rgba(255, 220, 130, .95);
+}
+
+/* 牌尾：整副牌的最后一张就在这一叠，描一道亮青边，抓牌方向一眼看清 */
+.wally.tail {
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .3),
+        inset 0 -2px 0 rgba(0, 0, 0, .28),
+        0 0 0 1px rgba(190, 245, 220, .95),
+        0 0 10px rgba(120, 240, 190, .75);
+}
+
+/* 从牌尾往回数的那几叠：越靠近牌尾越亮，看得见骰点是怎么数过去的 */
+.wally.count {
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .3),
+        inset 0 -2px 0 rgba(0, 0, 0, .28),
+        0 0 0 1px rgba(255, 226, 150, calc(.95 - var(--i, 0) * .07)),
+        0 0 8px rgba(255, 210, 120, calc(.55 - var(--i, 0) * .04));
+}
+
+/* 刚被摸走的槽位：缩一下再消失，让「牌墙少一张」看得出来 */
+.wally.taken {
+    animation: wally-taken .34s ease-out forwards;
+    z-index: 3;
+}
+
+@keyframes wally-taken {
+    0% {
+        transform: translateY(0) scale(1);
+        opacity: 1;
+        filter: brightness(1.5);
+    }
+
+    45% {
+        transform: translateY(-4px) scale(1.08);
+        opacity: 1;
+        filter: brightness(1.9);
+    }
+
+    100% {
+        transform: translateY(-9px) scale(.7);
+        opacity: 0;
+        filter: brightness(2.2);
+    }
+}
+
+.wall-row#wallTop .wally.taken {
+    animation-name: wally-taken-top;
+}
+
+@keyframes wally-taken-top {
+    0% {
+        transform: translateY(0) scale(1);
+        opacity: 1;
+    }
+
+    45% {
+        transform: translateY(4px) scale(1.08);
+        opacity: 1;
+        filter: brightness(1.9);
+    }
+
+    100% {
+        transform: translateY(9px) scale(.7);
+        opacity: 0;
+        filter: brightness(2.2);
+    }
+}
+
+/* 左右两段的牌被摸走时朝桌子中间飘，别往上飞 */
+.wall-col#wallLeft .wally.taken {
+    animation-name: wally-taken-left;
+}
+
+@keyframes wally-taken-left {
+    0% {
+        transform: translateX(0) scale(1);
+        opacity: 1;
+        filter: brightness(1.5);
+    }
+
+    45% {
+        transform: translateX(4px) scale(1.08);
+        opacity: 1;
+        filter: brightness(1.9);
+    }
+
+    100% {
+        transform: translateX(9px) scale(.7);
+        opacity: 0;
+        filter: brightness(2.2);
+    }
+}
+
+.wall-col#wallRight .wally.taken {
+    animation-name: wally-taken-right;
+}
+
+@keyframes wally-taken-right {
+    0% {
+        transform: translateX(0) scale(1);
+        opacity: 1;
+        filter: brightness(1.5);
+    }
+
+    45% {
+        transform: translateX(-4px) scale(1.08);
+        opacity: 1;
+        filter: brightness(1.9);
+    }
+
+    100% {
+        transform: translateX(-9px) scale(.7);
+        opacity: 0;
+        filter: brightness(2.2);
+    }
+}
+
+/* 墩里只剩一张（正面摸走一张 / 牌尾取走一张）：槽位大小不变，只画剩下的那一张 */
+.wally.half {
+    background: none;
+    box-shadow: none;
+}
+
+.wally.half::before {
+    display: none;
+}
+
+.wally.half::after {
+    content: "";
+    position: absolute;
+    width: auto;
+    height: auto;
+    border-radius: 3px;
+    background: var(--back-bg, linear-gradient(176deg, #4aa87a 0%, #2b8a62 26%, #14603f 62%, #0a3a27 100%));
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .3),
+        inset 0 -2px 0 rgba(0, 0, 0, .28),
+        0 2px 4px rgba(0, 0, 0, .5);
+}
+
+.wall-row .wally.half::after {
+    left: 0;
+    right: 0;
+    top: 50%;
+    bottom: 0;
+    width: auto;
+    height: auto;
+}
+
+.wall-col .wally.half::after {
+    left: 0;
+    right: 50%;
+    top: 0;
+    bottom: 0;
+    width: auto;
+    height: auto;
+}
+
+/* 一墩两张牌的缝 */
+.wally::after {
+    content: "";
+    position: absolute;
+    left: 1px;
+    right: 1px;
+    top: 50%;
+    height: 1px;
+    background: rgba(0, 0, 0, .45);
+}
+
+.wall-col .wally::after {
+    left: 50%;
+    right: auto;
+    top: 1px;
+    bottom: 1px;
+    width: 1px;
+    height: auto;
+}
+
+/* 牌背顶面的高光 */
+.wally::before {
+    content: "";
+    position: absolute;
+    top:2px;right:2px;bottom:2px;left:2px;2px 3px 2px;
+    border-radius: 2px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .18), rgba(255, 255, 255, 0) 60%);
+}
+
+.pool {
+    position: relative;
+    overflow: hidden;
+}
+
+.pool::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 52%;
+    width: 190px;
+    height: 190px;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, .06);
+    box-shadow: 0 0 0 14px rgba(255, 255, 255, .022), 0 0 60px rgba(0, 0, 0, .18) inset;
+    pointer-events: none;
+}
+
+.rv-who {
+    font-size: 9px;
+    line-height: 1;
+    align-self: center;
+    padding: 2px 4px;
+    border-radius: 4px;
+    color: #0d2318;
+    background: var(--c, #9fb8aa);
+    font-weight: 700;
+}
+
+
+
+/* Chrome < 84 不认 flex gap，用 margin 代替 */
+@supports not (gap: 1px) {
+}

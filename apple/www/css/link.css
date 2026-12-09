@@ -1,0 +1,323 @@
+/* 青岛麻将 · 局间休息：麻将连连看 */
+
+/* ===================================================================== */
+/* 整屏：左右两栏 + 中间棋盘（横屏视口很矮，顶栏不占高度）                  */
+/* ===================================================================== */
+
+#link {
+    position: relative;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    padding: 6px 8px 8px;
+    overflow: hidden;
+}
+
+/* 顶部一行：返回、时间、张数、已消、道具、提示语。棋盘的宽高全留给下面 */
+.link-hud {
+    flex: none;
+    display: flex;
+    align-items: center;
+    height: 38px;
+    overflow: hidden;
+}
+
+.link-back {
+    flex: none;
+    padding: 6px 10px;
+    margin-right: 12px;
+    font-size: 13px;
+}
+
+.link-big-stat {
+    flex: none;
+    margin-right: 14px;
+    font-size: 13px;
+    color: var(--text-dim);
+    white-space: nowrap;
+}
+
+.link-big-stat b {
+    margin-left: 4px;
+    font-size: 18px;
+    color: var(--gold);
+    letter-spacing: 1px;
+}
+
+/* 顶栏数字不再有「最后半分钟变红」，倒计时已经去掉了 */
+
+.link-tool {
+    flex: none;
+    width: 94px;
+    margin-right: 8px;
+    padding: 7px 4px;
+    font-size: 13.5px;
+}
+
+.link-tip {
+    flex: 1;
+    min-width: 0;
+    margin: 0 0 0 2px;
+    font-size: 13px;
+    line-height: 1.3;
+    color: #ffe7b3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* 棋盘占据下面剩下的所有宽高，牌的大小由 JS 按宽度算 */
+.link-board-wrap {
+    flex: 1;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    min-height: 0;
+}
+
+.link-board {
+    position: relative;
+    border-radius: 14px;
+    background: rgba(4, 16, 12, .52);
+    box-shadow: inset 0 0 0 1px rgba(227, 195, 123, .16), 0 18px 40px rgba(0, 0, 0, .42);
+}
+
+/* 连线层：老内核（Chrome 76）对 SVG 根的 overflow 支持不稳，靠 JS 把这块
+   SVG 放到「棋盘 + 一圈外沿」那么大，绕出边界的线也一定画得出来 */
+.link-path {
+    position: absolute;
+    pointer-events: none;
+    z-index: 6;
+}
+
+.link-cell {
+    position: absolute;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    transition: transform .18s ease, opacity .2s ease;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+}
+
+/* 复用牌桌那套 .tile 牌面，只把尺寸改成格子的尺寸 */
+.link-cell .tile {
+    --w: 100%;
+    width: 100%;
+    height: 100%;
+    border-radius: 7px;
+    box-shadow: 0 2px 0 #c6ba98, 0 3px 7px rgba(0, 0, 0, .3), inset 0 1px 0 #fff;
+}
+
+.link-cell.sel .tile {
+    box-shadow: 0 0 0 2px var(--gold), 0 0 14px rgba(227, 195, 123, .65);
+    transform: translateY(-2px);
+}
+
+.link-cell.hint .tile {
+    animation: link-blink .55s ease-in-out 4;
+}
+
+.link-cell.gone {
+    opacity: 0;
+    transform: scale(.55);
+    pointer-events: none;
+}
+
+@keyframes link-blink {
+    50% {
+        box-shadow: 0 0 0 3px #ffd479, 0 0 18px rgba(255, 212, 121, .85);
+    }
+}
+
+/* ===================================================================== */
+/* 结算层                                                                */
+/* ===================================================================== */
+
+.link-end {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(4, 12, 10, .8);
+}
+
+.link-end-box {
+    width: 560px;
+    max-width: 86vw;
+    padding: 20px 28px 18px;
+    border-radius: 20px;
+    border: 1px solid rgba(227, 195, 123, .4);
+    background: linear-gradient(170deg, rgba(18, 44, 36, .98), rgba(6, 20, 16, .99));
+    box-shadow: 0 26px 60px rgba(0, 0, 0, .5);
+    text-align: center;
+}
+
+.link-end-box h3 {
+    font-size: 22px;
+    letter-spacing: 2px;
+    color: #ffe8b6;
+    margin-bottom: 8px;
+}
+
+.link-end-stats {
+    font-size: 15px;
+    line-height: 1.6;
+    color: var(--text);
+}
+
+.link-end-reward {
+    margin-top: 8px;
+    font-size: 16px;
+    line-height: 1.5;
+    color: var(--gold);
+}
+
+.link-end-btns {
+    margin-top: 16px;
+}
+
+.link-end-btns .btn {
+    margin: 0 8px;
+    min-width: 128px;
+}
+
+/* ===================================================================== */
+/* 首页那张入口卡：跟单机 / 联机并排在同一行，三个入口一眼看全             */
+/* ===================================================================== */
+
+.mode-card.mode-link {
+    padding: 14px 16px;
+}
+
+.mode-card.mode-link .mode-art {
+    margin-bottom: 2px;
+    height: 34px;
+}
+
+.mode-card.mode-link .mode-btn {
+    width: 100%;
+    margin-top: auto;
+}
+
+/* 卡片里文字那一列：.mode-card 的直接子元素才抬层，这里也补一个 */
+.mode-card > .mode-link-text {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.link-art-tiles {
+    display: flex;
+    align-items: center;
+}
+
+.link-art-tiles i {
+    display: block;
+    width: 22px;
+    height: 30px;
+    margin-right: 4px;
+    border-radius: 5px;
+    background: linear-gradient(180deg, #fffef9 0%, #f2ead2 100%);
+    border: 1px solid #d9cfb4;
+    box-shadow: 0 2px 0 #c6ba98, 0 4px 8px rgba(0, 0, 0, .32);
+    color: #1d6a4b;
+    font: 700 14px/28px "KaiTi", "STKaiti", "楷体", serif;
+    font-style: normal;
+    text-align: center;
+}
+
+.link-art-tiles i.red {
+    color: #b23a2c;
+}
+
+/*
+ * 横屏视口只有 390 上下，首页三张入口卡要挤在同一行里，
+ * 这里把牌匾以下的间距、卡片内边距和字号一起压紧一点（只压首页，别处不受影响）。
+ */
+#home .home-main {
+    padding-top: 10px;
+}
+
+#home .mode-cards {
+    gap: 10px;
+}
+
+#home .mode-card {
+    padding: 12px 14px;
+}
+
+/* 三张卡等高，最后一颗按钮 / 按钮行一律贴底：中间那张三颗小按钮原来会高出一截 */
+#home .mode-card > *:last-child {
+    margin-top: auto;
+}
+
+#home .mode-art {
+    height: 34px;
+    margin-bottom: 2px;
+}
+
+#home .mode-art .mode-gif {
+    height: 34px;
+}
+
+#home .mode-card .mode-title {
+    font-size: 15.5px;
+    letter-spacing: 1px;
+    line-height: 1.3;
+}
+
+#home .mode-card .mode-desc {
+    font-size: 11.5px;
+    line-height: 1.45;
+}
+
+#home .mode-btn {
+    padding-top: 9px;
+    padding-bottom: 9px;
+}
+
+/* 联机卡三颗按钮挤在三分之一屏宽里：字号和左右留白再收一点 */
+#home .mode-online-btns .mode-btn {
+    padding-left: 2px;
+    padding-right: 2px;
+    font-size: 11.5px;
+}
+
+#home .mode-online-btns .mode-btn + .mode-btn {
+    margin-left: 5px;
+}
+
+/* 竖屏 / 窄屏：入口卡竖着叠，先把每个按钮的可点面积保住 */
+@media (max-width: 620px) {
+    #home .mode-card .mode-title {
+        font-size: 17px;
+    }
+
+    #home .mode-card .mode-desc {
+        font-size: 12.5px;
+    }
+
+    #home .mode-online-btns .mode-btn {
+        padding-left: 4px;
+        padding-right: 4px;
+        font-size: 12.5px;
+    }
+}
+
+/* 顶栏太窄时，今天的计分次数先让位给提示语 */
+@media (max-width: 760px) {
+    .link-hud-daily {
+        display: none;
+    }
+}

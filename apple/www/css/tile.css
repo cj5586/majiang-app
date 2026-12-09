@@ -1,0 +1,224 @@
+/* 青岛麻将 · 麻将牌：牌面、选中抬起、飞牌 */
+
+/* ------------------------------ 麻将牌 ------------------------------ */
+
+.tile {
+    --w: clamp(46px, 4.4vw, 62px);
+    /* 抬起量：平常贴桌 0，被选中时按牌宽抬起来（见 .tile.selected） */
+    --lift: 0px;
+    position: relative;
+    width: var(--w);
+    height: calc(var(--w) * 1.42);
+    flex: none;
+    border-radius: calc(var(--w) * .14);
+    /* 牌面底色：优先用皮肤给的 --face-bg（可以是一张图），没给就退回 --face-ground，
+     * 两者都没有才是默认象牙底。缺图时图那一层自己消失，渐变接着顶上。 */
+    background: var(--face-bg, var(--face-ground, linear-gradient(180deg, #fffef9 0%, #fdf9ec 58%, #eae1c6 100%)));
+    border: 1px solid #d9cfb4;
+    box-shadow: 0 3px 0 #c6ba98, 0 6px 10px rgba(0, 0, 0, .3), inset 0 1px 0 #fff;
+    transform: translateY(var(--lift));
+    /* 牌面花纹单独一层：压在底图上、垫在牌面切图下面，opacity 不设死，
+     * 让 skins.css 里那几套花纹（缠枝莲、宫殿纹）终于能显示出来 */
+    isolation: isolate;
+    transition: transform .12s ease, box-shadow .12s;
+    overflow: hidden;
+    /* 手牌是点一下就打：告诉 WebView 这是操作手势，别把连点当双击缩放；
+       顺手关掉长按选中和「蓝框高亮」，华为 / 荣耀的内核默认都开着 */
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+
+.tile .face {
+    position: absolute;
+    top:0;right:0;bottom:0;left:0;
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+/* 牌面切图：保持比例、四周留一点白边 */
+.tile img.face {
+    object-fit: contain;
+    box-sizing: border-box;
+    padding: 3%;
+    user-select: none;
+    -webkit-user-drag: none;
+    touch-action: manipulation;
+    -webkit-touch-callout: none;
+}
+
+.tile.small {
+    --w: clamp(30px, 2.9vw, 40px);
+}
+
+.tile.tiny {
+    --w: clamp(26px, 2.4vw, 33px);
+}
+
+.tile.mini {
+    --w: 24px;
+}
+
+.tile.clickable {
+    cursor: pointer;
+}
+
+.tile.clickable:hover {
+    transform: translateY(calc(var(--lift) - 5px));
+}
+
+/* 选中的牌（含默认选中的那张摸牌）整体抬起一截，露出牌脚、金边加亮 */
+.tile.selected {
+    --lift: calc(var(--w) * -.4);
+    box-shadow: 0 0 0 2px var(--gold), 0 14px 20px rgba(0, 0, 0, .5), 0 18px 0 -6px #c6ba98;
+}
+
+/* 副露里「别人给的那张」：横过来摆，摆在哪一头就是谁给的——最左=上家、中间=对家、最右=下家。
+   这张牌指向谁，以后开杠那 1 分就由谁掏（横着、扣着都不影响牌面看得见） */
+.tile.lay {
+    transform: rotate(90deg);
+    /* 横过来以后视觉宽度是牌高（1.42 倍），两头各让出 0.21 倍，正好把旋转后的牌塞进自己的格子里，不压旁边那张 */
+    margin: 0 calc(var(--w) * .21);
+}
+
+/* 副露里「别人给的那张」扣成牌背：位置（左/中/右）表示上家/对家/下家，不再把牌躺倒。
+   背面和牌墙、对手牌背吃同一套变量（--back-bg / --back-art），
+   设置里换牌面时正反成套一起换，不会出现一张孤零零的绿牌背 */
+.tile.face-down {
+    background: var(--back-bg, linear-gradient(180deg, #37a874, #0e4530));
+    border-color: var(--back-edge, rgba(255, 255, 255, .22));
+    box-shadow: inset 0 0 0 1px var(--back-edge, rgba(255, 255, 255, .22)), 0 2px 4px rgba(0, 0, 0, .35);
+}
+
+.tile.face-down .face {
+    display: none;
+}
+
+/* 牌背花纹层：照抄牌墙上 .back::after 的画法，纹样才和设置里选的那套一致 */
+.tile.face-down::after {
+    content: '';
+    position: absolute;
+    top:2px;right:2px;bottom:2px;left:2px;
+    border-radius: calc(var(--w) * .1);
+    background-image: var(--back-art, none);
+    background-size: var(--back-art-size, auto);
+    opacity: .85;
+}
+
+.tile.just-drawn {
+    /* 从牌墙那边飞进手牌：一看就知道这张是新摸的 */
+    animation: draw-in .26s cubic-bezier(.22, 1.4, .5, 1) both;
+}
+
+/* 刚摸到、还没打出去的那张：和手牌拉开一段距离，牌头标一个「摸」。
+   间隔必须挂在 drawn-slot 上——飞入动画一结束 just-drawn 就被摘掉了，
+   间隔若跟着它走，牌一落定就又贴回手牌里，看着跟直接插进去一样。 */
+.tile.drawn-slot {
+    margin-left: 18px;
+}
+
+@keyframes draw-in {
+    0% {
+        transform: translate(-26px, -34px) scale(.62) rotate(-8deg);
+        opacity: 0;
+        box-shadow: 0 0 22px 6px rgba(227, 195, 123, .95);
+    }
+
+    60% {
+        opacity: 1;
+    }
+
+    100% {
+        /* 落点跟着 --lift 走：飞回来时是默认选中态，就停在抬起的位置上 */
+        transform: translate(0, var(--lift, 0px)) scale(1) rotate(0);
+        opacity: 1;
+        box-shadow: 0 0 0 2px rgba(227, 195, 123, .9), 0 6px 12px rgba(0, 0, 0, .35);
+    }
+}
+
+/* 「摸」标在牌面里侧：牌本身 overflow:hidden，画到牌外会被裁掉，玩家一直看不到 */
+.tile.drawn-slot::before {
+    content: "摸";
+    position: absolute;
+    top: 1px;
+    left: 50%;
+    /* .tile::before 用 top:0;right:0;bottom:0;left:0;画花纹层，这里必须把 right/bottom 收回，
+       否则「摸」标会被撑成一条盖住整张牌面的金色竖带 */
+    right: auto;
+    bottom: auto;
+    transform: translateX(-50%);
+    z-index: 3;
+    padding: 0 3px;
+    font-size: 9px;
+    line-height: 11px;
+    border-radius: 2px;
+    background: var(--gold);
+    color: #4a3510;
+    letter-spacing: 1px;
+    white-space: nowrap;
+}
+
+.drawn-gap {
+    width: 6px;
+}
+
+.tile.last {
+    box-shadow: 0 0 0 2px var(--gold), 0 8px 16px rgba(0, 0, 0, .45);
+}
+
+
+
+/* ------------------------------ 听牌角标 ------------------------------ */
+/*
+ * 打这张出去就听牌：右上角挂个金「听」。
+ * 扣听不再有单独的按钮，点这张牌就是「出这张 + 整手扣倒」，所以这个角标就是入口。
+ */
+.tile.can-ting::after {
+    content: "听";
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 3;
+    padding: 1px 3px;
+    font-size: 10px;
+    line-height: 1.2;
+    color: #3a2400;
+    background: linear-gradient(180deg, #ffe9a8, #d9a63c);
+    border-bottom-left-radius: 4px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .35);
+    pointer-events: none;
+}
+
+/* 知道听口的牌把角标写成「听N」（N 是听几张）。
+ * 没带 data-ting 的老数据仍然显示「听」，不会出现空角标。
+ * attr() 在 Chrome 里支持得很早，老内核也认得。 */
+.tile.can-ting[data-ting]::after {
+    content: attr(data-ting);
+}
+
+
+/* 牌面花纹层：--face-art 是 skins.css 给的花纹，没选皮肤时是 none。
+ * 放在最底下（z-index 负数），牌面切图 img.face 仍然压在它上面，字不会被花纹盖住。 */
+.tile::before {
+    content: '';
+    position: absolute;
+    top:0;right:0;bottom:0;left:0;
+    z-index: -1;
+    border-radius: inherit;
+    background-image: var(--face-art, none);
+    background-size: var(--face-art-size, auto);
+    background-position: center;
+    pointer-events: none;
+}
+
+/* ------------------------- 老 WebView 兜底 ------------------------- */
+/* EMUI 8/9 这类系统自带内核可能还停在 Chromium 7x：不认 clamp() 时 --w 直接失效，
+   牌的宽高都算不出来，会缩成 0，整桌牌一片空白。这里给一组固定宽度顶上。 */
+@supports not (width: clamp(1px, 2vw, 3px)) {
+    .tile { --w: 56px; }
+    .tile.small { --w: 34px; }
+    .tile.tiny { --w: 28px; }
+}

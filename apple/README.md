@@ -1,0 +1,341 @@
+# 青岛麻将 · iOS（apple/）
+
+iPhone 版工程。原生壳用 Swift + WKWebView，界面与安卓共用同一套 H5（复制在 `www/`），
+桥接层按安卓 `MainActivity.NativeBridge` 的 18 个方法 1:1 对齐。
+
+现在的状态：**工程能编译、页面能起来、界面与交互完整**；**牌局引擎还没移植**（见第四节），
+所以单机开局、开房这些动作会在页面上提示「iOS 版牌局服务尚未接入」。
+
+这份是**付费买断版**：没有充值、没有广告、没有借分，分数只存本机、见底自动补 500（见第六节）。
+
+`www/` 跟随安卓 **2.0.174**（`MARKETING_VERSION` 已同步为 2.0.174）。安卓再往前走时，
+按第八节跑一次同步脚本，`index.html` 与付费版改过的那批 js 需要手工合并。
+
+**首版只发 iPhone**：`TARGETED_DEVICE_FAMILY = "1"`（不再声明 iPad）。iPad 要不要一起发还没定（见第九节 S-i04），
+定了就改回 `"1,2"` 一处即可，缩放档位表里已经留了 iPad 的兜底分支。
+
+---
+
+## 一、目录
+
+```
+apple/
+├── Majiang.xcodeproj/          Xcode 工程（含共享 scheme，直接可 Run）
+├── Majiang/
+│   ├── AppDelegate.swift       启动入口
+│   ├── SceneDelegate.swift     前后台 -> appPause / appResume
+│   ├── WebViewController.swift WKWebView、启动页、缩放、错误页、弹窗
+│   ├── LocalHTTPServer.swift   本机 HTTP 服务（静态资源 + Range + 原生桥路由）
+│   ├── NativeBridge.swift      18 个桥方法
+│   ├── LanScanner.swift        UDP 8890 扫房间（与安卓同协议）/ 取本机 IP
+│   ├── DeviceIdentity.swift    设备 token（与安卓同算法）
+│   ├── Log.swift               NSLog 封装
+│   ├── Info.plist              横屏、ATS、本地网络、相册权限说明
+│   └── Assets.xcassets/        AppIcon（1024）+ 启动底色
+├── www/                        前端资源（蓝色文件夹引用，整份原样进 Bundle）
+└── tools/
+    ├── build-ipa.md            没有 Mac 怎么出可安装的包（CI / 云 Mac / Sideloadly）
+    ├── convert-media.ps1       ogg/mp3 -> m4a、mp4 编码校验（iOS 不认 Ogg，必须跑一次）
+    └── sync-www.ps1            从 android/assets 同步前端改动
+```
+
+`www/` 是「蓝色文件夹引用」（folder reference），不是普通 group：Build 之后整份原样落在
+`Majiang.app/www/`，`LocalHTTPServer` 从 `Bundle.main.url(forResource: "www")` 取根，往里加文件不用动工程。
+
+`www/` 与安卓那份的差异分三类（完整清单也写在 `tools/sync-www.ps1` 开头）：
+
+| 文件 | 改动 |
+| --- | --- |
+| `index.html` | iOS 的 viewport / apple-meta / `ios.css` / `ios-bridge.js` 引用；脚本清单里换掉 `wallet.js`、去掉 `free-mode.js` |
+| `css/ios.css` | 新增：点按高亮、长按菜单、双击缩放、字号自膨胀、边缘回弹全关掉；输入框统一 16px（见第五节） |
+| `js/core/ios-bridge.js` | 新增：把 `window.MajiangNative` 接到本机 HTTP 的 `/__native` 上 |
+| `js/core/paid-wallet.js` | 新增：付费版本地分数，顶替 `wallet.js` 的同一批全局函数（见第六节） |
+| `js/core/wallet.js` | **删除**：充值（下单 / 微信支付宝 / 订单轮询）整份不进包 |
+| `js/core/free-mode.js` | **删除**：小程序免费版开关，付费版用不上 |
+| `js/core/util.js`、`js/core/profile.js`、`js/screens/{app-back,nav,home,lobby,result}.js`、`js/views/{home,lobby,modals,result}.js` | 移除充值弹窗、广告占位流程、借分入口与相关文案；`screens/home.js` 另外带调试面板的 iOS UA 分支 |
+| `audio/bgm.m4a`、`audio/hu.m4a`、`voices/**/*.m4a` | 原 `.mp3` / `.ogg` 转成 AAC（见第七节）；`voice-pack.js`、`deal-voice.js`、`audio.js`、`win-fx.js` 里的文件名跟着改成 `.m4a` |
+
+除上述与 `css/ios.css`、`ios-bridge.js` 外，其余文件（css / images / 大部分 js）与安卓逐字节相同；
+媒体另算 —— 安卓那边是 `.ogg` + `.mp3`，这边是 425 个 `.m4a`，同一批素材、不同封装。
+
+---
+
+## 二、编译
+
+1. 用 Xcode 打开 `apple/Majiang.xcodeproj`；
+2. 选中 `Majiang` target → Signing & Capabilities，选自己的 Team（Bundle ID 默认 `com.majiang.app`，重名就改一个）；
+3. 选一台 iPhone（真机或模拟器，**iOS 15+**），Run。
+
+> 为什么卡 iOS 15：页面里用了 `aspect-ratio`（18 处）和 `inset:`（34 处），
+> 这两个都是 Safari 15.0 才稳定支持；部署到 14 的话，14.x 设备上牌桌尺寸会散。
+> 需要覆盖更低系统的话，得先把这两批 CSS 改写掉。
+
+模拟器能跑静态页面，但**扫房间、存相册、分享**要在真机上才准。
+
+没有 Mac 也没关系：`.github/workflows/ios-build.yml` 会在 GitHub 的 macOS 机器上编出未签名的 ipa，
+再到 Windows 用 Sideloadly 拿免费 Apple ID 重签就能装机 —— 全流程见 `tools/build-ipa.md`。
+（Windows 本地编不出来，Apple 的工具链只在 macOS 上。）
+
+---
+
+## 三、桥接怎么做的（这段决定了前端一行都没改）
+
+安卓是 `addJavascriptInterface`，方法直接 `return` 一个 JSON 字符串，前端拿到的就是同步结果：
+
+```js
+var res = bridge.startLan(roomId);   // 立刻拿到 '{"ok":true,...}'
+```
+
+WKWebView 的 `messageHandlers.postMessage` 只有异步、没有返回值。前端有 40 多处这种同步调用，
+全改 async 等于把 `net.js`、`bt.js`、`history.js`、`nav.js` 的时序全部重排一遍。
+
+所以换一条路：页面本来就是从本机 HTTP 服务加载的，那就让桥也走这个服务。
+
+```
+window.MajiangNative.startLan(id)
+  -> www/js/core/ios-bridge.js   同步 XHR POST /__native/startLan  {"args":[id]}
+  -> LocalHTTPServer.route()     认出 /__native/ 前缀，把方法名和参数交给 NativeBridge
+  -> NativeBridge.handle()       返回 JSON 字符串
+  -> XHR 同步拿到 responseText   前端拿到的还是那个字符串
+```
+
+代价与边界：
+
+- `scanLan` 仍然会阻塞 JS 主线程（等 UDP 收包），但已经把上限压到 **2.5 秒**：
+  房主每秒广播一次，2 秒足够收到一包，再等只是在冻界面；
+- `saveImage` 不再阻塞：写相册要先弹「允许访问照片」，玩家犹豫多久主线程就冻多久，
+  所以原生先回 `{"ok":true,"pending":true}`，真正的结果用 `evaluateJavaScript` 推回
+  `window.__iosBridgeResult(ok, msg)`（见 `ios-bridge.js`）。`history.js` 看到 `silent` 就不再重复报成功；
+- 原生主动推的事件（`__btEvent` / `__btDisconnected`）不用走这条路，Swift 侧直接
+  `evaluateJavaScript` 调用，和安卓的 `webView.evaluateJavascript` 一模一样；
+- 桥对象只在 `window.__IOS_APP__` 为真时才挂上去（原生在 `documentStart` 注入），
+  这样直接拿 Safari 打开 `www/index.html` 调试时，`history.js` 里「浏览器退回 `<a download>`」那条兜底还在。
+- **桥带口令**（iOS-B14）：服务启动时生成 32 位随机串，`documentStart` 注入 `window.__MJ_TOKEN__`，
+  每个 `/__native/` 请求都要带 `X-MJ-Token`；服务端另外校验「只接受 POST」与「Origin 为空或等于 baseURL」。
+  同一台 iPhone 上的其它 App、Safari 里的网页拿不到口令，就没法再驱动写相册、弹分享面板这些动作。
+  `/api/log/export` 也会碰原生，同样要口令 —— `ios-bridge.js` 包了一层同源 `fetch` 自动补头，
+  所以设置页那条 `api('/api/log/export')` 一行没改。
+
+---
+
+## 四、已经做了什么 / 还差什么
+
+**已实现（不依赖牌局引擎）**
+
+| 桥方法 | iOS 实现 |
+| --- | --- |
+| `getLocalIp` | `getifaddrs` 取 en0 私网 IPv4 |
+| `getDeviceToken` | UserDefaults 持久化，算法与安卓一致（IP 十六进制 + 36 进制时间戳 + 随机） |
+| `scanLan` | UDP 8890 收 `MAJIA:ip:httpPort:wsPort:roomId:ts`，字段与安卓一一对应；同步等待上限压到 2.5 秒 |
+| `saveImage` | `PHPhotoLibrary` 只申请 addOnly 权限，写进「相册/青岛麻将」；**异步**：先回 pending，结果走 `__iosBridgeResult` |
+| `shareImage` | 临时文件 + `UIActivityViewController` |
+| `exportDiagnostics` | 设置页「导出运行日志」：设备信息 + 最近 500 条日志写成 txt，落 `Documents/诊断包` 再弹分享面板（`/api/log/export` 直接挂到这里） |
+| `openWebViewUpdate` | iOS 没有独立 WebView 可更新，跳 App 设置页 |
+| `stopLan` / `stopLanQuiet` / `btStopAll` 等收尾方法 | 回 `{"ok":true}`，iOS 不允许自杀进程 |
+
+**还差（需要 Java 那套引擎移植到 Swift）**
+
+`startSoloPush`、`startLan`、`btHostStart`、`btConnect`、`btInfo`、`btBind` 现在统一返回
+`{"ok":false,"msg":"iOS 版牌局引擎尚未接入"}`，前端会照常弹提示，不会白屏也不会报错。
+
+缺的是 `android/app/src/main/java/com/majiang/app/` 下这几块：
+
+| 安卓 | 体量 | 说明 |
+| --- | --- | --- |
+| `majiang/engine/**` | ~20 个类 | 发牌、出牌、吃碰杠、胡牌判定、结算、AI 三档 |
+| `majiang/rule/**` | ~10 个类 | 番型表、手牌分析、牌墙 |
+| `majiang/room/Room.java` | 9 万字符 | 房间状态机、座位、托管、聊天、账本 |
+| `server/ApiRouter.java` | 12 万字符 | 全部 HTTP 接口 |
+| `server/LocalServer.java` + `WsServer.java` | — | 静态资源之外还要托管 `/api/**` 和 WebSocket 推送 |
+
+例外：`/api/rules` 与 `/api/changelog` 这两条**已经通了** —— 设置里的「规则」「日志」只是读两份 markdown，
+`LocalHTTPServer` 直接把 `www/RULES.md`、`www/CHANGELOG.md` 当纯文本吐出去，不依赖引擎。
+其余 `/api/**` 统一回 `{"success":false,"message":"iOS 版牌局服务尚未接入…"}`，接口搬过来在这两行下面接着挂。
+
+这部分不是「适配」，是一次完整的后端重写，量级和安卓主体相当。要做的话建议分四步：
+先 `rule`（纯算法，可对着现有 147 条单测逐条迁移）→ `engine`（含 AI）→ `room` → `server`。
+`LocalHTTPServer` 里已经留好了 `/api/**` 的拦截点，接口搬过来直接挂上去就行。
+
+---
+
+## 五、iPhone 上的适配细节
+
+- **横屏固定**：安卓是 `screenOrientation="sensorLandscape"`，iOS 在 Info.plist 里只放 Landscape Left/Right，
+  `WebViewController.supportedInterfaceOrientations` 再锁一道。
+- **整页缩放**：照搬安卓 `applyPageScale()` 的思路 —— 牌桌需要 580px 高，按 `屏幕高 * 100 / 580` 算百分比，
+  用 `WKWebView.pageZoom` 设。iOS 这边（`OO-i08`）不再用一条公式到底，而是**按横屏安全区高度分档**
+  （SE 320pt → 56%、SE3/mini 375 → 64%、标准 6.1 寸 390~402 → 67~69%、Plus 414~428 → 71%、Max 430~440 → 74%，
+  表外退回公式夹 76~100）：同一台机器上安全区差几个点也不会今天 64% 明天 65%。
+  不用 CSS `zoom`：它会让命中测试和实际绘制错位，表现就是「按钮是暗的，点了没反应」。
+  > 万一某台机器上出现「牌桌只占左边一块、右边留白」，说明这一版 pageZoom 没把布局视口一起放大；
+  > 改成在 `index.html` 的 viewport 里直接写 `initial-scale` 即可（安卓不能这么写，iOS 没这个坑）。
+- **安全区**：WebView 的 frame 收在 `safeAreaLayoutGuide` 里，刘海和 Home 条都不会压牌桌，
+  露出来的空白是启动底色 `#12161C`；`ios.css` 另外把 `env(safe-area-inset-*)` 暴露成变量备用。
+- **状态栏**：隐藏（横屏牌面本来就紧），`preferredStatusBarStyle` 仍是 light。
+- **媒体自动播放**：`mediaTypesRequiringUserActionForPlayback = []`，对应安卓
+  `setMediaPlaybackRequiresUserGesture(false)`，开局语音不用先点屏幕。
+- **音频会话**（`AppDelegate.swift` 里的 `AudioSessionManager`）：`AVAudioSession` 用
+  `.playback` + `.mixWithOthers` —— 和安卓一致，**静音键拨到静音也出声**；同时不打断用户后台的音乐/播客。
+  想改成「尊重静音键」（拨到静音就全场无声），把 `setCategory` 那行的 `.playback` 换成 `.ambient`，只改一处。
+  另外接管了 `interruptionNotification`：来电/闹钟打断后系统只把会话置为 inactive，
+  不重新 `setActive` 的话整局都不会再有声；打断结束时会重新激活并让页面走一次 `appPause/appResume`。
+  切后台 `setActive(false, .notifyOthersOnDeactivation)`，把音频让回给用户自己的播放器。
+- **ATS**：页面走 `http://127.0.0.1`，联机走 `http://192.168.x.x`，Info.plist 里开了
+  `NSAllowsArbitraryLoads` + `NSAllowsLocalNetworking`，App 不访问任何公网 http。
+- **本地网络权限**：第一次扫房间会弹「允许查找本地网络设备」，拒绝后扫不到房间（返回空数组）。
+- **头像选择**：`<input type="file">` 由 WKWebView 原生接管，相册/拍照的权限文案已写进 Info.plist。
+- **前后台**：`sceneWillResignActive` -> `appPause()`，`sceneDidBecomeActive` -> `appResume()`，
+  与安卓 `onPause/onResume` 对齐（停轮询、停语音、BGM 只暂停）。
+- **输入框字号**：iOS 对 `font-size < 16px` 的输入框，聚焦时会自动把整页放大（约 1.3 倍），
+  牌桌是固定布局，放大之后回不去、松键盘也不复位。`ios.css` 第 6 节把 `text/number/search/password/textarea/select`
+  统一按 16px 兜住（有 `!important`，并且优先级压过 `v2.css` 里 `html html .mode-form input` 那批）。
+  代价是昵称、房号这类框比原设计大 1~2px。
+- **禁双指缩放**：`scrollView.minimumZoomScale = maximumZoomScale = 1.0` + 关掉 pinch 手势，
+  对应安卓 `setSupportZoom(false)`；否则玩家两指一捏，牌桌就再也回不到原位。
+- **静态服务只绑回环**：`LocalHTTPServer` 用 `params.requiredLocalEndpoint = 127.0.0.1`，
+  和安卓一致 —— 同一 Wi-Fi 下的其它设备访问不到这台机器的静态资源。
+- **只发 iPhone**：`TARGETED_DEVICE_FAMILY = "1"`（`iOS-B13`）。此前声明了 iPad 支持但页面走的是 iPhone 的
+  缩放档位与桌面 UA，在 iPad 上会被放大到 100% 铺满整屏。要发 iPad 时把这一处改回 `"1,2"`，
+  同时补 iPad 的缩放档位与 UA 分支。
+- **全屏**：`UIRequiresFullScreen = true`，避免分屏把牌桌压到半屏宽。
+- **图标**：`Assets.xcassets/AppIcon` 是 1024 单尺寸（Xcode 14+ 的 universal 格式），
+  图由安卓 `mipmap-xxxhdpi/ic_launcher.png` 放大而来，四角能看到一点原图圆角之外的底色 ——
+  有正式设计稿时直接替换 `AppIcon-1024.png` 即可，不用改工程。
+
+---
+
+## 六、付费版：没有充值、没有广告
+
+iOS 是 App Store **一次性买断**，不是免费下载 + 内购，所以这一份前端把付费/广告链路整段拿掉了：
+
+| 原来是什么 | 现在 |
+| --- | --- |
+| `js/core/wallet.js`（455 行：1 元 = 20 分、微信/支付宝下单、订单轮询到账、送额档位、移机码） | **整份删除**，换成 `js/core/paid-wallet.js`：只保留「我是谁」「当前分数」「把分数画到首页」，约 130 行，零请求 |
+| 充值弹窗 `#walletModal`（金额档、渠道选择、流水、换手机） | 从 `js/views/modals.js` 整块删除 |
+| 首页右上「支付」按钮 `#btnOpenWallet` | 从 `js/views/home.js` 删除；分数角标保留 |
+| 看广告借分：`#adMask` 30 秒占位页 + `/adStart` 发票 + `btnAdClose` 换分 | `js/screens/home.js` 里整段（约 140 行）删除，`js/views/result.js` 的广告层一并删掉 |
+| 借分入口：结算页 `#btnLoan`、等待房间 `#lobbyLoanRow`、开局失败自动弹广告 | 全部删除；开局/继续不再因分数被拦 |
+| `js/core/free-mode.js`（小程序 `?free=1` 的免费版开关） | 删除，iOS 不再有「免费版」这个概念 |
+
+**分数规则（买断制的分数只是娱乐记录）**：存本机 `localStorage`（键沿用 `qingdao.mahjong.balance`），
+低于 20 分就静默补回 500，不弹提示、不打断开局。牌局引擎移植进来后，
+把 `paid-wallet.js` 里的 `refreshWallet()` 改走 `/api/wallet`、补分挪到服务端即可，其余调用点不用动。
+
+还留着但已无意义的：身份分档位仍在（服务端字段，iOS 侧恒为 0），`profileVip` 在 VIP 为 0 时已隐藏，
+不再显示空标签；`css` 里 `.wl-*`、`.ad-*`、`.pf-loan`、`.loan-row` 这些样式已经没人用，
+属于死样式，不影响运行和审核。
+
+---
+
+## 七、媒体格式：只有 Ogg 是真不兼容
+
+先给结论，免得白折腾：
+
+| 格式 | iOS 能不能播 | 这一版怎么处理 |
+| --- | --- | --- |
+| `.ogg`（Ogg Vorbis） | **不能**，WKWebView 没有解码器 | 423 条语音全部转成 `.m4a`（AAC 单声道），源文件删掉 |
+| `.mp3` | 能 | 仍然统一转成 `.m4a`：一套 AAC 走到底，免得以后混进别的容器又出怪声 |
+| `.mp4` | 能 | 19 个特效视频**原样保留**，见下面的实测数据 |
+
+实测（ffprobe）：19 个 mp4 全是 `h264 / High profile / level ≤ 3.1 / yuv420p / 无音轨 / moov 已前置`，
+iOS 15 能跑的设备（A9 起）全部原生支持，**不需要重编码** —— 重编码只会白掉画质，
+而这类番型特效对画质很敏感。真遇到 HEVC / VP9 / AV1 的视频，脚本会自动转成 H.264 Baseline。
+
+转换脚本（本机没 ffmpeg 会直接提示，不动任何文件）：
+
+```powershell
+pwsh -File apple/tools/convert-media.ps1            # 转 + 改引用 + 删源
+pwsh -File apple/tools/convert-media.ps1 -WhatIfOnly   # 只列清单
+```
+
+它做四件事：
+
+1. `www/voices/**/*.ogg` → 同名 `.m4a`（AAC 单声道 64k，保留原采样率 22.05k/32k；总 4.6MB → 4.0MB）；
+2. `www/audio/*.mp3` → 同名 `.m4a`（AAC 128k 立体声 44.1k，`bgm` 33 秒、`hu` 8 秒，时长一帧不差）；
+3. `www/**/*.mp4` 用 ffprobe 逐个验，不符合 iOS 白名单的才重编码；
+4. 把四个 js 里的文件名改过来：`voice-pack.js`、`deal-voice.js` 的 `.ogg` → `.m4a`，
+   `audio.js` 的 `audio/bgm.mp3`、`win-fx.js` 的 `audio/hu.mp3` → `.m4a`。
+
+改完的现状：`www` 里 **0 个 `.ogg`、0 个 `.mp3`，425 个 `.m4a`（423 语音 + bgm + hu）+ 19 个 `.mp4`**。
+索引里点名的 117 个文件名在 p1/p2/p3 三套嗓子里全部对得上，语法 41 个 js 全过 `node --check`。
+
+> `sync-www.ps1` 已经配套：搬安卓资源时不搬 `.ogg/.mp3`，搬完自动把索引里的扩展名改回 `.m4a`；
+> 安卓新增了语音而这边还没转，脚本最后会点名列出缺哪几条；
+> 加 `-RequireCleanMedia` 时，`www` 里只要还留着 `.ogg/.mp3` 就直接报错退出（CI 与出包流程用这个）。
+> 别手工从 `android/assets` 复制这几个 js 过来 —— 复制会把 `.m4a` 改回 `.ogg`，走脚本就不会。
+
+---
+
+## 八、日常维护
+
+- 改了安卓的 `css/js/images`：跑 `pwsh -File apple/tools/sync-www.ps1`（会跳过 iOS 已分叉的那批文件，
+  清单在脚本开头，`js/core/history.js` 也在里面 —— 它被改成认 `silent` 了）。
+  `RULES.md` / `CHANGELOG.md` 也在同步范围内 —— 它们由 `/api/rules`、`/api/changelog` 直接读出来显示。
+  `.ogg / .mp3` 不搬，搬完自动把索引扩展名改回 `.m4a`。
+- 同步脚本每次跑完会报两段差异（`OO-i11`）：`安卓有、iOS 还缺`（没搬过来的）与
+  `iOS 有、安卓当前源里没有`（安卓删过 / iOS 领先，需人工确认）。这两段清零才算两边齐。
+- `?v=2026xxxxzNNN` 缓存串**不用再手改**（`OO-i06`）：脚本按 `main.js` 的 `APP_VERSION` + 当天日期
+  自动重打 `index.html` 里所有 `?v=`，发版换版本号就自动换串。
+- 安卓新增了语音/音效：跑 `pwsh -File apple/tools/convert-media.ps1`（不跑的话新语音在 iPhone 上无声，
+  `sync-www.ps1` 结尾会提醒；打包前再用 `-RequireCleanMedia` 卡一道）。
+- 改了 `js/screens/home.js`：调试面板那 8 行 iOS 分支要**手工**补回去（脚本不会覆盖它）。
+  忘了补也只是连点版本号弹出的面板显示难看，不影响功能。
+- 安卓发版后：`MARKETING_VERSION`（pbxproj 两处）与 `www` 一起跟上去。
+- 两份 `www` 是独立副本（爸爸选的方案），不存在构建期合并，别指望自动同步。
+
+---
+
+## 九、问题清单整改（2026-12-09）
+
+对应测试工程师那份 `麻将App_iPhone版_问题清单_20261209.xlsx`，按 **Bug → 优化 → 建议** 的顺序处理。
+下表是代码侧的实际状态，Excel 的 J/K 两列按这份填。
+
+### Bug（17 条：原报 13 + 回归新报 4）
+
+| 编号 | 级别 | 问题 | 状态 | 落点 |
+| --- | --- | --- | --- | --- |
+| iOS-B01 | P0 | 牌局引擎没接入，单机/开房都开不了 | **未做** | 属完整后端重写（rule → engine → room → server），见第四节 |
+| iOS-B02 | P0 | Ogg 全哑，牌桌没声音 | **已解决** | 423 条 `.ogg` → `.m4a`，`www` 里 0 ogg / 0 mp3，见第七节 |
+| iOS-B03 | P1 | 15 秒没动就整座托管并扣 2 分 | **已解决** | `www/js/table/table.js` 跟着安卓 2.0.171 的 `onClaimIdle`，只 PASS 这一手 |
+| iOS-B04 | P2 | `www` 落后安卓三个版本 | **已解决** | 从 git HEAD（2.0.173 的 assets）同步 179 个文件，滞后 js 已归零 |
+| iOS-B05 | P1 | `DEVELOPMENT_TEAM` 为空，Mac 上签名过不去 | **待爸爸给 Team ID** | 填进 pbxproj 两处即可（免费账号也有一位 10 位 ID） |
+| iOS-B06 | P1 | WebContent 进程被回收后整屏空白 | **已解决** | `WebViewController.webViewWebContentProcessDidTerminate` 重载首页 |
+| iOS-B07 | P2 | Release 包仍开 `isInspectable` | **已解决** | 用 `#if DEBUG` 包住，只在调试包里开 |
+| iOS-B08 | P2 | 存战绩图卡页面最长 25 秒 | **已解决** | 原生回 `pending`，写相册完再 `__iosBridgeResult` 推回；页面不冻 |
+| iOS-B09 | P3 | `bt.js` 调未定义的 `hideRoom()` | **已解决** | 改成 `leaveToHome('蓝牙重连失败，请回首页重新连接', true)` |
+| iOS-B10 | P3 | 工程 / `main.js` / 安卓三处版本号不一致 | **已解决** | `MARKETING_VERSION` 2.0.174 两处、`main.js` 2.0.174，与安卓一致 |
+| iOS-B11 | P3 | `index.html` 9 行注释 + 两份 css 注释乱码 | **已解决** | 9 行按原意重写、`dice.css:269`/`wall.css:374` 修好；同步脚本会自动回填这两行 |
+| iOS-B12 | P2 | `scanLan` 卡界面 4~10 秒 | **部分解决** | 同步等待上限压到 2.5 秒；「边扫边出」要改前端 UI，暂未做 |
+| iOS-B13 | P3 | 声明支持 iPad，却用 iPhone 的 UA 与缩放阈值 | **已解决** | `TARGETED_DEVICE_FAMILY = "1"`，首版只发 iPhone |
+| iOS-B14 | P2 | 本机 HTTP 服务无来源校验，任何本机程序都能驱动原生桥 | **已解决** | 启动生成 32 位口令，`documentStart` 注入 `window.__MJ_TOKEN__`；`/__native/*` 校验 POST + Origin + `X-MJ-Token`，不符回 403；`ios-bridge.js` 另包一层同源 `fetch` 给 `/api/**` 补头 |
+| iOS-B15 | P2 | 请求体超 2MB 被直接掐断，长图保存/分享失败且提示错位 | **已解决** | `maxBodyBytes` 提到 16MB；`content-length` 超限立刻回 413 + `{"error":"tooLarge","msg":"图片太大（N MB），请减少局数后再保存"}`；`startSaveImage`/`shareImage` 另设 12MB 前置判断 |
+| iOS-B16 | P2 | 响应头宣告 keep-alive 15 秒，服务端没有空闲回收 | **已解决** | `ConnState` 加 `lastActive`/`busy`/`idleWork`，每次动作重挂 15 秒定时器，到点闲置即 `cancel`（发送中不插手） |
+| iOS-B17 | P3 | `presentFile` 接受任意绝对路径 | **已解决** | 加 `isInsideDocuments()` 前缀校验（standardized 挡 `../`），越界回「只能分享诊断包目录里的文件」 |
+
+### 优化建议（11 条）
+
+| 编号 | 建议 | 状态 | 落点 |
+| --- | --- | --- | --- |
+| OO-i01 | keep-alive + Last-Modified/ETag | **已做** | `LocalHTTPServer`：单连接最多复用 64 个请求、`Keep-Alive: timeout=15`、304 |
+| OO-i02 | 后缀区间 Range 与 416 | **已做** | `parseRange` 支持 `0-499` / `500-` / `-500` 三种；非法区间回 416 + `Content-Range: bytes */总长` |
+| OO-i03 | 静态文件别整份进内存 | **已做** | 只读文件属性，内容由 `sendStream` 按 256KB 从 `FileHandle` 分块发出 |
+| OO-i04 | 端口 8888 固定，改 `.any` | **半做** | 8888 被占已自动退到系统端口；仍只绑回环（不能让同一 Wi-Fi 的设备读静态资源） |
+| OO-i05 | 同步 XHR 桥改异步 | **部分做** | `saveImage` 改异步回执；`scanLan` 只压时长（改前端时序成本高） |
+| OO-i06 | `?v=` 缓存串手写 57 处 | **已做** | `sync-www.ps1` 按 `APP_VERSION` + 日期自动重打 |
+| OO-i07 | 语音转码做成打包前置自检 | **已做** | `sync-www.ps1 -RequireCleanMedia` + CI「媒体自检」步骤，有 ogg/mp3 直接红 |
+| OO-i08 | pageZoom 按机型分档 | **已做** | `WebViewController.zoomPercent(for:)` 查档表，表外退回公式 |
+| OO-i09 | 加载失败自动重试 | **已做** | 失败先 1.5 秒后自拉一次，仍失败才出错误页 |
+| OO-i10 | 一键导出诊断包 | **已做** | `NativeBridge.exportDiagnostics`：版本/机型/屏幕/端口 + 最近 500 条日志，落 `Documents/诊断包` 并弹分享面板 |
+| OO-i11 | 同步脚本加「iOS 落后」差异报告 | **已做** | 每次同步都报「安卓有、iOS 还缺」与「iOS 有、安卓当前源里没有」两段 |
+
+### 待拍板（7 条，见清单 `03-意见与待定`）
+
+| 编号 | 事项 | 现状 |
+| --- | --- | --- |
+| S-i01 | iPhone 版做不做完整对局 | 未定。不做完整对局的话，首版就是「看界面 + 单机练习」，B01 可以不做 |
+| S-i02 | 低于 20 分静默补 500 | 保留（`paid-wallet.js`），规则已写进第六节 |
+| S-i03 | 蓝牙入口是否隐藏 | 未动。桥已经回「iOS 版蓝牙联机尚未接入」，入口还在页面上 |
+| S-i04 | iPad 发不发 | 已按建议先只发 iPhone（`family = "1"`） |
+| S-i05 | 语音转码还是现场合成 | 已按建议先转码（425 个 m4a） |
+| S-i06 | iOS 是否单独起 1.0.0 版本线 | 未定。现在跟安卓对齐在 2.0.174 |
+| S-i07 | 分发方式（TestFlight / Ad Hoc / 企业签） | 未定。出包流程三条路都写在 `tools/build-ipa.md` |

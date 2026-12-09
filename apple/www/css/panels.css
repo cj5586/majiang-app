@@ -1,0 +1,788 @@
+/* �ൺ�齫 �� ��־������������ */
+
+/* ------------------------------ ��־ / ���� ------------------------------ */
+
+.log-drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 340px;
+    max-width: 88vw;
+    z-index: 120;
+    display: flex;
+    flex-direction: column;
+    background: linear-gradient(180deg, rgba(9, 24, 19, .98), rgba(4, 13, 10, .99));
+    border-left: 1px solid rgba(255, 255, 255, .1);
+    box-shadow: -18px 0 46px rgba(0, 0, 0, .55);
+    transform: translateX(104%);
+    transition: transform .28s ease;
+}
+
+.log-drawer.open {
+    transform: translateX(0);
+}
+
+.log-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, .08);
+}
+
+.log-head h3 {
+    margin: 0;
+    font-size: 13px;
+    letter-spacing: 3px;
+    font-weight: 500;
+    color: rgba(227, 195, 123, .85);
+}
+
+.log-mask {
+    position: fixed;
+    top:0;right:0;bottom:0;left:0;
+    z-index: 110;
+    background: rgba(2, 10, 8, .55);
+}
+
+.logs {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: 10px 16px 22px;
+    overflow: auto;
+    flex: 1;
+    font-size: 12px;
+    line-height: 1.85;
+    color: #c7dbcf;
+}
+
+.logs .l {
+    padding: 1px 0;
+}
+
+.logs .l.hl {
+    color: var(--gold);
+}
+
+.overlay {
+    position: fixed;
+    top:0;right:0;bottom:0;left:0;
+    z-index: 95;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(2, 10, 8, .82);
+    /* Android WebView �� backdrop-filter ģ�������ض����ý��㵯����һ֡��
+       ���ø���͸���Ĵ�ɫ���֣����ȹ��˾Ͳ���Ҫģ�� */
+    padding: 18px;
+}
+
+.result {
+    width: 100%;
+    /* ����Ҫ���ļҵ��ƺ��ļҵķַ���ͬһ�����һ�㡢���һ�㣬�����ֹ����� */
+    max-width: min(960px, 96vw);
+    max-height: calc(100vh - 24px);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    border-radius: 22px;
+    padding: 12px 16px;
+    /* ��������ͼ��Ӯ��������ͼ����Բ������ֻѹһ�㱡�������������� */
+    background:
+        radial-gradient(120% 85% at 50% 6%, rgba(8, 20, 16, .3), rgba(5, 14, 11, .5)),
+        url('../images/result-bg.jpg') center / cover no-repeat;
+    border: 1px solid rgba(227, 195, 123, .35);
+    box-shadow: 0 30px 70px rgba(0, 0, 0, .6);
+    text-align: center;
+}
+
+/* ���˺�̯���ų�һ�У����ٷ������������Թ��� */
+.result-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+}
+
+/* ����һ�У����� / ����+ժҪ / ������һ���߷��� */
+.result-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+}
+
+.result-head {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 10px;
+}
+
+.result-top .btn {
+    min-height: 32px;
+    padding: 6px 12px;
+    font-size: 12px;
+}
+
+.result h2 {
+    font-family: "STKaiti", "KaiTi", serif;
+    font-size: 18px;
+    letter-spacing: 2px;
+    color: var(--gold);
+    margin: 0;
+    flex: none;
+    white-space: nowrap;
+}
+
+.result .summary {
+    font-size: 12.5px;
+    color: var(--text-dim);
+    line-height: 1.4;
+    margin: 0;
+    /* �ͱ���ͬһ�У�������ʾ������ʡ�ԣ��������ݹ��� title �� */
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    text-align: left;
+}
+
+/* �ļҵ÷��ų� 2��2��������������ʡһ��߶� */
+.result .deltas {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px 8px;
+    margin: 0;
+    font-size: 12px;
+}
+
+.delta {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 56px 54px;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 9px;
+    border-radius: 9px;
+    background: rgba(255, 255, 255, .05);
+    text-align: left;
+}
+
+.delta .who {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.delta .who > span,
+.delta .who {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.delta .left {
+    text-align: right;
+    font-size: 12px;
+    color: var(--text-dim);
+    font-variant-numeric: tabular-nums;
+}
+
+.delta .up {
+    color: #7fdc9e;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.delta .down {
+    color: #ff9c8f;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.delta.broke {
+    background: rgba(255, 110, 90, .12);
+}
+
+.broke-tag {
+    font-style: normal;
+    font-size: 10.5px;
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: rgba(255, 110, 90, .22);
+    color: #ff9c8f;
+    flex: none;
+}
+
+/* ������һ�ң����ɫ�� + ��ߣ��ļ���һ���ϳ�Ӯ��
+   ���ٵ����ӡ������ֱ�ǩ���⿿��ɫ�͹��� */
+.delta.winner {
+    background: linear-gradient(90deg, rgba(255, 199, 68, .3), rgba(255, 199, 68, .08));
+    box-shadow: inset 0 0 0 1px rgba(255, 208, 96, .55);
+}
+
+/* ����ׯ�ң����� / ����Ⱦ��� + ���֣����ٵ����ӡ�ׯ���ֱ�ǩ */
+.delta.dealer {
+    box-shadow: inset 0 0 0 1.5px rgba(120, 226, 210, .75), 0 0 12px rgba(60, 220, 200, .22);
+    background: rgba(60, 220, 200, .08);
+}
+
+.delta.dealer .who {
+    color: #a8efe5;
+}
+
+.reveal-row.dealer {
+    box-shadow: inset 0 0 0 1.5px rgba(120, 226, 210, .7), 0 0 14px rgba(60, 220, 200, .18);
+    background: rgba(60, 220, 200, .06);
+}
+
+.reveal-row.broke {
+    background: rgba(255, 110, 90, .12);
+}
+
+/* ���˲��������У��������ָܷ���������棬���Ҷ��� */
+.reveal-row .rv-delta {
+    margin-left: auto;
+    flex: none;
+    display: flex;
+    align-items: baseline;
+    gap: 7px;
+    padding-left: 6px;
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+}
+
+.reveal-row .rv-delta .up {
+    color: #7fdc9e;
+}
+
+.reveal-row .rv-delta .down {
+    color: #ff9c8f;
+}
+
+.reveal-row .rv-delta .left {
+    font-size: 11.5px;
+    color: var(--text-dim);
+}
+
+/* ���ƣ������������ļҵ���̯�������й̶��߶ȣ������ӿڸ߶����ƣ�һ������ */
+.reveal-hands {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-evenly;
+    gap: 10px;
+    margin: 0;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.reveal-hands:empty {
+    display: none;
+}
+
+.reveal-row {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 9px;
+    background: rgba(255, 255, 255, .04);
+    border: 1px solid rgba(255, 255, 255, .05);
+    min-width: 0;
+    /* �����߶Ȳ���ʱ��������ѹ������һ���������ƻ���ԭ�߻����͵�����һ���ˡ�
+       �����и߲��䡢����������������Ҳ��Ҫ���� */
+    flex: 0 0 auto;
+}
+
+.reveal-row.me {
+    background: rgba(227, 195, 123, .1);
+    border-color: rgba(227, 195, 123, .24);
+}
+
+/* ������һ��ѹ�����ҡ��ĵ���ף�˭���˱�˭���Լ�����һ�ۿ��� */
+.reveal-row.winner {
+    background: linear-gradient(90deg, rgba(255, 199, 68, .32), rgba(255, 199, 68, .1));
+    border-color: rgba(255, 208, 96, .7);
+    box-shadow: inset 0 0 0 1px rgba(255, 208, 96, .5), 0 0 16px rgba(255, 190, 60, .18);
+}
+
+.reveal-row.winner .rv-who {
+    background: linear-gradient(180deg, #ffd777, #e0a72a);
+    color: #46290a;
+    font-weight: 600;
+}
+
+.reveal-row .rv-who {
+    flex: none;
+    font-size: 11px;
+    line-height: 1.2;
+    padding: 3px 6px;
+    border-radius: 5px;
+    background: rgba(0, 0, 0, .28);
+    color: var(--gold);
+    white-space: nowrap;
+    max-width: 112px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.reveal-row .rv-hand,
+.reveal-row .rv-melds {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 1px;
+    align-items: center;
+    min-width: 0;
+}
+
+/* �������ƣ��ƿ�����ӿڸ߶��ߣ��ļ�����һ�����ý�һ�� */
+.reveal-row .rv-hand .tile {
+    --w: clamp(28px, 9vh, 44px);
+}
+
+.reveal-row .rv-melds .tile {
+    --w: clamp(25px, 8.4vh, 41px);
+}
+
+.reveal-row .rv-hand .tile .num,
+.reveal-row .rv-melds .tile .num {
+    /* ���ְ��ƿ��ߣ�18px ����Լ 9px��26px ����Լ 10px */
+    font-size: max(9px, calc(var(--w) * .38));
+}
+
+.reveal-row .rv-melds {
+    margin-left: 0;
+}
+
+.reveal-row .rv-melds .meld {
+    margin-left: 3px;
+}
+
+/* ������Ļ��ƣ�����һ����ֻ���Ʋ�д�֣�����Ť��ȥʱ�ͽ����ˣ� */
+.reveal-row .rv-flowers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1px;
+    align-items: center;
+    margin-left: 4px;
+    padding-left: 6px;
+    border-left: 1px dashed rgba(227, 195, 123, .35);
+}
+
+.reveal-row .rv-flowers .rv-tag {
+    flex: none;
+    font-size: 10px;
+    line-height: 1.2;
+    padding: 2px 5px;
+    margin-right: 3px;
+    border-radius: 5px;
+    background: rgba(227, 195, 123, .18);
+    color: var(--gold);
+}
+
+.reveal-row .rv-flowers .tile {
+    --w: clamp(23px, 7.8vh, 38px);
+}
+
+.reveal-row .rv-flowers .tile .num {
+    font-size: max(9px, calc(var(--w) * .38));
+}
+
+
+
+.result-hint {
+    margin: 0;
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: #ffc9a3;
+}
+
+.score-delta {
+    font-size: 11.5px;
+    color: var(--text-dim);
+    margin-left: 4px;
+    font-variant-numeric: tabular-nums;
+}
+
+.score.zero {
+    color: #ff9c8f;
+}
+
+.score-delta.up {
+    color: #7fdc9e;
+}
+
+.score-delta.down {
+    color: #ff9c8f;
+}
+
+.pool {
+    /* ��ǽҪװ�� 18 �� + �������ν���Ƴ�Խ����Խ��
+       ԭ������д�� 440����������ֻ�� 362 ʱ��������������ѵײ���ǽѹ�����±ߣ�
+       ���ڸ߶���ȫ���������ڶ����ߣ�min-height �� river.css ���� 0����
+       �Ƴ����ö�߾��ö�ߣ�1600 ���ϱ� 440 ���߳�һ��� */
+    min-height: 320px;
+}
+
+/* ------------------------------ ���� AI ��Ƭ ------------------------------ */
+/* ���������Ϸ��������·�����Ƶ���꣨����������ŵ�������� */
+.win-fx {
+    position: fixed;
+    top:0;right:0;bottom:0;left:0;
+    z-index: 94;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    /* ����ѹ�����м�������480p ��Ƶ���� 20:9 ����Ҳ�е�Ӱ�� */
+    background: radial-gradient(circle at 50% 46%, rgba(24, 10, 4, .3), rgba(2, 10, 8, .86) 72%);
+    animation: win-fx-in .2s ease-out;
+}
+
+.win-fx-video {
+    width: min(92%, 780px);
+    max-height: 84%;
+    object-fit: contain;
+    border-radius: 18px;
+    background: #06120e;
+    border: 1px solid rgba(255, 214, 120, .55);
+    box-shadow: 0 0 0 1px rgba(255, 214, 120, .18),
+    0 26px 70px rgba(0, 0, 0, .65),
+    0 0 60px rgba(255, 160, 60, .22);
+    /* ��֡����֮ǰ�Ȳ�ס����Ȼ����һ���ں�Ĭ�ϵĲ���ͼ�� */
+    opacity: 0;
+    transition: opacity .14s ease;
+    animation: win-fx-pop .34s cubic-bezier(.2, .8, .3, 1) both;
+}
+
+.win-fx-video.playing {
+    opacity: 1;
+}
+
+/* �ص� WebView �Դ���ý��ؼ��롸��ʼ���š���ť��������Զ���ĺ��ƴ�Ƭ */
+.win-fx-video::-webkit-media-controls,
+.win-fx-video::-webkit-media-controls-enclosure,
+.win-fx-video::-webkit-media-controls-panel,
+.win-fx-video::-webkit-media-controls-play-button,
+.win-fx-video::-webkit-media-controls-start-playback-button,
+.win-fx-video::-webkit-media-controls-overlay-play-button,
+.win-fx-video::-internal-media-controls-overlay-play-button {
+    display: none !important;
+    opacity: 0 !important;
+    -webkit-appearance: none !important;
+    pointer-events: none !important;
+}
+
+.win-fx-caption {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: max(20px, 4vh);
+    text-align: center;
+    font-size: 12.5px;
+    letter-spacing: 3px;
+    color: var(--gold);
+    text-shadow: 0 2px 10px rgba(0, 0, 0, .85);
+    pointer-events: none;
+}
+
+.win-fx-skip {
+    position: absolute;
+    right: max(14px, 2.4vw);
+    bottom: max(14px, 2.4vh);
+    padding: 8px 16px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 214, 120, .5);
+    background: rgba(10, 24, 19, .72);
+    color: var(--gold);
+    font-size: 12.5px;
+    font-family: inherit;
+    letter-spacing: 1px;
+    cursor: pointer;
+}
+
+@keyframes win-fx-in {
+    from {
+        opacity: 0;
+    }
+}
+
+@keyframes win-fx-pop {
+    from {
+        transform: scale(.94);
+    }
+    to {
+        transform: none;
+    }
+}
+
+/* ------------------------------ ��������볡 ------------------------------ */
+/* ֻ������һ�ε���ʱ�� .show��screens/result.js��700ms ��ժ�����
+   ��ѯ�ػ����ᷴ����������һ�����̿����������д�壬������ѯ�ؽ��ڵ���ز�һ�顣 */
+#overlay.show .result {
+    animation: rs-pop .34s cubic-bezier(.2, .8, .3, 1) both;
+}
+
+/* �Լ����ƣ�����Ӵ�Ž���ѹ�����������һö�� */
+#resultTitle.win-stamp {
+    animation: rs-stamp .5s cubic-bezier(.2, 1.4, .4, 1) both;
+}
+
+@keyframes rs-pop {
+    from {
+        opacity: 0;
+        transform: translateY(12px) scale(.92);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes rs-stamp {
+    0% {
+        opacity: 0;
+        transform: scale(1.9);
+        text-shadow: 0 0 30px rgba(255, 200, 90, .9);
+    }
+    60% {
+        opacity: 1;
+        transform: scale(.96);
+    }
+    100% {
+        opacity: 1;
+        transform: none;
+        text-shadow: 0 0 18px rgba(255, 200, 90, .45);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .win-fx,
+    .win-fx-video,
+    #overlay.show .result,
+    #resultTitle.win-stamp {
+        animation: none;
+    }
+}
+
+/* ---------------------------- �������� ---------------------------- */
+
+/* �������ֱ�Ӹ�����־�������ǣ�ֻ�ѿ�Ⱥ�����Ĳ��ֻ��� */
+.chat-drawer {
+    width: 320px;
+}
+
+.chat-list {
+    flex: 1;
+    overflow: auto;
+    padding: 10px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.chat-msg {
+    max-width: 88%;
+    align-self: flex-start;
+    padding: 6px 10px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, .07);
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: #e8f1ea;
+    word-break: break-word;
+}
+
+.chat-msg.mine {
+    align-self: flex-end;
+    background: rgba(227, 195, 123, .16);
+    border: 1px solid rgba(227, 195, 123, .28);
+}
+
+.chat-msg b {
+    display: block;
+    font-size: 10.5px;
+    color: rgba(227, 195, 123, .85);
+    font-weight: 500;
+    margin-bottom: 2px;
+}
+
+.chat-empty {
+    margin: auto;
+    font-size: 12px;
+    color: var(--text-dim);
+    text-align: center;
+    line-height: 1.8;
+}
+
+.chat-quick {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px 14px;
+    border-top: 1px solid rgba(255, 255, 255, .07);
+    max-height: 96px;
+    overflow: auto;
+}
+
+.chat-chip {
+    padding: 4px 9px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, .14);
+    background: rgba(255, 255, 255, .05);
+    color: #d8e8dd;
+    font: inherit;
+    font-size: 11.5px;
+    cursor: pointer;
+}
+
+.chat-chip.add {
+    color: #ffe9b8;
+    border-color: rgba(227, 195, 123, .4);
+}
+
+.chat-chip.del {
+    color: #ffb4a8;
+    border-color: rgba(255, 120, 100, .35);
+}
+
+.chat-input-row {
+    display: flex;
+    gap: 8px;
+    padding: 10px 14px 14px;
+    border-top: 1px solid rgba(255, 255, 255, .08);
+}
+
+.chat-input-row input {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, .14);
+    background: rgba(0, 0, 0, .28);
+    color: #e8f1ea;
+    font: inherit;
+    font-size: 12.5px;
+}
+
+.chat-dot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #ff6b57;
+    margin-left: 4px;
+    vertical-align: middle;
+}
+
+
+/* ------------------------------ ����Ʈ���� ------------------------------ */
+.chat-bubble-float {
+    position: fixed;
+    /* Ҫ�ǹ�������루120�������֣�110��������������ʱ������Զ������ */
+    z-index: 130;
+    max-width: 280px;
+    padding: 8px 12px 10px;
+    border-radius: 14px;
+    background: rgba(12, 26, 21, .94);
+    border: 1px solid rgba(227, 195, 123, .35);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, .45);
+    color: #e7efe9;
+    font-size: 13px;
+    line-height: 1.55;
+    animation: chatBubbleIn .22s ease-out;
+    transition: opacity .25s, transform .25s;
+    pointer-events: none;
+}
+
+.chat-bubble-float.out {
+    opacity: 0;
+    transform: translateY(4px);
+}
+
+.chat-bubble-float b {
+    display: block;
+    font-size: 11.5px;
+    color: var(--gold);
+    margin-bottom: 2px;
+    font-weight: 700;
+    letter-spacing: .5px;
+}
+
+.chat-bubble-float span {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.chat-bubble-float .chat-bubble-tail {
+    position: absolute;
+    left: 14px;
+    bottom: -8px;
+    width: 14px;
+    height: 14px;
+    background: rgba(12, 26, 21, .94);
+    border-right: 1px solid rgba(227, 195, 123, .35);
+    border-bottom: 1px solid rgba(227, 195, 123, .35);
+    transform: rotate(45deg);
+}
+
+/* ������ê�����棺β�ͳ��·� */
+.chat-bubble-float.below .chat-bubble-tail {
+    top: -8px;
+    bottom: auto;
+    transform: rotate(-135deg);
+}
+
+@keyframes chatBubbleIn {
+    from {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+
+/* Chrome < 84 不认 flex gap，用 margin 代替 */
+@supports not (gap: 1px) {
+}
+
+/* ------------------------- 老 WebView 兜底 ------------------------- */
+/* OPPO A35 Chrome 76：不认 clamp() 也不认 max() */
+@supports not (width: clamp(1px, 2vw, 3px)) {
+    /* 必须用跟上面一模一样的具体选择器，优先级才压得住 */
+    .reveal-row .rv-hand .tile { --w: 30px; }
+    .reveal-row .rv-melds .tile { --w: 27px; }
+    .reveal-row .rv-flowers .tile { --w: 25px; }
+}
+@supports not (font-size: max(1px, 2px)) {
+    /* max() 从 Chrome 79 才支持 */
+    .reveal-row .rv-hand .tile .num,
+    .reveal-row .rv-melds .tile .num { font-size: 11px; }
+    .reveal-row .rv-flowers .tile .num { font-size: 10px; }
+    /* 胡牌 AI 大片的字幕和跳过按钮：max() 不认就丢定位值，会贴边/跑出屏幕 */
+    .win-fx-caption { bottom: 28px; }
+    .win-fx-skip { right: 20px; bottom: 20px; }
+}
+/* Chrome 76: no flex gap on flex containers, use sibling margins */
+@supports not (gap: 1px) {
+    .result-top > * + * { margin-left: 8px; }
+    .result-head > * + * { margin-left: 10px; }
+    .reveal-row > * + * { margin-left: 4px; }
+    .reveal-row .rv-delta > * + * { margin-left: 7px; }
+    .delta .who > * + * { margin-left: 6px; }
+    .chat-quick > * + * { margin-left: 6px; }
+    .chat-input-row > * + * { margin-left: 8px; }
+}

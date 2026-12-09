@@ -1,0 +1,299 @@
+/* 青岛麻将 · 我的区域：副露、手牌、操作按钮 */
+
+/* ------------------------------ 我的区域 ------------------------------ */
+
+.me-area {
+    grid-column: 1 / -1;
+    /* 牌海占第 1 行，手牌区就是第 2 行；自己的副露摆在手牌上方那一行里 */
+    grid-row: 2;
+    /*
+     * 手牌为了省高度往上提了 30px，正好压在牌海容器的下沿。
+     * 牌河 .river 带 z-index:1，不把这一层抬起来的话，牌头会被它那条
+     * 半透明黑底压掉一截（矮屏实测约 22px）。
+     */
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-top: 4px;
+}
+
+.me-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    color: var(--text-dim);
+    padding: 0 4px;
+    height: 20px;
+    flex: none;
+}
+
+/* 胡不了的原因：靠右、金色、单行，窄屏放不下就省略，别把分数挤掉 */
+.win-hint {
+    margin-left: auto;
+    flex: 0 1 auto;
+    min-width: 0;
+    color: var(--gold);
+    font-weight: 600;
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* ---------------------- 手牌上方：混牌 + 自己的副露 ---------------------- */
+
+/*
+ * 一整行固定高度：左边混牌浮标，右边自己的副露和花牌。
+ * 高度固定才不会因为第一副露出现、混牌刷新而让整张桌子上下跳。
+ */
+.hand-top {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 36px;
+    flex: none;
+    min-width: 0;
+    padding: 0 4px;
+}
+
+/* 混牌浮标：翻开的牌 +「混 五万」+ 骰点。以前压在牌河下面，被手牌挡掉一半 */
+.hun-float {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+    height: 100%;
+    padding-right: 10px;
+    border-right: 1px solid rgba(227, 195, 123, .25);
+    min-width: 0;
+}
+
+.hun-float .hun-card {
+    position: relative;
+    flex: none;
+}
+
+.hun-float .tile.mini {
+    --w: 21px;
+}
+
+.hun-float .hun-flag {
+    left: -5px;
+    top: -4px;
+    font-size: 8px;
+    padding: 1px 2px;
+}
+
+.hun-float .hun-note {
+    max-width: 132px;
+}
+
+.hun-float .hun-note b {
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.hun-float .hun-note i {
+    font-size: 10px;
+    white-space: nowrap;
+}
+
+.melds {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    min-height: 8px;
+}
+
+.opp .melds {
+    height: 42px;
+    overflow: hidden;
+    flex: none;
+}
+
+.meld {
+    display: flex;
+    gap: 1px;
+    padding: 2px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, .2);
+    align-items: center;
+}
+
+.meld .tag {
+    margin: 0 1px;
+}
+
+.my-hand {
+    display: flex;
+    gap: 5px;
+    justify-content: center;
+    flex-wrap: nowrap;
+    align-items: flex-end;
+    padding: 18px 0 6px;
+    /* 手牌区高度固定：摸牌、出牌、明牌都不再撑高桌面。
+       牌是贴底对齐的，所以盒子往上多长 44px、再用负 margin 抵掉，
+       牌的位置一点不动，但选中的牌往上抬一截时头顶（和「摸」字）才不会被 overflow 切掉 */
+    height: 136px;
+    margin-top: -44px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    flex: none;
+    /* 这一条可横滑，EMUI 内核容易把「点一下」吃掉：先声明成操作手势，点按照常识别 */
+    touch-action: manipulation;
+}
+
+/* 手牌尺寸由 hand.js 按手牌区宽度算出来写进 --hand-w，整行从左到右铺满；
+   老内核 / JS 还没跑起来时退回固定 46px */
+.my-hand .tile {
+    --w: var(--hand-w, 46px);
+}
+
+/* 扣听之后自己的手牌扣倒：牌背跟手牌一个尺寸，排得整齐，谁也看不出是哪张 */
+.my-hand .back.in-hand-back {
+    --w: var(--hand-w, 46px);
+    width: var(--w);
+    height: calc(var(--w) * 1.42);
+    margin-left: 0;
+    border-radius: calc(var(--w) * .14);
+    background: var(--back-bg, linear-gradient(180deg, #2f8a63, #0c3a29));
+    box-shadow: inset 0 0 0 1px var(--back-edge, rgba(255, 255, 255, .22)), 0 3px 0 var(--back-3d, #07301f),
+        0 6px 10px rgba(0, 0, 0, .3);
+}
+
+/* 扣听按钮：选中的牌打出去不听就置灰，别让人白点 */
+.act.ting.off,
+.act.ting:disabled {
+    opacity: .45;
+    filter: grayscale(.5);
+    cursor: not-allowed;
+}
+
+/* 操作按钮：收在牌桌正中的操作台里居中排（容器与尺寸见 table.css 的 .center-dock） */
+.actions {
+    display: flex;
+    gap: 9px;
+    justify-content: center;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 0;
+}
+
+.act {
+    border: 2px solid rgba(255, 255, 255, .3);
+    border-radius: 14px;
+    padding: 12px 22px;
+    /* 照顾上年龄的玩家：字大、按钮厚、留足手指点按的高度 */
+    min-height: 46px;
+    font-size: 16px;
+    font-weight: 800;
+    font-family: inherit;
+    letter-spacing: 2px;
+    cursor: pointer;
+    color: #f2f8f4;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .06));
+    box-shadow: 0 6px 14px rgba(0, 0, 0, .32), inset 0 1px 0 rgba(255, 255, 255, .22);
+    transition: transform .1s, filter .16s;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.act:hover {
+    filter: brightness(1.16);
+}
+
+.act:active {
+    transform: translateY(1px);
+}
+
+.act.hu {
+    background: linear-gradient(180deg, #ffe6a6, #e8b64f 45%, #b47f1f);
+    color: #3a2405;
+    border-color: rgba(255, 255, 255, .5);
+    animation: huGlow 1.4s ease-in-out infinite;
+}
+
+@keyframes huGlow {
+    50% {
+        box-shadow: 0 0 0 3px rgba(255, 208, 120, .35), 0 8px 24px rgba(255, 190, 80, .45);
+    }
+}
+
+.act.pass {
+    background: rgba(255, 255, 255, .04);
+    color: var(--text-dim);
+}
+
+/* 能胡但不想要这炮：写「不胡」，用白描边跟普通「过」分开，一眼找得到 */
+.act.pass.buhu {
+    color: #fff;
+    border-color: rgba(255, 255, 255, .75);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .24), rgba(255, 255, 255, .08));
+    box-shadow: 0 6px 14px rgba(0, 0, 0, .35), inset 0 0 0 1px rgba(255, 255, 255, .3);
+}
+
+/* 碰 / 吃 / 杠各给一个底色：不用读字，看颜色就知道该点哪个 */
+.act.peng {
+    color: #04192b;
+    border-color: rgba(255, 255, 255, .6);
+    background: linear-gradient(180deg, #c7e6ff, #4b8fd6 48%, #1f5687);
+}
+
+.act.chi {
+    color: #04190a;
+    border-color: rgba(255, 255, 255, .55);
+    background: linear-gradient(180deg, #cdf3c0, #4fa35c 48%, #1f6135);
+}
+
+.act.gang {
+    color: #2b1702;
+    border-color: rgba(255, 255, 255, .55);
+    background: linear-gradient(180deg, #ffe2ad, #e09a3c 48%, #9c5c14);
+}
+
+/* 扭是青岛本地动作，单独给紫底：跟吃（绿）、碰（蓝）、杠（金）不撞色 */
+.act.niu {
+    background: linear-gradient(180deg, #e9ccff, #a568d8 48%, #5f2f8f);
+    color: #1c0330;
+    border-color: rgba(255, 255, 255, .55);
+}
+
+.act.discard {
+    background: linear-gradient(180deg, #f0d79a, var(--gold) 45%, #bd9440);
+    color: #2b1d05;
+}
+
+/* 老内核不认 flex 的 gap（Chromium 84 起才支持）：手牌会全挤在一起，
+   想点哪张都点不准，这里退回用 margin 撑开 */
+@supports not (gap: 5px) {
+    .my-hand .tile { margin-right: 5px; }
+}
+
+/* 新吃/碰/杠/扭落桌：先弹一下再回位，免得悄悄多出一组没人注意 */
+.meld.fresh {
+    animation: meld-fresh .46s cubic-bezier(.18, .95, .3, 1.25) both;
+    transform-origin: 50% 100%;
+}
+
+@keyframes meld-fresh {
+    0% {
+        opacity: 0;
+        transform: translateY(14px) scale(.7);
+        filter: brightness(1.9);
+    }
+    60% {
+        opacity: 1;
+        transform: translateY(-3px) scale(1.06);
+        filter: brightness(1.18);
+    }
+    100% {
+        opacity: 1;
+        transform: none;
+        filter: none;
+    }
+}

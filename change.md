@@ -4985,3 +4985,85 @@ Java Heap 53400 KB → 16520 KB —— 10000 次请求的临时对象全被回�
 - 回归：真机点牌出牌后 0.7 秒内手牌 DOM 14 → 13、牌墙 81 → 80、轮次转到下一家，同时两次轮询之间本地读秒自己从 15s 走到 14s —— 增量帧既不吞真实变化，也没让读秒停摆；
 - 压测脚本（临时，`C:\Users\PC\AppData\Local\Temp\mjui`）：`load_http.mjs`（并发档）、
   `load_light.mjs` / `load_light2.mjs`（增量档）、`diag_state.mjs`（单请求体积与串行耗时）。
+## 第一百零二节 iOS 2.0.174 补：回归新报 4 条（B14~B17）与三道安全收口
+
+第 2 轮回归（2.0.174）把上一轮的整改逐条复核了一遍：10 条已解决、1 条部分解决（B12）、2 条未解决（B01 引擎、B05 Team ID），
+另外新报 4 条 —— 三条是上一轮新引入的暴露面（loopback HTTP + 异步写相册才成立），一条是参数上限。
+这一节按 Bug 编号顺序记这 4 条怎么改的。
+
+### 一、iOS-B14 本机服务没有来源校验（P2）
+
+以前 `/__native/*` 只认路径名：同一台 iPhone 上任何 App，甚至 Safari 里开一个网页发 text/plain 简单请求，
+POST 到 `127.0.0.1:8888` 就能让 App 写相册、弹分享面板。安卓那边是 `addJavascriptInterface`，外部进程根本够不着，
+所以这是 iOS 独有的一类暴露面。
+
+现在三道校验，全部在 `LocalHTTPServer.route()` 的 `/__native/` 分支里：
+
+1. **只接受 POST** —— GET 直接 403，堵掉「插图/预取」式的被动触发；
+2. **Origin 只能是空或等于 `baseURL`** —— 同源 XHR 浏览器不带 Origin，跨源一定带，对不上就拒；
+3. **口令**：`LocalHTTPServer.start()` 现生成 32 位十六进制串（`makeToken()`，`SystemRandomNumberGenerator`，
+   不落盘、重启即换），`WebViewController` 用 `WKUserScript` 在 `documentStart` 注入 `window.__MJ_TOKEN__`，
+   `ios-bridge.js` 的 `call()` 每个请求带 `X-MJ-Token`。对不上一律 403 + JSON（带 `X-MJ-Err` 标记，方便查）。
+
+顺带把 `/api/log/export` 也纳入同一口令 —— 那条会写文件 + 弹分享面板，同样是原生动作。
+页面那边走的是 `net.js` 的 `api()`（fetch），而 `net.js` 是与安卓共享的同步文件、不想动，
+所以在 `ios-bridge.js` 里包了一层 `window.fetch`：只给同源请求补 `X-MJ-Token`，外链与跨域一律不碰，
+包装里任何异常都按原样发，宁可少个头也不把请求弄挂。
+
+> 澄清一处：这份服务从来没有发过 `Access-Control-Allow-Origin`（清单 H 列写的是「CORS 直接放 *」，实际没有），
+> 所以 Safari 里的网页读不到响应内容 —— 但**副作用照样发生**（写相册、弹面板），这才是真问题，现已封住。
+
+### 二、iOS-B15 请求体 2MB 硬上限（P2）
+
+战绩长图是 canvas 720×N 的 PNG base64，30 局以上轻松 2~3MB，正好撞上 2MB 上限；
+超了以后服务端直接 cancel、一个字都不回，前端只能等 8 秒超时，最后弹「原生桥未响应」—— 提示牛头不对马嘴。
+
+改法两层：
+
+- 服务端 `maxBodyBytes` 2MB → **16MB**；并且 `content-length` 一超限就**立刻**回 413
+  `{"ok":false,"error":"tooLarge","msg":"图片太大（N MB），请减少局数后再保存"}` 并关连接，不等字节收完；
+- `NativeBridge.startSaveImage` / `shareImage` 前置判断 dataURL 字符数与解码后字节数（12MB），
+  超了直接回同结构 JSON（`tooLargeJSON`），压根不进 HTTP 那一步。
+
+`history.js` 原本就是 `res.ok === false` 时弹 `res.msg`，所以这句提示能直接透到玩家脸上；
+`ios-bridge.js` 的 `call()` 也把 413 的正文原样交回上层，不再被兜底串吃掉。
+
+### 三、iOS-B16 keep-alive 没有空闲回收（P2）
+
+响应头写着 `Keep-Alive: timeout=15, max=64`，但 `afterSend` 只判断「这条连接用满 64 次」才关。
+玩家把 App 挂在前台不动，那些连接就一直占着（每连接一个队列任务 + 一个文件句柄），长时间用会慢慢累积。
+
+`ConnState` 加了三个字段：`lastActive`、`busy`、`idleWork`。
+
+- `accept` 时挂一次 15 秒定时器；
+- 每收到一段字节、每份响应发完，都 `armIdleTimer` 重挂（旧的先 cancel），并把 `lastActive` 刷新；
+- 定时器到点：`busy`（正在发响应/分块发送）就续期，不抢；空闲 ≥ 15 秒且没在发就 `conn.cancel()`；
+- 多挂 0.5 秒容差，避免和正在飞的响应抢那一瞬间。
+
+### 四、iOS-B17 presentFile 接受任意路径（P3）
+
+`presentFile` 直接把页面传来的 path 交给 FileManager 读、再弹分享面板。和 B14 叠在一起就变成
+「本机任何程序都能让 App 把任意可读文件弹出来分享」。
+
+加 `isInsideDocuments()`：路径 `standardizedFileURL` 之后，必须等于 Documents 目录或以其为前缀
+（`standardized` 会把 `../` 折回去，绕不过去）。越界直接回 `{"ok":false,"msg":"只能分享诊断包目录里的文件"}`，
+不让 FileManager 去碰。
+
+### 五、改了哪些文件
+
+| 文件 | 改动 |
+|---|---|
+| `LocalHTTPServer.swift` | `nativeToken` + `makeToken()`；`/__native/*` 三道校验；`maxBodyBytes` 16MB + 413；`/api/log/export` 校口令；`ConnState` 空闲回收（`armIdleTimer`）；`afterSend` 退出 busy 并刷新 `lastActive` |
+| `WebViewController.swift` | `documentStart` 追加注入 `window.__MJ_TOKEN__` |
+| `NativeBridge.swift` | `startSaveImage`/`shareImage` 12MB 前置判断 + `tooLargeJSON`；`presentFile` 加 `isInsideDocuments()` |
+| `www/js/core/ios-bridge.js` | `X-MJ-Token` 请求头；413 正文透传；同源 `fetch` 补头包装 |
+
+### 六、验证与没验证的
+
+- 括号级扫描：`LocalHTTPServer.swift` 字符级 `{}` / `()` 均 0/0 平衡（注意：用正则粗扫会被
+  `Content-Range: bytes */总长` 这类注释里的 `*/` 干扰，误报不平衡，别被吓到）；
+- `ios-bridge.js` 过 `node --check`；
+- 问题清单 `01-Bug清单` 的 J/K 两列已补这 4 行，L 列留给测试复核；
+- **没验证的**：Swift 仍未编译过（Windows 无 Xcode）。这 4 条里 B14 的口令链路要真机验一次：
+  装好 App → 页面正常 → 用 Mac 上 `curl -X POST http://127.0.0.1:8888/__native/saveImage` 应回 403；
+  B16 空闲回收要观察连接数是否稳定（可在诊断包里看日志）。

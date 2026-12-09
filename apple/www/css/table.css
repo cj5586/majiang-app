@@ -1,0 +1,1402 @@
+/* �ൺ�齫 �� ��������ǡ��ļ���λ�������ť�������� */
+
+/* ------------------------------ ���� ------------------------------ */
+
+#game {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 12px 14px 18px;
+    /* ����ռ��һ���������仯������������ų��� */
+    height: 100vh;
+    min-height: 660px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    overflow: hidden;
+}
+
+.topbar {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    /* ������Զֻռһ�У�һ�������������Ͱ�һ�أ��ƺ������������ */
+    flex-wrap: nowrap;
+    overflow: hidden;
+    padding: 4px 4px 12px;
+    font-size: 12.5px;
+    color: var(--text-dim);
+}
+
+.topbar .pill {
+    background: rgba(6, 18, 14, .72);
+    border: 1px solid rgba(255, 255, 255, .12);
+    border-radius: 999px;
+    padding: 5px 13px;
+    /* Android WebView��С��/��Ϊ���ںˣ��� backdrop-filter �����ض�ģ��������
+       �����ø���͸���Ĵ�ɫ�������ף��Ӿ��Ͻӽ�ë�����ֲ��� GPU */
+    white-space: nowrap;
+    flex: none;
+}
+
+/* �¼�������������¾�ʡ�ԣ���������һ�� */
+.topbar .pill.event {
+    min-width: 0;
+    max-width: 34vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.topbar .pill b {
+    color: var(--gold);
+    font-weight: 600;
+}
+
+.topbar .pill.event {
+    color: var(--gold);
+    border-color: rgba(227, 195, 123, .35);
+}
+
+.topbar .pill.event:empty {
+    display: none;
+}
+
+.table {
+    display: grid;
+    /* ͳһ�����ȣ��������ƺ���ͬһ���������κζϵ㶼����һ�ߴ�һ��С */
+    --game-tile-w: 26px;
+    /* ������ 4 �ݷ֣����� 1 / �ƺ� 2 / ���� 1������һ���խ����һ����ű䡣
+       ����һ������¶�������ܣ�������������»��У���������Ѱ����ű��� */
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
+    /* ���У������ƺ��Ե�ȫ��ʣ��߶ȣ�����һ�������� */
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 10px;
+    padding: 16px;
+    width: 100%;
+    height: 100%;
+    border-radius: 26px;
+    background-color: #062318;
+    /* ��Ϸ���ﲻ�û������������Ǵ�չʾ������������ָ����
+       ��ֻ������/�ĵ�/��־ҳ��������� */
+    touch-action: none;
+    overscroll-behavior: none;
+    -webkit-user-select: none;
+    user-select: none;
+    /* desk skin: --desk-art is one extra pattern layer, none when no skin picked */
+    background-image: var(--desk-art, none),
+    radial-gradient(ellipse at 50% 42%, var(--desk-glow, rgba(38, 160, 110, .5)), transparent 62%),
+    radial-gradient(circle at 50% 46%, var(--desk-core, #146b4a) 0%, var(--desk-mid, #0b3f2a) 62%, var(--desk-edge, #062318) 100%);
+    background-size: var(--desk-art-size, auto), auto, auto;
+    box-shadow: 0 0 0 9px var(--desk-rim, var(--wood-1, #4a2f1b)), 0 0 0 10px var(--desk-rim-2, #170e06),
+    0 26px 60px rgba(0, 0, 0, .6), inset 0 0 90px rgba(0, 0, 0, .5);
+}
+
+/* ������ǳԵ���������ȫ���߶ȣ������߶���˲��������仯 */
+.table-shell {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+}
+
+/* ------------------------------ ����ư�ť ------------------------------ */
+/* �ܺ���ʱ��ֱ�Ӱ����������У���������⣬��һ��͵�õ� */
+.hu-big {
+    position: relative;
+    width: 152px;
+    height: 152px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    font-family: inherit;
+    color: #6b3400;
+    background: radial-gradient(circle at 50% 34%, #fff8d6 0%, #ffd960 36%, #e8a41a 76%, #b97606 100%);
+    animation: hu-big-glow 1.15s ease-in-out infinite alternate;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+}
+
+.hu-big .hu-char {
+    font-size: 70px;
+    font-weight: 900;
+    line-height: 1;
+    color: #8a2b00;
+    text-shadow: 0 2px 0 #ffeaa8, 0 0 20px rgba(255, 240, 170, .95);
+    animation: hu-char-beat 1.15s ease-in-out infinite alternate;
+}
+
+@keyframes hu-char-beat {
+    from {
+        transform: scale(1);
+    }
+    to {
+        transform: scale(1.06);
+    }
+}
+
+/* ��ť��Ȧת��һȦ��â�������Ǽ������£����������������ڡ����⡹ */
+.hu-big::before {
+    content: '';
+    position: absolute;
+    top:-24px;right:-24px;bottom:-24px;left:-24px;
+    border-radius: 50%;
+    pointer-events: none;
+    background: conic-gradient(from 0deg,
+    rgba(255, 227, 145, 0) 0deg,
+    rgba(255, 236, 170, .95) 16deg,
+    rgba(255, 227, 145, 0) 40deg,
+    rgba(255, 227, 145, 0) 160deg,
+    rgba(255, 236, 170, .95) 196deg,
+    rgba(255, 227, 145, 0) 220deg,
+    rgba(255, 227, 145, 0) 340deg,
+    rgba(255, 236, 170, .7) 356deg,
+    rgba(255, 227, 145, 0) 360deg);
+    -webkit-mask: radial-gradient(circle, transparent 56%, #000 58%, #000 76%, transparent 80%);
+    mask: radial-gradient(circle, transparent 56%, #000 58%, #000 76%, transparent 80%);
+    animation: hu-shine-spin 4.5s linear infinite;
+}
+
+@keyframes hu-shine-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* �Ŀ�һ��һ�����ǻ����ڰ�ť��Ե�� */
+.hu-big::after {
+    content: '';
+    position: absolute;
+    top:-12px;right:-12px;bottom:-12px;left:-12px;
+    border-radius: 50%;
+    pointer-events: none;
+    background:
+            radial-gradient(circle at 8% 52%, rgba(255, 248, 205, .95) 0 2px, transparent 3px),
+            radial-gradient(circle at 84% 22%, rgba(255, 248, 205, .9) 0 2.5px, transparent 3.5px),
+            radial-gradient(circle at 78% 86%, rgba(255, 248, 205, .85) 0 2px, transparent 3px),
+            radial-gradient(circle at 22% 80%, rgba(255, 248, 205, .8) 0 1.5px, transparent 2.5px);
+    animation: hu-sparkle 1.6s ease-in-out infinite;
+}
+
+@keyframes hu-sparkle {
+    0%, 100% {
+        opacity: .95;
+        transform: scale(1);
+    }
+    50% {
+        opacity: .3;
+        transform: scale(1.07);
+    }
+}
+
+.hu-big .hu-sub {
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: #7a3c00;
+    opacity: .8;
+}
+
+.hu-big:active {
+    transform: scale(.94);
+}
+
+@keyframes hu-big-glow {
+    from {
+        box-shadow: 0 0 0 6px rgba(255, 214, 74, .18),
+        0 0 22px 6px rgba(255, 196, 38, .45),
+        0 16px 34px rgba(0, 0, 0, .45);
+    }
+    to {
+        box-shadow: 0 0 0 14px rgba(255, 214, 74, .32),
+        0 0 46px 20px rgba(255, 196, 38, .85),
+        0 16px 34px rgba(0, 0, 0, .45);
+    }
+}
+
+/* ------------------------------ �������̨ ------------------------------ */
+/* ���ƴ�ť�ͳ�����Ť��������������һ�飺��ť���ֽ������ü���
+   �����Լ���������¼���ֻ������İ�ť�ԣ���õ�ס�ƺ� */
+.center-dock {
+    position: absolute;
+    left: 50%;
+    top: 43%;
+    z-index: 70;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    max-width: min(94%, 740px);
+    pointer-events: none;
+}
+
+.center-dock > * {
+    pointer-events: auto;
+}
+
+/* ������Ť����ͨ��ʽ������ԭ�����ڽ������Ŵ�һȦ����һ�� */
+.center-dock .actions {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    max-width: min(100%, 700px);
+}
+
+.center-dock .act {
+    /* �ֺͰ�ť���Ȳ���ʱ����һȦ���ϻ���Ҳ�����塢��ָҲ���׼ */
+    padding: 12px 20px;
+    min-height: 46px;
+    font-size: 16px;
+    border: 2px solid rgba(255, 220, 140, .45);
+    border-radius: 14px;
+    color: #fff8e6;
+    background: linear-gradient(180deg, rgba(40, 46, 44, .92), rgba(14, 20, 18, .95));
+    box-shadow: 0 8px 18px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .18);
+}
+
+.center-dock .act:hover {
+    filter: brightness(1.18);
+}
+
+.center-dock .act.pass {
+    color: #cfd8d3;
+    border-color: rgba(255, 255, 255, .22);
+}
+
+.center-dock .act.niu {
+    border-color: rgba(235, 200, 255, .65);
+}
+
+/* ��Ȧͬ�Ĺ⻷�����Ű�ť��Ե������һȦ�����Զ����ذ������������������Ƶ����� */
+.hu-big .hu-ring {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 214, 74, .8);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    animation: hu-ring-pulse 2.2s ease-in-out infinite;
+}
+
+.hu-big .hu-ring:nth-child(1) {
+    width: 104%;
+    height: 104%;
+    animation-delay: 0s;
+}
+
+.hu-big .hu-ring:nth-child(2) {
+    width: 130%;
+    height: 130%;
+    animation-delay: .3s;
+}
+
+.hu-big .hu-ring:nth-child(3) {
+    width: 162%;
+    height: 162%;
+    animation-delay: .6s;
+}
+
+.hu-big .hu-ring:nth-child(4) {
+    width: 200%;
+    height: 200%;
+    animation-delay: .9s;
+}
+
+@keyframes hu-ring-pulse {
+    0%, 100% {
+        opacity: .06;
+        transform: translate(-50%, -50%) scale(.97);
+        border-color: rgba(255, 200, 60, .55);
+        box-shadow: 0 0 0 rgba(255, 200, 60, 0);
+    }
+    50% {
+        opacity: .95;
+        transform: translate(-50%, -50%) scale(1.05);
+        border-color: rgba(255, 248, 214, 1);
+        box-shadow: 0 0 22px rgba(255, 210, 90, .6);
+    }
+}
+
+/* ------------------------------ �����̻� ------------------------------ */
+/* �����һ˲��ȫ��ů��һ�������Ų�������ը�� */
+.firework::before {
+    content: '';
+    position: fixed;
+    top:0;right:0;bottom:0;left:0;
+    pointer-events: none;
+    background: radial-gradient(circle at 50% 46%, rgba(255, 224, 130, .42), rgba(255, 190, 70, 0) 62%);
+    animation: hu-flash .6s ease-out forwards;
+}
+
+@keyframes hu-flash {
+    from {
+        opacity: 1;
+    }
+    to {
+        opacity: 0;
+    }
+}
+
+.firework {
+    position: absolute;
+    left: 50%;
+    top: 43%;
+    width: 0;
+    height: 0;
+    z-index: 95;
+    pointer-events: none;
+}
+
+.firework::before {
+    content: '';
+    position: absolute;
+    left: -62px;
+    top: -62px;
+    width: 124px;
+    height: 124px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 250, 220, .9), rgba(255, 214, 74, .25) 55%, transparent 70%);
+    animation: fw-flash .8s ease-out forwards;
+}
+
+.firework i {
+    position: absolute;
+    left: -4px;
+    top: -4px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--clr, #ffd960);
+    box-shadow: 0 0 12px 3px var(--clr, #ffd960);
+    transform: rotate(var(--ang)) translateX(0);
+    animation: fw-burst .95s cubic-bezier(.15, .75, .3, 1) forwards;
+}
+
+@keyframes fw-burst {
+    0% {
+        transform: rotate(var(--ang)) translateX(6px) scale(.4);
+        opacity: 0;
+    }
+    12% {
+        opacity: 1;
+    }
+    70% {
+        opacity: 1;
+    }
+    100% {
+        transform: rotate(var(--ang)) translateX(var(--dist)) scale(1.1);
+        opacity: 0;
+    }
+}
+
+@keyframes fw-flash {
+    0% {
+        transform: scale(.2);
+        opacity: 0;
+    }
+    30% {
+        transform: scale(1);
+        opacity: 1;
+    }
+    100% {
+        transform: scale(1.6);
+        opacity: 0;
+    }
+}
+
+@media (max-width: 760px) {
+    .hu-big {
+        width: 126px;
+        height: 126px;
+    }
+
+    .hu-big .hu-char {
+        font-size: 56px;
+    }
+
+    .center-dock .act {
+        padding: 9px 14px;
+        font-size: 14px;
+    }
+}
+
+
+.seat-top {
+    grid-column: 2;
+    grid-row: 1;
+    display: flex;
+    justify-content: center;
+}
+
+.seat-left {
+    grid-column: 1;
+    grid-row: 2;
+    display: flex;
+    align-items: center;
+}
+
+.seat-right {
+    grid-column: 3;
+    grid-row: 2;
+    display: flex;
+    align-items: center;
+}
+
+/* ------------------------------------------------------------------
+ * ����������ֻ���Լ������� + �ļҵ����ƣ������
+ *
+ * �Լҵ�ͷ��/��������/�������Լ�Χ��һȦ����ǽש�飬ȫ�����ء�
+ * DOM �ڵ���Ᵽ�� ���� renderOpp / renderWall ��������д���ݣ�
+ * ɾ��ڵ������Щ��Ⱦ�����Ҳ���Ԫ�ض������
+ *
+ * ��ǽʣ��������û�ж�������ʾ�� pool-head �ġ���ǽ N��С��ǩ�
+ * ������ .table ǰ׺��������ԣ���ñ� wall.css / river.css ���
+ * display:flex ���尴����˳��ǻ�ȥ��
+ * ------------------------------------------------------------------ */
+.table .seat-top,
+.table .seat-left,
+.table .seat-right,
+.table .wall-row,
+.table .wall-col {
+    display: none;
+}
+
+/* �ƺ������м�һ�У������ø���¶�� */
+.table .pool {
+    grid-column: 2;
+    grid-row: 1;
+}
+
+/* ------------------------------------------------------------------
+ * ���ั¶��
+ *
+ * �ԡ������ܡ�Ť��̯����������խ�������Һ��ϼң��ұ߶ԼҺ��¼ҡ�
+ * �м�ֻ���ƺ�������Ų����Ľ��ҷ��ƣ��Լ��ĸ�¶Ҳѹ�����ƺӡ�
+ * ------------------------------------------------------------------ */
+
+.meld-side {
+    grid-row: 1;
+    display: grid;
+    /* �������������ң���һ���������ڶ��������������м䣬������ȫ�Գ� */
+    grid-template-rows: 1fr 1fr;
+    align-content: stretch;
+    gap: 6px;
+    min-width: 0;
+    min-height: 0;
+    align-self: stretch;
+    height: 100%;
+    padding: 5px;
+    border-radius: 14px;
+    background: rgba(2, 18, 12, .26);
+    border: 1px solid rgba(255, 255, 255, .06);
+    /* ��¶�ͻ��ƿ��������У���ѳ����Ĳõ� */
+    overflow: visible;
+}
+
+/* ���Ҷ�û�и�¶ʱ���������ƺ����������߸���ռ 176px */
+.meld-side.hidden {
+    display: none;
+}
+
+.meld-side-left {
+    grid-column: 1;
+}
+
+.meld-side-right {
+    grid-column: 3;
+}
+
+/* һ��һ���飺���� + ��¶ + Ť��ȥ�Ļ� */
+.side-block {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 4px;
+    border-radius: 10px;
+    background: rgba(0, 0, 0, .2);
+    /* ÿ�Ұ����ݸ߶��ţ����г����� + һ��Ť����������Ҳ���ụ�༷ѹ���� */
+    flex: 0 0 auto;
+    /* ���Ӹ����ǰ�����ߣ��鱾������������ݣ�������һ��Ƭ */
+    align-self: start;
+    min-height: 0;
+    overflow: visible;
+}
+
+/* ����ֻʣ�ϼ�һ�ң����������棬��Ѱ�����߳��� */
+.side-block:only-child {
+    flex: 0 0 auto;
+    max-height: 100%;
+}
+
+/* ��ͷ����λ���� + ��λ��ϵ + ���� + ׯ��� + ���֣�������ʱ�����۵��ڶ��У� */
+.side-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 2px 3px;
+    min-width: 0;
+    padding: 0 1px 2px;
+}
+
+/* �� / �� / �� / ����ׯ���Ǽһ��ɽ�ף�һ���ҵõ�ׯ */
+.side-wind {
+    flex: none;
+    min-width: 18px;
+    height: 18px;
+    line-height: 18px;
+    text-align: center;
+    border-radius: 5px;
+    font-size: 11px;
+    color: #e2d6bd;
+    background: rgba(255, 255, 255, .1);
+}
+
+.side-block.is-dealer .side-wind {
+    color: #20180a;
+    background: linear-gradient(180deg, #f2d78f, #d3aa50);
+}
+
+/* �ϼ� / �Լ� / �¼ң���λ��ϵ�ȷ�λ���ϣ�����ڷ�λ���� */
+.side-rel {
+    flex: none;
+    font-size: 10px;
+    letter-spacing: .5px;
+    color: rgba(255, 255, 255, .34);
+}
+
+.side-name {
+    flex: 1 1 40px;
+    min-width: 0;
+    font-size: 11.5px;
+    color: var(--text-dim);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* ���֣����ֺ������ң���ɫ���������ϵ��ĸ�����һ�£���ɫ����򸺷�ת�죩 */
+.side-head .side-score {
+    flex: none;
+    margin-left: auto;
+    font-size: 10.5px;
+    line-height: 16px;
+    letter-spacing: -.2px;
+}
+
+/* ׯ һ��С��ǣ�ɨһ�۾����ҵ�ׯ�� */
+.side-mark {
+    flex: none;
+    font-size: 10px;
+    line-height: 16px;
+    padding: 0 4px;
+    border-radius: 5px;
+}
+
+.side-mark.dealer {
+    color: #20180a;
+    background: linear-gradient(180deg, #f2d78f, #d3aa50);
+}
+
+/* ������ѹ��һ����ʮ������ʱ����λ��ϵ����λ����λ�����ֺͱ�� */
+@media (max-width: 860px) {
+    .side-rel {
+        display: none;
+    }
+}
+
+/*
+ * ������¶��һ��**����**¶���������׻��У����ŵĳ�/�������ŵĸܶ��ڸ������Լ���խ��
+ * ԭ��һ��һ������¶���������������Ѱ�����߳ű���ѹ����һ�����ϡ�
+ */
+.meld-side .melds {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3px 4px;
+    height: auto;
+    max-height: none;
+    flex: 0 0 auto;
+    min-height: 0;
+    overflow: visible;
+    justify-items: stretch;
+    align-content: start;
+}
+
+/* ÿ��������Լ�һ�У����治����ʱ������խ�������ѵ����Ų����� */
+.meld-side .meld {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 1px;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+    max-width: 100%;
+    flex: 0 1 auto;
+    /* �������š��ƶѡ���ɫ������խ��Ų���¶��һ���յ��� */
+    background: none;
+    border-radius: 0;
+}
+
+/* ��Ť����������ǩ������ǰ�棬Сһ��ʡ��� */
+.meld-side .meld .tag {
+    flex: none;
+    align-self: center;
+    font-size: 9px;
+    line-height: 12px;
+    padding: 0 1px;
+    margin: 0 1px 0 0;
+}
+
+/* ����������ƺ�ͬ�ߴ磨26px ���1.42 ���ߣ������ŲŲ��Ѿ���
+   �� `--game-tile-w` �������� river-all �����ƿ�Ȱ���һ���κζϵ㶼���᲻һ�� */
+.meld-side .tile.tiny,
+.meld-side .tile.small {
+    --w: var(--game-tile-w);
+    flex: 0 1 auto;
+    min-width: 10px;
+}
+
+/* Ť�� + Ť��ֻռһ�У�������һ�������ͬ������խ���涵ס */
+.meld-side .flower-row {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 1px;
+    flex: 0 0 auto;
+    max-height: none;
+    overflow: hidden;
+}
+
+.meld-side .flower-row .meld {
+    padding: 0;
+    margin: 0;
+    background: none;
+    flex: 0 1 auto;
+    min-width: 0;
+    flex-wrap: nowrap;
+    overflow: visible;
+}
+
+.meld-side .flower-row .tile.tiny,
+.meld-side .flower-row .tile.small {
+    --w: var(--game-tile-w);
+    flex: 0 1 auto;
+    min-width: 10px;
+}
+
+.opp {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+    padding: 7px 8px;
+    border-radius: 15px;
+    background: rgba(3, 20, 14, .34);
+    border: 1px solid rgba(255, 255, 255, .07);
+    transition: border-color .25s, box-shadow .25s;
+    overflow: hidden;
+}
+
+/* ���ҵ��Ʊ� / ��¶�߶�д�������ƴ���ֻ�������������ı�����߶� */
+.seat-top .opp {
+    height: 126px;
+}
+
+/* ���ָ�¶ͳһСһ�ţ���֤һ�и�¶���������ڹ̶��߶��� */
+.opp .melds .tile {
+    --w: 26px;
+}
+
+.seat-left .opp,
+.seat-right .opp {
+    max-height: 100%;
+}
+
+/* �������ҵ������������һ�У���һ��ֻ�� 124~172px ������� 14 ��Ҫ�۳����У�
+   ������һ̯���飻������˳�������ıߣ�һ�������廹ʣ���ţ�Ҳ������¶���ط���
+   �ֻ��������խ���м����и������Ծ��ߺ��ţ��� responsive.css �� .back-row�� */
+@media (min-width: 861px) {
+    .seat-left .back-row,
+    .seat-right .back-row {
+        flex-direction: column;
+        flex-wrap: nowrap;
+        align-items: center;
+        height: auto;
+        padding-left: 0;
+    }
+
+    /* �Ʊ���������һ�š����ý�һ�㣺14 ��һ�� 230px���м���һ�зŵ��£�
+       �����м�����ֻʣ 300 ��ͷ��responsive.css ������һ�� */
+    .seat-left .back,
+    .seat-right .back {
+        width: 16px;
+        height: 22px;
+        margin-left: 0;
+        margin-top: -6px;
+    }
+
+    /* ��һ�Ų����ϵ������н��Ÿ�¶�ţ���Ʈ */
+    .seat-left .back:first-child,
+    .seat-right .back:first-child {
+        margin-top: 0;
+    }
+}
+
+.opp.active {
+    border-color: rgba(227, 195, 123, .65);
+    box-shadow: 0 0 0 1px rgba(227, 195, 123, .45), 0 0 26px rgba(227, 195, 123, .16);
+}
+
+.opp-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+}
+
+.wind {
+    width: 20px;
+    height: 20px;
+    flex: none;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-family: "STKaiti", "KaiTi", serif;
+    background: rgba(255, 255, 255, .14);
+    color: #eaf6ee;
+}
+
+/* �Լ���ׯ��ʱ��λ���»���ף��������Եġ�ׯ����Ƕ��� */
+.wind.dealer {
+    background: linear-gradient(180deg, #f2d78f, #d3aa50);
+    color: #20180a;
+}
+
+/* �����Ա��Ǹ���ׯ��С�� */
+.tag.dealer {
+    color: #20180a;
+    background: linear-gradient(180deg, #f2d78f, #d3aa50);
+}
+
+.opp-name {
+    font-size: 12.5px;
+    max-width: 84px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.score {
+    font-size: 12px;
+    color: var(--gold);
+    font-variant-numeric: tabular-nums;
+}
+
+.back-row {
+    display: flex;
+    gap: 0;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-content: center;
+    padding-left: 4px;
+    /* �Ʊ��и߶ȹ̶���13 �Ż��� 14 �Ŷ����ı�������߶� */
+    height: 44px;
+    overflow: hidden;
+}
+
+.back {
+    position: relative;
+    width: 15px;
+    height: 23px;
+    margin-left: -4px;
+    border-radius: 3px;
+    overflow: hidden;
+    background: var(--back-bg, linear-gradient(180deg, #37a874, #0e4530));
+    box-shadow: inset 0 0 0 1px var(--back-edge, rgba(255, 255, 255, .22)), 0 2px 4px rgba(0, 0, 0, .35);
+}
+
+/* back pattern: a second layer over the color, invisible when the tile is tiny */
+.back::after {
+    content: '';
+    position: absolute;
+    top:2px;right:2px;bottom:2px;left:2px;
+    border-radius: 2px;
+    background-image: var(--back-art, none);
+    background-size: var(--back-art-size, auto);
+    opacity: .85;
+}
+
+/* ���ָ������������ţ���һ�����䵽�Ʊ����� */
+.back.drawn {
+    animation: back-in .26s cubic-bezier(.22, 1.4, .5, 1) both;
+}
+
+@keyframes back-in {
+    0% {
+        transform: translate(-16px, -20px) scale(.7);
+        opacity: 0;
+        box-shadow: 0 0 14px 4px rgba(227, 195, 123, .9);
+    }
+
+    100% {
+        transform: translate(0, 0) scale(1);
+        opacity: 1;
+    }
+}
+
+.opp .melds {
+    justify-content: center;
+}
+
+/* ��ǰ�Ļ��ƣ���Ť�����š���Ť�ĸ�һ�㣬�ļҶ���ʾ������Ť��Ҳ���ü� */
+.flower-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 0;
+    flex: none;
+}
+
+.flower-row .tile {
+    --w: 22px;
+}
+
+.flower-row .tile.wait {
+    animation: flower-wait 1.1s ease-in-out infinite;
+    box-shadow: 0 0 0 2px rgba(227, 195, 123, .75);
+    border-radius: 4px;
+}
+
+/* ��ûŤ�Ļ��ƾͰ�������������һ�£��������ǡ�Ť���� */
+.my-hand .tile.in-hand-flower {
+    box-shadow: 0 0 0 2px rgba(240, 197, 92, .9), 0 0 14px rgba(240, 190, 60, .55);
+    animation: flower-wait 1.3s ease-in-out infinite;
+}
+
+.my-hand .tile.in-hand-flower::before {
+    content: '\626d';
+    position: absolute;
+    /* .tile::before �� top:0;right:0;bottom:0;left:0;�����Ʋ㣬�������� left/bottom �ջ�����
+       ���򡸻����Ǳ�ᱻ�ų����������ƵĽ�ɫ����飨z-index:2 ֱ�Ӹ�ס���棩��
+       �������￴�ž���һ���壻�������Ʋ�������࣬�����Ǳ����� */
+    left: auto;
+    bottom: auto;
+    right: 1px;
+    top: 1px;
+    z-index: 2;
+    padding: 0 3px;
+    border-radius: 4px;
+    font-size: 9px;
+    line-height: 12px;
+    color: #4a2c00;
+    background: linear-gradient(180deg, #ffe9a8, #e8b84b);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .35);
+}
+
+@keyframes flower-wait {
+    0%, 100% {
+        transform: translateY(0);
+    }
+    50% {
+        transform: translateY(-2px);
+    }
+}
+
+/* ׯ����ھ���˵����Ͷ������������ð��������ͷ����ׯ�ң�˵�� 3 ���Լ��� */
+.dealer-say {
+    position: fixed;
+    z-index: 98;
+    padding: 12px 16px 13px;
+    border-radius: 14px;
+    background: linear-gradient(160deg, rgba(34, 48, 42, .98), rgba(20, 30, 26, .98));
+    border: 1px solid rgba(227, 195, 123, .45);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, .5);
+    pointer-events: none;
+    animation: say-in .2s ease-out;
+    transition: opacity .28s ease;
+}
+
+.dealer-say.out {
+    opacity: 0;
+}
+
+.dealer-say em {
+    display: block;
+    font-style: normal;
+    font-size: 11.5px;
+    letter-spacing: .5px;
+    color: var(--text-dim);
+}
+
+.dealer-say b {
+    display: block;
+    margin-top: 2px;
+    font-size: 21px;
+    line-height: 1.45;
+    letter-spacing: 2px;
+    color: var(--gold);
+    font-weight: 700;
+}
+
+.dealer-say span {
+    display: block;
+    margin-top: 4px;
+    font-size: 12.5px;
+    line-height: 1.7;
+    color: #cfdcd4;
+}
+
+/* β�ͣ�������ׯ���Ϸ�ʱ���£�.below��������ׯ���·���ʱ���ϡ��������� JS ��׼ׯ�� */
+.dealer-say-tail {
+    position: absolute;
+    bottom: -7px;
+    width: 12px;
+    height: 12px;
+    background: rgba(20, 30, 26, .98);
+    border-right: 1px solid rgba(227, 195, 123, .45);
+    border-bottom: 1px solid rgba(227, 195, 123, .45);
+    transform: rotate(45deg);
+}
+
+.dealer-say.below .dealer-say-tail {
+    top: -7px;
+    bottom: auto;
+    transform: rotate(-135deg);
+}
+
+@keyframes say-in {
+    from {
+        opacity: 0;
+        transform: translateY(8px) scale(.97);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+/* ------------------------------ ���� ------------------------------ */
+/* ��һ�����֣������ƺ��������е����ұߣ�������������Ҳ����ռ�������� */
+.turn-clock {
+    flex: none;
+    min-width: 22px;
+    text-align: right;
+    font-size: 15px;
+    font-weight: 800;
+    line-height: 18px;
+    font-variant-numeric: tabular-nums;
+    color: rgba(255, 226, 156, .95);
+    text-shadow: 0 1px 0 rgba(0, 0, 0, .5), 0 0 10px rgba(255, 200, 90, .35);
+    transition: color .25s;
+}
+
+.turn-clock.urgent {
+    color: #ff9d6e;
+    animation: clock-blink .7s steps(1, end) infinite;
+}
+
+@keyframes clock-blink {
+    50% {
+        opacity: .4;
+    }
+}
+
+/* ------------------------------ ������Ť ------------------------------ */
+/* ���ƺ������ɫľ�� + ��ߣ������ֺ��������ţ�����תһȦ��â������ɨһ���߹⣬
+   ���֮ǰ�Ǹ�������Ĵ��֡���ͬʱ��һ�����档 */
+.act-fx {
+    position: absolute;
+    left: 50%;
+    top: 40%;
+    z-index: 90;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    animation: act-banner .92s cubic-bezier(.2, 1.1, .3, 1) both;
+}
+
+.act-rays {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 440px;
+    height: 440px;
+    margin: -220px 0 0 -220px;
+    border-radius: 50%;
+    background: repeating-conic-gradient(from 0deg, var(--fx-glow, rgba(255, 200, 90, .8)) 0deg 5deg, transparent 5deg 17deg);
+    -webkit-mask: radial-gradient(circle, #000 8%, rgba(0, 0, 0, .55) 34%, transparent 64%);
+    mask: radial-gradient(circle, #000 8%, rgba(0, 0, 0, .55) 34%, transparent 64%);
+    opacity: .25;
+    animation: act-rays-spin 1.2s ease-out both;
+}
+
+.act-band {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    max-width: 64vw;
+    padding: 7px 30px 9px;
+    border-radius: 14px;
+    border: 2px solid rgba(255, 206, 120, .78);
+    background: linear-gradient(180deg, rgba(96, 24, 14, .93), rgba(30, 8, 5, .96));
+    box-shadow: 0 0 0 5px rgba(0, 0, 0, .26), 0 16px 36px rgba(0, 0, 0, .5),
+        inset 0 0 26px rgba(255, 170, 70, .16);
+    overflow: hidden;
+}
+
+/* ����ɨ����һ���� */
+.act-band::after {
+    content: '';
+    position: absolute;
+    top: -10%;
+    bottom: -10%;
+    left: -45%;
+    width: 40%;
+    background: linear-gradient(100deg, transparent, rgba(255, 246, 210, .4), transparent);
+    transform: skewX(-18deg);
+    animation: act-shine .85s ease-out .06s both;
+}
+
+.act-fx b {
+    font-size: clamp(30px, 4.6vw, 50px);
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: 4px;
+    color: #ffefc2;
+    text-shadow: 0 2px 0 rgba(90, 30, 0, .55), 0 0 22px var(--fx-glow, rgba(255, 205, 90, .8));
+}
+
+.act-fx em {
+    font-style: normal;
+    font-size: clamp(17px, 2.4vw, 25px);
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: #ffe3a6;
+    max-width: 32vw;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* ˭�������������������С�����ڶ�����ǰ�棬�ϵ����ֲ���������Ϸ */
+.act-who {
+    font-style: normal;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0;
+    color: rgba(255, 227, 166, .72);
+    max-width: 24vw;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.act-fx.peng { --fx-glow: rgba(255, 200, 84, .85); }
+.act-fx.chi { --fx-glow: rgba(124, 232, 164, .8); }
+.act-fx.gang { --fx-glow: rgba(255, 124, 72, .95); }
+.act-fx.niu { --fx-glow: rgba(214, 154, 255, .85); }
+
+.act-fx.chi .act-band {
+    border-color: rgba(150, 226, 166, .65);
+    background: linear-gradient(180deg, rgba(16, 66, 40, .93), rgba(6, 26, 17, .96));
+}
+
+.act-fx.niu .act-band {
+    border-color: rgba(206, 160, 255, .7);
+    background: linear-gradient(180deg, rgba(52, 26, 82, .93), rgba(20, 9, 34, .96));
+}
+
+/* ����������ײ�Ķ�����Ƶ���ı��þ��������ڽ����棬���¹����� */
+.act-video {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    z-index: 91;
+    /* Chrome 76 不认 min()，先给固定宽度兜底，新内核再用 min() 自适应 */
+    width: 300px;
+    width: min(40vw, 300px);
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    pointer-events: none;
+}
+
+.act-video-mp4 {
+    display: block;
+    width: 100%;
+    height: auto;
+    /* �ز��� 16:9����ռ��λ�ã���Ȼ��Ƶ������һ�¸߶ȴ� 0 ��ʵ�����Ż������� */
+    aspect-ratio: 16 / 9;
+    object-fit: contain;
+    background: transparent;
+    /* 一开始就显示：Chrome 76 对 opacity:0 的 video 会跳过解码，永远等不到 playing */
+    opacity: 1;
+}
+
+/* 光晕和边缘羽化只在支持 aspect-ratio 的新内核上开：
+   老内核给 <video> 加 -webkit-mask/filter 会走不了硬件合成，画面直接黑掉 */
+@supports (aspect-ratio: 16 / 9) {
+    .act-video-mp4 {
+        filter: drop-shadow(0 0 26px rgba(255, 205, 120, .32));
+        -webkit-mask: radial-gradient(closest-side, #000 82%, rgba(0, 0, 0, .9) 92%, transparent 100%);
+        mask: radial-gradient(closest-side, #000 82%, rgba(0, 0, 0, .9) 92%, transparent 100%);
+    }
+}
+
+/* 部分 ROM 会在 <video> 上盖一层原生「开始播放」按钮，把画面整个挡住；
+   动作视频和首页小视频一样，把原生控件全部隐藏 */
+.act-video-mp4::-webkit-media-controls,
+.act-video-mp4::-webkit-media-controls-enclosure,
+.act-video-mp4::-webkit-media-controls-panel,
+.act-video-mp4::-webkit-media-controls-play-button,
+.act-video-mp4::-webkit-media-controls-start-playback-button,
+.act-video-mp4::-webkit-media-controls-overlay-play-button,
+.act-video-mp4::-internal-media-controls-overlay-play-button {
+    display: none !important;
+    -webkit-appearance: none !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+    width: 0 !important;
+    height: 0 !important;
+}
+
+.act-video-mp4.playing {
+    opacity: 1;
+    transition: opacity .18s;
+}
+
+.act-video-cap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: -8px;
+    padding: 4px 18px 5px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 206, 120, .6);
+    background: rgba(28, 8, 5, .84);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, .42);
+    animation: say-in .3s ease-out .16s both;
+}
+
+.act-video-cap b {
+    font-size: 21px;
+    letter-spacing: 2px;
+    color: #ffefc2;
+}
+
+.act-video-cap em {
+    font-style: normal;
+    font-size: 15px;
+    font-weight: 700;
+    color: #ffe3a6;
+}
+
+@keyframes act-video-in {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes act-banner {
+    0% {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(.55) rotate(-5deg);
+    }
+    22% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1.08) rotate(1.5deg);
+    }
+    34% {
+        transform: translate(-50%, -50%) scale(.99) rotate(0deg);
+    }
+    42% {
+        transform: translate(-50%, -50%) scale(1.025);
+    }
+    74% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: translate(-50%, -57%) scale(.97);
+    }
+}
+
+@keyframes act-rays-spin {
+    from {
+        transform: rotate(0deg) scale(.6);
+        opacity: 0;
+    }
+    30% {
+        opacity: .28;
+    }
+    to {
+        transform: rotate(160deg) scale(1);
+        opacity: .1;
+    }
+}
+
+@keyframes act-shine {
+    from {
+        left: -45%;
+    }
+    to {
+        left: 115%;
+    }
+}
+
+/* �ܣ���������һ�𣬷����оͳ����� */
+.table-shell.shake {
+    animation: desk-shake .42s ease-in-out;
+}
+
+@keyframes desk-shake {
+    0%, 100% {
+        transform: translate(0, 0);
+    }
+    20% {
+        transform: translate(-5px, 2px);
+    }
+    40% {
+        transform: translate(5px, -2px);
+    }
+    60% {
+        transform: translate(-3px, 1px);
+    }
+    80% {
+        transform: translate(3px, -1px);
+    }
+}
+
+/* ������ť����ʱ���һ��ð��������/��/��ͬʱ����Ҳ������һƬ */
+.center-dock .act {
+    animation: act-btn-in .26s cubic-bezier(.2, .9, .3, 1) both;
+}
+
+.center-dock .act:nth-child(2) { animation-delay: .04s; }
+.center-dock .act:nth-child(3) { animation-delay: .08s; }
+.center-dock .act:nth-child(4) { animation-delay: .12s; }
+.center-dock .act:nth-child(n+5) { animation-delay: .16s; }
+
+@keyframes act-btn-in {
+    from {
+        opacity: 0;
+        transform: translateY(10px) scale(.92);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+/* ------------------------------ ����Сͼ�갴ť����ͣ / ����� ------------------------------ */
+.topbar .btn.icon-only {
+    padding: 5px 9px;
+    font-size: 15px;
+    line-height: 1;
+    min-width: 34px;
+}
+
+/* ------------------------------ ��ͣ���� ------------------------------ */
+.pause-mask {
+    position: fixed;
+    top:0;right:0;bottom:0;left:0;
+    z-index: 200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, .62);
+    backdrop-filter: blur(3px);
+}
+
+.pause-mask.hidden {
+    display: none;
+}
+
+.pause-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 36px 44px;
+    border-radius: 22px;
+    background: linear-gradient(180deg, rgba(28, 40, 34, .98), rgba(12, 20, 16, .98));
+    border: 1px solid rgba(227, 195, 123, .4);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, .6);
+    text-align: center;
+}
+
+.pause-box .pause-icon {
+    font-size: 48px;
+    line-height: 1;
+    color: var(--gold);
+}
+
+.pause-box h2 {
+    margin: 4px 0 0;
+    font-size: 22px;
+    color: #fff;
+}
+
+.pause-box p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--text-dim);
+    max-width: 220px;
+}
+
+.pause-box .btn {
+    margin-top: 8px;
+    padding: 10px 32px;
+    font-size: 16px;
+}
+
+
+
+/* Chrome < 84 不认 flex gap，用 margin 代替 */
+@supports not (gap: 1px) {
+}
+
+/* ------------------------- 老 WebView 兜底 ------------------------- */
+/* clamp() 从 Chrome 79 才支持；aspect-ratio 从 Chrome 88 才支持 */
+/* OPPO A35 Android 10 自带 Chrome 76，这俩全不认 → 吃碰杠扭动画字没字号，视频层没高度 */
+@supports not (width: clamp(1px, 2vw, 3px)) {
+    .act-fx b { font-size: 42px; }
+    .act-fx em { font-size: 22px; }
+}
+@supports not (aspect-ratio: 1/1) {
+    .act-video-mp4 { height: 169px; }
+}
+/* Chrome 76: no flex gap on flex containers, use sibling margins */
+@supports not (gap: 1px) {
+    .topbar > * + * { margin-left: 8px; }
+    .center-dock .actions > * + * { margin-left: 10px; }
+    .opp-head > * + * { margin-left: 6px; }
+    .side-head > * + * { margin-left: 3px; }
+    .meld-side .meld > * + * { margin-left: 1px; }
+    .meld-side .flower-row > * + * { margin-left: 1px; }
+    .flower-row > * + * { margin-left: 2px; }
+    .act-band > * + * { margin-left: 12px; }
+    .act-video-cap > * + * { margin-left: 8px; }
+}
