@@ -5177,3 +5177,69 @@ pwsh -File apple/tools/gen-rule-fixtures.ps1
 - `project.pbxproj` 交叉核对全绿（14 个 Swift 全进 Sources，无孤儿、无重复 ID）；
 - `gen-rule-fixtures.ps1` 跑通，26 条基准已落 `apple/Tests/fixtures.json`；
 - Swift 侧仍未编译过（Windows 无 swiftc），首次 CI 会暴露语法问题，`RuleCheck` 会同时告诉他算法对不对。
+
+---
+
+## 第一百零五节 2.0.178：替人动手的时限统一到「规则里选的出牌时限」
+
+### 一、怎么发现的
+
+先按爸爸上一句「单机放宽到 30 秒」改了服务端（`Room` 里单机把 `actionTimeoutSeconds` 提到 30）。
+真机抓到吃碰机会时截图一看，两头对不上：
+
+- 顶部读秒是服务端的 **20s**（30 秒表走了 10 秒）；
+- 「碰 / 过」按钮下面写的是「**5 秒后自动替你打**」。
+
+那句小字是前端自己的一只表：`table.js` 把 `CLAIM_IDLE_MS` 写死成 15000。也就是说，
+服务端这一手给了 30 秒，**前端第 15 秒就替你把「碰」点成「过」**——吃碰杠照样来不及想，
+那条改动在吃碰场景下等于没生效。
+
+爸爸当即给了口径：**时间按规则里选的来，用户改成 30 都按 30；房主改的规则要带到加入者那边。**
+
+### 二、改法
+
+1. **撤掉隐式特例**：`Room` 里 `if (singlePlayer) game.relaxActionTimeout(30)` 与
+   `Game.relaxActionTimeout()` 一起删掉。不再有「单机偷偷 30、联机 15」这种双口径，
+   一切以规则里的 `turnSeconds` 为准（设置页是 5~60 的数字输入，默认 15）。
+2. **前端不自成一套**：`table.js` 的写死常量换成 `claimIdleMs()`：
+
+   ```js
+   function claimIdleMs() {
+       var view = S.view;
+       var seconds = view && view.settings && view.settings.turnSeconds;
+       if (typeof seconds !== 'number' || seconds < 5) { seconds = 15; }
+       return Math.max(3000, seconds * 1000);
+   }
+   ```
+
+   取值来源是视图里的 `settings.turnSeconds`——**房主的设置随视图下发，加入者读到的就是房主的**，
+   所以「房主改 30、四家都 30」不用另做同步。
+3. 倒计时文案（`tickClaimClock`）与真正的替打定时器（`setTimeout(onClaimIdle, ...)`）都改用这个函数，
+   保证「写几秒」和「几秒后真动手」是同一个数。
+4. 不留「前端比服务端早一点」的余量。同时到点不会抢：服务端先替他打了，动作按钮会先消失，
+   `onClaimIdle` 里那句 `stillWaiting` 判空就不动手。
+
+### 三、真机验证（小米 13，2.0.178）
+
+| 步骤 | 结果 |
+| --- | --- |
+| 设置页「出牌时限」改成 30 并保存 | 落库 `turnSeconds=30` |
+| 回首页开单机新局（房号 758453） | 视图里 `settings.turnSeconds=30` |
+| 轮到我出牌 | 顶部读秒 **30**、牌桌时钟显示 **30s** |
+| 前端替打时限 | `claimIdleMs()` = **30000 毫秒** |
+| 直接试一次替打提示 | 文案「**30 秒后自动替你打**」，停表后正常隐藏 |
+
+两次蹲点没碰到吃碰机会（AI 出牌太快），所以吃碰那一步是用「手动起一次表」验证的：
+提示文案与时限都按 30 秒算，和出牌同一个函数。
+
+### 四、附带说明
+
+- 设置页输入框限制 5~60；我把它设成 30 做验证并保留，你要 15 自己改回去就行；
+- 联机时读秒本来就在房主导出的规则里，加入者这台设备不用另存一份，
+  换房主即换规则。
+
+### 五、验证
+
+- 单测 **158 / 0 / 0**（1 skipped）；
+- `releaseCheck OK: 2.0.178 (2000178)`，缓存串 `20261209z178`；
+- 服务端与前端现在都只认一个来源：`settings.turnSeconds`。
