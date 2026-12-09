@@ -804,6 +804,14 @@ final class ApiRouter {
         return json(ok(object))
     }
 
+    /// 同一件事的「已经在内存里拼好 JSON 文本」版本（改档案后回写时用）
+    private func saveLocalJson(_ url: URL, _ text: String, _ label: String) throws -> Any {
+        guard let data = text.data(using: .utf8) else {
+            throw ApiError("\(label)格式错误")
+        }
+        return try saveLocalJson(url, data, label)
+    }
+
     /// 规则设置：前端传上来什么就用什么，缺的项按默认值
     private static func settings(from dict: [String: Any]?) -> GameSettings {
         var s = GameSettings()

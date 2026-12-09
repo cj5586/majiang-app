@@ -96,20 +96,20 @@ final class TurnFlow {
         let gap = g.players[seat].ai ? Game.drawPauseMs : Game.tingDiscardGapMs
         let task: () -> Void = { [weak self] in
             guard let self = self else { return }
-            objc_sync_enter(self.g.lock)
+            self.g.lock.lock()
             if self.g.turnToken != token || self.g.phase != .turn || self.g.currentSeat != seat
                 || !self.g.players[seat].hand.contains(where: { $0 === tile }) {
-                objc_sync_exit(self.g.lock)
+                self.g.lock.unlock()
                 return
             }
             self.g.turnFlow.doDiscard(seat, tile, true)
-            objc_sync_exit(self.g.lock)
+            self.g.lock.unlock()
         }
         guard let scheduler = g.scheduler else {
             task()
             return
         }
-        scheduler.asyncAfter(deadline: .now() + .milliseconds(gap), execute: task)
+        scheduler.asyncAfter(deadline: .now() + .milliseconds(Int(gap)), execute: task)
     }
 
     /// 手牌里第一张能打出去的牌（花牌打不出去，只能扭）

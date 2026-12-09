@@ -12,10 +12,10 @@
 
 import Foundation
 
-struct GameResult {
+final class GameResult {
 
     /// 一家胡牌的明细（Java 里是静态内部类 Winner）
-    struct Winner {
+    final class Winner {
         var seat = 0
         var name = ""
         var types: [String] = []

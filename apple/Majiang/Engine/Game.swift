@@ -9,7 +9,7 @@
 //
 //  与 Java 的几点差异（都是 Swift 语言层，不是规则层）：
 //  · Java 的 ScheduledExecutorService 换成 DispatchQueue（scheduler 走 AI/骰子节奏，timerScheduler 专管超时判负）；
-//  · Java 的 synchronized(lock) 换成 objc_sync_enter/exit 同一把 NSObject 锁；
+//  · Java 的 synchronized(lock) 换成同一把 NSRecursiveLock（可重入，语义与 Java 监视器一致）；
 //  · Java 的 Set<Action.Type> 用 Swift Set 代替 —— **注意 Swift 的 Set 无序**，
 //    Java 那边是 LinkedHashSet，前端如果靠顺序摆按钮，这里要改成有序结构（待接 GameView 时确认）。
 //
@@ -52,7 +52,7 @@ final class Game {
         return Int64(Date().timeIntervalSince1970 * 1000)
     }
 
-    let settings: GameSettings
+    var settings: GameSettings
     let players: [GamePlayer]
     let scheduler: DispatchQueue?
     /// BUG-038：超时判负用的计时池，与 AI / 骰子节奏那个池分开；为 nil 时退回 scheduler
@@ -140,7 +140,7 @@ final class Game {
     /// 是否为开局第一巡（用于天胡判定）
     var firstTurnOfGame = false
     /// 与 Room 共用的锁对象：所有写 Game 状态的入口都必须持这把锁
-    let lock: NSObject
+    let lock: NSRecursiveLock
 
     var result: GameResult?
     var huangZhuangDoubleActive = false
@@ -152,7 +152,7 @@ final class Game {
     private var tingCache: [[[String: Any]]?] = [nil, nil, nil, nil]
 
     init(settings: GameSettings?, players playerList: [GamePlayer], random: JavaRandom?,
-         scheduler: DispatchQueue?, aiDelayMs: Int, sharedLock: AnyObject?) {
+         scheduler: DispatchQueue?, aiDelayMs: Int, sharedLock: NSRecursiveLock?) {
         // BUG-020：以前直接持有房间那份 settings 的引用，局内改混牌会写回房间配置。
         // 这里拿一份自己的副本，局内怎么改都不外溢。
         self.settings = settings?.copy() ?? GameSettings()
@@ -163,11 +163,7 @@ final class Game {
         self.actionTimeoutSeconds = max(1, self.settings.turnSeconds)
         self.deadline = 0
         // O2：与 Room 共用一把锁 —— HTTP 入口用 synchronized(Room)，这里的定时回调必须互斥
-        if let shared = sharedLock as? NSObject {
-            self.lock = shared
-        } else {
-            self.lock = NSObject()
-        }
+        self.lock = sharedLock ?? NSRecursiveLock()
     }
 
     /// 一局开始
@@ -176,8 +172,8 @@ final class Game {
     ///   - huangZhuangDouble: 本局是否吃上一局荒庄的翻倍
     ///   - firstDealDelayMs: 开局摇骰动画要播多久才抓第一把牌（毫秒，0 = 用默认值）
     func start(_ dealerSeat: Int, _ huangZhuangDouble: Bool, _ firstDealDelayMs: Int) {
-        objc_sync_enter(lock)
-        defer { objc_sync_exit(lock) }
+        lock.lock()
+        defer { lock.unlock() }
         self.dealerSeat = dealerSeat
         self.currentSeat = dealerSeat
         self.huangZhuangDoubleActive = huangZhuangDouble
@@ -293,22 +289,22 @@ final class Game {
 
     /// 真人点了「投骰子」：开局的等待到此为止，骰子动画播 animMs 之后开始抓牌
     func ackRollDice(_ animMs: Int) {
-        objc_sync_enter(lock)
+        lock.lock()
         dealFlow.startDealNow(animMs)
-        objc_sync_exit(lock)
+        lock.unlock()
     }
 
     /// 中途散场：玩家退出、房间没人了，把牌局直接摁成已结束
     func abort() {
-        objc_sync_enter(lock)
+        lock.lock()
         phase = .finished
-        objc_sync_exit(lock)
+        lock.unlock()
     }
 
     /// 散场前把没打完的这局结掉（BUG-046）：房间没了也得把局内的花分、杠分、当前进出落进账本
     func settleForClose(_ summary: String) {
-        objc_sync_enter(lock)
-        defer { objc_sync_exit(lock) }
+        lock.lock()
+        defer { lock.unlock() }
         if phase == .finished {
             return
         }
@@ -317,8 +313,8 @@ final class Game {
 
     /// 开门第一把摇出来了：亮给前端，让它把这一把播出去
     func revealOpenDice1() {
-        objc_sync_enter(lock)
-        defer { objc_sync_exit(lock) }
+        lock.lock()
+        defer { lock.unlock() }
         if openSeat < 0 || openDice1Shown {
             return
         }
@@ -328,8 +324,8 @@ final class Game {
 
     /// 开门第二把摇出来了：亮给前端
     func revealOpenDice2() {
-        objc_sync_enter(lock)
-        defer { objc_sync_exit(lock) }
+        lock.lock()
+        defer { lock.unlock() }
         if openSeat < 0 || openDice2Shown {
             return
         }
@@ -339,9 +335,9 @@ final class Game {
 
     /// 真人还没投骰：先按住别抓牌，等 ackRollDice 再开抓
     func holdDeal() {
-        objc_sync_enter(lock)
+        lock.lock()
         dealFlow.holdDeal()
-        objc_sync_exit(lock)
+        lock.unlock()
     }
 
     /// 庄家起手 14 张直接开牌：第 14 张是跳牌时抓在手里的，不能再摸一张（会变 15 张的相公）
@@ -373,8 +369,8 @@ final class Game {
 
     /// BUG-070 / BUG-051：某一家刚被转托管（掉线 / 长时间不动）
     func onSeatTakenOver() {
-        objc_sync_enter(lock)
-        defer { objc_sync_exit(lock) }
+        lock.lock()
+        defer { lock.unlock() }
         if phase == .finished {
             return
         }
@@ -384,8 +380,8 @@ final class Game {
 
     /// BUG-051：托管的人回来了，座位刚还给他；只把计时重置成正常的人手节奏，牌面一张不动
     func onSeatReclaimed() {
-        objc_sync_enter(lock)
-        defer { objc_sync_exit(lock) }
+        lock.lock()
+        defer { lock.unlock() }
         if phase == .finished {
             return
         }
@@ -394,8 +390,8 @@ final class Game {
 
     /// 前端又来拉状态了：表还在走（deadline 未到）就什么都不做，别把数字顶回 15
     func onClientSeen() {
-        objc_sync_enter(lock)
-        defer { objc_sync_exit(lock) }
+        lock.lock()
+        defer { lock.unlock() }
         if phase == .finished || deadline > Game.nowMs() {
             return
         }
@@ -471,7 +467,7 @@ final class Game {
         if checkWinWith(seat, nil, true, false).win {
             return nil
         }
-        let relaxed = settings.copy()
+        var relaxed = settings.copy()
         relaxed.pingDu8 = false
         relaxed.require258 = false
         if !checkWinWith(seat, nil, true, false, relaxed).win {
@@ -548,8 +544,8 @@ final class Game {
     // MARK: - 操作入口
 
     func act(_ seat: Int, _ action: Action?) -> Bool {
-        objc_sync_enter(lock)
-        defer { objc_sync_exit(lock) }
+        lock.lock()
+        defer { lock.unlock() }
         guard let action = action, phase != .finished else {
             return false
         }

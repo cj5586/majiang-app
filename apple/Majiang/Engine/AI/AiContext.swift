@@ -61,7 +61,7 @@ final class AiContext {
         self.level = AiContext.levelOf(me.aiLevelOverride, game.settings)
         self.seat = seat
         self.dealerSeat = game.dealerSeat
-        let enabled = game.settings?.hunEnabled ?? false
+        let enabled = game.settings.hunEnabled
         let hun = enabled ? game.hunCode : -1
         self.hunCode = hun
         self.counts = me.counts()

@@ -1,0 +1,38 @@
+name: iOS 领域层类型检查
+
+# 用途：不需要 macOS 机时也能先把 Swift 的类型错误抓出来。
+#
+# 背景：iOS 壳层（UIKit / WebKit / Network）只有 macOS 能编，但真正复杂的是
+# 规则、引擎、房间、接口这四层——它们只依赖 Foundation。这台开发机上没有 Mac，
+# 于是用官方 swift 镜像（Linux）编一遍，把「拼错签名 / 可选值漏解 / 类型不匹配」
+# 这类错误挡在提交后几分钟内，而不是等哪天真有 Mac 了才发现。
+#
+# 它不产 ipa：要出包还是得 macos runner（见 ios-build.yml）。
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'apple/Majiang/**'
+      - 'apple/tools/**'
+      - '.github/workflows/ios-domain-check.yml'
+  pull_request:
+    paths:
+      - 'apple/Majiang/**'
+      - 'apple/tools/**'
+
+jobs:
+  typecheck:
+    runs-on: ubuntu-latest
+    container: swift:6.2
+    timeout-minutes: 20
+
+    steps:
+      - name: 取代码
+        uses: actions/checkout@v4
+
+      - name: 规则层编译 + Java 基准对账
+        run: bash apple/tools/typecheck-domain.sh rule
+
+      - name: 引擎 / 房间 / 接口层类型检查
+        run: bash apple/tools/typecheck-domain.sh all

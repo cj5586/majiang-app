@@ -137,9 +137,9 @@ final class AiFlow {
         let delayMs = max(Int64(0), dueAt - Game.nowMs())
         timers.asyncAfter(deadline: .now() + .milliseconds(Int(delayMs))) { [weak self] in
             guard let self = self else { return }
-            objc_sync_enter(self.g.lock)
+            self.g.lock.lock()
             self.onTimeout(token, false)
-            objc_sync_exit(self.g.lock)
+            self.g.lock.unlock()
         }
     }
 
@@ -151,9 +151,9 @@ final class AiFlow {
         let token = g.turnToken
         timers.asyncAfter(deadline: .now() + .milliseconds(Int(AiFlow.idleFallbackMs))) { [weak self] in
             guard let self = self else { return }
-            objc_sync_enter(self.g.lock)
+            self.g.lock.lock()
             self.onTimeout(token, true)
-            objc_sync_exit(self.g.lock)
+            self.g.lock.unlock()
         }
     }
 
@@ -276,9 +276,9 @@ final class AiFlow {
             let token = g.turnToken
             scheduler.asyncAfter(deadline: .now() + .milliseconds(delay)) { [weak self] in
                 guard let self = self else { return }
-                objc_sync_enter(self.g.lock)
+                self.g.lock.lock()
                 self.runAi(seat, token)
-                objc_sync_exit(self.g.lock)
+                self.g.lock.unlock()
             }
         }
     }

@@ -36,7 +36,7 @@ final class JavaRandom: RandomNumberGenerator {
     }
 
     /// 以毫秒时间戳起种，等价安卓那边 `new Random()` 的用法
-    init() {
+    convenience init() {
         self.init(seed: Int64(Date().timeIntervalSince1970 * 1000))
     }
 

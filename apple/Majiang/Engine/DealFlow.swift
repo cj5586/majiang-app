@@ -193,9 +193,9 @@ final class DealFlow {
         let token = g.turnToken
         scheduler.asyncAfter(deadline: .now() + .milliseconds(max(1, delay))) { [weak self] in
             guard let self = self else { return }
-            objc_sync_enter(self.g.lock)
+            self.g.lock.lock()
             self.dealNext(token)
-            objc_sync_exit(self.g.lock)
+            self.g.lock.unlock()
         }
     }
 

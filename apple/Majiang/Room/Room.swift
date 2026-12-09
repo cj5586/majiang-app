@@ -237,11 +237,12 @@ final class Room {
         let displayName = uniqueHumanName(playerName)
         let p = GamePlayer(seat: seat, name: displayName, token: token, ai: false)
         // BUG-056：分按设备 token 记账，昵称只做显示
-        p.ledgerKey = LedgerKey.of(token, displayName)
+        let key = LedgerKey.of(token, displayName)
+        p.ledgerKey = key
         // O-06：给这一座发一张随机会话票据
         p.ticket = UUID().uuidString.replacingOccurrences(of: "-", with: "")
         // 上次下桌时剩多少分就接着用；新玩家才给开局分
-        p.totalScore = scoreArchive?.restore(p.ledgerKey, settings.initialScore) ?? settings.initialScore
+        p.totalScore = scoreArchive?.restore(key, settings.initialScore) ?? settings.initialScore
         seats[seat] = p
         if ownerToken == nil {
             ownerToken = token
@@ -710,7 +711,7 @@ final class Room {
         if msg.isEmpty { return "想说的话不能为空" }
         if msg.count > 60 { msg = String(msg.prefix(60)) }
         // BUG-039：内容过滤 —— 牌桌上不需要脏话，也不欢迎拉人加微信、发手机号
-        msg = Room.maskChat(msg)
+        msg = Room.maskChat(msg) ?? msg
         // BUG-039：每人一秒一条，够喊「碰」了
         let seat = p.seat
         let chatNow = now()
@@ -934,8 +935,8 @@ final class Room {
         guard let stats = stats, let result = game.result else { return }
         let winners = result.winners.map { $0.seat }
         for p in seats {
-            guard let p = p, !p.ai else { continue }
-            stats.record(p.ledgerKey, win: winners.contains(p.seat))
+            guard let p = p, !p.ai, let key = p.ledgerKey else { continue }
+            stats.record(key, win: winners.contains(p.seat))
         }
         stats.flushNow()
     }
@@ -1411,8 +1412,8 @@ final class Room {
     func persistScores() {
         guard let archive = scoreArchive else { return }
         for p in seats {
-            guard let p = p, !p.ai else { continue }
-            archive.putDeferred(p.ledgerKey, p.totalScore)
+            guard let p = p, !p.ai, let key = p.ledgerKey else { continue }
+            archive.putDeferred(key, p.totalScore)
         }
         archive.flushSoon()
     }
@@ -1421,8 +1422,8 @@ final class Room {
     func persistScoresNow() {
         guard let archive = scoreArchive else { return }
         for p in seats {
-            guard let p = p, !p.ai else { continue }
-            archive.putDeferred(p.ledgerKey, p.totalScore)
+            guard let p = p, !p.ai, let key = p.ledgerKey else { continue }
+            archive.putDeferred(key, p.totalScore)
         }
         archive.flushNow()
     }
@@ -1438,7 +1439,8 @@ final class Room {
             let actual = p.totalScore
             // 2026-12-07：托管 / 中途退出就等于「跑了」——账本写托管那一刻的快照
             let booked = p.managedPenalty ? p.managedFromScore : actual
-            archive.putDeferred(p.ledgerKey, booked)
+            guard let key = p.ledgerKey else { continue }
+            archive.putDeferred(key, booked)
             diff += booked - actual
         }
         if diff != 0 {
