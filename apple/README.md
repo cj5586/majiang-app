@@ -545,5 +545,66 @@ WsServer.broadcastRoomState(roomId)  →  连着的前端收到 room-state  → 
   联机也还没接 `/api/local/becomeOwner` —— 现阶段房主退出就是散桌。
 - **WS 只推"写操作"**：引擎自己走的定时步骤（AI 出牌、掷骰、荒庄结算）不会主动推，
   加入者靠 700ms 轮询跟上。要更实时，可以在 `GameService` 里按 `stateSeq` 做一次巡检推送。
-- **一次都没编译过**：Windows 上没有 `swiftc` / `xcodebuild`，全部只做了括号平衡/工程文件静态校验。
+- **壳层一次都没编译过**：Windows 上没有 `swiftc` / `xcodebuild`。规则 / 引擎 / 房间 / 接口四层
+  已经用 WSL 里的官方 Linux 版 Swift 真编过（见第十三节），但 `UIKit` / `WebKit` / `Network` 那几个文件
+  （`AppDelegate`、`WebViewController`、`NativeBridge`、`QRScanner`、`LocalHTTPServer`、`WsServer`、
+  `LanBroadcaster`、`SecureJsonFile`、`LanScanner`）只能在 macOS 上编。
   `WsServer` 依赖 `NWProtocolWebSocket` 的服务端握手，这一条只能在真机/CI 上验。
+
+## 十三、第一次真编译：用 Linux 版 Swift 编了四层，修掉 8 处错
+
+2026-12-09。之前整个目录"一次都没编译过"，全是盲写。这天在 WSL 里装了官方 Linux 版 Swift
+（6.2.3），把不依赖 UIKit 的部分真编了一遍，也第一次拿到了机器给的答案。
+
+### 1. 工具链与跑法
+
+```powershell
+wsl -d Ubuntu-22.04 -u root -e bash -lc "cd /mnt/d/project/majiang-app && SWIFTC=/opt/swift/usr/bin/swiftc bash apple/tools/typecheck-domain.sh all"
+```
+
+三段：规则层**编译并跑 `Tests/fixtures.json` 对账** / 引擎层（24 个文件）类型检查 /
+房间层 + 接口层类型检查（苹果独有框架用 `tools/swift-check/shims.swift` 顶掉）。
+细节和 shim 清单见 `tools/swift-check/README.md`。
+
+### 2. 修掉的 8 处（都是真错，不是风格问题）
+
+| 位置 | 错误 | 改法 |
+| --- | --- | --- |
+| `Rule/Wall.swift` | 指定构造器里 `self.init()` 不允许 | 改 `convenience init()` |
+| `Engine/Game.swift`、`AiFlow`、`DealFlow`、`TurnFlow`（共 34 处） | `objc_sync_enter/exit` 是非 Darwin 符号 | 统一换 `NSRecursiveLock`（`SharedLock`）。改成递归锁是因为 Java 那边 `synchronized` 可重入，普通锁一嵌套就死锁 |
+| `Engine/Game.swift` | `settings` 是 `let`，但 `SettleFlow` 要写 `settings.hunCode = -1` | 改 `var` |
+| `Engine/SettleFlow` | `let relaxed = settings.copy()` 后还要改字段 | 改 `var` |
+| `Engine/GameResult.swift` | `GameResult` / `Winner` 写成 `struct`，Java 里是对象、要就地改 | 改 `final class` |
+| `Engine/TurnFlow.swift:112` | `.milliseconds(gap)` 传了非 `Int` | `.milliseconds(Int(gap))` |
+| `Engine/AI/AiContext.swift:64` | 对非可选 `settings` 用了可选链 | 去掉 `?` |
+| `Room/Room.swift`、`Room/GameView.swift` | `p.ledgerKey` 是 `String?` 却直接当键用；`maskChat` 返回可选 | `guard let key` / 局部 `key`；`maskChat(msg) ?? msg` |
+| `Server/ApiRouter.swift` | 两处把已拼好的 JSON 文本传给只收 `Data` 的 `saveLocalJson` | 补一个 `String` 重载 |
+
+### 3. 结果
+
+```
+== 规则层：编译 + 基准对账 ==
+规则对账通过：123 项全部一致
+== 引擎层：类型检查 ==
+== 房间层 / 接口层：类型检查（含替身） ==
+全部通过
+```
+
+123 项是照 Java 版逐条对账的算例（`Tests/fixtures.json`），这一轮**第一次在 Swift 侧跑通**，
+说明搬过来的规则和原版算出来的账一致。
+
+### 4. 顺带加的 CI
+
+`.github/workflows/ios-domain-check.yml`：在 `swift:6.2` 镜像里跑同一份脚本。
+它不产 ipa（要出包还是得 `macos-14`），但能在推完几分钟内告诉"这一段类型对不对"，
+不用等 macOS 机时，也不用真买 Mac。
+
+### 5. 仍然没验证的
+
+- 壳层 10 个文件（`AppDelegate`、`SceneDelegate`、`WebViewController`、`NativeBridge`、`QRScanner`、
+  `LocalHTTPServer`、`WsServer`、`LanBroadcaster`、`SecureJsonFile`、`LanScanner`）没编过：
+  依赖 `UIKit` / `WebKit` / `Network` / `CryptoKit` / `Security`，只有 macOS 能编。
+- 类型对 ≠ 跑得对：`WKWebView` 的脚本消息时序、Keychain 首启、相机权限、`NWProtocolWebSocket`
+  的服务端握手，仍然只能真机验。
+- `LanScanner` 里 `sa_len` / `sin_len` 是达尔文专有字段，Linux 编不过去，所以它也在 shim 名单里；
+  真机上这段才是生效的那份。
