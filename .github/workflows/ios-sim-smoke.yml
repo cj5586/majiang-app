@@ -1,0 +1,115 @@
+name: iOS 模拟器冒烟
+
+# 用途：没有真机时，先用 macOS 机上的 iOS 模拟器把 App 真跑一遍。
+#
+# 能测到：能不能装、能不能起来、WKWebView 有没有加载出页面、桥接有没有握手、
+#         页面渲染成什么样（截图）、启动期有没有崩。
+# 测不到：相机/相册授权、本地网络权限弹窗、真机性能、Sideloadly 签名链路。
+#
+# 产物：一轮几张截图 + App 日志（artifact 里，直接下载看）。
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'apple/Majiang/**'
+      - '.github/workflows/ios-sim-smoke.yml'
+
+jobs:
+  smoke:
+    runs-on: macos-15
+    timeout-minutes: 30
+
+    steps:
+      - name: 取代码
+        uses: actions/checkout@v4
+
+      - name: 环境
+        run: |
+          xcodebuild -version
+          xcrun simctl list runtimes | tail -5
+
+      # 模拟器版不需要签名，编出来直接能装
+      - name: 编译模拟器版
+        working-directory: apple
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project Majiang.xcodeproj \
+            -scheme Majiang \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build-sim \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            2>&1 | tee sim-build.log | tail -25
+
+      - name: 挑一台 iPhone 模拟器
+        id: pick
+        run: |
+          set -euo pipefail
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(dd['udid'] for rt in d if 'SimRuntime.iOS' in rt for dd in d[rt] if dd.get('isAvailable') and dd['name'].startswith('iPhone')))")
+          NAME=$(xcrun simctl list devices -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(dd['name']+' ('+dd.get('state','')+')' for rt in d for dd in d[rt] if dd['udid']=='$UDID'))")
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          echo "模拟器：$NAME"
+
+      - name: 启动模拟器并装 App
+        working-directory: apple
+        run: |
+          set -euo pipefail
+          UDID='${{ steps.pick.outputs.udid }}'
+          APP=$(find build-sim/Build/Products/Debug-iphonesimulator -maxdepth 1 -name '*.app' | head -n 1)
+          echo "产物：$APP"
+          xcrun simctl boot "$UDID" 2>/dev/null || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "$APP"
+          mkdir -p ../sim-out
+
+          # 后台抓日志：bridge 有没有回包、WebView 有没有报错，全在 stdout 里
+          ( xcrun simctl spawn "$UDID" log stream --level debug \
+              --predicate 'process == "Majiang"' > ../sim-out/app.log 2>&1 & echo $! > /tmp/logpid ) || true
+
+          xcrun simctl launch "$UDID" com.cj5586.majiang | tee ../sim-out/launch.txt
+
+      - name: 分段截图（启动 → 首页）
+        working-directory: apple
+        run: |
+          set -euo pipefail
+          UDID='${{ steps.pick.outputs.udid }}'
+          shot () {
+            sleep "$1"
+            xcrun simctl io "$UDID" screenshot "../sim-out/shot-$2.png" >/dev/null 2>&1 || \
+              xcrun simctl io "$UDID" screenshot --type=png "../sim-out/shot-$2.png"
+            echo "已截图 $2"
+          }
+          shot 3  01-3s
+          shot 4  02-7s
+          shot 6  03-13s
+          shot 7  04-20s
+          ls -lh ../sim-out/
+
+      - name: 收尾（进程状态 + 日志尾部）
+        if: always()
+        working-directory: apple
+        run: |
+          UDID='${{ steps.pick.outputs.udid }}'
+          xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -i majiang >> ../sim-out/process.txt || echo "进程没找到（可能已退出/崩溃）" >> ../sim-out/process.txt
+          cat ../sim-out/process.txt
+          [ -f /tmp/logpid ] && kill "$(cat /tmp/logpid)" 2>/dev/null || true
+          echo "==== app.log 尾部 ===="
+          tail -n 80 ../sim-out/app.log 2>/dev/null || true
+
+      - name: 上传截图与日志
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sim-smoke-${{ github.run_number }}
+          path: |
+            sim-out/*.png
+            sim-out/app.log
+            sim-out/launch.txt
+            sim-out/process.txt
+            apple/sim-build.log
+          if-no-files-found: warn
+          retention-days: 14
