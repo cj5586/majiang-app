@@ -431,7 +431,8 @@ CI 里多了一步 `swiftc` 编译 `Rule/*.swift` + `Tests/RuleCheck/main.swift`
 | `TurnFlow` | 262 | `Engine/TurnFlow.swift` | ✅ 已搬 |
 | `ClaimFlow` | 256 | `Engine/ClaimFlow.swift` | ✅ 已搬 |
 | `ResponseFlow` | 221 | `Engine/ResponseFlow.swift` | ✅ 已搬 |
-| `SettleFlow` | 312 | — | 待搬 |
+| `SettleFlow` | 312 | `Engine/SettleFlow.swift` | ✅ 已搬 |
+| `ScoreAudit` | 85 | `Engine/ScoreAudit.swift` | ✅ 已搬 |
 | `AiFlow` | 465 | — | 待搬 |
 | `Game` | 1194 | — | 待搬 |
 | `ai/AiHelper` | 623 | — | 待搬 |
