@@ -149,3 +149,14 @@ textarea:focus {
     max-height: 100% !important;
 }
 
+/* ------------------------------ 10. 买断版不露 VIP ------------------------------ */
+
+/* 这个版本是一次性买断、不充值，等级只按累计最高分走（服务端 vip 字段还在，
+ * 前端不该把「VIP0 / VIP3」这种充值体系的东西摆出来）。三处一起收掉：
+ * 大厅座位角标、牌桌右上角我的角标、设置卡玩家信息里的那行。 */
+#lobby .seat .seat-vip,
+#meVip,
+#settingsModal .pcard-vip {
+    display: none !important;
+}
+

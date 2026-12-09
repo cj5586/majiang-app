@@ -429,6 +429,30 @@ extension WebViewController: WKNavigationDelegate {
         'open=' + (function () {
           var m = document.querySelector('#settingsModal');
           return m ? (m.classList.contains('show') || m.classList.contains('on') || m.classList.contains('active')) : 'none';
+        })(),
+        // 房间等待页：底部按钮有没有压到座位、左卡按钮有没有压到提示文字
+        'lb ' + one('#lobby'),
+        'lbFrame ' + one('.lb-frame'),
+        'lbGrid ' + one('.lb-grid'),
+        'roomCard ' + one('.room-card'),
+        'roomBtns ' + one('.room-card .room-btns'),
+        'seats ' + one('#lobbySeats'),
+        'lbFoot ' + one('.lb-foot'),
+        'lbFootBtns ' + one('.lb-foot-btns'),
+        // 首页上那些大圆：查清右上角那块米色圆是什么元素
+        'circles=' + (function () {
+          var out = [], els = document.querySelectorAll('#home *, #lobby *');
+          for (var i = 0; i < els.length; i++) {
+            var el = els[i], cs = getComputedStyle(el), r = el.getBoundingClientRect();
+            if (r.width < 60 || r.height < 60) continue;
+            if (cs.borderRadius.indexOf('50%') < 0) continue;
+            if (cs.backgroundColor === 'rgba(0, 0, 0, 0)') continue;
+            out.push((el.id || el.className || el.tagName) + '@'
+              + Math.round(r.left) + ',' + Math.round(r.top) + ' '
+              + Math.round(r.width) + 'x' + Math.round(r.height));
+            if (out.length > 6) break;
+          }
+          return out.join(' ; ') || 'none';
         })()
       ].join(' | ');
     })();
