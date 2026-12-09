@@ -106,12 +106,17 @@ final class LocalHTTPServer {
 
         // rawPort == 0 表示让系统分配空闲端口
         let nwPort: NWEndpoint.Port = rawPort == 0 ? .any : (NWEndpoint.Port(rawValue: rawPort) ?? .any)
-        // 只绑回环地址：静态资源是给本机 WebView 看的，不能让同一 Wi-Fi 下的设备访问
-        // （安卓那边服务端也是绑定 127.0.0.1，注释写得很明确：外部设备无法访问）
-        params.requiredLocalEndpoint = NWEndpoint.hostPort(host: NWEndpoint.Host("127.0.0.1"),
-                                                          port: nwPort)
-
-        let l = try NWListener(using: params)
+        // 不设 requiredLocalEndpoint：NWListener 默认就听所有网卡的地址。
+        // 单机只走 127.0.0.1；联机时房主必须让同一 Wi-Fi 下的加入者能打到 /api。
+        // （安卓按 lanBind 在 127.0.0.1 / 0.0.0.0 之间切，切绑要重启服务、WebView 会掉；
+        //   iOS 这边一直听全部网卡，省掉重启这一步。谁能动数据由 /api 的 token+ticket
+        //   与 /__native 的 nativeToken 说了算，不是靠"别人连不上"来防）
+        let l: NWListener
+        if rawPort == 0 {
+            l = try NWListener(using: params)
+        } else {
+            l = try NWListener(using: params, on: nwPort)
+        }
         l.newConnectionHandler = { [weak self] conn in
             self?.accept(conn)
         }

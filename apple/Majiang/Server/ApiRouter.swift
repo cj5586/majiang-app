@@ -49,12 +49,29 @@ final class ApiRouter {
     func handle(_ method: String, _ path: String, _ query: [String: String], _ body: Data) -> (String, String) {
         do {
             let payload = try dispatch(method, path, query, body)
+            // 写操作成功后叫醒所有连着的页面（房主自己的 WebView + 局域网加入者）：
+            // 与安卓 LocalServer 的 broadcastRoomId 同一时机，前端收到就立刻拉一次 /state
+            notifyRooms(path)
             return (ApiRouter.encode(payload), "application/json; charset=utf-8")
         } catch let error as ApiError {
             return (ApiRouter.encode(fail(error.message)), "application/json; charset=utf-8")
         } catch {
             return (ApiRouter.encode(fail("操作失败")), "application/json; charset=utf-8")
         }
+    }
+
+    /// 这一步是不是「动了房间」的操作
+    private static let writeOps: Set<String> = [
+        "start", "ready", "addAi", "roll", "next", "reclaim",
+        "manage", "leave", "kick", "action", "chat"
+    ]
+
+    /// 写操作后广播一条轻量 room-state
+    private func notifyRooms(_ path: String) {
+        let parts = path.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        guard parts.count >= 5, parts.count > 2, parts[2] == "rooms" else { return }
+        guard ApiRouter.writeOps.contains(parts[4]) else { return }
+        WsServer.shared.broadcastRoomState(parts[3])
     }
 
     private func dispatch(_ method: String, _ path: String, _ query: [String: String], _ body: Data) throws -> Any {

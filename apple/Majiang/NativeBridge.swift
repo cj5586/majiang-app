@@ -51,26 +51,32 @@ final class NativeBridge {
         // MARK: 单机推送
 
         case "startSoloPush":
-            // 安卓这里是「起本机 WebSocket + 状态巡检」。iOS 单机不走 WS：
-            // 页面本来就跑在本机 HTTP 服务上，直接用 /api/rooms/{id}/state 轮询，
-            // 所以这里只要保证牌局运行环境和接口路由已经就绪，回 ok 即可。
+            // 与安卓一致：起本机 WebSocket，前端连上后收 room-state 立刻拉一次 /state，
+            // 轮询退成对账用的兜底。返回 {ok, wsPort}；起不来就 front 端继续轮询。
             _ = GameRuntime.shared
-            return "{\"ok\":true}"
+            let wsPort = WsServer.shared.start(basePort: LocalHTTPServer.shared.port + 1)
+            guard wsPort != 0 else {
+                return "{\"ok\":false,\"msg\":\"本机推送没起来，继续用轮询\"}"
+            }
+            return "{\"ok\":true,\"wsPort\":\(wsPort)}"
 
         // MARK: 局域网
 
         case "startLan":
-            // 开房靠 HTTP + 牌局 API；iOS 这份没有 WS 广播，联机加入者走同一套
-            // /api/rooms/** 轮询（见 README 十三节）。这里把运行环境起起来，回 ok。
+            // 房主开桌：HTTP 本来就听全部网卡，这里再起 WS + UDP 广播
             _ = GameRuntime.shared
-            return "{\"ok\":true}"
+            let roomId = (args.first as? String) ?? ""
+            let info = LanHost.shared.start(roomId: roomId)
+            return (NativeBridge.jsonString(info) ?? "{\"ok\":false,\"msg\":\"联机启动失败\"}")
 
         case "stopLan":
-            // iOS 没有 finishAndRemoveTask 这种「直接收进程」的玩法，
-            // 服务本来也没起来，回 ok 让前端正常回首页即可
+            // 收联机：停 WS + 停 UDP 广播。HTTP 服务不动（WebView 还挂在上面，停了页面就断）
+            LanHost.shared.stop()
             return "{\"ok\":true}"
 
         case "stopLanQuiet":
+            // 同上，只是前端不回显任何提示
+            LanHost.shared.stop()
             return "{\"ok\":true}"
 
         case "scanLan":

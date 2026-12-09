@@ -37,5 +37,34 @@ final class GameRuntime {
                            filesDir: docs,
                            deviceToken: DeviceIdentity.shared.token)
         service.start()
+        wireWebSocket()
+    }
+
+    /// WS 上行：前端 lan-ws.js 只发两种（bind / ping），与安卓 WsServer.Listener 一一对应
+    private func wireWebSocket() {
+        WsServer.shared.onMessage = { [weak self] client, text in
+            guard let self = self,
+                  let data = text.data(using: .utf8),
+                  let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let action = obj["action"] as? String else {
+                return
+            }
+            if action == "bind" {
+                let roomId = obj["roomId"] as? String ?? ""
+                let token = obj["token"] as? String ?? ""
+                client.roomId = roomId
+                client.token = token
+                // 掉线被转电脑的座位，人一回来就还给他（与安卓 WS bind 后一次 markReconnected 相同）
+                if let room = self.service.find(roomId) {
+                    _ = room.markReconnected(token)
+                }
+                WsServer.shared.reply(client, "{\"ok\":true}")
+                return
+            }
+            if action == "ping" {
+                // 加入者保活用：回一个 pong，既刷新双向 NAT 映射，也帮客户端看门狗确认链路
+                WsServer.shared.reply(client, "{\"type\":\"pong\"}")
+            }
+        }
     }
 }
