@@ -6,7 +6,6 @@ import com.majiang.app.majiang.rule.TileItem;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * 低级电脑：新手陪练。
@@ -14,6 +13,9 @@ import java.util.concurrent.ThreadLocalRandom;
  * 目标不是强，而是「会犯新手错误」：见碰就碰、见吃就吃、能杠就杠、能扭就扭，
  * 258 将和平度 8 只是模糊记得；早巡还会把混牌当普通牌随手打出去。
  * 玩家打低级应该能慢慢赚分，所以这里刻意不防守、不记牌。
+ * <p>
+ * 随机一律走这一局自带的 {@code game.getRandom()}：以前用 {@code ThreadLocalRandom}，
+ * 同一个种子跑两遍出牌序列不一样，压测里「某一局卡住」根本复现不出来。
  *
  * @author PC
  */
@@ -44,7 +46,7 @@ public final class LowAiStrategy extends BaseAiStrategy {
             return c.me.getHand().isEmpty()
                     ? null : Action.discard(c.me.getHand().get(0).getId());
         }
-        int roll = ThreadLocalRandom.current().nextInt(100);
+        int roll = c.game.getRandom().nextInt(100);
         if (roll < RANDOM_RATE) {
             // 一小部分是「不知道混牌值钱」，直接把万能牌打出去
             if (roll < HUN_MISTAKE_RATE) {
@@ -63,11 +65,11 @@ public final class LowAiStrategy extends BaseAiStrategy {
             if (pool.isEmpty()) {
                 pool = candidates;
             }
-            return Action.discard(pool.get(ThreadLocalRandom.current().nextInt(pool.size())).getId());
+            return Action.discard(pool.get(c.game.getRandom().nextInt(pool.size())).getId());
         }
 
         boolean has258 = AiHelper.has258Pair(c.realCounts);
-        boolean forgetRule = ThreadLocalRandom.current().nextInt(100) < FORGET_RULE_RATE;
+        boolean forgetRule = c.game.getRandom().nextInt(100) < FORGET_RULE_RATE;
         int bestShanten = Integer.MAX_VALUE;
         int bestKeep = Integer.MAX_VALUE;
         TileItem best = null;

@@ -13,8 +13,8 @@ android {
         targetSdk = 34
         // 版本号规则：1.<小版本>.<构建号>，构建号 0-999，满 1000 进小版本；大改版才升 2.x
         // versionCode = 主*1000000 + 次*1000 + 构建号，保证单调递增且随进位自然增长
-        versionCode = 2000172
-        versionName = "2.0.172"
+        versionCode = 2000173
+        versionName = "2.0.173"
     }
 
     buildTypes {
@@ -247,6 +247,21 @@ tasks.named('preBuild').configure { dependsOn 'releaseCheck' }
 // OO-09：引擎压测台架。跑上千局、可多线程并发，量耗时 / 吞吐 / 堆内存增长。
 // 量的是纯计算（同步模式，无网络无动画）；HTTP 并发与 WS 长连要起真实 LocalServer，只能在设备上压。
 //   gradle -p android :app:engineLoad -PloadGames=1000 -PloadThreads=4
+// 荒庄率台架：同一批种子，只改规则开关（混牌 / 258 / 平度 8），看荒庄比例怎么变。
+// 压测那一档是「混牌开」口径，荒庄 0/1000，不能当荒庄率用 —— 要单独跑这个。
+//   gradle -p android :app:drawRate -PdrawGames=500
+tasks.register('drawRate', JavaExec) {
+    group = 'verification'
+    description = '荒庄率台架：三档规则配置各跑 N 局，打印荒庄率与局均耗时'
+    dependsOn 'compileDebugUnitTestJavaWithJavac'
+    def testTask = tasks.named('testDebugUnitTest')
+    classpath = files(testTask.map { it.classpath })
+    mainClass = 'com.majiang.app.majiang.load.DrawRateTest'
+    args = [(project.findProperty('drawGames') ?: '500').toString(),
+            (project.findProperty('drawSeed') ?: '20261209').toString(),
+            (project.findProperty('drawOnly') ?: '-1').toString()]
+}
+
 tasks.register('engineLoad', JavaExec) {
     group = 'verification'
     description = 'OO-09：连续多局 / 多线程并发的引擎压测，打印耗时、吞吐、内存与零和校验'

@@ -321,6 +321,11 @@ public class AiFlow {
                     }
                     Action a = Ai.decide(g, seat);
                     if (a == null || !g.act(seat, a)) {
+                        // 这一手电脑给不出能执行的动作：先随手打一张再试，
+                        // 兜不住才退出循环，否则 phase 停在 TURN，外面只会看到「一局打不完」
+                        if (fallbackDiscard(seat)) {
+                            continue;
+                        }
                         break;
                     }
                 }
@@ -422,13 +427,39 @@ public class AiFlow {
             return;
         }
         // 兜底：电脑没给出能执行的动作时，别把牌局晾在这儿等十几秒超时
-        if (g.phase == Phase.TURN && seat == g.currentSeat) {
-            for (TileItem t : g.players.get(seat).getHand()) {
-                if (!Tile.isFlower(t.getCode())) {
-                    g.turnFlow.doDiscard(seat, t, true);
-                    return;
-                }
+        fallbackDiscard(seat);
+    }
+
+    /**
+     * 电脑给不出能执行的动作时，随手打一张能打的牌，别把牌桌晾在 TURN 上。
+     * <p>
+     * 带调度器时这段兜底只在 {@link #runAi} 里走过；同步模式（压测 / 单测）以前没有，
+     * {@code Ai.decide} 返回 null 或 {@code act} 失败就直接跳出循环，phase 停在 TURN，
+     * 台架看到的就是「一局打不完」。两条路现在走同一套。
+     *
+     * @param seat 要替他动手的座位
+     * @return true = 已经替他打出了一张
+     */
+    private boolean fallbackDiscard(int seat) {
+        if (g.phase != Phase.TURN || seat != g.currentSeat) {
+            return false;
+        }
+        GamePlayer player = g.players.get(seat);
+        if (player.getHand().isEmpty()) {
+            // 一张牌都没有：没人能出，按荒庄收摊（和超时兜底同一口径）
+            g.log(player.getName() + " 手里已无牌，本局荒庄");
+            g.settleFlow.settleDraw();
+            return true;
+        }
+        for (TileItem t : player.getHand()) {
+            if (!Tile.isFlower(t.getCode())) {
+                g.turnFlow.doDiscard(seat, t, true);
+                return true;
             }
         }
+        // 整手只剩花牌：花牌打不出去，再等下去就是死锁，本局按荒庄收
+        g.log(player.getName() + " 手里只剩花牌，本局荒庄");
+        g.settleFlow.settleDraw();
+        return true;
     }
 }
