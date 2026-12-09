@@ -276,7 +276,7 @@ final class ApiRouter {
         let room = try service.require(roomId)
         try checkSeat(room, token, req?["ticket"] as? String)
         if let err = room.start(token) { throw ApiError(err) }
-        return try stateResult(roomId, token, nil, nil)
+        return try stateResult(roomId, token, req["ticket"] as? String, nil)
     }
 
     private func ready(_ roomId: String, _ body: Data) throws -> Any {
@@ -285,7 +285,7 @@ final class ApiRouter {
         let room = try service.require(roomId)
         try checkSeat(room, token, req?["ticket"] as? String)
         if let err = room.ready(token) { throw ApiError(err) }
-        return try stateResult(roomId, token, nil, nil)
+        return try stateResult(roomId, token, req["ticket"] as? String, nil)
     }
 
     private func addAi(_ roomId: String, _ body: Data) throws -> Any {
@@ -298,7 +298,7 @@ final class ApiRouter {
         if room.freeSeat() == nil { throw ApiError("房间已满") }
         _ = room.addAi()
         room.touch()
-        return try stateResult(roomId, token, nil, nil)
+        return try stateResult(roomId, token, req["ticket"] as? String, nil)
     }
 
     private func roll(_ roomId: String, _ body: Data) throws -> Any {
@@ -312,7 +312,7 @@ final class ApiRouter {
         // BUG-051：托管中被摇醒了，点一下骰子就把座位收回
         _ = room.reclaim(token, byAction: true)
         if let err = room.rollDice(token) { throw ApiError(err) }
-        return try stateResult(roomId, token, nil, nil)
+        return try stateResult(roomId, token, req["ticket"] as? String, nil)
     }
 
     private func next(_ roomId: String, _ body: Data) throws -> Any {
@@ -321,7 +321,7 @@ final class ApiRouter {
         let room = try service.require(roomId)
         try checkSeat(room, token, req?["ticket"] as? String)
         if let err = room.nextHand(token) { throw ApiError(err) }
-        return try stateResult(roomId, token, nil, nil)
+        return try stateResult(roomId, token, req["ticket"] as? String, nil)
     }
 
     private func manageSeat(_ roomId: String, _ body: Data) throws -> Any {
@@ -335,7 +335,7 @@ final class ApiRouter {
             throw ApiError("会话已过期，请重新进房")
         }
         _ = room.manageByToken(token, reason: "按钮摆着没点")
-        return try stateResult(roomId, token, nil, nil)
+        return try stateResult(roomId, token, req["ticket"] as? String, nil)
     }
 
     private func reclaimSeat(_ roomId: String, _ body: Data) throws -> Any {
@@ -349,7 +349,7 @@ final class ApiRouter {
             throw ApiError("会话已过期，请重新进房")
         }
         _ = room.reclaim(token, byAction: true)
-        return try stateResult(roomId, token, nil, nil)
+        return try stateResult(roomId, token, req["ticket"] as? String, nil)
     }
 
     private func leave(_ roomId: String, _ body: Data) throws -> Any {
@@ -439,14 +439,14 @@ final class ApiRouter {
         let seq = (req["seq"] as? NSNumber)?.intValue ?? 0
         if room.isReplayAction(token, seq) {
             // O-07：同一个 seq 又来了一遍，不再执行，直接回当前快照
-            return try stateResult(roomId, token, nil, nil)
+            return try stateResult(roomId, token, req["ticket"] as? String, nil)
         }
         if tooManyActions(token) {
             throw ApiError("操作太频繁，缓一下再点")
         }
         if let err = room.act(token, action) { throw ApiError(err) }
         room.markActionSeq(token, seq)
-        return try stateResult(roomId, token, nil, nil)
+        return try stateResult(roomId, token, req["ticket"] as? String, nil)
     }
 
     /// 拉一次房间快照（O-06 起要验票，O-01 起带版本号、内容没变只回 unchanged）
@@ -509,7 +509,7 @@ final class ApiRouter {
         if let err = room.chat(token, req["text"] as? String) {
             throw ApiError(err)
         }
-        return try stateResult(roomId, token, nil, nil)
+        return try stateResult(roomId, token, req["ticket"] as? String, nil)
     }
 
     private func getChat(_ roomId: String, _ token: String?, _ ticket: String?,
