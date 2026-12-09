@@ -435,10 +435,10 @@ CI 里多了一步 `swiftc` 编译 `Rule/*.swift` + `Tests/RuleCheck/main.swift`
 | `ScoreAudit` | 85 | `Engine/ScoreAudit.swift` | ✅ 已搬 |
 | `AiFlow` | 465 | `Engine/AiFlow.swift` | ✅ 已搬 |
 | `Game` | 1194 | `Engine/Game.swift` | ✅ 已搬 |
-| `ai/AiHelper` | 623 | — | 待搬 |
-| `ai/BaseAiStrategy` | 448 | — | 待搬 |
-| `ai/LowAiStrategy` / `Mid` / `High` | 152 / 68 / 169 | — | 待搬 |
-| `Ai`（门面） | 81 | — | 待搬 |
+| `ai/AiHelper` | 623 | `Engine/AI/AiHelper.swift` | ✅ 已搬 |
+| `ai/BaseAiStrategy` | 448 | `Engine/AI/BaseAiStrategy.swift` | ✅ 已搬 |
+| `ai/LowAiStrategy` / `Mid` / `High` | 152 / 68 / 169 | `Engine/AI/LowAiStrategy.swift` / `MidAiStrategy.swift` / `HighAiStrategy.swift` | ✅ 已搬 |
+| `Ai`（门面） | 81 | `Engine/AI/Ai.swift` | ✅ 已搬 |
 
 两条移植口径（踩过就要记）：
 
@@ -472,12 +472,78 @@ iOS 侧的三处接口约定：
 - 权限：`Info.plist` 的 `NSCameraUsageDescription` 已写明「扫房主的扫码进房二维码 + 拍头像」共用。
 - 取消：原生回 `{"ok":false,"msg":"已取消扫码"}`，前端只在真出错时弹红字。
 
-**这一条现在还跑不通，卡在两处（都不在本文件范围）**：
+**这一条已经能跑了（2026-12-09 更新）**：房主能开房（`startLan` 已接上 WS + UDP 广播），
+`S.lanIp` 有值，码里带的就是 `http://房主 IP:8888/?room=房号`；加入方读码后跨源请求
+已经放行（`/api/**` 回 `Access-Control-Allow-Origin` 并支持 `OPTIONS` 预检，见十二节）。
 
-1. iOS 自己是房主时开不了房（`startLan` 还是 `engineMissing`，见第十节 B01），所以 `S.lanIp` 恒为空，
-   「扫码进房」按钮在 iOS 上不会出现 —— 码能生成，但要等引擎接入才有地址可印。
-2. iOS 当加入方时，页面源是 `http://127.0.0.1:端口`，请求打向 `http://房主IP:端口` 属跨源，
-   房主的服务必须放行 CORS，否则 `api()` 直接被拦。两条路：房主服务端加 CORS 头，或 iOS 本机
-   服务加一个转发代理（页面仍同源）。后者只需要改 iOS 这一端，等引擎接入时一起定。
+---
 
+## 十二、引擎全链落地：房间层 / 服务层 / 广播（2026-12-09）
 
+第十节的表只写到 `Engine/`。这一节补上「引擎搬进来之后怎么被 HTTP 和页面用起来」那一段，
+以及买断版自己的分数口径。
+
+### 1. 这轮新落地的文件
+
+| 层 | 文件 | 对应安卓 | 干什么 |
+| --- | --- | --- | --- |
+| Room | `Room/LedgerKey.swift` | `wallet/LedgerKey.java` | 账本主键：`d:设备token` / `n:昵称` / `s:科目`，老的无前缀键读出即丢 |
+| Room | `Room/SecureJsonFile.swift` | `security/SecureJsonFile.java` | 带 HMAC-SHA256 签名的存档，密钥在 Keychain；签名不对回滚 `.bak` 并置 `isTampered` |
+| Room | `Room/ScoreArchive.swift` | `wallet/ScoreArchive.java` | 本机积分账本：`restore/put/flushSoon/flushNow/auditTwoBook`，500 条上限 |
+| Room | `Room/Room.swift` | `majiang/room/Room.java`（2286 行） | 房间生命周期：入座/退座/掉线转电脑/托管/开局/进局/结算/换庄/聊天屏蔽 |
+| Room | `Room/GameView.swift` | `majiang/room/GameView.java` | 房间+对局 → 前端 JSON（隐藏别家手牌，`options` 按 Java 插入顺序下发） |
+| Room | `Room/PlayStats.swift` | —（买断版新增） | 局数 / 胡牌局数 / 胜率，存 `stats.json` |
+| Server | `Server/GameService.swift` | `server/GameService.java` | 房间注册表：6 位房号、1 小时空闲回收、30 分钟打牌超时、账本自检 |
+| Server | `Server/ViewDigest.swift` | `room/ViewDigest.java` | 状态帧摘要：`seq` 不变就只回 `{unchanged:true}`，省掉每 0.7 秒一整包 |
+| Server | `Server/ApiRouter.swift` | `server/ApiRouter.java`（2900 行） | `/api/**` 全量路由：房间/打牌/聊天/钱包/本机存档/皮肤/皮肤套系/安全状态 |
+| Server | `Server/WsServer.swift` | `server/WsServer.java` | WebSocket 广播（网络层用 `NWProtocolWebSocket`，不手搓帧） |
+| Server | `Server/LanBroadcaster.swift` | `server/LanDiscovery.Broadcaster` | UDP 8890 每秒一条 `MAJIA:ip:httpPort:wsPort:roomId:ts` |
+| Server | `Server/LanHost.swift` | `server/LocalServer.startLan/stopLan` | 房主开桌/收桌：起 WS + 广播，HTTP 不动 |
+| 根 | `GameRuntime.swift` | `MajiangApp.onCreate` 里的 GameService | 单例：Documents 目录 → 账本 → 胜率 → 房间服务 → 路由 → WS 上行分发 |
+
+`LocalHTTPServer` 的「牌局 API」兜底分支已改成转给 `ApiRouter`；`NativeBridge` 的
+`startSoloPush` / `startLan` 不再是 `engineMissing`，分别回 `{ok,wsPort}` 与 `{ok,ip,port,wsPort}`。
+
+### 2. 页面 → 原生这一条链现在是这样
+
+```
+WKWebView 页面
+   │  fetch /api/**            （同源，打本机 127.0.0.1:8888）
+   ▼
+LocalHTTPServer.route → ApiRouter.handle → GameService/Room → Game 引擎
+   │  写操作（start/ready/roll/action/…）成功后
+   ▼
+WsServer.broadcastRoomState(roomId)  →  连着的前端收到 room-state  →  立刻再拉一次 /state
+```
+
+- **单机**：`startSoloPush` 起 WS（端口 = HTTP 端口 + 1），页面连 `ws://127.0.0.1:{wsPort}`，
+  收到广播就拉状态；WS 起不来就退回原来 700ms 轮询，不影响打牌。
+- **联机**：房主 `startLan(roomId)` → WS 听 8889、UDP 每秒广播；加入者扫到广播后
+  `apiBase` 指到房主 IP，HTTP 打房主的 `/api/**`，同样 WS 收 room-state。
+- **跨源**：加入者的页面在 `127.0.0.1`，请求打房主 IP，属跨源。`/api/**` 现在回
+  `Access-Control-Allow-Origin`（回显 Origin）+ `Allow-Methods/Allow-Headers`，并支持 `OPTIONS` 预检。
+- **绑定地址**：`LocalHTTPServer` 不再只绑 `127.0.0.1`，改成听全部网卡（省掉安卓那种
+  「切 lanBind 要重启服务」）。谁能动数据靠 `/api` 的 `token+ticket` 与 `/__native` 的
+  `X-MJ-Token`，不靠"别人连不上"。
+- **WS 协议**（与 `lan-ws.js` 一致）：上行 `{"action":"bind",roomId,token}` → 回 `{"ok":true}`
+  并顺手 `room.markReconnected`；上行 `{"action":"ping"}` → 回 `{"type":"pong"}`；
+  下行 `{"type":"room-state","roomId":..,"data":{}}`，`data` 留空，前端只当"该刷新了"。
+
+### 3. 买断版分数口径（爸爸 2026-12-09 定）
+
+- 没有充值、没有广告、没有借分：`/api/pay/**`、`/api/link/**`、`/api/wallet/recharge|rename|migrate`
+  一律回「已购买完整版，无需再付费」。
+- 分由本机账本管（键是设备 token），**一局结算见底（总分 ≤ 0）自动补回 20**（`refillTo` 一起下发）。
+- **同时记胜率**：每局 `hands +1`、胡了 `wins +1`，`winRate = wins/hands`（0~100 整数），
+  存在 `stats.json`，`/api/wallet` 与 `/api/local/profile` 都会带 `hands/wins/winRate`。
+- 前端 `js/core/paid-wallet.js` 已改成走 `/api/wallet`：页面只缓存一份先画，接口回来覆盖，
+  **不再自己补分**（原来"低于 20 补到 500"那套已删掉）。
+
+### 4. 还没做的（写清楚，别当成已经做完）
+
+- **`RoomSnapshot` 接盘**（安卓 505 行）：房主被杀后由新 owner 承接房间。iOS 单机没有这个场景，
+  联机也还没接 `/api/local/becomeOwner` —— 现阶段房主退出就是散桌。
+- **WS 只推"写操作"**：引擎自己走的定时步骤（AI 出牌、掷骰、荒庄结算）不会主动推，
+  加入者靠 700ms 轮询跟上。要更实时，可以在 `GameService` 里按 `stateSeq` 做一次巡检推送。
+- **一次都没编译过**：Windows 上没有 `swiftc` / `xcodebuild`，全部只做了括号平衡/工程文件静态校验。
+  `WsServer` 依赖 `NWProtocolWebSocket` 的服务端握手，这一条只能在真机/CI 上验。

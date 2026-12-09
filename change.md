@@ -5441,3 +5441,81 @@ iOS 的页面装在本机（`127.0.0.1`），系统相机扫开只会在 Safari 
 - `check_pbx.py`：花括号 61/61、ID 无重复、fileRef 17 个全部指向 `PBXFileReference`、Sources 15 条全进、无孤儿；
 - **仍然没有编译过**：Windows 没有 swiftc/xcodebuild，`QRScanner` 的相机会话与 `AVCaptureVideoPreviewLayer`
   只能在真机或 CI 上验。
+
+## 第一百零九节 2.0.179 iOS 牌局引擎整条链落地：房间层 + 服务层 + WebSocket 广播
+
+这一节把 iOS 从「只有个壳和静态页面」推到「单机能真开局、联机能真推帧」。全部是盲写，
+一次都没有编译过（爸爸已定：这台机器编不了，先搬完再上机）。
+
+### 一、引擎补齐（上一节表里还写「待搬」的那几行）
+
+- `ai/AiHelper`（623 行）、`ai/BaseAiStrategy`（448）、`ai/LowAiStrategy`（152）、
+  `ai/MidAiStrategy`（68，重写）、`ai/HighAiStrategy`（169）、`Ai` 门面（81）全部落地，
+  常量与方法签名严格按 Base/Low/Mid/High 已写死的调用对齐，`Engine/AI/` 下现为 9 个文件。
+- 三档 AI 的差异只按档位表走：胡牌留不留、留不留生张、防守强度、是否需要避开危险牌、
+  要不要缓杠、吃牌门槛、点炮让不让。`AiHelper` 的 `shanten/ukeire/routeKeep/deadWaitPenalty/dangerAgainst`
+  是四档共用的一套算法，不再各写一份。
+
+### 二、房间层（`Majiang/Room/`，6 个文件）
+
+- `LedgerKey`：账本主键 `d:设备token` / `n:昵称` / `s:科目`；无前缀的老账读出即丢（BUG-056 / O-31 的口径）。
+- `SecureJsonFile`：文件体是 `MJ1|<hex HMAC-SHA256>\n<json>`，密钥 32 字节随机存 Keychain
+  （service `com.majiang.app.score-archive`）。写前把合法旧版留 `.bak`，签名不对回滚并置 `isTampered`。
+- `ScoreArchive`：`restore/put/flushSoon(1.2s 合并)/flushNow/auditTwoBook`，保序、500 条上限，
+  脏的时候不回灌磁盘（BUG-118 / BUG-036）。
+- `Room`（2286 行对应）：入座/退座/掉线转电脑（60 秒，蓝牙 5 秒）/托管/回收/聊天屏蔽/
+  开局/进局/发牌/掷骰/行牌/响应/结算/换庄/荒庄全链。**借分、广告票、充值整块没有搬**。
+- `GameView`：房间+对局 → 前端 JSON。唯一语言差异处理是 `options`：Java 是 `LinkedHashSet`（有序），
+  Swift `Set` 无序，所以按 `optionOrder` 重新排一遍再下发（出牌→胡→暗杠→续杠→扭花→扭牌→续扭→扣听，
+  响应阶段 胡→吃→碰→杠→过）。
+- `PlayStats`（买断版新增）：局数 / 胡牌局数 / 胜率，存 `stats.json`。
+
+### 三、服务层（`Majiang/Server/`，6 个文件 + `GameRuntime`）
+
+- `GameService`：6 位房号、房间注册表、1 小时空闲回收、30 分钟打牌超时、启动时账本自检。
+- `ViewDigest`：状态帧摘要。`seq` 没变就只回 `{unchanged:true, seq, remainingSeconds, rollWaitSeconds}`，
+  省掉每 0.7 秒一整包 JSON。（踩坑记录：`Bool` 会被 `as? NSNumber` 先捕获，判 `Bool` 必须排在 `NSNumber` 前面。）
+- `ApiRouter`：`/api/**` 全量路由（房间、打牌、聊天、钱包、本机存档、皮肤、皮肤套系、安全状态），
+  返回壳严格是 `{success:true,data:…}` / `{success:false,message:…}`。买断版没有的路径统一回一句话。
+- `WsServer`：WebSocket 广播。iOS 不手搓帧，用 `NWProtocolWebSocket`（握手/掩码/分片/ping 由系统做），
+  自己只管监听、收发文本、记连接绑的房间与人。看门狗 90 秒无上行就掐连接。
+- `LanBroadcaster`：UDP 8890 每秒一条 `MAJIA:ip:httpPort:wsPort:roomId:ts`，格式与安卓一个字不差；
+  同时发 `255.255.255.255` 与 `x.x.x.255`（部分路由器只放行后者）。用 BSD socket 才设得稳 `SO_BROADCAST`。
+- `LanHost`：房主开桌/收桌。`start` 起 WS（8899 起，被占 +1）+ 广播，HTTP 不动；
+  没连 WiFi 时广播发不出去，但 WS 还在，可以手动输地址加入。
+- `GameRuntime`：单例，Documents → `ScoreArchive` → `PlayStats` → `GameService` → `ApiRouter`，
+  并把 WS 上行（`bind` / `ping`）接上：`bind` 顺手 `room.markReconnected`，`ping` 回 `{"type":"pong"}`。
+
+### 四、接线（这三处以前是「尚未接入」）
+
+1. `LocalHTTPServer.route` 的牌局 API 分支：从硬回「尚未接入」改成 `apiRouter.handle(...)`；
+   同时补了 `queryParams`（percent-decode）与 `corsHeaders`。
+2. `NativeBridge`：`startSoloPush` 回 `{ok,wsPort}`；`startLan(roomId)` 转 `LanHost.start`，
+   回 `{ok,ip,port,wsPort,msg}`；`stopLan`/`stopLanQuiet` 现在真的停 WS + 广播。`engineMissing` 常量已删。
+3. `WebViewController.setupBridge`：进页面时挂 `GameRuntime.shared.router` 给 `LocalHTTPServer`。
+
+### 五、跨源与绑定地址（联机必需，原来这两条都是坑）
+
+- 加入者的页面跑在自己的 `127.0.0.1` 上，请求打房主 IP 属跨源。`/api/**` 现在回
+  `Access-Control-Allow-Origin`（回显 Origin）+ `Allow-Methods: GET,POST,OPTIONS` +
+  `Allow-Headers: Content-Type`，并直接应答 `OPTIONS` 预检（204）。
+- `LocalHTTPServer` 不再只绑 `127.0.0.1`，改成听全部网卡（`NWListener` 默认行为）。
+  安卓是切 `lanBind` 时重新绑定 `0.0.0.0`（要重启服务、WebView 会掉），iOS 省掉这一步；
+  谁能动数据靠 `/api` 的 `token+ticket` 与 `/__native` 的 `X-MJ-Token`，不靠"别人连不上"。
+
+### 六、买断版分数口径（爸爸 2026-12-09 定，替代原来的「补到 500」）
+
+- 没有充值、没有广告、没有借分，也没有休息局奖励；这些路径一律回「已购买完整版，无需再付费」。
+- 分由本机账本管（键是设备 token），**一局结算见底（总分 ≤ 0）自动补回 20**，`refillTo` 一起下发。
+- **同时记胜率**：每局 `hands +1`，胡了 `wins +1`，`winRate = wins/hands`（0~100 整数），
+  `/api/wallet` 与 `/api/local/profile` 都带 `hands/wins/winRate`。
+- `js/core/paid-wallet.js` 改走 `/api/wallet`：页面只缓存一份先画、接口回来覆盖，
+  **删掉了原来"低于 20 补到 500"的前端补分逻辑**（那份补分现在在服务端，一次只补到 20）。
+
+### 七、验证与还差什么
+
+- `check_swift.py`：本轮 8 个新改文件括号全平；`check_pbx.py`：花括号 129/129、圆括号 26/26、
+  ID 无重复、fileRef 49 个全部有效、Sources 47 条、Group children 无悬空。
+- 未做：`RoomSnapshot` 接盘（房主被杀后由新 owner 承接房间）没搬，现阶段房主退出就是散桌；
+  引擎自己的定时步骤（AI 出牌/掷骰/结算）不会主动推 WS，加入者靠 700ms 轮询跟上。
+- 未验证：`NWProtocolWebSocket` 的服务端握手、UDP 广播在真机上的可见性，都只能上机或 CI 验。
