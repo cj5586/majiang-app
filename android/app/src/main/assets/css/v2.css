@@ -3905,12 +3905,17 @@ html #settingsModal .set-grid-rules { gap: 10px 16px !important; }
     border-radius: 50% !important;
 }
 
-/* 战绩图预览：竖版长图要整张缩进去，不能按宽度铺满再被上下裁掉 */
-#shareModal .modal-card.share-card { width: auto !important; }
+/* 战绩图预览：竖版长图要整张缩进去，不能按宽度铺满再被上下裁掉。
+   以前卡片是 width:auto —— 宽度跟着内容缩，内容又被高度限制压小，两者互相挤，
+   最后只剩 278×187 的卡、129×178 的图，四周全是空。改成给卡片明确的宽高。 */
+#shareModal .modal-card.share-card {
+    width: min(94vw, 640px) !important;
+    height: 90vh !important;
+}
 #shareModal .share-body {
     flex: 1 1 auto !important;
     min-height: 0 !important;
-    overflow: hidden !important;
+    overflow: auto !important;
     padding: 4px 10px !important;
 }
 #shareModal .share-preview {
