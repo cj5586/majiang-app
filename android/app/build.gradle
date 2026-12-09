@@ -244,6 +244,21 @@ tasks.named('preBuild').configure { dependsOn 'releaseCheck' }
 // 三档难度「低→中有台阶、中→高没差」这种问题单测断言不出来，只能固定种子自战若干局看均分。
 // 台架本身是 src/test 下的纯 Java（引擎同步模式，不碰 Android API），这里给一个能直接跑的入口：
 //   gradle -p android :app:aiSelfPlay -PaiGames=300
+// OO-09：引擎压测台架。跑上千局、可多线程并发，量耗时 / 吞吐 / 堆内存增长。
+// 量的是纯计算（同步模式，无网络无动画）；HTTP 并发与 WS 长连要起真实 LocalServer，只能在设备上压。
+//   gradle -p android :app:engineLoad -PloadGames=1000 -PloadThreads=4
+tasks.register('engineLoad', JavaExec) {
+    group = 'verification'
+    description = 'OO-09：连续多局 / 多线程并发的引擎压测，打印耗时、吞吐、内存与零和校验'
+    dependsOn 'compileDebugUnitTestJavaWithJavac'
+    def testTask = tasks.named('testDebugUnitTest')
+    classpath = files(testTask.map { it.classpath })
+    mainClass = 'com.majiang.app.majiang.load.EngineLoadTest'
+    args = [(project.findProperty('loadGames') ?: '1000').toString(),
+            (project.findProperty('loadThreads') ?: '4').toString(),
+            (project.findProperty('loadSeed') ?: '20261209').toString()]
+}
+
 tasks.register('aiSelfPlay', JavaExec) {
     group = 'verification'
     description = '固定种子自战，打印低/中/高三档的均分与胜率（BUG-085）'
