@@ -42,6 +42,7 @@ apple/
     ├── build-ipa.md            没有 Mac 怎么出可安装的包（CI / 云 Mac / Sideloadly）
     ├── convert-media.ps1       ogg/mp3 -> m4a、mp4 编码校验（iOS 不认 Ogg，必须跑一次）
     ├── gen-rule-fixtures.ps1   本机 JDK 跑安卓 rule 包，重生成 Tests/fixtures.json
+    ├── check-www-sync.ps1      检查 www 与安卓 assets 是否一致（CI 会跑，落后就红）
     └── sync-www.ps1            从 android/assets 同步前端改动
 ```
 
@@ -280,6 +281,10 @@ pwsh -File apple/tools/convert-media.ps1 -WhatIfOnly   # 只列清单
   `.ogg / .mp3` 不搬，搬完自动把索引扩展名改回 `.m4a`。
 - 同步脚本每次跑完会报两段差异（`OO-i11`）：`安卓有、iOS 还缺`（没搬过来的）与
   `iOS 有、安卓当前源里没有`（安卓删过 / iOS 领先，需人工确认）。这两段清零才算两边齐。
+- 这活儿不用再靠人记（`OO-i12`）：`pwsh -File apple/tools/check-www-sync.ps1` 专门查这三类问题
+  （缺文件 / 内容落后 / iOS 多出垃圾），CI 在 `xcodebuild` 之前就会跑它，有问题直接红并点名。
+  跳过清单是从 `sync-www.ps1` 的 `$skip` 解析的，只维护一处；换行风格差异不算改动；
+  本地 git 还没跟踪的文件不参与比对，免得安卓半成品把 iOS 照红。
 - `?v=2026xxxxzNNN` 缓存串**不用再手改**（`OO-i06`）：脚本按 `main.js` 的 `APP_VERSION` + 当天日期
   自动重打 `index.html` 里所有 `?v=`，发版换版本号就自动换串。
 - 安卓新增了语音/音效：跑 `pwsh -File apple/tools/convert-media.ps1`（不跑的话新语音在 iPhone 上无声，
@@ -296,7 +301,7 @@ pwsh -File apple/tools/convert-media.ps1 -WhatIfOnly   # 只列清单
 对应测试工程师那份 `麻将App_iPhone版_问题清单_20261209.xlsx`，按 **Bug → 优化 → 建议** 的顺序处理。
 下表是代码侧的实际状态，Excel 的 J/K 两列按这份填。
 
-### Bug（17 条：原报 13 + 回归新报 4）
+### Bug（18 条：原报 13 + 回归新报 4 + 本轮自查发现 1）
 
 | 编号 | 级别 | 问题 | 状态 | 落点 |
 | --- | --- | --- | --- | --- |
@@ -309,16 +314,18 @@ pwsh -File apple/tools/convert-media.ps1 -WhatIfOnly   # 只列清单
 | iOS-B07 | P2 | Release 包仍开 `isInspectable` | **已解决** | 用 `#if DEBUG` 包住，只在调试包里开 |
 | iOS-B08 | P2 | 存战绩图卡页面最长 25 秒 | **已解决** | 原生回 `pending`，写相册完再 `__iosBridgeResult` 推回；页面不冻 |
 | iOS-B09 | P3 | `bt.js` 调未定义的 `hideRoom()` | **已解决** | 改成 `leaveToHome('蓝牙重连失败，请回首页重新连接', true)` |
-| iOS-B10 | P3 | 工程 / `main.js` / 安卓三处版本号不一致 | **已解决** | `MARKETING_VERSION` 2.0.174 两处、`main.js` 2.0.174，与安卓一致 |
+| iOS-B10 | P3 | 工程 / `main.js` / 安卓三处版本号不一致 | **已解决** | `MARKETING_VERSION`（pbxproj 两处）、`main.js`、缓存串三处自洽，现统一到 2.0.178 |
 | iOS-B11 | P3 | `index.html` 9 行注释 + 两份 css 注释乱码 | **已解决** | 9 行按原意重写、`dice.css:269`/`wall.css:374` 修好；同步脚本会自动回填这两行 |
-| iOS-B12 | P2 | `scanLan` 卡界面 4~10 秒 | **部分解决** | 同步等待上限压到 2.5 秒；「边扫边出」要改前端 UI，暂未做 |
+| iOS-B12 | P2 | `scanLan` 卡界面 4~10 秒 | **已解决** | 改常驻监听：`LanMonitor`（`LanScanner.swift:123`）App 启动即收 UDP 8890，桥（`NativeBridge.swift:68`）读内存快照 —— 有数据 0 等待，冷启动最多补等 0.9 秒；前端一行没改 |
 | iOS-B13 | P3 | 声明支持 iPad，却用 iPhone 的 UA 与缩放阈值 | **已解决** | `TARGETED_DEVICE_FAMILY = "1"`，首版只发 iPhone |
 | iOS-B14 | P2 | 本机 HTTP 服务无来源校验，任何本机程序都能驱动原生桥 | **已解决** | 启动生成 32 位口令，`documentStart` 注入 `window.__MJ_TOKEN__`；`/__native/*` 校验 POST + Origin + `X-MJ-Token`，不符回 403；`ios-bridge.js` 另包一层同源 `fetch` 给 `/api/**` 补头 |
 | iOS-B15 | P2 | 请求体超 2MB 被直接掐断，长图保存/分享失败且提示错位 | **已解决** | `maxBodyBytes` 提到 16MB；`content-length` 超限立刻回 413 + `{"error":"tooLarge","msg":"图片太大（N MB），请减少局数后再保存"}`；`startSaveImage`/`shareImage` 另设 12MB 前置判断 |
 | iOS-B16 | P2 | 响应头宣告 keep-alive 15 秒，服务端没有空闲回收 | **已解决** | `ConnState` 加 `lastActive`/`busy`/`idleWork`，每次动作重挂 15 秒定时器，到点闲置即 `cancel`（发送中不插手） |
 | iOS-B17 | P3 | `presentFile` 接受任意绝对路径 | **已解决** | 加 `isInsideDocuments()` 前缀校验（standardized 挡 `../`），越界回「只能分享诊断包目录里的文件」 |
+| iOS-B18 | P2 | 前端副本第三次落后（4 个文件对得上旧提交） | **已解决** | 从安卓 2.0.178 同步 `css/v2.css`、`js/main.js`、`js/table/table.js`、`js/table/hand.js`，四个文件现逐字节一致；版本与缓存串提到 2.0.178/`z178`；并把一致性检查挂进 CI（见 OO-i12） |
+| 附：乱码文件名 | P2 | `www/images/skins` 下 44 个「UTF-8 当 GBK」的重复副本（3.8MB） | **已解决** | 与正确中文名文件逐字节相同、无任何代码引用，已删除；目录现与安卓 44 个完全一致 |
 
-### 优化建议（11 条）
+### 优化建议（12 条）
 
 | 编号 | 建议 | 状态 | 落点 |
 | --- | --- | --- | --- |
@@ -326,13 +333,14 @@ pwsh -File apple/tools/convert-media.ps1 -WhatIfOnly   # 只列清单
 | OO-i02 | 后缀区间 Range 与 416 | **已做** | `parseRange` 支持 `0-499` / `500-` / `-500` 三种；非法区间回 416 + `Content-Range: bytes */总长` |
 | OO-i03 | 静态文件别整份进内存 | **已做** | 只读文件属性，内容由 `sendStream` 按 256KB 从 `FileHandle` 分块发出 |
 | OO-i04 | 端口 8888 固定，改 `.any` | **半做** | 8888 被占已自动退到系统端口；仍只绑回环（不能让同一 Wi-Fi 的设备读静态资源） |
-| OO-i05 | 同步 XHR 桥改异步 | **部分做** | `saveImage` 改异步回执；`scanLan` 只压时长（改前端时序成本高） |
-| OO-i06 | `?v=` 缓存串手写 57 处 | **已做** | `sync-www.ps1` 按 `APP_VERSION` + 日期自动重打 |
+| OO-i05 | 同步 XHR 桥改异步 | **部分做** | `saveImage` 异步回执；`scanLan` 本轮改常驻监听（0 / ≤0.9 秒），彻底「边扫边出」仍需改前端 |
+| OO-i06 | `?v=` 缓存串手写 57 处 | **已做** | `sync-www.ps1` 按 `APP_VERSION` + 日期自动重打（现全包只有 `z178` 一个值，58 处） |
 | OO-i07 | 语音转码做成打包前置自检 | **已做** | `sync-www.ps1 -RequireCleanMedia` + CI「媒体自检」步骤，有 ogg/mp3 直接红 |
 | OO-i08 | pageZoom 按机型分档 | **已做** | `WebViewController.zoomPercent(for:)` 查档表，表外退回公式 |
 | OO-i09 | 加载失败自动重试 | **已做** | 失败先 1.5 秒后自拉一次，仍失败才出错误页 |
 | OO-i10 | 一键导出诊断包 | **已做** | `NativeBridge.exportDiagnostics`：版本/机型/屏幕/端口 + 最近 500 条日志，落 `Documents/诊断包` 并弹分享面板 |
 | OO-i11 | 同步脚本加「iOS 落后」差异报告 | **已做** | 每次同步都报「安卓有、iOS 还缺」与「iOS 有、安卓当前源里没有」两段 |
+| OO-i12 | 把差异报告挂进 CI / 提交前检查 | **已做** | `apple/tools/check-www-sync.ps1`：缺文件 / 落后 / 多余三类都红，跳过清单从 `sync-www.ps1` 解析；CI 排在 `xcodebuild` 之前 |
 
 ### 待拍板（7 条，见清单 `03-意见与待定`）
 
@@ -343,7 +351,7 @@ pwsh -File apple/tools/convert-media.ps1 -WhatIfOnly   # 只列清单
 | S-i03 | 蓝牙入口是否隐藏 | 未动。桥已经回「iOS 版蓝牙联机尚未接入」，入口还在页面上 |
 | S-i04 | iPad 发不发 | 已按建议先只发 iPhone（`family = "1"`） |
 | S-i05 | 语音转码还是现场合成 | 已按建议先转码（425 个 m4a） |
-| S-i06 | iOS 是否单独起 1.0.0 版本线 | 未定。现在跟安卓对齐在 2.0.174 |
+| S-i06 | iOS 是否单独起 1.0.0 版本线 | 未定。现在跟安卓对齐在 2.0.178 |
 | S-i07 | 分发方式（TestFlight / Ad Hoc / 企业签） | 未定。出包流程三条路都写在 `tools/build-ipa.md` |
 
 ---

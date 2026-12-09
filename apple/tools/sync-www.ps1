@@ -125,6 +125,22 @@ function Repair-GapNote {
     return ($lines -join $nl)
 }
 
+# ---------------- 文本文件「内容是否真的变了」 ----------------
+# 只比长度和 mtime 会把「换行风格不同」当成改动：安卓的 css 有几份是 CRLF 与 LF 混着写的
+# （panels.css 788 行里 766 个 CRLF），iOS 这边被早先的同步写成了整齐 CRLF，于是两边
+# 内容一字不差、长度差 22 字节，每跑一次都报「待同步」，还会把混用换行搬进来。
+# 所以文本类先归一到 LF 再逐字比，字节完全一致才判为没变。
+$textExtensions = @('.js', '.css', '.html', '.md', '.json', '.svg', '.txt')
+
+function Test-SameText {
+    param([string]$SourcePath, [string]$TargetPath)
+    $srcText = [System.IO.File]::ReadAllText($SourcePath, [System.Text.Encoding]::UTF8)
+    $dstText = [System.IO.File]::ReadAllText($TargetPath, [System.Text.Encoding]::UTF8)
+    $srcText = $srcText.Replace("`r`n", "`n").Replace("`r", "`n")
+    $dstText = $dstText.Replace("`r`n", "`n").Replace("`r", "`n")
+    return ($srcText -ceq $dstText)
+}
+
 Get-ChildItem -LiteralPath $source -Recurse -File | ForEach-Object {
     $relative = $_.FullName.Substring($source.Length).TrimStart('\')
     if ($skip -contains $relative) { return }
@@ -145,7 +161,9 @@ Get-ChildItem -LiteralPath $source -Recurse -File | ForEach-Object {
     $needCopy = $true
     if (Test-Path -LiteralPath $destination) {
         $old = Get-Item -LiteralPath $destination
-        if ($old.Length -eq $_.Length -and $old.LastWriteTimeUtc -ge $_.LastWriteTimeUtc) {
+        if ($textExtensions -contains $_.Extension.ToLower() -and (Test-SameText $_.FullName $destination)) {
+            $needCopy = $false
+        } elseif ($old.Length -eq $_.Length -and $old.LastWriteTimeUtc -ge $_.LastWriteTimeUtc) {
             $needCopy = $false
         }
     }

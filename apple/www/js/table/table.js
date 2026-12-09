@@ -475,6 +475,27 @@ function tickClock() {
     }
 }
 
+/**
+ * 增量帧只更新读秒：牌桌一帧都没变时，服务端只回几十字节（含 remainingSeconds），
+ * 这里把读秒喂给本地计时器做一次校准，牌面一个像素都不重画。
+ *
+ * @param {Object} light 服务端 unchanged 那一小段
+ */
+function applyLightTimer(light) {
+    if (!S.view || !light) {
+        return;
+    }
+    if (typeof light.remainingSeconds === 'number') {
+        S.view.remainingSeconds = light.remainingSeconds;
+    }
+    if (typeof light.rollWaitSeconds === 'number') {
+        S.view.rollWaitSeconds = light.rollWaitSeconds;
+    }
+    if (typeof renderTimer === 'function') {
+        renderTimer(S.view);
+    }
+}
+
 function renderTimer(view) {
     var active = view.phase === 'TURN' || view.phase === 'RESPONSE' || view.phase === 'ROLL_HUN';
     var serverSec = Math.max(0, view.remainingSeconds | 0);
@@ -733,12 +754,33 @@ function renderGame(view) {
  * 动作按钮摆出来之后，没人点就自己走。
  *
  * <p>吃 / 碰 / 杠 / 扭 / 不胡 这些按钮以前会一直挂在牌桌上，另外三家干等着。
- * 现在给 15 秒：到点先把这一手「过」掉（能过就过），牌局接着往下走。
+ * 现在按规则里选的「出牌时限」：到点先把这一手「过」掉（能过就过），牌局接着往下走。
+ * 单机与联机都读同一个口径 —— 房主设成 30 秒，加入者拿到的视图里也是 30 秒。
  * <p>整座交给电脑是另一档：连续 3 分钟一次都没动手，服务端 {@code Room.checkIdleManaged} 才托管，
  * 那时按中途退出扣 2 分；想接回来点胶囊上的「托管中」，走的就是 BUG-051 那一套 reclaim。
  * 15 秒就扣 2 分太狠（手慢、接个电话就中招，清单 S-02 也是这个意见），所以这里不再直接托管。
  */
-var CLAIM_IDLE_MS = 15000;
+/** 规则里没写就按老口径 15 秒 */
+var CLAIM_IDLE_DEFAULT_SECONDS = 15;
+
+/**
+ * 这一手给人多少毫秒：取房间规则里的出牌时限。
+ *
+ * <p>以前写死 15 秒，服务端却按规则算，规则一改成 30 秒两边就打架：
+ * 前端 15 秒先把「过」点掉，服务端那 30 秒等于没用。现在两边同一个口径。
+ * <p>和服务端同时到点不会抢：真轮到服务端替打了，动作按钮会先消失，
+ * 这里看按钮没了就不动手（见 onClaimIdle 的 stillWaiting）。
+ *
+ * @returns {number} 毫秒
+ */
+function claimIdleMs() {
+    var view = S.view;
+    var seconds = view && view.settings && view.settings.turnSeconds;
+    if (typeof seconds !== 'number' || seconds < 5) {
+        seconds = CLAIM_IDLE_DEFAULT_SECONDS;
+    }
+    return Math.max(3000, seconds * 1000);
+}
 var claimClockKey = '';
 var claimClockTimer = null;
 var claimClockIv = 0;
@@ -773,7 +815,7 @@ function tickClaimClock() {
     if (!el) {
         return;
     }
-    var left = Math.max(0, Math.ceil((claimClockAt + CLAIM_IDLE_MS - Date.now()) / 1000));
+    var left = Math.max(0, Math.ceil((claimClockAt + claimIdleMs() - Date.now()) / 1000));
     el.textContent = left + ' 秒后自动替你打';
     // O-19：最后 5 秒来一串两短震，提醒「再不动就交给电脑了」
     if (left <= 5 && left > 0 && !claimClockWarned) {
@@ -804,7 +846,7 @@ function startClaimClock(key) {
     tickClaimClock();
     showClaimClock(true);
     claimClockIv = setInterval(tickClaimClock, 500);
-    claimClockTimer = setTimeout(onClaimIdle, CLAIM_IDLE_MS);
+    claimClockTimer = setTimeout(onClaimIdle, claimIdleMs());
 }
 
 /** 到点了：先过这一手，再整座转托管 */

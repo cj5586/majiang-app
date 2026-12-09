@@ -311,7 +311,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.0.174;
+				MARKETING_VERSION = 2.0.178;
 				PRODUCT_BUNDLE_IDENTIFIER = com.majiang.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTS_MACCATALYST = NO;
@@ -335,7 +335,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.0.174;
+				MARKETING_VERSION = 2.0.178;
 				PRODUCT_BUNDLE_IDENTIFIER = com.majiang.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTS_MACCATALYST = NO;

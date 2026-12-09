@@ -51,6 +51,9 @@ final class WebViewController: UIViewController {
         NativeBridge.screenScale = UIScreen.main.scale
 
         guard startServer() else { return }
+        // 局域网房间发现改常驻收包（iOS-B12）：早一点开，用户走到「加入房间」那一步时
+        // 手上已经攒了十几秒的广播，点按钮不用再等。失败只影响附近房间，不影响单机。
+        LanMonitor.shared.start()
         setupBridge()
         setupWebView()
         setupSplash()

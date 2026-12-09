@@ -67,9 +67,9 @@ final class NativeBridge {
 
         case "scanLan":
             // 这一步不依赖引擎：UDP 8890 收房主每秒发的 MAJIA 广播，与安卓协议一致。
-            // 前端在这里是同步 XHR，等多久 JS 线程就冻多久，所以把上限压到 2.5 秒
-            // （房主每秒广播一次，2 秒足够收到一包）；真要做「边扫边出」得改前端 UI。
-            let ms = min(intArg(args, at: 0, fallback: 1800), 2500)
+            // iOS-B12：改由 LanMonitor 常驻收包（App 启动就开），这里基本是直接读内存；
+            // 只有手上一条新广播都没有时才补等，且最多 0.9 秒，不再是原来那样一冻 2.5 秒。
+            let ms = min(intArg(args, at: 0, fallback: 1200), 1500)
             return LanScanner.scanJSON(scanMs: ms)
 
         case "getLocalIp":

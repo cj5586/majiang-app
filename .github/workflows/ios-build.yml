@@ -29,6 +29,14 @@ jobs:
           xcrun --sdk iphoneos --show-sdk-version
           sw_vers
 
+      # 前端副本一致性（OO-i12）：apple/www 是安卓 assets 的独立副本，只能靠 sync-www.ps1 搬。
+      # 它已经落后过三次（B04 / 上一轮 / 本轮 iOS-B18），每次都是人想起来才补。
+      # 这里把「有没有落后」变成一道会红的闸：缺文件、内容不同、iOS 多出垃圾，都直接失败。
+      # 18 个付费买断版定制文件（删充值 / 删广告 / 换钱包 / 双端首页分叉）在 sync-www.ps1
+      # 的 $skip 清单里，脚本会去解析同一份清单，所以两端永远不会对不上。
+      - name: 前端副本一致性（与安卓 assets 比）
+        run: pwsh -NoProfile -File apple/tools/check-www-sync.ps1
+
       # 媒体自检（OO-i07）：.ogg / .mp3 在 iPhone 上是哑的，而静音在真机上最难发现。
       # 只要 apple/www 里还留着这两种扩展名就直接红，不出静音的包。
       - name: 媒体自检（不能有 ogg / mp3）
