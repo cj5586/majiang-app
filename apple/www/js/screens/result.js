@@ -197,7 +197,7 @@ function renderResult(view) {
         $('resultHands').innerHTML = handRows;
     }
 
-    // 付费版没有借分也没有广告：分数见底由 paid-wallet 静默补到 500，
+    // 付费版没有借分也没有广告：分数见底由服务端账本自动补到 20，
     // 结算页不再拦「继续」，也不再有「看广告借分」这个按钮
     var needScore = view.initialScore || 20;
     var meScore = balanceOf(playerBySeat(view, view.mySeat));
