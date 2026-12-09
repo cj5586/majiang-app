@@ -5103,3 +5103,77 @@ POST 到 `127.0.0.1:8888` 就能让 App 写相册、弹分享面板。安卓那�
 
 - `releaseCheck OK: 2.0.176 (2000176)`，缓存串 `20261209z176`；
 - 真机截图：卡片贴满、图居中、`#shareModal` 底图与按钮都在位。
+
+## 第一百零四节 2.0.174 iOS 补：rule 层 Swift 移植落地，并用 Java 当标准答案对账
+
+爸爸拍板「首版做单机 + 局域网、引擎走 Swift 原生移植、先盲写」，所以这一节只干一件事：
+把安卓 `majiang/rule` 包整包搬成 Swift，并且把「没有 Mac 也能验」的办法搭出来。
+
+### 搬了什么
+
+`apple/Majiang/Rule/` 六份，逐类对应安卓，函数名、参数含义、递归顺序都没改：
+
+| 文件 | 内容 |
+| --- | --- |
+| `Tile.swift` | 牌编码 0~35、`TileItem`、`MeldType`、`Meld`、`GameSettings`、`WinInfo`、`WinContext` |
+| `FanScore.swift` | 30 个番型的名字与分值，`"清一色(10)"` 这种字符串就是前端认的格式 |
+| `Wall.swift` | 138 张牌墙，洗牌、骰子、摇骰开门、庄家跳牌（留洞）、翻混、尾部取牌 |
+| `HandShape.swift` | 面子拆解、向听、听牌、进张、吃牌组合 |
+| `HandAnalyzer.swift` | 胡牌判定与计分：四混满贯叠加、258 将关卡、龙 / 凤 / 三元四喜、暗刻封顶 4 |
+| `NiuRules.swift` | 扭牌三种组合的挑牌（混牌只能替代一张，不能整组凑） |
+
+工程登记：`project.pbxproj` 手工加了 `AA…0010 /* Rule */` 分组、6 个 `PBXFileReference`、6 个 `PBXBuildFile`，
+Sources 里 14 个 Swift 全部到位。核对脚本跑过：ID 无重复、`fileRef` 全部指向 `PBXFileReference`、
+无孤儿文件、花括号 59/59。
+
+### 两处刻意「不像 Java」
+
+1. **随机数换成 `JavaRandom`**（48 位 LCG、seed 混淆、`nextInt` 拒绝采样、`Collections.shuffle` 同序），
+   不用 `SystemRandomNumberGenerator`。理由很实际：安卓的牌墙、骰子、AI 都跑 `java.util.Random`，
+   只有种子和算法都一样，iOS 才能和安卓逐张对账；否则「按某个种子复现的 bug」在 iOS 上永远复现不了。
+   `Wall` 因此多了 `init(seed:)`，正常开局仍走时间戳起种。
+2. **计数数组改成 `inout [Int]`**：Java 是「传引用、改完再还原」，Swift 数组是值语义，
+   不用 `inout` 就变成改副本、还原无效。除此之外搜索顺序与剪枝条件一个字没动 ——
+   顺序一变，同分手牌选出来的拆法就变，AI 的牌效率会跟着漂。
+
+### 没有 Mac 怎么验：让 Java 先跑出标准答案
+
+本机有 JDK 8 + Lombok（Gradle 缓存里就有一份），于是：
+
+```
+pwsh -File apple/tools/gen-rule-fixtures.ps1
+```
+
+- 脚本把 `android/.../rule` 原样拷进 `%TEMP%`（补一个只含 `WallSnap` 字段的占位 `RoomSnapshot`，
+  因为 `Wall.restoreFrom` 要用），用 lombok 处理器编译；
+- 跑 `apple/Tests/java-baseline/src/probe/Main.java`，输出 `apple/Tests/fixtures.json`（8 KB、26 条）：
+  - `wall`：种子 12345 / 777 / 888 下的骰子、前 20 张、开门后翻混的牌与混牌、跳牌留洞、尾部取牌；
+  - `cases`：18 手牌，屁胡 2 分、对对胡+清一色 32、七对 17、豪华七对 27、十三幺 12、十三不靠 22、
+    四混满贯 32（与混符合计）、混将 7、混符 12、大三元 27、青龙 12、混一色 7、四暗刻 32、
+    扣听+荒庄翻倍 2×4=8，以及 258 将、平度 8 两条「该拦下」的；
+  - `shapes`：5 组向听 / 听牌 / 进张。
+- CI 新增一步：`swiftc` 编译 `Rule/*.swift` + `Tests/RuleCheck/main.swift`，直接跑这份 fixtures 逐项比对。
+  判据是 `win / types / base / multiplier / score / reason` 与牌墙每一张 ——
+  **在编译 App 之前就能红**，不用等真机。
+
+中间踩到两个自己的坑，记下来免得重犯：
+
+- 用例输入里把「789 筒」写成了 `18,19,20` —— 筒的编码是 18~26，`18` 是 1 筒。
+  结果三条用例都意外凑成清凤 / 青龙，看着像「屁胡算成了 10 分」，其实是我把牌写错了。
+  改成 `24,25,26` 之后才真正只测屁胡与 258 关卡。
+- `& java -Dfile.encoding=UTF-8` 在 pwsh 里会被拆成参数，报「找不到主类 .encoding=UTF-8」。
+  生成器里改成由 `OutputStreamWriter(..., "UTF-8")` 自己写文件，不依赖 JVM 默认编码。
+
+### 下一步
+
+`engine`（`Game` 1114 行 + 五个 Flow + AI 三档）、`room`（`Room` 2165 行、`RoomSnapshot`、`GameView`、`ScoreArchive`）、
+`server`（`ApiRouter` 2745 行、`WsServer`）还没搬。挂载点早在 `NativeBridge` 六处 `engineMissing` 与
+`LocalHTTPServer.route()` 的 `/api/**` 兜底处留好了，接上不用动前端。
+
+### 验证
+
+- 6 份 Swift 字符级扫描：`{}`/`()`/`[]` 全部平衡（Tile 48/48、Wall 50/50、HandShape 79/79、
+  HandAnalyzer 169/169、NiuRules 12/12、FanScore 3/3）；
+- `project.pbxproj` 交叉核对全绿（14 个 Swift 全进 Sources，无孤儿、无重复 ID）；
+- `gen-rule-fixtures.ps1` 跑通，26 条基准已落 `apple/Tests/fixtures.json`；
+- Swift 侧仍未编译过（Windows 无 swiftc），首次 CI 会暴露语法问题，`RuleCheck` 会同时告诉他算法对不对。

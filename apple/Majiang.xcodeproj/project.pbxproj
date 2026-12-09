@@ -15,6 +15,12 @@
 		CC0000000000000000000006 /* DeviceIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000006 /* DeviceIdentity.swift */; };
 		CC0000000000000000000007 /* LanScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000007 /* LanScanner.swift */; };
 		CC0000000000000000000008 /* Log.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000000B /* Log.swift */; };
+		CC000000000000000000000B /* Tile.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000000C /* Tile.swift */; };
+		CC000000000000000000000C /* FanScore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000000D /* FanScore.swift */; };
+		CC000000000000000000000D /* Wall.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000000E /* Wall.swift */; };
+		CC000000000000000000000E /* HandShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000000000000000000000F /* HandShape.swift */; };
+		CC000000000000000000000F /* HandAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000010 /* HandAnalyzer.swift */; };
+		CC0000000000000000000010 /* NiuRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000011 /* NiuRules.swift */; };
 		CC0000000000000000000009 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000009 /* Assets.xcassets */; };
 		CC000000000000000000000A /* www in Resources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000008 /* www */; };
 /* End PBXBuildFile section */
@@ -32,6 +38,12 @@
 		BB0000000000000000000009 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		BB000000000000000000000A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		BB000000000000000000000B /* Log.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Log.swift; sourceTree = "<group>"; };
+		BB000000000000000000000C /* Tile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tile.swift; sourceTree = "<group>"; };
+		BB000000000000000000000D /* FanScore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FanScore.swift; sourceTree = "<group>"; };
+		BB000000000000000000000E /* Wall.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Wall.swift; sourceTree = "<group>"; };
+		BB000000000000000000000F /* HandShape.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandShape.swift; sourceTree = "<group>"; };
+		BB0000000000000000000010 /* HandAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandAnalyzer.swift; sourceTree = "<group>"; };
+		BB0000000000000000000011 /* NiuRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NiuRules.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -73,10 +85,24 @@
 				BB0000000000000000000006 /* DeviceIdentity.swift */,
 				BB0000000000000000000007 /* LanScanner.swift */,
 				BB000000000000000000000B /* Log.swift */,
+				AA0000000000000000000010 /* Rule */,
 				BB0000000000000000000009 /* Assets.xcassets */,
 				BB000000000000000000000A /* Info.plist */,
 			);
 			path = Majiang;
+			sourceTree = "<group>";
+		};
+		AA0000000000000000000010 /* Rule */ = {
+			isa = PBXGroup;
+			children = (
+				BB000000000000000000000C /* Tile.swift */,
+				BB000000000000000000000D /* FanScore.swift */,
+				BB000000000000000000000E /* Wall.swift */,
+				BB000000000000000000000F /* HandShape.swift */,
+				BB0000000000000000000010 /* HandAnalyzer.swift */,
+				BB0000000000000000000011 /* NiuRules.swift */,
+			);
+			path = Rule;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -157,6 +183,12 @@
 				CC0000000000000000000006 /* DeviceIdentity.swift in Sources */,
 				CC0000000000000000000007 /* LanScanner.swift in Sources */,
 				CC0000000000000000000008 /* Log.swift in Sources */,
+				CC000000000000000000000B /* Tile.swift in Sources */,
+				CC000000000000000000000C /* FanScore.swift in Sources */,
+				CC000000000000000000000D /* Wall.swift in Sources */,
+				CC000000000000000000000E /* HandShape.swift in Sources */,
+				CC000000000000000000000F /* HandAnalyzer.swift in Sources */,
+				CC0000000000000000000010 /* NiuRules.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

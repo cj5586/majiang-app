@@ -30,12 +30,18 @@ apple/
 │   ├── LanScanner.swift        UDP 8890 扫房间（与安卓同协议）/ 取本机 IP
 │   ├── DeviceIdentity.swift    设备 token（与安卓同算法）
 │   ├── Log.swift               NSLog 封装
+│   ├── Rule/                   牌局规则层（自 Tile 起逐类移植安卓 rule 包，见第十节）
 │   ├── Info.plist              横屏、ATS、本地网络、相册权限说明
 │   └── Assets.xcassets/        AppIcon（1024）+ 启动底色
 ├── www/                        前端资源（蓝色文件夹引用，整份原样进 Bundle）
+├── Tests/
+│   ├── fixtures.json           安卓 Java 版算出的标准答案（26 条：牌墙 / 胡牌 / 向形）
+│   ├── RuleCheck/main.swift    Swift 版对账程序（CI 里 swiftc 编译后直接跑）
+│   └── java-baseline/          生成 fixtures 用的 Java 生成器（探针 Main + 占位 RoomSnapshot）
 └── tools/
     ├── build-ipa.md            没有 Mac 怎么出可安装的包（CI / 云 Mac / Sideloadly）
     ├── convert-media.ps1       ogg/mp3 -> m4a、mp4 编码校验（iOS 不认 Ogg，必须跑一次）
+    ├── gen-rule-fixtures.ps1   本机 JDK 跑安卓 rule 包，重生成 Tests/fixtures.json
     └── sync-www.ps1            从 android/assets 同步前端改动
 ```
 
@@ -339,3 +345,58 @@ pwsh -File apple/tools/convert-media.ps1 -WhatIfOnly   # 只列清单
 | S-i05 | 语音转码还是现场合成 | 已按建议先转码（425 个 m4a） |
 | S-i06 | iOS 是否单独起 1.0.0 版本线 | 未定。现在跟安卓对齐在 2.0.174 |
 | S-i07 | 分发方式（TestFlight / Ad Hoc / 企业签） | 未定。出包流程三条路都写在 `tools/build-ipa.md` |
+
+---
+
+## 十、牌局引擎：rule 层已移植，用 Java 基准对账
+
+首版按「单机 + 局域网」做（S-i01 已定），引擎四块 `rule → engine → room → server` 全部走 Swift 原生移植，
+不引 JS 引擎，也不动安卓那份 Java。落地顺序就按这个箭头来，`rule` 已经做完。
+
+### 已经搬过来的（`Majiang/Rule/`，六份）
+
+| 文件 | 内容 | 对应安卓 |
+| --- | --- | --- |
+| `Tile.swift` | 牌编码 0~35、`TileItem`、`MeldType`、`Meld`、`GameSettings`、`WinInfo`、`WinContext` | `Tile` / `TileItem` / `entity.MeldType` / `Meld` / `GameSettings` / `WinInfo` / `WinContext` |
+| `FanScore.swift` | 30 个番型的名字与分值（`"清一色(10)"` 这种字符串就是前端认的格式） | `FanScore` |
+| `Wall.swift` | 138 张牌墙、洗牌、骰子、开门、跳牌、翻混、尾部取牌，外加 `JavaRandom` | `Wall` |
+| `HandShape.swift` | 面子拆解、向听、听牌、进张、吃牌组合 | `HandShape` |
+| `HandAnalyzer.swift` | 胡牌判定与计分（含四混满贯叠加、258 将关卡、龙/凤/三元四喜） | `HandAnalyzer` |
+| `NiuRules.swift` | 扭牌三种组合的挑牌（混牌可替代一张，不能整组凑） | `NiuRules` |
+
+两处刻意做了「不像 Java 但必须这么做」的地方：
+
+1. **随机数**用 `JavaRandom`（48 位 LCG + 拒绝采样 + `Collections.shuffle` 同序），不是 `SystemRandomNumberGenerator`。
+   同一个种子，两边发出来的 138 张必须逐张一致，否则「按某个种子复现的 bug」在 iOS 上永远复现不了。
+2. **计数数组**在 Java 里是「传引用、改完再还原」，Swift 改成 `inout [Int]`，递归顺序、剪枝条件一字未动；
+   顺序一变，同分手牌选出来的拆法就会变，AI 的牌效率跟着漂。
+
+### 怎么验：Java 当标准答案
+
+Windows 上编不了 Swift，但本机有 JDK 8 + Lombok，于是做法是**让安卓那份 Java 先跑出答案**：
+
+```
+pwsh -File apple/tools/gen-rule-fixtures.ps1      # 需要 javac + 一个 lombok jar（Gradle 缓存里就有）
+```
+
+脚本把 `android/.../rule` 原样拷进临时目录（补一个只含 `WallSnap` 字段的占位 `RoomSnapshot`），
+编译后跑 `Tests/java-baseline/src/probe/Main.java`，输出 `Tests/fixtures.json`：26 条，分三段
+
+- `wall`：三个固定种子（12345 / 777 / 888）下的骰子、前 20 张、开门后翻混、跳牌留洞、尾部取牌；
+- `cases`：18 手牌，覆盖屁胡 / 清一色 / 七对 / 豪华七对 / 十三幺 / 十三不靠 / 四混满贯 / 混将 / 混符 /
+  大三元 / 青龙 / 凤 / 混一色 / 四暗刻 / 扣听+荒庄翻倍 / 258 将拦下 / 平度 8 拦下 / 接炮；
+- `shapes`：5 组向听、听牌、进张。
+
+CI 里多了一步 `swiftc` 编译 `Rule/*.swift` + `Tests/RuleCheck/main.swift`，直接对着这份 fixtures 逐项比对，
+**在编译 App 之前就能红**。判据是 `win / types / base / multiplier / score / reason`，以及牌墙的每一张。
+
+规则真要改（RULES.md 第 4 节），顺序是：改安卓 → 重跑 `gen-rule-fixtures.ps1` → 让 Swift 追平到全绿。
+反过来先改 Swift 会失去基准，等于两边一起漂。
+
+### 还没做的
+
+`engine`（`Game` 1114 行 + `DealFlow/TurnFlow/ClaimFlow/ResponseFlow/SettleFlow/NiuFlow/AiFlow` + AI 三档）、
+`room`（`Room` 2165 行、`RoomSnapshot`、`GameView`、`ScoreArchive`）、`server`（`ApiRouter` 2745 行、`WsServer`）
+都还没搬。这三块的挂载点在 `NativeBridge` 六处 `engineMissing` 分支和 `LocalHTTPServer.route()` 的 `/api/**` 兜底处，
+接上去的时候不用改前端。
+

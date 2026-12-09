@@ -54,6 +54,19 @@ jobs:
           done < <(find apple/www/js -type f -name '*.js')
           exit $fail
 
+      # 规则层对账：Swift 版 rule 与安卓 Java 版必须逐项一致。
+      # 基准文件 apple/Tests/fixtures.json 由 apple/tools/gen-rule-fixtures.ps1 在本机跑安卓 rule 包生成。
+      # 这一条能在编译 App 之前就把「分值算错 / 拆牌顺序变了 / 牌墙不同步」抓出来。
+      - name: 规则层对账（Swift vs Java 基准）
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/rulecheck
+          swiftc -O -module-name RuleCheck \
+            apple/Majiang/Rule/*.swift \
+            apple/Tests/RuleCheck/main.swift \
+            -o /tmp/rulecheck/rulecheck
+          /tmp/rulecheck/rulecheck apple/Tests/fixtures.json
+
       - name: 编译（不签名）
         working-directory: apple
         run: |
