@@ -86,6 +86,10 @@ var VIEW_HOME = `
                 <button class="btn ghost small" id="btnLanJoin" type="button" style="flex:1">搜索加入</button>
                 <button class="btn ghost small" id="btnBtBattle" type="button" style="flex:1">蓝牙对战</button>
             </div>
+            <!-- iOS 独有：房主出示的那张码得在 App 里扫（系统相机扫开只会跳 Safari，
+                 而那台机器上根本没有能连通的页面）。没有原生扫码时这行隐藏 -->
+            <button class="btn ghost small hidden" id="btnQrJoin" type="button"
+                    style="margin-top:8px;width:100%">扫二维码加入</button>
         </article>
 
         <article class="mode" id="modeLink">

@@ -82,7 +82,7 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>用于从相册里挑一张图作为玩家头像。</string>
 	<key>NSCameraUsageDescription</key>
-	<string>用于拍一张照片作为玩家头像。</string>
+	<string>用于扫房主出示的「扫码进房」二维码，加入同一 Wi-Fi 下的牌局；也可以拍一张照片作为玩家头像。</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<!-- 诊断包（设置 → 导出运行日志）落在 App 自己的 Documents/诊断包，

@@ -121,6 +121,27 @@
     };
 
     /**
+     * 相机扫码的回执（QRScanner.swift 那边调过来）。
+     *
+     * <p>扫码要开相机预览、玩家举着手机对码，几秒钟很正常，绝不能占着同步 XHR 等 ——
+     * 那条路会把页面主线程和相机预览一起卡死（预览必须由主线程跑）。所以 scanQr 立刻回
+     * {pending:true, id}，真结果带着同一个 id 从这里回来。
+     * 结果可能比 Promise 挂上去还早到（原生在另一条线程），所以 id 既进 waiters 也进 early。
+     */
+    var qrWaiters = {};
+    var qrEarly = {};
+
+    window.__iosQrResult = function (id, text) {
+        var done = qrWaiters[id];
+        if (done) {
+            delete qrWaiters[id];
+            done(text);
+            return;
+        }
+        qrEarly[id] = text;
+    };
+
+    /**
      * 设置页里那句「导出运行日志」的说明是安卓版写的（落到「下载 / 麻将App」），
      * iOS 落点是 App 里的「诊断包」目录 + 系统分享面板，这里改成 iOS 的说法。
      *
@@ -208,6 +229,47 @@
         /** 本机设备 token，返回 {deviceToken, ip, createdAt} */
         getDeviceToken: function () {
             return call('getDeviceToken', [], '{"deviceToken":""}');
+        },
+
+        /**
+         * App 内相机扫码（iOS 独有）：对准房主那张「扫码进房」码，读出里面的网址。
+         *
+         * <p>为什么 iOS 要自己做而不学安卓「用系统相机扫」：iOS 的页面是本机 App 里
+         * 的 127.0.0.1，系统相机扫开只会跳 Safari 打开一个连不通的地址。所以加入方
+         * 只能在 App 内扫，扫完把 ip / 端口 / 房号交给 joinByAddress 去连房主。
+         *
+         * @returns {Promise<{ok:boolean, code?:string, msg?:string}>}
+         */
+        scanQrCode: function () {
+            var ret = call('scanQr', [], F_OBJ);
+            var res = {};
+            try {
+                res = ret ? JSON.parse(ret) : {};
+            } catch (e) {
+                res = {ok: false, msg: '扫码不可用'};
+            }
+            if (!res || !res.pending) {
+                return Promise.resolve(res || {ok: false, msg: '扫码不可用'});
+            }
+            var id = res.id;
+            return new Promise(function (resolve) {
+                function finish(text) {
+                    var out = {};
+                    try {
+                        out = text ? JSON.parse(text) : {};
+                    } catch (e) {
+                        out = {ok: false, msg: '扫码结果解析失败'};
+                    }
+                    resolve(out);
+                }
+                if (qrEarly[id]) {
+                    var early = qrEarly[id];
+                    delete qrEarly[id];
+                    finish(early);
+                    return;
+                }
+                qrWaiters[id] = finish;
+            });
         },
 
         /* ---- 蓝牙一对一联机 ---- */

@@ -2,7 +2,7 @@
 'use strict';
 
 /* 版本号：每改一次就往上加一格，首页右下角显示，装完机一眼认出是不是新包 */
-var APP_VERSION = '2.0.178';
+var APP_VERSION = '2.0.179';
 
 /**
  * 初始化分步容错：某个模块在个别机型上抛错时，不能把后面的绑定一起带崩。
@@ -45,6 +45,8 @@ function init() {    // 内核太老的机器停在说明页，别再往破版�
     safeInit('initChat', initChat);
     safeInit('prepareFaces', prepareFaces);
     safeInit('showScreen', function () { showScreen('home'); });
+    // OO-06：扫码进来的先按房号自动入座，再走「刷新续座」那条路
+    safeInit('joinFromScanLink', joinFromScanLink);
     // 页面被重载（锁屏回来、WebView 被回收）时按 sessionStorage 里的凭据续座：
     // 服务端认 token，房里还在就直接接着打，房间没了就悄悄清掉凭据。
     // 这个函数一直在 nav.js 里躺着没人调，等于「刷新回房」从来没生效过。
@@ -97,6 +99,56 @@ function init() {    // 内核太老的机器停在说明页，别再往破版�
                 fitWalls(S.view);
             }
         }, 120);
+    });
+}
+
+/**
+ * 扫码进来的自动进房（OO-06）。
+ * <p>
+ * 房主出示的二维码就是「本机地址 + 房号」，朋友扫开后浏览器加载的就是这一页
+ * （页面本身就是房主那台机器给的，同源），所以这里不用再填地址，按房号直接加入。
+ * 已经坐在这一桌（刷新页面）时不重复加入，交给「刷新续座」那条路处理。
+ */
+function joinFromScanLink() {
+    var roomMatch = /[?&]room=(\d{3,8})/.exec(location.search || '');
+    if (!roomMatch) {
+        return;
+    }
+    var roomId = roomMatch[1];
+    var previousRoom = null;
+    try {
+        previousRoom = (JSON.parse(sessionStorage.getItem(SEAT_KEY) || 'null') || {}).roomId;
+    } catch (error) {
+        previousRoom = null;
+    }
+    if (previousRoom === roomId) {
+        return;
+    }
+    forgetSeat();
+    var playerName = ($('inputName').value || '').trim().slice(0, 8) || '玩家';
+    $('inputName').value = playerName;
+    saveProfile();
+    var profile = myProfileBrief();
+    $('homeMsg').textContent = '正在加入房间 ' + roomId + '…';
+    api('/api/rooms/join', {
+        body: {
+            roomId: roomId, playerName: playerName, deviceToken: myDeviceToken(),
+            avatar: profile.avatar, title: profile.title, vip: profile.vip
+        }
+    }).then(function (joinData) {
+        markLanSession(true);
+        enterRoom(roomId, joinData.token, joinData.ticket);
+        toast('已加入房间 ' + roomId);
+        if (typeof LanWs !== 'undefined' && location.hostname) {
+            // 服务端约定 WS 端口 = HTTP 端口 + 1（8888 → 8889），连不上就靠轮询
+            var wsPort = parseInt(location.port || '8888', 10) + 1;
+            LanWs.connect('ws://' + location.hostname + ':' + wsPort);
+            LanWs.bind(roomId, joinData.token, joinData.ticket);
+        }
+    }).catch(function (error) {
+        $('homeMsg').textContent = (error && error.message)
+            ? String(error.message)
+            : '加入失败，请让房主重新出示二维码';
     });
 }
 

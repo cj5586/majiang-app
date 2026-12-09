@@ -17,6 +17,7 @@
 import Foundation
 import UIKit
 import Photos
+import AVFoundation
 
 final class NativeBridge {
 
@@ -32,6 +33,11 @@ final class NativeBridge {
     /// 所以开屏时由 WebViewController 在主线程存一份快照，这里只读这份。
     static var screenPoints: CGSize = .zero
     static var screenScale: CGFloat = 0
+
+    /// App 内扫码（见 QRScanner.swift）；一次只允许一把
+    private let qrScanner = QRScanner()
+    private let qrLock = NSLock()
+    private var qrSeq = 0
 
     /// 需要牌局引擎才能工作的能力（单机推送、开房、蓝牙中转）
     private let engineMissing = "{\"ok\":false,\"msg\":\"iOS 版牌局引擎尚未接入（见 apple/README.md）\"}"
@@ -77,6 +83,13 @@ final class NativeBridge {
 
         case "getDeviceToken":
             return DeviceIdentity.shared.json
+
+        // MARK: 扫码（iOS 独有）
+
+        case "scanQr":
+            // 房主出示的码在 iOS 上只能由 App 内相机来读：系统相机扫开只会跳 Safari，
+            // 而对面那台机器上的页面根本连不通。回 pending 交给后台回执，别冻页面。
+            return startQrScan()
 
         // MARK: 蓝牙一对一
 
@@ -221,6 +234,54 @@ final class NativeBridge {
               let text = String(data: data, encoding: .utf8) else { return }
         let args = String(text.dropFirst().dropLast())   // ["a","b"] -> "a","b"
         emit?("window.__iosBridgeResult && window.__iosBridgeResult(\(args));")
+    }
+
+    // MARK: - 扫码
+
+    /// 开相机扫码：立刻回 {ok, pending, id}，读到码后由 emitQr 带着同一个 id 回执。
+    /// 不在这里等，是因为同步 XHR 卡着页面主线程，而取景器必须由主线程跑。
+    private func startQrScan() -> String {
+        let status = AVCaptureDevice.authorizationStatus(for: .video)
+        if status == .denied || status == .restricted {
+            return "{\"ok\":false,\"msg\":\"没有相机权限，请到 设置 → 隐私 → 相机 里允许\"}"
+        }
+
+        qrLock.lock()
+        qrSeq += 1
+        let seq = qrSeq
+        qrLock.unlock()
+
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            self.qrScanner.scan(from: self.host) { [weak self] outcome in
+                guard let self = self else { return }
+                switch outcome {
+                case .code(let text):
+                    self.emitQr(id: seq, ok: true, fields: ["code": text])
+                case .cancelled(let msg), .failed(let msg):
+                    self.emitQr(id: seq, ok: false, fields: ["msg": msg])
+                }
+            }
+        }
+        return "{\"ok\":true,\"pending\":true,\"id\":\(seq)}"
+    }
+
+    /// 把扫码结果推回页面：window.__iosQrResult(id, '{"ok":true,"code":"..."}')
+    private func emitQr(id: Int, ok: Bool, fields: [String: String]) {
+        var payload: [String: Any] = ["ok": ok]
+        for (key, value) in fields {
+            payload[key] = value
+        }
+        guard let payloadData = try? JSONSerialization.data(withJSONObject: payload, options: []),
+              let payloadText = String(data: payloadData, encoding: .utf8),
+              let argsData = try? JSONSerialization.data(withJSONObject: [id, payloadText], options: []),
+              let argsText = String(data: argsData, encoding: .utf8) else {
+            return
+        }
+        // [1,"{...}"] -> 1,"{...}"：正好是 __iosQrResult(id, text) 的两个实参，
+        // 中间的引号转义交给 JSONSerialization，别自己拼字符串
+        let args = String(argsText.dropFirst().dropLast())
+        emit?("window.__iosQrResult && window.__iosQrResult(\(args));")
     }
 
     // MARK: - 分享

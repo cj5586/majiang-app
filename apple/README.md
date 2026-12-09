@@ -8,8 +8,8 @@ iPhone 版工程。原生壳用 Swift + WKWebView，界面与安卓共用同一�
 
 这份是**付费买断版**：没有充值、没有广告、没有借分，分数只存本机、见底自动补 500（见第六节）。
 
-`www/` 跟随安卓 **2.0.174**（`MARKETING_VERSION` 已同步为 2.0.174）。安卓再往前走时，
-按第八节跑一次同步脚本，`index.html` 与付费版改过的那批 js 需要手工合并。
+`www/` 跟随安卓 **2.0.179**（`MARKETING_VERSION` 已同步为 2.0.179，缓存串 `20261209z179`）。
+安卓再往前走时，按第八节跑一次同步脚本；`index.html` 与付费版改过的那批 js 需要手工合并（2.0.179 的二维码改动就是这样合进来的，见第十一节）。
 
 **首版只发 iPhone**：`TARGETED_DEVICE_FAMILY = "1"`（不再声明 iPad）。iPad 要不要一起发还没定（见第九节 S-i04），
 定了就改回 `"1,2"` 一处即可，缩放档位表里已经留了 iPad 的兜底分支。
@@ -27,7 +27,8 @@ apple/
 │   ├── WebViewController.swift WKWebView、启动页、缩放、错误页、弹窗
 │   ├── LocalHTTPServer.swift   本机 HTTP 服务（静态资源 + Range + 原生桥路由）
 │   ├── NativeBridge.swift      18 个桥方法
-│   ├── LanScanner.swift        UDP 8890 扫房间（与安卓同协议）/ 取本机 IP
+│   ├── LanScanner.swift        UDP 8890 扫房间（与安卓同协议）/ 常驻监听 LanMonitor / 取本机 IP
+│   ├── QRScanner.swift         App 内相机扫码（iOS 独有，见第十一节）
 │   ├── DeviceIdentity.swift    设备 token（与安卓同算法）
 │   ├── Log.swift               NSLog 封装
 │   ├── Rule/                   牌局规则层（自 Tile 起逐类移植安卓 rule 包，见第十节）
@@ -314,7 +315,7 @@ pwsh -File apple/tools/convert-media.ps1 -WhatIfOnly   # 只列清单
 | iOS-B07 | P2 | Release 包仍开 `isInspectable` | **已解决** | 用 `#if DEBUG` 包住，只在调试包里开 |
 | iOS-B08 | P2 | 存战绩图卡页面最长 25 秒 | **已解决** | 原生回 `pending`，写相册完再 `__iosBridgeResult` 推回；页面不冻 |
 | iOS-B09 | P3 | `bt.js` 调未定义的 `hideRoom()` | **已解决** | 改成 `leaveToHome('蓝牙重连失败，请回首页重新连接', true)` |
-| iOS-B10 | P3 | 工程 / `main.js` / 安卓三处版本号不一致 | **已解决** | `MARKETING_VERSION`（pbxproj 两处）、`main.js`、缓存串三处自洽，现统一到 2.0.178 |
+| iOS-B10 | P3 | 工程 / `main.js` / 安卓三处版本号不一致 | **已解决** | `MARKETING_VERSION`（pbxproj 两处）、`main.js`、缓存串三处自洽，现统一到 2.0.179 |
 | iOS-B11 | P3 | `index.html` 9 行注释 + 两份 css 注释乱码 | **已解决** | 9 行按原意重写、`dice.css:269`/`wall.css:374` 修好；同步脚本会自动回填这两行 |
 | iOS-B12 | P2 | `scanLan` 卡界面 4~10 秒 | **已解决** | 改常驻监听：`LanMonitor`（`LanScanner.swift:123`）App 启动即收 UDP 8890，桥（`NativeBridge.swift:68`）读内存快照 —— 有数据 0 等待，冷启动最多补等 0.9 秒；前端一行没改 |
 | iOS-B13 | P3 | 声明支持 iPad，却用 iPhone 的 UA 与缩放阈值 | **已解决** | `TARGETED_DEVICE_FAMILY = "1"`，首版只发 iPhone |
@@ -322,7 +323,7 @@ pwsh -File apple/tools/convert-media.ps1 -WhatIfOnly   # 只列清单
 | iOS-B15 | P2 | 请求体超 2MB 被直接掐断，长图保存/分享失败且提示错位 | **已解决** | `maxBodyBytes` 提到 16MB；`content-length` 超限立刻回 413 + `{"error":"tooLarge","msg":"图片太大（N MB），请减少局数后再保存"}`；`startSaveImage`/`shareImage` 另设 12MB 前置判断 |
 | iOS-B16 | P2 | 响应头宣告 keep-alive 15 秒，服务端没有空闲回收 | **已解决** | `ConnState` 加 `lastActive`/`busy`/`idleWork`，每次动作重挂 15 秒定时器，到点闲置即 `cancel`（发送中不插手） |
 | iOS-B17 | P3 | `presentFile` 接受任意绝对路径 | **已解决** | 加 `isInsideDocuments()` 前缀校验（standardized 挡 `../`），越界回「只能分享诊断包目录里的文件」 |
-| iOS-B18 | P2 | 前端副本第三次落后（4 个文件对得上旧提交） | **已解决** | 从安卓 2.0.178 同步 `css/v2.css`、`js/main.js`、`js/table/table.js`、`js/table/hand.js`，四个文件现逐字节一致；版本与缓存串提到 2.0.178/`z178`；并把一致性检查挂进 CI（见 OO-i12） |
+| iOS-B18 | P2 | 前端副本第三次落后（4 个文件对得上旧提交） | **已解决** | 先补到 2.0.178（`css/v2.css`、`js/main.js`、`js/table/table.js`、`js/table/hand.js`，逐字节一致），安卓随即转 2.0.179，又跟到 2.0.179（含二维码）；一致性检查已挂进 CI（见 OO-i12） |
 | 附：乱码文件名 | P2 | `www/images/skins` 下 44 个「UTF-8 当 GBK」的重复副本（3.8MB） | **已解决** | 与正确中文名文件逐字节相同、无任何代码引用，已删除；目录现与安卓 44 个完全一致 |
 
 ### 优化建议（12 条）
@@ -351,7 +352,7 @@ pwsh -File apple/tools/convert-media.ps1 -WhatIfOnly   # 只列清单
 | S-i03 | 蓝牙入口是否隐藏 | 未动。桥已经回「iOS 版蓝牙联机尚未接入」，入口还在页面上 |
 | S-i04 | iPad 发不发 | 已按建议先只发 iPhone（`family = "1"`） |
 | S-i05 | 语音转码还是现场合成 | 已按建议先转码（425 个 m4a） |
-| S-i06 | iOS 是否单独起 1.0.0 版本线 | 未定。现在跟安卓对齐在 2.0.178 |
+| S-i06 | iOS 是否单独起 1.0.0 版本线 | 已定：继续跟安卓（现 2.0.179） |
 | S-i07 | 分发方式（TestFlight / Ad Hoc / 企业签） | 未定。出包流程三条路都写在 `tools/build-ipa.md` |
 
 ---
@@ -407,4 +408,34 @@ CI 里多了一步 `swiftc` 编译 `Rule/*.swift` + `Tests/RuleCheck/main.swift`
 `room`（`Room` 2165 行、`RoomSnapshot`、`GameView`、`ScoreArchive`）、`server`（`ApiRouter` 2745 行、`WsServer`）
 都还没搬。这三块的挂载点在 `NativeBridge` 六处 `engineMissing` 分支和 `LocalHTTPServer.route()` 的 `/api/**` 兜底处，
 接上去的时候不用改前端。
+
+---
+
+## 十一、二维码（扫码进房，安卓 2.0.179 / iOS 同版）
+
+安卓那版的做法是「房主出示二维码，朋友用**系统相机**扫开浏览器」，因为朋友的浏览器加载的
+就是房主那台机器上的页面。iOS 不能照抄：iOS 的页面装在本机、地址是 `127.0.0.1`，
+系统相机扫开只会在 Safari 里打开一个连不通的地址。所以两端各走一半：
+
+| 角色 | 安卓 | iOS |
+| --- | --- | --- |
+| 房主出示码 | 大厅「扫码进房」按钮 → `qrMakeMatrix/qrDrawToCanvas` 画在本机 canvas 上 | 同一套（`js/core/qrcode.js` 是纯前端编码器，两端共用），码里是 `http://本机IP:端口/?room=房号` |
+| 加入方读码 | 系统相机扫 → 浏览器打开房主页面 → `main.js` 按 `?room=` 自动入座 | 首页「扫二维码加入」→ 原生相机（`QRScanner.swift`）→ 解析出 ip/端口/房号 → 走 `joinByAddress` |
+
+iOS 侧的三处接口约定：
+
+- 桥方法 `scanQr`：立刻回 `{"ok":true,"pending":true,"id":N}`，真结果带同一个 id 从
+  `window.__iosQrResult(N, "{...}")` 回来 —— 相机预览必须主线程跑，同步 XHR 死等会互相卡死
+  （和存相册同一条道理，`ios-bridge.js` 里的 `qrWaiters/qrEarly` 就是防「结果比 Promise 先到」）。
+- 权限：`Info.plist` 的 `NSCameraUsageDescription` 已写明「扫房主的扫码进房二维码 + 拍头像」共用。
+- 取消：原生回 `{"ok":false,"msg":"已取消扫码"}`，前端只在真出错时弹红字。
+
+**这一条现在还跑不通，卡在两处（都不在本文件范围）**：
+
+1. iOS 自己是房主时开不了房（`startLan` 还是 `engineMissing`，见第十节 B01），所以 `S.lanIp` 恒为空，
+   「扫码进房」按钮在 iOS 上不会出现 —— 码能生成，但要等引擎接入才有地址可印。
+2. iOS 当加入方时，页面源是 `http://127.0.0.1:端口`，请求打向 `http://房主IP:端口` 属跨源，
+   房主的服务必须放行 CORS，否则 `api()` 直接被拦。两条路：房主服务端加 CORS 头，或 iOS 本机
+   服务加一个转发代理（页面仍同源）。后者只需要改 iOS 这一端，等引擎接入时一起定。
+
 

@@ -274,6 +274,74 @@ function bindHome() {
     // 而且「搜索加入」扫不到时本来就允许填房主地址直连，跨网段的能力一点没丢。
     // 所以这个按钮整块撤掉，只留「搜索加入」；joinByAddress 仍被它复用。
 
+    // iOS 独有：房主那张码得在 App 里扫（系统相机扫开只会跳 Safari，那台机器上没有可连的页面）。
+    // 安卓壳没有 scanQrCode 这个方法，按钮直接藏掉，不影响安卓。
+    var qrJoinBtn = $('btnQrJoin');
+    if (qrJoinBtn) {
+        var qrBridge = window.MajiangNative;
+        if (!qrBridge || typeof qrBridge.scanQrCode !== 'function') {
+            qrJoinBtn.classList.add('hidden');
+        } else {
+            qrJoinBtn.classList.remove('hidden');
+            qrJoinBtn.addEventListener('click', async function () {
+                var self = this;
+                var oldText = self.textContent;
+                self.disabled = true;
+                self.textContent = '取景中…';
+                $('homeMsg').textContent = '对准房主的「扫码进房」二维码';
+                try {
+                    var res = await qrBridge.scanQrCode();
+                    if (!res || !res.ok) {
+                        var msg = (res && res.msg) || '扫码失败';
+                        $('homeMsg').textContent = msg;
+                        // 自己点了取消不用红着脸弹错，留一句「已取消」就够
+                        if (msg.indexOf('取消') < 0) {
+                            toast(msg, true);
+                        }
+                        return;
+                    }
+                    var target = parseQrJoinLink(res.code);
+                    if (!target) {
+                        toast('这个码不是本游戏的进房码', true);
+                        return;
+                    }
+                    await joinByAddress(target.addr, target.roomId);
+                } catch (e) {
+                    $('homeMsg').textContent = e && e.message ? e.message : '扫码失败';
+                } finally {
+                    self.disabled = false;
+                    self.textContent = oldText;
+                }
+            });
+        }
+    }
+
+    /**
+     * 把二维码里的内容拆成「ip:端口」+ 房号。
+     * 房主那张码是 http://192.168.1.5:8888/?room=482913；
+     * 万一扫到的是「复制地址」那种手写格式（192.168.1.5:8888 482913）也认，
+     * 扫到什么都别让人再手输一遍。
+     */
+    function parseQrJoinLink(code) {
+        var text = String(code || '').trim();
+        if (!text) {
+            return null;
+        }
+        var withRoom = text.match(/^(?:https?:\/\/)?([^\/?#\s]+)[^\s]*?[?&]room=([0-9A-Za-z]+)/i);
+        if (withRoom) {
+            var hostPort = withRoom[1];
+            if (hostPort.indexOf(':') < 0) {
+                hostPort += ':8888';
+            }
+            return {addr: hostPort, roomId: withRoom[2]};
+        }
+        var plain = text.match(/^([0-9A-Za-z.\-]+:[0-9]+)\s*\/?\s*([0-9]{3,})$/);
+        if (plain) {
+            return {addr: plain[1], roomId: plain[2]};
+        }
+        return null;
+    }
+
 
     // O-35：房主复制「IP:端口」——跨网段 / 热点直连时对方填这一串就能进
     var copyConn = $('btnCopyConn');
@@ -313,6 +381,22 @@ function bindHome() {
             toast('房间号：' + code);
         }
     });
+
+    // OO-06：房主出示二维码，朋友用相机扫一下就进房（按钮只在有对外地址时出现）
+    var joinQrButton = $('btnShowJoinQr');
+    if (joinQrButton) {
+        joinQrButton.addEventListener('click', function () {
+            openJoinQr();
+        });
+    }
+    var closeJoinQrButton = $('btnCloseJoinQr');
+    if (closeJoinQrButton) {
+        closeJoinQrButton.addEventListener('click', closeJoinQr);
+    }
+    var joinQrMask = $('btnCloseJoinQrMask');
+    if (joinQrMask) {
+        joinQrMask.addEventListener('click', closeJoinQr);
+    }
 
     // 准备：四家（电脑自动准备）都点了就直接开局，服务端一开局轮询就切到牌桌
     $('btnReady').addEventListener('click', async function () {

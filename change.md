@@ -5379,3 +5379,65 @@ byte 模式、纠错 L、版本 1~6（数据上限 108 字节，够放一条 45 
 - 版本 2.0.179 / versionCode 2000179 / 缓存串 `20261209z179`，`assembleDebug` BUILD SUCCESSFUL，APK 22.5 MB，`adb install -r` Success。
 - **真机验收未完成**：装完包后设备处于 `mWakefulness=Dozing` + 锁屏，截图全黑、CDP 端点超时（WebView 被系统冻结）。
   待解锁后要验的三条：①房间页出现「扫码进房」按钮且点击出码；②码内容与「复制地址」同源地址、房号一致；③PC 侧 `adb forward tcp:18088 tcp:8888` 打开 `http://127.0.0.1:18088/?room=<房号>`，能自动入座并进房间页。
+
+## 第一百零八节 2.0.179 iOS 跟进：二维码（房主出示 + App 内扫码），并统一到安卓 2.0.179
+
+安卓在 12 月 9 日下午提交了 `0ac9521 2.0.179: 房主扫码进房（OO-06）+ 自写离线二维码编码器`。
+爸爸拍板「iOS 跟进，房主生成 + 加入方扫描」，于是 iOS 这版把二维码补齐，并按既定口径继续跟安卓走版本号
+（S-i06 定为「不另起 1.0.0 线」）。
+
+### 一、跟安卓对账：三个文件直接同步，四个手工合并
+
+`sync-www.ps1` 直搬了 3 个：`css/v2.css`（二维码弹窗样式 36 行）、`js/main.js`（`?room=` 自动入座）、
+`js/core/qrcode.js`（572 行离线编码器，纯前端、无第三方依赖）。
+
+另外四个在跳过清单里（iOS 定制过），按 hunk 手工合进 iOS 那份：
+
+- `index.html`：脚本表里补 `js/core/qrcode.js`（排在 `util.js` 之后，与安卓同序）；
+- `js/views/modals.js`：追加「扫码进房」弹窗（canvas + 网址 + 提示）；
+- `js/views/lobby.js`：房间按钮行加 `#btnShowJoinQr`；
+- `js/screens/lobby.js`：有对外地址才显示按钮 + `openJoinQr()/closeJoinQr()`；
+- `js/screens/home.js`：绑定弹窗的开/关与遮罩点击。
+
+版本随之统一：`MARKETING_VERSION`（pbxproj 两处）与 `main.js` 的 `APP_VERSION` 都到 **2.0.179**，
+`index.html` 62 处 `?v=` 全部是 `20261209z179`（脚本自动重打，只有 qrcode 那一行是我手写的，已对齐）。
+
+### 二、iOS 不能照抄「系统相机扫」：补原生 App 内扫码
+
+安卓那张码是给「朋友的系统相机」扫的 —— 扫开浏览器，加载的正是房主那台机器上的页面。
+iOS 的页面装在本机（`127.0.0.1`），系统相机扫开只会在 Safari 里打开一个连不通的地址。
+所以 iOS 的加入方必须在自己 App 里扫：
+
+- `Majiang/QRScanner.swift`（新增，已进 pbxproj：`BB…0013` / `CC…0012`，Sources 现 15 个 Swift）：
+  `AVCaptureSession` + `AVCaptureMetadataOutput` 只认 `.qr`，全屏黑底取景器 + 金色取景框 + 取消按钮；
+  `startRunning` 放串行队列（它会阻塞几百毫秒），`evaluateJavaScript` 的回执统一切回主线程。
+- 桥方法 `scanQr`（`NativeBridge.swift`）：先查相机权限，立刻回 `{"ok":true,"pending":true,"id":N}`，
+  真结果带着同一个 id 从 `window.__iosQrResult(N, "{...}")` 回页面 —— 参数由 `JSONSerialization` 拼，
+  不自己拼字符串（码里可能有引号和中文）。
+- `ios-bridge.js`：`scanQrCode()` 返回 Promise；`qrWaiters/qrEarly` 两张表是为了防「原生比 Promise 先到」，
+  否则偶尔会漏一次结果。取消回 `{"ok":false,"msg":"已取消扫码"}`，前端不弹红字。
+- 首页多一颗 `#btnQrJoin`「扫二维码加入」：`scanQrCode` 不存在时自动隐藏（安卓壳不受影响）；
+  扫到 `http://ip:端口/?room=房号` 就交给 `joinByAddress`，也认「IP:端口 房号」那种手写格式。
+- `Info.plist` 的 `NSCameraUsageDescription` 扩成「扫扫码进房二维码 + 拍头像」共用一句。
+
+### 三、顺手修掉一个会咬人的隐患
+
+`WebViewController.runJS` 直接调 `evaluateJavaScript`，但存相册的回执是从 `DispatchQueue.global`
+回来的 —— 等于在后台线程动 WebKit。真机上这是主线程检查器级别的违规（表现为随机失效或日志一片紫），
+扫码回执也会踩同一条。现在 `runJS` 自己判断线程，非主线程就 `DispatchQueue.main.async`。
+
+### 四、还差什么才能真用（两处都不在 iOS 前端范围）
+
+1. **iOS 当房主要等引擎**：`startLan` 仍是 `engineMissing`，`S.lanIp` 恒为空，所以「扫码进房」按钮
+   在 iOS 上根本不会出现（这条链路是通的，只是没有地址可印）。
+2. **iOS 当加入方会撞跨源**：页面源是 `127.0.0.1`，`api()` 打向房主 IP 属跨源，房主服务必须放行 CORS。
+   两条路：房主（安卓 `ApiRouter`）加 CORS 头，或 iOS 本机服务加转发代理（页面保持同源、只改 iOS 一端）。
+
+### 五、验证
+
+- `node --check`：`apple/www/js` 全量 42 个脚本，0 失败；
+- `check-www-sync.ps1`：619 / 620 个文件逐一比对，缺文件 0、落后 0、多余 0；
+- 改动的 3 个 Swift（`QRScanner` / `NativeBridge` / `WebViewController`）字符级括号扫描零差；
+- `check_pbx.py`：花括号 61/61、ID 无重复、fileRef 17 个全部指向 `PBXFileReference`、Sources 15 条全进、无孤儿；
+- **仍然没有编译过**：Windows 没有 swiftc/xcodebuild，`QRScanner` 的相机会话与 `AVCaptureVideoPreviewLayer`
+  只能在真机或 CI 上验。

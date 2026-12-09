@@ -193,7 +193,15 @@ final class WebViewController: UIViewController {
 
     /// 给原生层（SceneDelegate 等）调页面 JS 的入口，前后台切换用
     func runJS(_ script: String) {
-        webView?.evaluateJavaScript(script, completionHandler: nil)
+        // evaluateJavaScript 只能在主线程调；存相册、扫码这些异步回执是从后台线程回来的，
+        // 不切回主线程会触发主线程检查器（真机上表现为随机失效或日志里一片紫）
+        if Thread.isMainThread {
+            webView?.evaluateJavaScript(script, completionHandler: nil)
+        } else {
+            DispatchQueue.main.async { [weak self] in
+                self?.webView?.evaluateJavaScript(script, completionHandler: nil)
+            }
+        }
     }
 
     /// 和安卓 applyPageScale 同一套思路：牌桌要 580px 高，屏幕矮就按比例缩

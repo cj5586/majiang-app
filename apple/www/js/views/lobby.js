@@ -29,6 +29,8 @@ var VIEW_LOBBY = `
                     <div class="room-btns">
                         <button class="btn ghost small" id="btnCopyCode" type="button">复制房号</button>
                         <button class="btn ghost small hidden" id="btnCopyConn" type="button">复制地址</button>
+                        <!-- OO-06：房主出示一张码，朋友用相机扫一下就用浏览器打开这一桌 -->
+                        <button class="btn ghost small hidden" id="btnShowJoinQr" type="button">扫码进房</button>
                     </div>
                 </div>
                 <div class="seats" id="lobbySeats"></div>
