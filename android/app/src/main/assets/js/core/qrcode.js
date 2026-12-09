@@ -549,12 +549,21 @@ function qrWriteFormatBits(matrix, versionEntry, maskIndex) {
 function qrDrawToCanvas(canvas, matrix, pixelSize) {
     var quietZone = 4;
     var totalModules = matrix.size + quietZone * 2;
-    var scale = Math.max(1, Math.floor(pixelSize / totalModules));
+    // 位图按设备物理像素密度算：每个模块必须落在整数个物理像素上，再交给浏览器缩小显示。
+    // 直接画成 CSS 尺寸的话，视网膜屏上一位图要放大三倍，模块边会被插值抹成一圈灰，
+    // 相机取码时黑白边界变软，识别率跟着掉。
+    var deviceRatio = (typeof window !== 'undefined' && window.devicePixelRatio)
+        ? window.devicePixelRatio : 1;
+    var targetPixels = Math.floor(pixelSize * deviceRatio);
+    var scale = Math.max(1, Math.floor(targetPixels / totalModules));
     var canvasPixels = scale * totalModules;
+    // 屏幕上还是 pixelSize 见方（cssPixels = 位图 / 物理比），两份尺寸都由这里算，
+    // 样式表里不要再写死宽度，否则放大就白做了
+    var cssPixels = canvasPixels / deviceRatio;
     canvas.width = canvasPixels;
     canvas.height = canvasPixels;
-    canvas.style.width = pixelSize + 'px';
-    canvas.style.height = pixelSize + 'px';
+    canvas.style.width = cssPixels + 'px';
+    canvas.style.height = cssPixels + 'px';
     var context = canvas.getContext('2d');
     context.fillStyle = '#ffffff';
     context.fillRect(0, 0, canvasPixels, canvasPixels);
