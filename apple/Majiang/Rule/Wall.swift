@@ -20,7 +20,10 @@ struct WallSnap {
 /// 为什么不用系统随机数：牌墙、骰子、AI 决策在安卓上都跑 Java 的 Random，
 /// 只有种子相同、算法相同，iOS 才能和安卓逐张对账（同一副牌两边发出来一模一样）。
 /// 一旦两边洗牌不一致，「同一个种子测出来的 bug」就没法复现，回归会变成猜谜。
-struct JavaRandom: RandomNumberGenerator {
+/// 注意是 class 不是 struct：Java 里 `Random` 是对象，牌墙洗牌和「摇骰开门」用的是**同一个**随机序列
+/// （`new Wall(random)` 把引用传进去，洗牌推进了它，后面摇骰子接着用）。Swift 用 struct 会各走一份，
+/// 同一个种子在两端发出来的牌就不一样了，对账、复现 bug 全都会失效。
+final class JavaRandom: RandomNumberGenerator {
 
     private static let multiplier: UInt64 = 0x5DEECE66D
     private static let addend: UInt64 = 0xB
@@ -38,14 +41,14 @@ struct JavaRandom: RandomNumberGenerator {
     }
 
     /// Java 的 next(bits)：取种子高 bits 位
-    private mutating func nextBits(_ bits: Int) -> Int32 {
+    private func nextBits(_ bits: Int) -> Int32 {
         seed = (seed &* JavaRandom.multiplier &+ JavaRandom.addend) & JavaRandom.mask
         let raw = seed >> UInt64(48 - bits)
         return Int32(truncatingIfNeeded: raw)
     }
 
     /// Java 的 nextInt(bound)，连拒绝采样一起照抄
-    mutating func nextInt(_ bound: Int) -> Int {
+    func nextInt(_ bound: Int) -> Int {
         precondition(bound > 0, "bound 必须大于 0")
         if (bound & -bound) == bound {
             return Int((Int64(bound) * Int64(nextBits(31))) >> 31)
@@ -60,14 +63,14 @@ struct JavaRandom: RandomNumberGenerator {
     }
 
     /// RandomNumberGenerator 协议要求（内部只用 nextInt，这里给个等价实现）
-    mutating func next() -> UInt64 {
+    func next() -> UInt64 {
         let hi = UInt64(UInt32(bitPattern: nextBits(32)))
         let lo = UInt64(UInt32(bitPattern: nextBits(32)))
         return (hi << 32) | lo
     }
 
     /// Collections.shuffle(list, random) 的等价实现：从尾往前与 [0, i) 随机交换
-    mutating func shuffle<T>(_ arr: inout [T]) {
+    func shuffle<T>(_ arr: inout [T]) {
         if arr.count <= 1 { return }
         var i = arr.count
         while i > 1 {
@@ -115,6 +118,14 @@ final class Wall {
     /// 固定种子：与安卓同一把牌墙逐张对账时用
     init(seed: Int64) {
         rng = JavaRandom(seed: seed)
+        build()
+        shuffle()
+    }
+
+    /// 共用一只随机数发生器：与安卓 `new Wall(random)` 同语义 ——
+    /// 洗牌、摇骰子推进的是同一条序列，所以牌墙和骰子点数两边一致。
+    init(random: JavaRandom) {
+        rng = random
         build()
         shuffle()
     }

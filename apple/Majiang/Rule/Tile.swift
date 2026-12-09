@@ -138,6 +138,20 @@ enum MeldType: String {
     case niuJiDongNan = "NIU_JI_DONG_NAN"
     /// 扭牌：中、发、白
     case niuZfb = "NIU_ZFB"
+
+    /// 与 Java 里 enum 的 ordinal 对齐（听牌缓存指纹、存档排序都按这个数走，别自己改顺序）
+    var indexOrdinal: Int {
+        switch self {
+        case .chi: return 0
+        case .peng: return 1
+        case .mingGang: return 2
+        case .anGang: return 3
+        case .buGang: return 4
+        case .niuWind: return 5
+        case .niuJiDongNan: return 6
+        case .niuZfb: return 7
+        }
+    }
 }
 
 // MARK: - 已亮出的副露
@@ -214,6 +228,24 @@ struct GameSettings {
     var loanScore = 20
     /// 电脑难度：low / mid（默认）/ high
     var aiLevel = "mid"
+
+    /// 复制一份：局内改混牌 / 关开关不能写回房间配置（BUG-020）
+    func copy() -> GameSettings {
+        var c = GameSettings()
+        c.require258 = require258
+        c.selfDrawOnly = selfDrawOnly
+        c.pingDu8 = pingDu8
+        c.kouTing = kouTing
+        c.huangZhuangDouble = huangZhuangDouble
+        c.hunEnabled = hunEnabled
+        c.hunCode = hunCode
+        c.turnSeconds = turnSeconds
+        c.allowChi = allowChi
+        c.initialScore = initialScore
+        c.loanScore = loanScore
+        c.aiLevel = aiLevel
+        return c
+    }
 }
 
 // MARK: - 一次胡牌的判定结果与计分

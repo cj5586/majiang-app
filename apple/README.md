@@ -433,8 +433,8 @@ CI 里多了一步 `swiftc` 编译 `Rule/*.swift` + `Tests/RuleCheck/main.swift`
 | `ResponseFlow` | 221 | `Engine/ResponseFlow.swift` | ✅ 已搬 |
 | `SettleFlow` | 312 | `Engine/SettleFlow.swift` | ✅ 已搬 |
 | `ScoreAudit` | 85 | `Engine/ScoreAudit.swift` | ✅ 已搬 |
-| `AiFlow` | 465 | — | 待搬 |
-| `Game` | 1194 | — | 待搬 |
+| `AiFlow` | 465 | `Engine/AiFlow.swift` | ✅ 已搬 |
+| `Game` | 1194 | `Engine/Game.swift` | ✅ 已搬 |
 | `ai/AiHelper` | 623 | — | 待搬 |
 | `ai/BaseAiStrategy` | 448 | — | 待搬 |
 | `ai/LowAiStrategy` / `Mid` / `High` | 152 / 68 / 169 | — | 待搬 |
