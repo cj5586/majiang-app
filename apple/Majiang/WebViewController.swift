@@ -554,11 +554,13 @@ extension WebViewController: WKNavigationDelegate {
         case "table":
             return "(function(){\(clickById("btnSingleStart"))})();"
         case "table-play":
-            // 单机对局：建房 → 点「准备」发牌 → 点掉新手引导 → 投骰子定庄（多投一次，运气不好当庄还要再摇）
+            // 单机对局：建房 → 点「准备」发牌 → 点掉新手引导 → 见着「投 / 摇骰子」按钮就点，
+            // 一路走到发完牌（定庄 + 开门要连着投两次）
             return "(function(){\(clickById("btnSingleStart")) setTimeout(function(){\(clickById("btnReady"))}, 2500);"
                 + "setTimeout(function(){\(clickById("btnTutorialSkip"))}, 4500);"
-                + "setTimeout(function(){\(clickById("btnRollDice"))}, 6500);"
-                + "setTimeout(function(){\(clickById("btnRollDice"))}, 9500);})();"
+                + "setTimeout(function(){ var n=0; var iv=setInterval(function(){ n+=1;"
+                + "var b=document.getElementById('btnRollDice'); if(b && !b.disabled){ b.click(); }"
+                + "if(n>7){ clearInterval(iv); } }, 2500); }, 5500);})();"
         default:
             return "0;"
         }
