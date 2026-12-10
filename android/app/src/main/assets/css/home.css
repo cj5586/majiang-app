@@ -1,6 +1,6 @@
-/* �ൺ�齫 �� ��ҳ�����ҡ�ģʽ��Ƭ��������־ */
+/* 青岛麻将 · 首页：牌匾、模式卡片、更新日志 */
 
-/* ------------------------------ ��ҳ ------------------------------ */
+/* ------------------------------ 首页 ------------------------------ */
 
 #home {
     position: relative;
@@ -66,7 +66,7 @@ body[data-theme="sea"] #home .home-bg {
     color: rgba(226, 240, 232, .7);
 }
 
-/* �����������еĹ���ժҪ�����ضϡ���ʡ�ԣ������ͻ��У�һֱ�̵��Ҳ� */
+/* 牌匾下面整行的规则摘要：不截断、不省略，规则多就换行，一直铺到右侧 */
 .brand-text {
     min-width: 0;
 }
@@ -77,7 +77,7 @@ body[data-theme="sea"] #home .home-bg {
     width: 100%;
     max-width: 1080px;
     margin: 10px auto 0;
-    /* ��������ġ��ൺ�齫������룺ӡ�� 52 + ��� 14 */
+    /* 和牌匾里的「青岛麻将」左对齐：印章 52 + 间距 14 */
     padding-left: 66px;
     font-size: 12.5px;
     line-height: 1.8;
@@ -87,9 +87,9 @@ body[data-theme="sea"] #home .home-bg {
     overflow-wrap: anywhere;
 }
 
-/* �汾�ţ��̶�����ҳ���½ǣ�װ����ȿ�����Բ��Ͼ��Ǿɰ���
-   �� fixed ������ absolute���ֻ�����ʱ #home �� min-height + �ڱ߾��ȿ������߳�һ�أ�
-   absolute ���㵽��Ļ����ȥ�����ž���汾��û��ʾ */
+/* 版本号：固定在首页右下角，装完机先看这里，对不上就是旧包。
+   用 fixed 而不是 absolute：手机横屏时 #home 的 min-height + 内边距会比可视区高出一截，
+   absolute 会算到屏幕外面去，看着就像版本号没显示 */
 .home-ver {
     position: fixed;
     right: clamp(12px, 3vw, 40px);
@@ -115,7 +115,7 @@ body[data-theme="sea"] #home .home-bg {
     position: relative;
     z-index: 1;
     display: grid;
-    /* �󵥻������������ȿ��������������š������С��ɰ� */
+    /* 单机 / 联机 / 蓝牙三张模式卡等宽并排；窄屏改成竖排见 responsive.css */
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 18px;
 }
@@ -150,7 +150,7 @@ body[data-theme="sea"] #home .home-bg {
     inset 0 0 40px rgba(227, 195, 123, .08);
 }
 
-/* ��Ƭ��ͼ���������Ƭ�������ſ���ѹ�úܵ���ֻ����Լ͸���� */
+/* 卡片底图：桌面的照片铺满整张卡，压得很淡，只是隐约透出来 */
 .mode-card::before {
     content: '';
     position: absolute;
@@ -172,11 +172,11 @@ body[data-theme="sea"] #home .home-bg {
 
 .mode-card.mode-online::before {
     background-image: url('../images/mode-online.jpg');
-    /* ������������š������С��ɰ棬��ͼҪ̧һ���͸�ó��� */
+    /* 联机卡上面盖着「开发中」蒙版，底图要抬一点才透得出来 */
     opacity: .34;
 }
 
-/* ��ͼ֮�ϵ�����ͳһ̧���ϲ㣬���⡢˵������ť���ᱻ��Ƭ��ס */
+/* 底图之上的内容统一抬到上层，标题、说明、按钮不会被照片盖住 */
 .mode-card > .mode-art,
 .mode-card > .mode-title,
 .mode-card > .mode-desc,
@@ -204,7 +204,7 @@ body[data-theme="sea"] #home .home-bg {
     gap: 5px;
     align-items: center;
     justify-content: center;
-    /* ��Ƶ���Զ�λ���ھ�̬�����ϣ����ﵱê�� */
+    /* 视频绝对定位盖在静态底牌上，这里当锚点 */
     position: relative;
     height: 44px;
     margin-bottom: 4px;
@@ -216,9 +216,9 @@ body[data-theme="sea"] #home .home-bg {
     filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .45));
 }
 
-/* ��ͼͼ�꣺�߶ȸ�ԭ�� svg һ�£�mp4 �Լ��ᾲ��ѭ������
-   û����������֮ǰ opacity �� 0�����ֹ��� ROM ���ԭ�����Ű�ť���� video �ϣ�
-   Ԫ��͸��ʱ���Ǹ���ťһ�𿴲�����main.js ȷ�ϻ�������֮��Ź� is-playing ¶���� */
+/* 动图图标：高度跟原来 svg 一致，mp4 自己会静音循环播。
+   没真正出画面之前 opacity 是 0：部分国产 ROM 会把原生播放按钮画在 video 上，
+   元素透明时连那个按钮一起看不见；main.js 确认画面在走之后才挂 is-playing 露出来 */
 .mode-art .mode-gif {
     position: absolute;
     left: 50%;
@@ -251,7 +251,7 @@ body[data-theme="sea"] #home .home-bg {
     opacity: 0;
 }
 
-/* ����ͼ��ƫ������ͼ��ƫ�̣�һ������ */
+/* 单机图标偏金，联机图标偏绿，一眼区分 */
 .art-single svg {
     color: #f2dda8;
 }
@@ -260,7 +260,7 @@ body[data-theme="sea"] #home .home-bg {
     color: #5fd39d;
 }
 
-/* ��Ƭ�ڵĲ���������ʼ��ť / ��������ֱ�ӳ��ڿ�Ƭ�� */
+/* 卡片内的操作区：开始按钮 / 房号输入直接长在卡片里 */
 .mode-btn {
     width: 100%;
     margin-top: auto;
@@ -268,10 +268,10 @@ body[data-theme="sea"] #home .home-bg {
     padding-bottom: 13px;
 }
 
-/* ������������ťһ�У�ƽ�����ſ�Ƭ��� */
+/* 联机卡三个按钮一行，平分整张卡片宽度 */
 .mode-online-btns {
     display: flex;
-    /* ��Ƭ�������� align-items:center������ʽ�����Ļ����лᱻ�ճ����ݿ� */
+    /* 卡片内容区是 align-items:center，不显式撑满的话这行会被收成内容宽 */
     width: 100%;
     align-self: stretch;
 }
@@ -285,13 +285,13 @@ body[data-theme="sea"] #home .home-bg {
     padding-right: 4px;
     font-size: 12.5px;
     white-space: nowrap;
-    /* ͼ�� + ����һ�о��У����� flex gap�����ں˲�֧�� */
+    /* 图标 + 文字一行居中；不用 flex gap，老内核不支持 */
     display: inline-flex;
     align-items: center;
     justify-content: center;
 }
 
-/* ��ť���Сͼ�꣺������ͬɫ�������� 3px ��� */
+/* 按钮里的小图标：和文字同色，靠右留 3px 间距 */
 .mode-online-btns .mode-btn svg {
     flex: none;
     width: 14px;
@@ -300,19 +300,19 @@ body[data-theme="sea"] #home .home-bg {
     opacity: .92;
 }
 
-/* �������ֵ� margin ���� gap��flex �� gap �� Chrome 84 ���²���Ч��
-   �ϻ����ϻ�������Ű�ť����һ�� */
+/* 用相邻兄弟 margin 代替 gap：flex 的 gap 在 Chrome 84 以下不生效，
+   老机器上会出现三颗按钮贴在一起 */
 .mode-online-btns .mode-btn + .mode-btn {
     margin-left: 8px;
 }
 
-/* ������ս��������������ťͬ��ͬ���ͬһ�С�ͬ����ɫ */
+/* 蓝牙对战：和另外两个按钮同高同宽、同一行、同样配色 */
 .mode-online-btns .mode-btn#btnBtBattle {
     opacity: 1;
     filter: none;
 }
 
-/* �ֶ���������Ѳ��롸�������롹�Ķ��ף����ٵ���ռλ�� */
+/* 手动连接入口已并入「搜索加入」的兜底，不再单独占位置 */
 
 .mode-form {
     display: flex;
@@ -336,7 +336,7 @@ body[data-theme="sea"] #home .home-bg {
     white-space: nowrap;
 }
 
-/* ģʽ������һ�Ż��������Ľ�⣬����ҳ�м䲻��ô�� */
+/* 模式卡背后一团缓慢呼吸的金光，让首页中间不那么干 */
 .home-main::before {
     content: '';
     position: absolute;
@@ -363,7 +363,7 @@ body[data-theme="sea"] #home .home-bg {
     }
 }
 
-/* �����һ��ʱ��ɨ��һ���⣬��ֻ�� hover ʱ���ж������� */
+/* 卡面隔一段时间扫过一道光，比只在 hover 时才有动静更活 */
 .mode-card::after {
     content: '';
     position: absolute;
@@ -386,7 +386,7 @@ body[data-theme="sea"] #home .home-bg {
     }
 }
 
-/* ������������ѹ�������Ÿ�һ�㡸�����С��ɰ棬���ȫ���ɰ�Ե� */
+/* 联机卡：内容压暗，整张盖一层「开发中」蒙版，点击全被蒙版吃掉 */
 .mode-card.locked {
     cursor: not-allowed;
 }
@@ -427,8 +427,8 @@ body[data-theme="sea"] #home .home-bg {
     margin-bottom: 4px;
 }
 
-/* ���� ROM �� WebView / ��Ѷ X5 �ں˻�� <video> ��һ��ԭ�����Ű�ť���������
-   ���־���"һ����ʼ��ťһֱ������"�������ԭ���ؼ�ȫ�����أ�ֻ����汾�� */
+/* 部分 ROM 的 WebView / 腾讯 X5 内核会给 <video> 塞一个原生播放按钮或控制条，
+   表现就是"一个开始按钮一直摆在那"。这里把原生控件全部隐藏，只留画面本身 */
 #home .mode-gif::-webkit-media-controls,
 #home .mode-gif::-webkit-media-controls-enclosure,
 #home .mode-gif::-webkit-media-controls-panel,
@@ -444,8 +444,8 @@ body[data-theme="sea"] #home .home-bg {
     height: 0 !important;
 }
 
-/* ��̬���ƣ���Ƶû������ʱ��ʾ�������ײ�������ʱҲ���������棬
-   ����һ����ס��ԭ�����Ű�ť���� */
+/* 静态底牌：视频没出画面时显示它，彻底播不起来时也落在它上面，
+   比留一个卡住的原生播放按钮体面 */
 .mode-tile {
     display: block;
     width: 34px;
@@ -505,7 +505,7 @@ body[data-theme="sea"] #home .home-bg {
     }
 }
 
-/* ��ҳ��Χ��㣺�����¼���ֻ�ڱ߽�һ��һ�� */
+/* 首页氛围光点：不接事件，只在边角一闪一闪 */
 .home-sparks {
     position: fixed;
     top:0;right:0;bottom:0;left:0;
@@ -538,21 +538,21 @@ body[data-theme="sea"] #home .home-bg {
     }
 }
 
-/* ---------------------------- ������־���� ---------------------------- */
-/* ����ֱ�Ӹ��ù��򵯴�������ֻ������������־�ȹ����ܣ����������խһ�� */
+/* ---------------------------- 更新日志弹窗 ---------------------------- */
+/* 壳子直接复用规则弹窗，这里只调内容区：日志比规则密，左右留白收窄一点 */
 
 .changelog-body {
     padding: 18px 24px 24px;
 }
 
-/* �����������Ѿ�д�š�������־�������Ŀ�ͷ���д���ⲻ���ظ�һ�� */
+/* 弹窗标题栏已经写着「更新日志」，正文开头那行大标题不再重复一遍 */
 .changelog-body h1 {
     display: none;
 }
 
-/* ---------------------------- ��ֵ��� ---------------------------- */
+/* ---------------------------- 充值入口 ---------------------------- */
 
-/* ͷ���Ǹ�����ֵ + �������İ�ť�������õȿ����֣�λ������Ҳ���������� */
+/* 头部那个「充值 + 分数」的按钮：分数用等宽数字，位数变了也不会左右跳 */
 .wallet-entry {
     gap: 6px;
     padding-right: 12px;
@@ -571,21 +571,21 @@ body[data-theme="sea"] #home .home-bg {
     margin-left: -2px;
 }
 
-/* �ֻ��϶�����ť���ˣ������ȡ���ֵ�������ָ���ռλ�� */
+/* 手机上顶栏按钮少了，分数比「充值」两个字更该占位置 */
 @media (max-width: 720px) {
     .wallet-entry-text {
         display: none;
     }
 
-    /* խ������Ϊӡ����������������ռ������ */
+    /* 窄屏不再为印章留缩进，规则尽量占满整行 */
     .brand-rules {
         padding-left: 0;
     }
 }
 
-/* ---------------------------- �����Ҳఴť�� ---------------------------- */
+/* ---------------------------- 顶栏右侧按钮组 ---------------------------- */
 
-/* ��ֵ������������������һ�ߣ�խ���Զ����У������������Ҽ�û */
+/* 充值（带分数）和设置在一边：窄屏自动折行，不会把左边牌匾挤没 */
 .brand-actions {
     display: flex;
     align-items: center;
@@ -594,7 +594,7 @@ body[data-theme="sea"] #home .home-bg {
     gap: 10px;
 }
 
-/* ���������Ƭ��ͷ�� + �ǳƣ��㿪���ǡ��ҵĵ����� */
+/* 顶栏玩家名片：头像 + 昵称，点开就是「我的档案」 */
 .player-chip {
     display: flex;
     align-items: center;
@@ -625,7 +625,7 @@ body[data-theme="sea"] #home .home-bg {
     overflow: hidden;
 }
 
-/* �Զ���ͷ��� 48��48 ͼƬ���� 24px �Ķ���СԲ�� */
+/* 自定义头像的 48×48 图片缩到 24px 的顶栏小圆里 */
 .chip-face .avatar-img {
     display: block;
     width: 100%;
@@ -640,7 +640,7 @@ body[data-theme="sea"] #home .home-bg {
     white-space: nowrap;
 }
 
-/* �����Ƭ����ķ��� */
+/* 玩家名片后面的分数 */
 .chip-score-wrap {
     display: inline-flex;
     align-items: baseline;
@@ -663,8 +663,8 @@ body[data-theme="sea"] #home .home-bg {
 }
 
 @media (max-width: 720px) {
-    /* �ֻ������Ų���ȫ����ڣ���ս�����ս������� �� ���ս������
-       ��λ���ø��ǳƣ���ҳһ���ܿ�����ǰ�����˭ */
+    /* 手机顶栏放不下全部入口：「战绩」收进「设置 → 最近战绩」，
+       把位置让给昵称，首页一眼能看见当前玩家是谁 */
     #btnOpenHistory {
         display: none;
     }
@@ -674,9 +674,9 @@ body[data-theme="sea"] #home .home-bg {
     }
 }
 
-/* ---------------------------- ��ҳ��Ч ---------------------------- */
+/* ---------------------------- 首页动效 ---------------------------- */
 
-/* ������ߣ���ԭ�е�ɫ�ϻ���Ưһ��ů�⣬ֻ�� transform/opacity */
+/* 背景光斑：在原有底色上缓慢漂一层暖光，只动 transform/opacity */
 #home .home-bg {
     position: absolute;
     top:0;right:0;bottom:0;left:0;
@@ -703,7 +703,7 @@ body[data-theme="sea"] #home .home-bg {
     }
 }
 
-/* ����ӡ�£�ÿ 6 ��ɨ��һ����ɫ�߹⣬�񱻵�����һ�� */
+/* 牌匾印章：每 6 秒扫过一道金色高光，像被灯照了一下 */
 .seal {
     position: relative;
     overflow: hidden;
@@ -733,7 +733,7 @@ body[data-theme="sea"] #home .home-bg {
     }
 }
 
-/* ѡ�е�ģʽ������ɫ�ڷ��⻺������ */
+/* 选中的模式卡：金色内发光缓慢呼吸 */
 .mode-card.active {
     animation: card-breathe 3.6s ease-in-out infinite;
 }
@@ -750,7 +750,7 @@ body[data-theme="sea"] #home .home-bg {
     }
 }
 
-/* ��ҳ / �ȴ�ҳ�Ľ�ɫ��ť����ͣʱһ���׹�ɨ�� */
+/* 首页 / 等待页的金色按钮：悬停时一道白光扫过 */
 #home .btn.gold,
 #lobby .btn.gold {
     position: relative;

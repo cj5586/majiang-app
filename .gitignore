@@ -59,3 +59,5 @@ DerivedData/
 # iOS 构建产物（工作流会在 apple/ 下生成）
 apple/build/
 apple/out/
+# 构建产物（iOS 未签名包等，19MB 级别，别进仓库）
+dist/
