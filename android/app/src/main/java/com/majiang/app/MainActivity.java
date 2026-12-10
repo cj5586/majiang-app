@@ -109,6 +109,10 @@ public class MainActivity extends AppCompatActivity {
     /** 选头像时系统图片库的回调：页面里的 <input type="file"> 靠它把选中的图片交回去 */
     private ValueCallback<Uri[]> filePathCallback;
     private static final int REQ_PICK_IMAGE = 1001;
+    /** 扫一扫页面的请求码 */
+    private static final int REQ_QR_SCAN = 2002;
+    /** 相机权限的请求码 */
+    private static final int REQ_QR_PERM = 2003;
     // 必须 static，防止 WebView GC 回收 bridge 对象导致 "non-injected object"
     private static NativeBridge nativeBridge;
 
@@ -201,6 +205,10 @@ public class MainActivity extends AppCompatActivity {
      */
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == REQ_QR_SCAN) {
+            deliverScanResult(resultCode, data);
+            return;
+        }
         if (requestCode != REQ_PICK_IMAGE) {
             super.onActivityResult(requestCode, resultCode, data);
             return;
@@ -222,6 +230,117 @@ public class MainActivity extends AppCompatActivity {
         }
         filePathCallback.onReceiveValue(results);
         filePathCallback = null;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* 扫一扫（扫房主二维码进房）                                           */
+    /* ------------------------------------------------------------------ */
+
+    /**
+     * 扫码页面回来：拿到码里的原文就回给页面；取消或失败回一句原因。
+     * 页面侧的回调是 window.onQrScanned(json)，解析地址和房号、入座都在那边做。
+     */
+    private void deliverScanResult(int resultCode, Intent data) {
+        String scannedText = null;
+        if (resultCode == RESULT_OK && data != null) {
+            scannedText = data.getStringExtra(QrScanActivity.EXTRA_TEXT);
+        }
+        if (scannedText != null && !scannedText.isEmpty()) {
+            sendScanPayload("{\"ok\":true,\"text\":" + quoteJson(scannedText) + "}");
+            return;
+        }
+        sendScanPayload("{\"ok\":false,\"msg\":\"没有扫到二维码\"}");
+    }
+
+    /**
+     * 把扫码结果塞进页面回调。
+     * <p>页面还没挂上回调（比如刚启动）就不做任何事，不要抛异常把扫码页面的
+     * 返回值吞掉——下一次点按钮还会重新来一遍。
+     */
+    private void sendScanPayload(final String payload) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (webView != null) {
+                    webView.evaluateJavascript(
+                            "window.onQrScanned && window.onQrScanned(" + payload + ")", null);
+                }
+            }
+        });
+    }
+
+    /** 把任意文本包成 JSON 字符串字面量（引号、反斜杠、控制字符都要转义） */
+    private static String quoteJson(String source) {
+        StringBuilder builder = new StringBuilder();
+        builder.append('"');
+        for (int index = 0; index < source.length(); index++) {
+            char current = source.charAt(index);
+            switch (current) {
+                case '"':
+                    builder.append("\\\"");
+                    break;
+                case '\\':
+                    builder.append("\\\\");
+                    break;
+                case '\n':
+                    builder.append("\\n");
+                    break;
+                case '\r':
+                    builder.append("\\r");
+                    break;
+                case '\t':
+                    builder.append("\\t");
+                    break;
+                default:
+                    if (current < 0x20) {
+                        builder.append(String.format("\\u%04x", (int) current));
+                    } else {
+                        builder.append(current);
+                    }
+            }
+        }
+        builder.append('"');
+        return builder.toString();
+    }
+
+    /** 打开扫一扫：先查相机权限，没有就先申请，授予后在权限回调里接着打开 */
+    private void startQrScan() {
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_QR_PERM);
+            return;
+        }
+        launchQrScan();
+    }
+
+    /** 真正拉起扫一扫页面；相机打不开的情况由页面自己退出并把原因回给前端 */
+    private void launchQrScan() {
+        try {
+            Intent intent = new Intent(this, QrScanActivity.class);
+            startActivityForResult(intent, REQ_QR_SCAN);
+        } catch (Throwable launchError) {
+            Log.e(TAG, "拉起扫一扫失败", launchError);
+            final String payload = "{\"ok\":false,\"msg\":\"扫码页面打不开\"}";
+            sendScanPayload(payload);
+        }
+    }
+
+    /**
+     * 权限回来：相机授予了就接着打开扫一扫；拒了就回页面一句人话。
+     * 其他权限（蓝牙那类）维持原来的行为，不在这里拦。
+     */
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        if (requestCode == REQ_QR_PERM) {
+            boolean granted = grantResults.length > 0
+                    && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            if (granted) {
+                launchQrScan();
+            } else {
+                sendScanPayload("{\"ok\":false,\"msg\":\"没有相机权限，扫不了码\"}");
+            }
+            return;
+        }
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
     }
 
     /* ------------------------------------------------------------------ */
@@ -568,6 +687,21 @@ public class MainActivity extends AppCompatActivity {
                     MainActivity.this.openWebViewUpdate();
                 }
             });
+        }
+
+        /**
+         * 扫一扫：用相机扫房主出示的二维码进房。
+         * 这里同步回一个「已受理」，真结果从 window.onQrScanned(json) 异步回来。
+         */
+        @JavascriptInterface
+        public String scanQr() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    MainActivity.this.startQrScan();
+                }
+            });
+            return "{\"ok\":true}";
         }
 
         /**

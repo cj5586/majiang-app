@@ -22,8 +22,12 @@
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
     <!-- Android 6-11 蓝牙发现需要位置权限；12+ 用 BLUETOOTH_SCAN -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- 扫一扫：用后置相机扫房主房间页的二维码进房 -->
+    <uses-permission android:name="android.permission.CAMERA" />
 
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+    <!-- 相机不是必须：没有相机的设备也能装（只是扫一扫按钮不出现） -->
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <application
         android:name=".MajiangApp"
@@ -50,6 +54,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- 扫一扫：相机预览 + 二维码解码，只在本 App 内部起，不对外导出 -->
+        <activity
+            android:name=".QrScanActivity"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen" />
 
         <!-- 战绩分享图：把 cache/share 下的图临时授权给系统分享面板 -->
         <provider

@@ -379,6 +379,10 @@ public class ApiRouter {
         // 加入者带了设备 token 就用他的：LAN 模式下服务端在本机（房主），
         // 直接用 deviceIdentity 会把所有加入者都识别成房主本人，永远占不到新座位
         String joinToken = req.deviceToken == null ? "" : req.deviceToken.trim();
+        // 空 token 绝不能退回房主自己的 deviceIdentity：LAN 模式下服务端就跑在房主这台机器上，
+        // 退回去等于把每个加入者都当成房主本人（同一个 token 命中「已在座」，座位、分数、
+        // 房主身份一起被接管）。空 token 交给 addHuman 用随机 UUID 新开一座。
+        // 扫码进房（浏览器，没有原生桥）以前就踩在这里，见 change.md 第一百零七节。
         // OO-13：先看这个来源这一分钟撞空几次，撞够了直接拒，不再往下遍历房间表
         String ip = REMOTE_IP.get();
         if (!joinAllowed(ip)) {
@@ -387,7 +391,7 @@ public class ApiRouter {
         GamePlayer me;
         try {
             me = gameService.joinRoom(req.roomId, playerName,
-                    joinToken.isEmpty() ? deviceIdentity.token() : joinToken);
+                    joinToken.isEmpty() ? null : joinToken);
         } catch (ApiException e) {
             // 只有「房间不存在」算撞号；房间满了、已经开局这些是正常失败，不计
             if (e.getMessage() != null && e.getMessage().contains("房间不存在")) {

@@ -221,6 +221,96 @@ function bindHome() {
     }
 
     // 加入者：扫描附近房间 → 进入；扫不到就让玩家填房主地址直连
+    /** 因为「搜索加入」没搜到房间才来扫码：扫码取消或失败时要自动退回手动填地址 */
+    var joinFallbackPending = false;
+
+    /**
+     * 拉起原生扫一扫。
+     * <p>只有安卓壳有 MajiangNative.scanQr（iOS 走 ios-bridge 的 scanQrCode，这里不掺和）；
+     * 没有这个桥就返回 false，调用方自己退回手动填地址，不要让用户点了没反应。
+     *
+     * @returns {boolean} 相机是否已经打开
+     */
+    function startQrScanFromPage() {
+        var bridge = window.MajiangNative;
+        if (!bridge || typeof bridge.scanQr !== 'function') {
+            return false;
+        }
+        $('homeMsg').textContent = '正在打开相机…对准房主的二维码';
+        try {
+            bridge.scanQr();
+            return true;
+        } catch (error) {
+            toast('相机打不开：' + (error && error.message ? error.message : error), true);
+            return false;
+        }
+    }
+
+    /** 手动填房主地址：跨网段、路由器拦广播时用，「搜索加入」的老退路 */
+    async function openManualJoinPrompt() {
+        var remember = '';
+        try {
+            remember = localStorage.getItem('manualHost') || '';
+        } catch (error) {
+            remember = '';
+        }
+        var address = await openPrompt({
+            title: '手动连接房主',
+            text: '没搜到附近的房间，也没扫到码。让房主在房间里点「复制地址」，把那一整行（IP:端口 房号）发给你，原样填在这里就能直连。',
+            value: remember,
+            placeholder: '192.168.1.5:8888 482913'
+        });
+        if (address) {
+            await joinByAddress(address);
+        }
+    }
+
+    /**
+     * 原生扫到码以后从这里回来。
+     * <p>码里是一条网址（`http://IP:端口/?room=房号`），兼容房主「复制地址」那种
+     * 「IP:端口 房号」文本；解析出地址和房号后复用 joinByAddress，不再另写一条加入路。
+     */
+    window.onQrScanned = function (payload) {
+        var data = payload || {};
+        if (typeof payload === 'string') {
+            try { data = JSON.parse(payload); } catch (error) { data = {}; }
+        }
+        if (!data.ok || !data.text) {
+            // 扫码取消 / 没扫到：如果这一趟是「搜索加入没搜到」引过来的，
+            // 直接接上手动填地址，别让用户停在首页不知道下一步点哪
+            if (joinFallbackPending) {
+                joinFallbackPending = false;
+                $('homeMsg').textContent = '没扫到二维码，改用房主地址直连';
+                openManualJoinPrompt().catch(function (error) {
+                    $('homeMsg').textContent = (error && error.message) ? error.message : '加入失败';
+                });
+                return;
+            }
+            $('homeMsg').textContent = data.msg || '没扫到二维码，再扫一次';
+            return;
+        }
+        joinFallbackPending = false;
+        var scanned = String(data.text).trim();
+        var hostMatch = scanned.match(/([0-9]{1,3}(?:\.[0-9]{1,3}){3}):([0-9]{2,5})/);
+        var roomMatch = scanned.match(/[?&]room=([0-9]{3,8})/);
+        var host = hostMatch ? hostMatch[1] : '';
+        var port = hostMatch ? hostMatch[2] : '';
+        var roomId = roomMatch ? roomMatch[1] : '';
+        if (!roomId) {
+            // 「IP:端口 房号」的老格式：地址后面直接跟房号
+            var tailMatch = scanned.match(/\s(?:房号)?([0-9]{3,8})\b/);
+            if (tailMatch) { roomId = tailMatch[1]; }
+        }
+        if (!host || !roomId) {
+            $('homeMsg').textContent = '这张码里没有房号，让房主在房间里重新出示一次';
+            return;
+        }
+        $('homeMsg').textContent = '正在加入房间 ' + roomId + '…';
+        joinByAddress(host + ':' + port, roomId).catch(function (error) {
+            $('homeMsg').textContent = (error && error.message) ? error.message : '加入失败，请再扫一次';
+        });
+    };
+
     var lanJoinBtn = $('btnLanJoin');
     if (lanJoinBtn) {
         lanJoinBtn.addEventListener('click', async function () {
@@ -236,18 +326,15 @@ function bindHome() {
             var rooms = scanRooms(4000);
             try {
                 if (!rooms.length) {
-                    $('homeMsg').textContent = '没搜到房间，可以手动填写房主地址';
-                    var remember = '';
-                    try { remember = localStorage.getItem('manualHost') || ''; } catch (e) {}
-                    var addr = await openPrompt({
-                        title: '手动连接房主',
-                        text: '没搜到附近的房间。让房主在大厅点「复制地址」，把那一整行（IP:端口 房号）发给你，原样填在这里就能直连（跨网段、路由器拦广播时用这条）。',
-                        value: remember || '',
-                        placeholder: '192.168.1.5:8888 482913'
-                    });
-                    if (addr) {
-                        await joinByAddress(addr);
+                    // 广播扫不到（路由器拦广播 / 跨网段 / 房主刚开房）：先试扫房主的二维码，
+                    // 相机打不开、扫码被取消再落回手动填地址，两条路都不丢
+                    $('homeMsg').textContent = '没搜到附近的房间，试试扫房主的二维码';
+                    joinFallbackPending = true;
+                    if (startQrScanFromPage()) {
+                        return;
                     }
+                    joinFallbackPending = false;
+                    await openManualJoinPrompt();
                     return;
                 }
                 await joinScanned(rooms[0]);
