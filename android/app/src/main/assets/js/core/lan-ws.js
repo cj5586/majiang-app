@@ -60,6 +60,34 @@ var LanWs = (function () {
     var SNAPSHOT_LS_PREFIX = 'lan_ws_snapshot_';
 
     /**
+     * 联机日志开关（OO-25）。
+     *
+     * <p>这些日志平时只是噪音，真出问题时却是唯一能看的东西：页面里的 console
+     * 由 MainActivity 转到 logcat（tag=WVConsole）。所以不删掉，改成默认关，
+     * 排查时在页面控制台执行 {@code LanWs.debug = true} 再重现，logcat 里就能看到全过程。
+     */
+    var debugLogEnabled = false;
+
+    /**
+     * 打一条联机日志；开关关着就什么都不做。
+     *
+     * @param {string} level 级别，只有 'log' 和 'warn' 两种
+     * @param {string} message 文本
+     * @param {...*} rest 附带内容（异常、原始报文等），可选
+     */
+    function lanLog(level, message) {
+        if (!debugLogEnabled || typeof console === 'undefined') {
+            return;
+        }
+        var extra = Array.prototype.slice.call(arguments, 2);
+        if (extra.length === 0) {
+            console[level](message);
+            return;
+        }
+        console[level].apply(console, [message].concat(extra));
+    }
+
+    /**
      * 连上房主 WebSocket。
      * @param url 完整 WS URL，例如 ws://192.168.0.55:8890
      * @param cb  收到事件时的回调，可选
@@ -94,7 +122,7 @@ var LanWs = (function () {
             if (!shouldReconnect || isOpen() || !wsUrl) {
                 return;
             }
-            console.log('[LanWs] 回到前台，立刻重连');
+            lanLog('log', '[LanWs] 回到前台，立刻重连');
             if (reconnectTimer) {
                 clearTimeout(reconnectTimer);
                 reconnectTimer = null;
@@ -121,7 +149,7 @@ var LanWs = (function () {
         pingTimer = setInterval(function () {
             if (!ws || ws.readyState !== WebSocket.OPEN) return;
             if (Date.now() - lastRecvAt > WATCHDOG_MS) {
-                console.warn('[LanWs] 45s 未收到房主消息，强制重连');
+                lanLog('warn', '[LanWs] 45s 未收到房主消息，强制重连');
                 var dead = ws;
                 ws = null;
                 try { dead.close(); } catch (e) {}
@@ -147,7 +175,7 @@ var LanWs = (function () {
         try {
             ws = new WebSocket(wsUrl);
             ws.onopen = function () {
-                console.log('[LanWs] 已连接 ' + wsUrl);
+                lanLog('log', '[LanWs] 已连接 ' + wsUrl);
                 openedAt = Date.now();
                 lastRecvAt = Date.now();
                 // 只要这次是真连上并稳住了，之前的抖动计数就清零：
@@ -165,11 +193,11 @@ var LanWs = (function () {
                     var data = JSON.parse(ev.data);
                     handleEvent(data);
                 } catch (e) {
-                    console.warn('[LanWs] 消息解析失败:', ev.data, e);
+                    lanLog('warn', '[LanWs] 消息解析失败:', ev.data, e);
                 }
             };
             ws.onclose = function (ev) {
-                console.log('[LanWs] 连接关闭 code=' + (ev && ev.code) + ' reason=' + (ev && ev.reason)
+                lanLog('log', '[LanWs] 连接关闭 code=' + (ev && ev.code) + ' reason=' + (ev && ev.reason)
                     + ' clean=' + (ev && ev.wasClean));
                 ws = null;
                 if (!shouldReconnect) {
@@ -191,7 +219,7 @@ var LanWs = (function () {
                     if (typeof S !== 'undefined') {
                         S.soloPush = false;
                     }
-                    console.warn('[LanWs] 连接持续抖动，停止 WS，改用状态轮询');
+                    lanLog('warn', '[LanWs] 连接持续抖动，停止 WS，改用状态轮询');
                 }
                 scheduleReconnect();
 
@@ -202,10 +230,10 @@ var LanWs = (function () {
                 takeoverTimer = setTimeout(checkHostDeadAndTakeover, 8000);
             };
             ws.onerror = function (e) {
-                console.warn('[LanWs] 错误:', e);
+                lanLog('warn', '[LanWs] 错误:', e);
             };
         } catch (e) {
-            console.warn('[LanWs] new WebSocket 失败:', e);
+            lanLog('warn', '[LanWs] new WebSocket 失败:', e);
             scheduleReconnect();
         }
     }
@@ -230,7 +258,7 @@ var LanWs = (function () {
             token: bindToken,
             ticket: bindTicket
         }));
-        console.log('[LanWs] bind 发送 room=' + bindRoomId);
+        lanLog('log', '[LanWs] bind 发送 room=' + bindRoomId);
     }
 
     /**
@@ -240,7 +268,7 @@ var LanWs = (function () {
     function handleEvent(data) {
         if (!data || !data.type) return;
         if (onEventCallback) {
-            try { onEventCallback(data); } catch (e) { console.warn('[LanWs] callback error:', e); }
+            try { onEventCallback(data); } catch (e) { lanLog('warn', '[LanWs] callback error:', e); }
         }
         if (data.type === 'room-state' && typeof refreshIfCurrentRoom === 'function') {
             refreshIfCurrentRoom(data.roomId);
@@ -259,7 +287,7 @@ var LanWs = (function () {
         if (!shouldReconnect) return;
         if (reconnectTimer) clearTimeout(reconnectTimer);
         reconnectTimer = setTimeout(function () {
-            console.log('[LanWs] 重连尝试（间隔 ' + backoff + 'ms）');
+            lanLog('log', '[LanWs] 重连尝试（间隔 ' + backoff + 'ms）');
             tryOpen();
             backoff = Math.min(backoff * 2, 30000);
         }, backoff);
@@ -288,7 +316,7 @@ var LanWs = (function () {
     async function checkHostDeadAndTakeover(skipStateCheck) {
         // 1) 先看看 WS 有没有在 8 秒内自己重连上
         if (isOpen()) {
-            console.log('[LanWs] 8 秒内重连成功，房主没死');
+            lanLog('log', '[LanWs] 8 秒内重连成功，房主没死');
             return;
         }
         // 2) 拉一次 state（房主还活着的话 HTTP 应该能通）
@@ -299,7 +327,7 @@ var LanWs = (function () {
                 if (response.ok) httpAlive = true;
             } catch (e) { /* fetch 失败说明连不上 */ }
             if (httpAlive) {
-                console.log('[LanWs] HTTP state 能拉到，房主没死，不用接盘');
+                lanLog('log', '[LanWs] HTTP state 能拉到，房主没死，不用接盘');
                 return;
             }
         }
@@ -312,17 +340,17 @@ var LanWs = (function () {
             } catch (e) {}
         }
         if (!snap || !snap.gameActive) {
-            console.log('[LanWs] 没有有效 snapshot，放弃接盘');
+            lanLog('log', '[LanWs] 没有有效 snapshot，放弃接盘');
             return;
         }
         // 4) 我是不是新的 owner？
         var myToken = bindToken || (typeof S !== 'undefined' && S.token) || null;
         if (!myToken || snap.ownerToken !== myToken) {
-            console.log('[LanWs] 我不是新 owner（我=' + myToken + ', owner=' + snap.ownerToken + '），不接盘');
+            lanLog('log', '[LanWs] 我不是新 owner（我=' + myToken + ', owner=' + snap.ownerToken + '），不接盘');
             return;
         }
         // 5) 调 Java 层 becomeOwner — 让 LocalServer 停止转发、加载 snapshot、对外提供本地游戏
-        console.warn('[LanWs] 房主已死，我是新 owner，启动本地房主模式接盘 room=' + bindRoomId);
+        lanLog('warn', '[LanWs] 房主已死，我是新 owner，启动本地房主模式接盘 room=' + bindRoomId);
         try {
             var resp = await fetch('/api/local/becomeOwner', {
                 method: 'POST',
@@ -343,10 +371,10 @@ var LanWs = (function () {
                     refreshIfCurrentRoom(bindRoomId);
                 }
             } else {
-                console.warn('[LanWs] becomeOwner 返回失败:', result);
+                lanLog('warn', '[LanWs] becomeOwner 返回失败:', result);
             }
         } catch (e) {
-            console.warn('[LanWs] becomeOwner 调用异常:', e);
+            lanLog('warn', '[LanWs] becomeOwner 调用异常:', e);
         }
     }
 
@@ -385,7 +413,10 @@ var LanWs = (function () {
             } catch (e) { return null; }
         },
         clearSnapshot: clearSnapshot,
-        set onEvent(cb) { onEventCallback = cb; }
+        set onEvent(cb) { onEventCallback = cb; },
+        /** 联机日志开关（OO-25）：排查时置 true，logcat 里就能看到重连、接盘全过程 */
+        get debug() { return debugLogEnabled; },
+        set debug(on) { debugLogEnabled = !!on; }
     };
 })();
 

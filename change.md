@@ -11437,3 +11437,86 @@ Mach-O cffaedfe (arm64)   www 资源 639 个   无 _CodeSignature / embedded.mob
 - 复原的注释是历史版本的原文，个别措辞可能与现在的实现略有出入（例如 `.tile::before` 那条历史写 `inset:0`，
   现在代码里是显式 `left/bottom`）；语义都对，没再逐条改写。
 - 真机没验：CSS 只改注释，不改声明，理论上零风险；等下次装机顺手看一眼牌桌样式没位移即可。
+
+## 一百一十七、测试 02 页六条优化：战绩按 token 掉落盘、死资源清掉、图转 webp（2.0.184）
+
+测试 2026-12-10 17:52 的独立回归把 01 页 Bug 清零（BUG-128 已复核转 04 页留痕），
+改在 02 页提了 6 条优化 `OO-21 ~ OO-26`。逐条核实后按爸爸的口径分成「做 / 不做」两堆。
+
+### 一、OO-21 字号 `!important` 打架 —— 决定不动
+
+`css/v2.css` 是 `index.html` 第 16 个（最后一个）样式表，全文 1170 条 `font-size` 里 **1079 条带 `!important`**
+（全文 `!important` 共 3206 处）。抽查三条实锤冲突：`#settingsModal .st-head h2 { font-size: 3.3vh !important }`、
+`#settingsModal .st-prof .st-ava { font-size: 4vh !important }`、`#historyModal .hs-stat b { font-size: 2.7vh !important }`，
+分别压掉 `redesign.css` 的 18px / 28px / 18px。测试标「高」，但性质是纯观感：
+按设计稿改字号不生效、字号还跟着屏高飘，玩家本身无感。爸爸问了三遍「谁说的、为什么要改、有什么影响」，
+最后定：**先放着不动**，以后真要动那几屏再一起收拾，不为它单独改一版 UI。
+
+### 二、OO-22 战绩文件按设备 token 落盘（做）
+
+爸爸的既定口径是「档案 / 战绩 / 积分一律按设备 token 识别，昵称只做显示名」，档案、账本、钱包早就按 token 分了，
+只剩战绩没分：`ApiRouter.historyFile()` 写死 `local-history.json`、`historyTotalsFile()` 写死
+`local-history-totals.json`，全机一份。一机一 token 时看不出问题，但换机码迁入别人的战绩、或一台机上先后两个账号，就会互相覆盖。
+
+改法：新增 `perDeviceFile(legacyFileName)` + `deviceFileTag()`，两个文件名都变成
+`local-history-<token>.json` / `local-history-totals-<token>.json`；
+**首次访问时把老的全机单文件按 UTF-8 抄一份给本机 token，老文件不删**（回退老版本还能读）。
+token 里的分隔符（`d:` 的冒号）在拼文件名前去掉，只留字母数字，拿不到 token 时用 `nodevice`。
+备份列表的中文标签靠前缀匹配（`local-history-totals` / `local-history`），新名字天然落在里面，没动。
+
+### 三、OO-23 删掉没人引用的语音与探针图（做）
+
+`assets/voices/p1|p2|p3` 各 141 个 ogg，而两个索引文件（`voice-pack.js` 117 条、`deal-voice.js` 的 rNN/nNN/p00）
+一共只引用 117 个，数字编号止于 `062`：**`063~086` 共 24 个 × 3 套 = 72 个、0.93MB 完全没被引用**。
+另外 4 个调试探针图（`images/zz_probe.jpg` 100935B、`images/zz_probe.png`、`images/zz_probe.svg`、
+`images/tiles/zz_probe.png`，合计 129KB）在 css/js/html/java 里都搜不到引用。
+共删 76 个文件 / 1.06MB，语音目录从 141 降到 117。
+
+### 四、OO-24 jpg 转 webp（做，爸爸批「转，省 3~4MB」）
+
+`assets/images` 下 59 张 jpg、6.57MB。用 Pillow 逐张转 webp（q80、method=6），转完逐张记 PSNR：
+
+- 57 张转成功，**6.57MB → 4.21MB，省 2.36MB（36%）**，PSNR 基本在 37~43dB；
+- 两张纹理太密（`搞笑麻将-bg`、`宫廷麻将-face`）q80 反而掉画质到 35.7/35.9dB，提 q90 后体积又比 jpg 大，
+  所以**这两张保留 jpg**，其余 57 张删掉原图；
+- 引用同步改：`base/dice/home/lobby/modal/panels/skins/v2.css` 共 35 处、`skin-sets.js` 1 处（注释里的文件名），
+  `settings.js` 三处注释里的 `-desk.jpg` 后缀也改成 `-desk.webp / -desk.jpg`；
+- Java 侧本来就支持 webp：`SKIN_FILE` 正则允许 `png|jpg|jpeg|webp`、选图优先级 png > webp > jpg，
+  `LocalServer` 的 MIME 表里有 `image/webp`，皮肤目录是按文件名扫的，所以换扩展名不用改代码。
+
+包体（debug）：**24.16MB → 19.44MB**。
+
+### 五、OO-25 console 日志改成受开关控制（做）
+
+19 处 `console.log/warn`：`js/core/lan-ws.js` 18 处、`js/screens/home.js` 1 处。
+这些日志不是没用——页面 console 被 `MainActivity` 转到 logcat（tag=WVConsole），联机掉线、接盘时全靠它，
+但平时只是噪音。所以不删，改成默认关：
+
+- `lan-ws.js` 新增 `debugLogEnabled` + `lanLog(level, message, ...rest)`，18 处调用全改成 `lanLog('log'/'warn', ...)`，
+  对外暴露 `LanWs.debug` 读写（排查时在页面控制台执行 `LanWs.debug = true` 再重现）；
+- `home.js` 那处「单机推送不可用，继续轮询」是每次开局都可能命中的降级路径，日志没有信息量，直接删掉，catch 留注释说明。
+
+### 六、OO-26 大类拆分 —— 决定不动
+
+`ApiRouter.java` 2831 行、`Room.java` 2173 行、`MainActivity.java` 1355 行、`Game.java` 1115 行、`LocalServer.java` 1028 行、
+`HandAnalyzer.java` 849 行、前端 `js/core/audio.js` 2380 行。拆法（Room 拆计分/托管、ApiRouter 按域拆 handler）
+属于纯搬家型重构，收益是可维护性、风险是中等的（一动就是整局流程），排在 bug 和处理优化之后。本轮不动。
+
+### 七、门禁与真机验证
+
+- `frontendCheck`：通过（无嵌套同名循环变量、无单字母）。
+- `testDebugUnitTest`：157 条全过 + 1 条 @Ignore。
+- `releaseCheck` / `assembleDebug`：通过，版本四处一致 —— `versionCode 2000184` / `versionName 2.0.184` /
+  `main.js APP_VERSION 2.0.184` / `index.html` 缓存串 `?v=20261210z184`（58 处唯一）。
+- 素材引用完整性脚本复查：css/js/html 里 406 条素材引用全部能定位到文件（含绝对路径写法）。
+- 真机（小米 13 / `40a77941`）装机跑了一局：首页（星空底、三张模式卡）、房间等待（实拍底 + 四人卡）、
+  定庄弹窗（骰子图）、牌桌（星空桌面 + 实拍牌面）、结算页全部正常，webp 没有色带、没有花屏，
+  底部版本号显示 `v2.0.184`。
+
+### 八、遗留
+
+- OO-21、OO-26 两条按上面口径不动，清单里记「已决定不做 / 暂缓」。
+- 战绩按 token 落盘没在真机上走「换机码迁入别人战绩」这条路径（要第二台手机），逻辑上等价于
+  「文件不存在则从老文件抄一份」，单机回归覆盖不到，留待多人联机那轮一起验。
+- 连连看次数目前还是按昵称存在 `LinkGameStore` 里，不在本轮 6 条范围内，没动；
+  若以后要彻底统一成 token 口径，这一处要跟着改（改之前得想清楚旧存档怎么搬）。

@@ -93,7 +93,7 @@
     /* 结算面板底图：赢麻了那张图铺在圆角面板里，只压一层薄暗，尽量亮出来 */
     background:
         radial-gradient(120% 85% at 50% 6%, rgba(8, 20, 16, .3), rgba(5, 14, 11, .5)),
-        url('../images/result-bg.jpg') center / cover no-repeat;
+        url('../images/result-bg.webp') center / cover no-repeat;
     border: 1px solid rgba(227, 195, 123, .35);
     box-shadow: 0 30px 70px rgba(0, 0, 0, .6);
     text-align: center;

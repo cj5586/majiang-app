@@ -167,11 +167,11 @@ body[data-theme="sea"] #home .home-bg {
 }
 
 .mode-card.mode-solo::before {
-    background-image: url('../images/mode-solo.jpg');
+    background-image: url('../images/mode-solo.webp');
 }
 
 .mode-card.mode-online::before {
-    background-image: url('../images/mode-online.jpg');
+    background-image: url('../images/mode-online.webp');
     /* 联机卡上面盖着「开发中」蒙版，底图要抬一点才透得出来 */
     opacity: .34;
 }

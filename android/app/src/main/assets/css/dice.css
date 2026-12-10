@@ -23,7 +23,7 @@
     /* 定庄、翻混、开门都用这张圆角面板：底图铺在面板里，照片隐约透出来 */
     background:
         linear-gradient(178deg, rgba(21, 46, 37, .7), rgba(8, 21, 17, .86)),
-        url('../images/ui/yaotouzi.jpg') center / cover no-repeat;
+        url('../images/ui/yaotouzi.webp') center / cover no-repeat;
     border: 1px solid rgba(227, 195, 123, .35);
     box-shadow: 0 30px 70px rgba(0, 0, 0, .6);
     display: flex;

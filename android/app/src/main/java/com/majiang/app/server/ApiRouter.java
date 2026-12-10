@@ -138,6 +138,15 @@ public class ApiRouter {
             100, 300, 800, 2000, 5000, 10000, 20000, 50000
     };
 
+    /** 本机存档统一用 JSON 后缀 */
+    private static final String JSON_SUFFIX = ".json";
+
+    /** 老版本（全机一份、不分玩家）的战绩文件名，只在首次搬迁时读一次 */
+    private static final String LEGACY_HISTORY_FILE = "local-history.json";
+
+    /** 老版本（全机一份）的战绩累计文件名，同上 */
+    private static final String LEGACY_HISTORY_TOTALS_FILE = "local-history-totals.json";
+
     private final GameService gameService;
     private final Context context;
     private final Gson gson;
@@ -2176,9 +2185,17 @@ public class ApiRouter {
         return new File(context.getFilesDir(), "local-skins.json");
     }
 
-    /** 最近战绩存档：打完的牌局记一份文件，跟端口无关 */
+    /**
+     * 最近战绩存档：打完的牌局记一份文件，跟端口无关。
+     *
+     * <p>按本机设备 token 分文件（OO-22，2026-12-10）：以前全机共用
+     * {@code local-history.json}，换机码迁入别人的战绩、或一台机上先后两个账号，
+     * 战绩会互相覆盖。现在一人一份，老文件在首次访问时搬给本机 token，玩家无感。
+     *
+     * @return 本机玩家的战绩文件
+     */
     private File historyFile() {
-        return new File(context.getFilesDir(), "local-history.json");
+        return perDeviceFile(LEGACY_HISTORY_FILE);
     }
 
     /**
@@ -2236,7 +2253,44 @@ public class ApiRouter {
      * 打满 50 局以后数字就不动了；胜率其实只是「最近 ≤50 局」。
      */
     private File historyTotalsFile() {
-        return new File(context.getFilesDir(), "local-history-totals.json");
+        return perDeviceFile(LEGACY_HISTORY_TOTALS_FILE);
+    }
+
+    /**
+     * 按本机设备 token 拼出一个数据文件，顺手把老版本的全机单文件搬过来一次。
+     *
+     * <p>搬的时候不删老文件：万一回退到老版本，老数据还在原处能读。
+     *
+     * @param legacyFileName 老版本文件名，如 {@code local-history.json}
+     * @return 归本机 token 的那个文件
+     */
+    private File perDeviceFile(String legacyFileName) {
+        String baseName = legacyFileName.endsWith(JSON_SUFFIX)
+                ? legacyFileName.substring(0, legacyFileName.length() - JSON_SUFFIX.length())
+                : legacyFileName;
+        File deviceFile = new File(context.getFilesDir(), baseName + "-" + deviceFileTag() + JSON_SUFFIX);
+        if (!deviceFile.exists()) {
+            String legacyText = readTextFile(new File(context.getFilesDir(), legacyFileName));
+            if (legacyText != null) {
+                try {
+                    writeTextFile(deviceFile, legacyText);
+                } catch (IOException exception) {
+                    Log.w(TAG, "老数据按 token 搬迁失败：" + legacyFileName, exception);
+                }
+            }
+        }
+        return deviceFile;
+    }
+
+    /**
+     * 文件名里能用的设备标识：token 里的分隔符一律去掉，只留字母和数字。
+     *
+     * @return 文件名片段；拿不到 token 时用 {@code nodevice}
+     */
+    private String deviceFileTag() {
+        String token = deviceIdentity.token();
+        String tag = token == null ? "" : token.replaceAll("[^A-Za-z0-9]", "");
+        return tag.isEmpty() ? "nodevice" : tag;
     }
 
     /**

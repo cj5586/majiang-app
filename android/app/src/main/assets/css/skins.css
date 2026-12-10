@@ -124,7 +124,7 @@ body[data-desk="dunhuang"] {
     --desk-art: repeating-radial-gradient(circle at 50% 55%, rgba(255, 230, 180, .07) 0 3px, transparent 3px 26px);
 }
 
-/* 栈桥实拍：整张台面是一张图（images/skins/青岛景色-desk.jpg）。
+/* 栈桥实拍：整张台面是一张图（images/skins/青岛景色-desk.webp）。
  * 第一层放图，后面几层渐变只是图没加载出来时的兜底，牌照样能打。
  * 台面中间要留干净，牌和副露都压在画面上，图太花就看不清牌了。 */
 body[data-desk="stack"] {
@@ -134,7 +134,7 @@ body[data-desk="stack"] {
     --desk-glow: rgba(38, 160, 110, .34);
     --desk-rim: #5b3a1d;
     /* 实拍桌面：png 优先、jpg 兜底，缺的那个只是 404 */
-    --desk-art: url('../images/skins/青岛景色-desk.jpg'),
+    --desk-art: url('../images/skins/青岛景色-desk.webp'),
     repeating-linear-gradient(45deg, rgba(255, 255, 255, .022) 0 2px, transparent 2px 4px);
     --desk-art-size: cover, auto;
 }
@@ -296,12 +296,12 @@ body[data-face="palace"] {
     --back-edge: rgba(255, 215, 150, .5);
 }
 
-/* 帝王花纹：牌身是一张图（images/skins/青岛景色-face.jpg）。
+/* 帝王花纹：牌身是一张图（images/skins/青岛景色-face.webp）。
  * 牌上的字和花色还是 images/tiles 里的切图，压在底图上；底图只露四周那一圈，
  * 所以花纹画在边上、中间留白、人物很淡，不然字认不出来。 */
 body[data-face="crown"] {
     /* 牌面底图：png 优先、jpg 兜底 */
-    --face-bg: url('../images/skins/青岛景色-face.jpg') center / cover no-repeat,
+    --face-bg: url('../images/skins/青岛景色-face.webp') center / cover no-repeat,
     linear-gradient(180deg, #fffdf4 0%, #f8f0da 60%, #e8d9b8 100%);
     --face-ground: linear-gradient(180deg, #fffdf4 0%, #f8f0da 60%, #e8d9b8 100%);
     --face-art: none;

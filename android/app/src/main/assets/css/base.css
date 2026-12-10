@@ -141,7 +141,7 @@ body[data-theme="amber"] {
 
 /* 11 栈桥实拍：图片套系?
  *
- * <p>跟上面十套的区别只在于底子换成了真图：images/skins/青岛景色-bg.jpg?
+ * <p>跟上面十套的区别只在于底子换成了真图：images/skins/青岛景色-bg.webp?
  * 图没放进目录也不会白屏——background 是多层的，图加载失败就自动落到第二层的渐变，
  * 跟上面那些纯色主题长得一样，所以缺图只算「不好看」，不算坏?
  * 这套会联带着换桌面和牌面（见 settings.js ?SKIN_BUNDLES）?*/
@@ -151,7 +151,7 @@ body[data-theme="stack"] {
     --gold: #f1d193;
     --gold-2: #b1803d;
     /* png 优先、jpg 兜底：两层地址都写出来，放哪个用哪个，缺的那个只是 404 */
-    background: url('../images/skins/青岛景色-bg.jpg') center / cover no-repeat fixed,
+    background: url('../images/skins/青岛景色-bg.webp') center / cover no-repeat fixed,
     radial-gradient(circle at 50% 24%, rgba(241, 209, 147, .18), transparent 54%),
     linear-gradient(170deg, #17435a 0%, #0a2431 62%, #04121a 100%);
 }

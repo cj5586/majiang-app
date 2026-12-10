@@ -276,7 +276,7 @@ function applyLumTier(tier) {
     document.documentElement.setAttribute('data-lum', tier || 'dark');
 }
 
-/** 牌桌背景是另一张图（-desk.jpg），明暗单独记在 data-lum-desk 上 */
+/** 牌桌背景是另一张图（-desk.webp / -desk.jpg），明暗单独记在 data-lum-desk 上 */
 function applyDeskLumTier(tier) {
     document.documentElement.setAttribute('data-lum-desk', tier || 'dark');
 }
@@ -323,7 +323,7 @@ function measureLum(src, fallback, done) {
     img.src = src;
 }
 
-/** 首页/整页底色（body 上那张 -bg.jpg）的明暗 */
+/** 首页/整页底色（body 上那张 -bg.webp / -bg.jpg）的明暗 */
 function refreshBackdropLum(theme) {
     var fallback = LUM_FALLBACK[theme] || 'dark';
     applyLumTier(fallback);            // 先落一个稳妥值，量出来再改
@@ -430,7 +430,7 @@ function refreshTone(theme) {
     measureTone(src, 'dark', applyTone);
 }
 
-/** 牌桌桌面（.t2-bg 上那张 -desk.jpg）的明暗，顶栏压在它上面 */
+/** 牌桌桌面（.t2-bg 上那张 -desk.webp / -desk.jpg）的明暗，顶栏压在它上面 */
 function refreshDeskLum() {
     var name = '';
     try {

@@ -42,7 +42,7 @@ function bindHome() {
                     }
                 }
             } catch (pushErr) {
-                console.warn('单机推送不可用，继续轮询', pushErr);
+                /* 单机推送不可用：什么都不用做，轮询本来就在跑，照样打牌 */
             }
         } catch (e) {
             $('homeMsg').textContent = e.message;

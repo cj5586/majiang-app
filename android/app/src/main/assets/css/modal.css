@@ -71,7 +71,7 @@
 .settings-card {
     /* 设置页背景：与充值页同一套做法，底图 + 深色渐变遮罩 */
     background-image: linear-gradient(178deg, rgba(10, 24, 19, .7), rgba(6, 15, 12, .86)),
-    url('../images/ui/shezhi.jpg');
+    url('../images/ui/shezhi.webp');
     background-size: auto, cover;
     background-position: center, center;
     background-repeat: no-repeat, no-repeat;
@@ -865,7 +865,7 @@
     /* 充值页背景：底图铺满圆角卡片，上面压一层深色渐变保证文字可读。
        老内核不认 inset/clamp，这里只用 background-image/size/position 这些 Chrome 76 认识的属性 */
     background-image: linear-gradient(178deg, rgba(10, 24, 19, .68), rgba(6, 15, 12, .84)),
-    url('../images/ui/chongzhi.jpg');
+    url('../images/ui/chongzhi.webp');
     background-size: auto, cover;
     background-position: center, center;
     background-repeat: no-repeat, no-repeat;
@@ -1177,7 +1177,7 @@
     /* 和结算面板同一张底图，铺在圆角层里 */
     background:
         radial-gradient(120% 85% at 50% 6%, rgba(8, 20, 16, .3), rgba(5, 14, 11, .5)),
-        url('../images/result-bg.jpg') center / cover no-repeat;
+        url('../images/result-bg.webp') center / cover no-repeat;
 }
 
 /* 战绩里点一条就回放：提示行 + 可点的行样式 */
@@ -1204,7 +1204,7 @@
     flex-direction: column;
     background:
         radial-gradient(120% 85% at 50% 6%, rgba(8, 20, 16, .3), rgba(5, 14, 11, .5)),
-        url('../images/result-bg.jpg') center / cover no-repeat;
+        url('../images/result-bg.webp') center / cover no-repeat;
 }
 
 .replay-meta {

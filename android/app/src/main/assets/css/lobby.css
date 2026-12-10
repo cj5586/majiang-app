@@ -13,7 +13,7 @@
 #lobby > .card {
     background:
         linear-gradient(180deg, rgba(6, 18, 14, .74), rgba(4, 12, 10, .88)),
-        url('../images/lobby-bg.jpg') center / cover no-repeat;
+        url('../images/lobby-bg.webp') center / cover no-repeat;
 }
 
 .code-row {

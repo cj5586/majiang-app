@@ -668,14 +668,14 @@
 #settingsModal .modal-card.st-card {
   background-image:
     linear-gradient(180deg, rgba(4,17,13,.88) 0%, rgba(4,17,13,.93) 100%),
-    url("../images/ui/shezhi.jpg") !important;
+    url("../images/ui/shezhi.webp") !important;
   background-size: cover, cover !important;
   background-position: center, center !important;
 }
 #walletModal .modal-card.wl-card {
   background-image:
     linear-gradient(180deg, rgba(4,17,13,.88) 0%, rgba(4,17,13,.93) 100%),
-    url("../images/ui/chongzhi.jpg") !important;
+    url("../images/ui/chongzhi.webp") !important;
   background-size: cover, cover !important;
   background-position: center, center !important;
 }
@@ -770,12 +770,12 @@
 #settingsModal .modal-card.st-card {
   background-image:
     linear-gradient(180deg, rgba(4,17,13,.74) 0%, rgba(4,17,13,.86) 100%),
-    url("../images/ui/shezhi.jpg") !important;
+    url("../images/ui/shezhi.webp") !important;
 }
 #walletModal .modal-card.wl-card {
   background-image:
     linear-gradient(180deg, rgba(4,17,13,.72) 0%, rgba(4,17,13,.84) 100%),
-    url("../images/ui/chongzhi.jpg") !important;
+    url("../images/ui/chongzhi.webp") !important;
 }
 
 /* 首页底栏靠左聚拢 */
@@ -829,7 +829,7 @@
 
 /* 6) 结算页：四家 2×2 一屏看完，不滚动；背景图回来；返回/继续分两头 */
 #overlay .res {
-  background: #0a1712 url("../images/result-bg.jpg") center / cover no-repeat !important;
+  background: #0a1712 url("../images/result-bg.webp") center / cover no-repeat !important;
 }
 /* 压暗层调薄：以前 .55 的黑几乎把底图糊没了，看着像「没有背景」 */
 #overlay .res .felt {
@@ -1343,7 +1343,7 @@ html.legacy #home .mode.hero .hero-call .hc-hand { animation: none !important; }
 #home #modeSingle {
     background-image:
         linear-gradient(180deg, rgba(4,17,13,.38) 0%, rgba(4,14,11,.84) 52%, rgba(3,10,8,.97) 100%),
-        url("../images/mode-solo.jpg") !important;
+        url("../images/mode-solo.webp") !important;
     background-size: cover, cover !important;
     background-position: center, center 42% !important;
     background-repeat: no-repeat, no-repeat !important;
@@ -1353,7 +1353,7 @@ html.legacy #home .mode.hero .hero-call .hc-hand { animation: none !important; }
 #home #modeOnline {
     background-image:
         linear-gradient(180deg, rgba(4,17,13,.58) 0%, rgba(4,14,11,.9) 55%, rgba(3,10,8,.97) 100%),
-        url("../images/mode-online.jpg") !important;
+        url("../images/mode-online.webp") !important;
     background-size: cover, cover !important;
     background-position: center, center 44% !important;
     background-repeat: no-repeat, no-repeat !important;
@@ -1363,7 +1363,7 @@ html.legacy #home .mode.hero .hero-call .hc-hand { animation: none !important; }
 #home #modeLink {
     background-image:
         linear-gradient(180deg, rgba(4,17,13,.3) 0%, rgba(4,14,11,.78) 58%, rgba(3,10,8,.95) 100%),
-        url("../images/ui/link-bg.jpg") !important;
+        url("../images/ui/link-bg.webp") !important;
     background-size: cover, cover !important;
     background-position: center, center !important;
     background-repeat: no-repeat, no-repeat !important;
@@ -1377,7 +1377,7 @@ html.legacy #home .mode.hero .hero-call .hc-hand { animation: none !important; }
 #lobby .lb-bg {
     background-image:
         linear-gradient(180deg, rgba(4,17,13,.42) 0%, rgba(4,14,11,.78) 55%, rgba(3,10,8,.92) 100%),
-        url("../images/lobby-bg.jpg") !important;
+        url("../images/lobby-bg.webp") !important;
     background-size: cover, cover !important;
     background-position: center, center !important;
     background-repeat: no-repeat, no-repeat !important;
@@ -1391,7 +1391,7 @@ html.legacy #home .mode.hero .hero-call .hc-hand { animation: none !important; }
 #shareModal .modal-card.share-card {
     background-image:
         linear-gradient(180deg, rgba(4,17,13,.9) 0%, rgba(4,17,13,.95) 100%),
-        url("../images/ui/shezhi.jpg") !important;
+        url("../images/ui/shezhi.webp") !important;
     background-size: cover, cover !important;
     background-position: center, center !important;
     background-repeat: no-repeat, no-repeat !important;
@@ -1400,7 +1400,7 @@ html.legacy #home .mode.hero .hero-call .hc-hand { animation: none !important; }
 #promptModal .modal-card.confirm-card {
     background-image:
         linear-gradient(180deg, rgba(4,17,13,.92) 0%, rgba(4,17,13,.96) 100%),
-        url("../images/ui/shezhi.jpg") !important;
+        url("../images/ui/shezhi.webp") !important;
     background-size: cover, cover !important;
     background-position: center, center !important;
     background-repeat: no-repeat, no-repeat !important;
@@ -1415,7 +1415,7 @@ html.legacy #home .mode.hero .hero-call .hc-hand { animation: none !important; }
        现在压到 .30~.66：图上那只牌桌和竹影能看见，标题金与列表行自己的底色也还够用。 */
     background-image:
         linear-gradient(180deg, rgba(3,14,11,.30) 0%, rgba(2,9,7,.66) 100%),
-        url("../images/ui/history-bg.jpg") !important;
+        url("../images/ui/history-bg.webp") !important;
     background-size: cover, cover !important;
     background-position: center, center !important;
     background-repeat: no-repeat, no-repeat !important;
@@ -1537,7 +1537,7 @@ html.legacy #home .mode.hero .hero-call .hc-hand { animation: none !important; }
     border-radius: 2vh !important;
     background-image:
         linear-gradient(180deg, rgba(4,17,13,.76) 0%, rgba(4,14,11,.92) 100%),
-        url("../images/ui/chongzhi.jpg") !important;
+        url("../images/ui/chongzhi.webp") !important;
     background-size: cover, cover !important;
     background-position: center, center !important;
     background-repeat: no-repeat, no-repeat !important;
@@ -1659,7 +1659,7 @@ html.legacy #home .mode.hero .hero-call .hc-hand { animation: none !important; }
 #lobby .lb-bg {
     background-image:
         linear-gradient(180deg, rgba(4,17,13,.55) 0%, rgba(4,14,11,.84) 52%, rgba(3,10,8,.95) 100%),
-        url("../images/lobby-bg.jpg") !important;
+        url("../images/lobby-bg.webp") !important;
     background-size: cover, cover !important;
     background-position: center, center 46% !important;
     background-repeat: no-repeat, no-repeat !important;
@@ -3996,7 +3996,7 @@ html #settingsModal .set-grid-rules { gap: 10px 16px !important; }
 #overlay .res .panel {
     background-image:
         linear-gradient(180deg, rgba(6, 20, 16, .84) 0%, rgba(4, 14, 11, .92) 100%),
-        url("../images/ui/result-card.jpg") !important;
+        url("../images/ui/result-card.webp") !important;
     background-size: cover, cover !important;
     background-position: center, center !important;
     background-repeat: no-repeat, no-repeat !important;
@@ -4004,7 +4004,7 @@ html #settingsModal .set-grid-rules { gap: 10px 16px !important; }
 #rulesModal .modal-card.rules-card {
     background-image:
         linear-gradient(180deg, rgba(5, 18, 14, .78) 0%, rgba(3, 12, 10, .90) 100%),
-        url("../images/ui/rules-bg.jpg") !important;
+        url("../images/ui/rules-bg.webp") !important;
     background-size: cover, cover !important;
     background-position: center, center !important;
     background-repeat: no-repeat, no-repeat !important;
@@ -4012,7 +4012,7 @@ html #settingsModal .set-grid-rules { gap: 10px 16px !important; }
 #changelogModal .modal-card.rules-card {
     background-image:
         linear-gradient(180deg, rgba(5, 18, 14, .78) 0%, rgba(3, 12, 10, .90) 100%),
-        url("../images/ui/changelog-bg.jpg") !important;
+        url("../images/ui/changelog-bg.webp") !important;
     background-size: cover, cover !important;
     background-position: center, center !important;
     background-repeat: no-repeat, no-repeat !important;
@@ -4020,7 +4020,7 @@ html #settingsModal .set-grid-rules { gap: 10px 16px !important; }
 #replayModal .modal-card.replay-card {
     background-image:
         linear-gradient(180deg, rgba(4, 18, 15, .80) 0%, rgba(3, 12, 10, .90) 100%),
-        url("../images/ui/replay-bg.jpg") !important;
+        url("../images/ui/replay-bg.webp") !important;
     background-size: cover, cover !important;
     background-position: center, center !important;
     background-repeat: no-repeat, no-repeat !important;
@@ -4028,7 +4028,7 @@ html #settingsModal .set-grid-rules { gap: 10px 16px !important; }
 #shareModal .modal-card.share-card {
     background-image:
         linear-gradient(180deg, rgba(4, 17, 13, .86) 0%, rgba(3, 11, 9, .94) 100%),
-        url("../images/ui/share-bg.jpg") !important;
+        url("../images/ui/share-bg.webp") !important;
     background-size: cover, cover !important;
     background-position: center, center !important;
     background-repeat: no-repeat, no-repeat !important;
@@ -4037,7 +4037,7 @@ html #settingsModal .set-grid-rules { gap: 10px 16px !important; }
 #promptModal .modal-card.confirm-card {
     background-image:
         linear-gradient(180deg, rgba(5, 18, 14, .82) 0%, rgba(3, 12, 10, .92) 100%),
-        url("../images/ui/confirm-bg.jpg") !important;
+        url("../images/ui/confirm-bg.webp") !important;
     background-size: cover, cover !important;
     background-position: center, center !important;
     background-repeat: no-repeat, no-repeat !important;
@@ -4642,17 +4642,17 @@ html body[data-face="img-赛博朋克"] .tile {
 #home #modeSingle {
     background-image:
         linear-gradient(180deg, rgba(4, 17, 13, .03) 0%, rgba(4, 14, 11, .12) 25%, rgba(4, 14, 11, .45) 40%, rgba(3, 10, 8, .74) 52%, rgba(3, 10, 8, .88) 66%, rgba(3, 10, 8, .93) 100%),
-        url("../images/mode-solo.jpg") !important;
+        url("../images/mode-solo.webp") !important;
 }
 #home #modeOnline {
     background-image:
         linear-gradient(180deg, rgba(4, 17, 13, .04) 0%, rgba(4, 14, 11, .14) 25%, rgba(4, 14, 11, .48) 40%, rgba(3, 10, 8, .76) 52%, rgba(3, 10, 8, .88) 66%, rgba(3, 10, 8, .93) 100%),
-        url("../images/mode-online.jpg") !important;
+        url("../images/mode-online.webp") !important;
 }
 #home #modeLink {
     background-image:
         linear-gradient(180deg, rgba(4, 17, 13, .02) 0%, rgba(4, 14, 11, .10) 25%, rgba(4, 14, 11, .40) 40%, rgba(3, 10, 8, .70) 52%, rgba(3, 10, 8, .84) 66%, rgba(3, 10, 8, .9) 100%),
-        url("../images/ui/link-bg.jpg") !important;
+        url("../images/ui/link-bg.webp") !important;
 }
 /* 卡里的黄字和灰字各补一层暗影：底图是照片，靠加深整块背景来托字就把图毁了 */
 #home .mode h3 { text-shadow: 0 2px 6px rgba(0, 0, 0, .8), 0 0 12px rgba(0, 0, 0, .5); }
@@ -4665,7 +4665,7 @@ html body[data-face="img-赛博朋克"] .tile {
 #lobby .lb-bg {
     background-image:
         linear-gradient(180deg, rgba(4, 17, 13, .16) 0%, rgba(4, 14, 11, .44) 55%, rgba(3, 10, 8, .70) 100%),
-        url("../images/lobby-bg.jpg") !important;
+        url("../images/lobby-bg.webp") !important;
 }
 
 /* ---------- 5) 浅底皮肤：首页字改墨色 ----------
