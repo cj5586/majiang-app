@@ -135,7 +135,8 @@ public class RoomIdleManagedTest {
 
             GamePlayer jia = byName(room, "甲");
             jia.setTotalScore(11);
-            assertTrue(room.markManaged(jia.getSeat(), "3 分钟没动"));
+            jia.setDisconnected(true);
+            assertTrue(room.markManaged(jia.getSeat(), "出牌到时限没出"));
             assertEquals("托管当场扣 2 分", 9, jia.getTotalScore());
 
             // 本局由电脑替他打完，进结算页

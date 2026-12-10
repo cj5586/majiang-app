@@ -4784,9 +4784,14 @@ html body[data-theme^="img-"] #overlay .res .panel .reveal-row .rv-delta .rv-bre
 }
 
 
-/* ------------------- 钱包：换手机（移机码） ------------------- */
-/* 爸爸 2026-12-04：换机只带积分，一块小区域放旧机生成 / 新机迁入 */
+/* ------------------- 钱包：换手机（换机二维码） ------------------- */
+/* 2026-12-10：换机只带积分 / 昵称 / 称号，旧机出二维码、新机扫码迁入 */
 #walletModal .wl-mig { display: flex; flex-direction: column; gap: .6vh; margin-top: .4vh; }
+#walletModal .wl-mig-qr {
+  align-self: center; border-radius: 8px; background: #fff; padding: 6px;
+  box-shadow: 0 0 0 1px rgba(255, 226, 170, .4), 0 4px 14px rgba(0, 0, 0, .35);
+}
+#walletModal .wl-mig-qr.hidden { display: none; }
 #walletModal .wl-mig-code {
   font-size: clamp(10px, 1.1vh, 14px); line-height: 1.45; color: rgba(230, 226, 214, .72);
   word-break: break-all; padding: .6vh .8vh; border-radius: 8px;

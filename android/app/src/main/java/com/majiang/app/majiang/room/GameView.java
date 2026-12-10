@@ -57,14 +57,14 @@ public final class GameView {
         view.put("dealerDice", dealerDice);
         List<Map<String, Object>> rolls = new ArrayList<>();
         for (int seatIndex = 0; seatIndex < 4; seatIndex++) {
-            GamePlayer p = room.getSeats()[seatIndex];
-            Map<String, Object> r = new LinkedHashMap<>();
-            r.put("seat", seatIndex);
-            r.put("name", p == null ? "空位" : p.getName());
-            r.put("a", room.getDiceA()[seatIndex]);
-            r.put("b", room.getDiceB()[seatIndex]);
-            r.put("total", room.diceTotal(seatIndex));
-            rolls.add(r);
+            GamePlayer player = room.getSeats()[seatIndex];
+            Map<String, Object> map = new LinkedHashMap<>();
+            map.put("seat", seatIndex);
+            map.put("name", player == null ? "空位" : player.getName());
+            map.put("a", room.getDiceA()[seatIndex]);
+            map.put("b", room.getDiceB()[seatIndex]);
+            map.put("total", room.diceTotal(seatIndex));
+            rolls.add(map);
         }
         view.put("diceRolls", rolls);
         view.put("dealerReason", room.getDealerReason());
@@ -121,17 +121,17 @@ public final class GameView {
         List<Map<String, Object>> players = new ArrayList<>();
         for (int seatIndex3 = 0; seatIndex3 < 4; seatIndex3++) {
             Map<String, Object> pv = new LinkedHashMap<>();
-            GamePlayer p = room.getSeats()[seatIndex3];
+            GamePlayer player = room.getSeats()[seatIndex3];
             pv.put("seat", seatIndex3);
             pv.put("wind", WINDS[(seatIndex3 - room.getDealerSeat() + 4) % 4]);
-            if (p == null) {
+            if (player == null) {
                 pv.put("empty", true);
                 pv.put("name", "空位");
                 players.add(pv);
                 continue;
             }
             pv.put("empty", false);
-            pv.put("name", p.getName());
+            pv.put("name", player.getName());
             // BUG-073：头像 / 称号 / VIP 以前后端一个都不下发，前端只能编（称号「牌友」、
             // VIP 随机、头像只有自己是真的）。这里按座位把入座时上报的档案摘要带下去：
             // 头像是引用（a1~a12 或 blob:xxx），不把 data URL 塞进每帧状态里。
@@ -149,25 +149,25 @@ public final class GameView {
             }
             // BUG-001：token 是写操作的凭据，只发给本人。
             // 四家全量下发等于把别人座位的「方向盘」也递了出去。
-            if (p.getSeat() == me.getSeat()) {
-                pv.put("token", p.getToken());
+            if (player.getSeat() == me.getSeat()) {
+                pv.put("token", player.getToken());
             }
-            pv.put("ai", p.isAi());
+            pv.put("ai", player.isAi());
             // BUG-070：这一座是电脑托管（人还在，只是没在打），前端据此显「托管中，点一下继续」
-            pv.put("managed", p.isManaged());
-            pv.put("disconnected", p.isDisconnected());
-            pv.put("isMe", p.getSeat() == me.getSeat());
+            pv.put("managed", player.isManaged());
+            pv.put("disconnected", player.isDisconnected());
+            pv.put("isMe", player.getSeat() == me.getSeat());
             // 电脑入座即算准备好，真人要点「准备」
-            pv.put("ready", p.isAi() || p.isReady());
-            pv.put("score", p.getScore());
-            pv.put("totalScore", p.getTotalScore());
+            pv.put("ready", player.isAi() || player.isReady());
+            pv.put("score", player.getScore());
+            pv.put("totalScore", player.getTotalScore());
             if (game != null) {
-                pv.put("handCount", p.getHand().size());
-                pv.put("flowers", tileList(p.getFlowers()));
-                pv.put("flowersOut", tileList(p.getFlowersOut()));
-                pv.put("melds", meldList(p.getMelds()));
-                pv.put("discards", tileList(p.getDiscards()));
-                pv.put("ting", p.isTing());
+                pv.put("handCount", player.getHand().size());
+                pv.put("flowers", tileList(player.getFlowers()));
+                pv.put("flowersOut", tileList(player.getFlowersOut()));
+                pv.put("melds", meldList(player.getMelds()));
+                pv.put("discards", tileList(player.getDiscards()));
+                pv.put("ting", player.isTing());
                 // 一局结束（胡牌 / 荒庄）后四家亮牌，前端把牌背换成真实牌面
                 List<TileItem> reveal = game.revealHandOf(seatIndex3);
                 if (reveal != null) {
@@ -257,8 +257,8 @@ public final class GameView {
 
         Set<Action.Type> options = game.currentOptions(me.getSeat());
         List<String> optNames = new ArrayList<>();
-        for (Action.Type t : options) {
-            optNames.add(t.name());
+        for (Action.Type type : options) {
+            optNames.add(type.name());
         }
         view.put("options", optNames);
         view.put("anGangCodes", game.anGangCodes(me.getSeat()));
@@ -273,16 +273,16 @@ public final class GameView {
         List<Map<String, Object>> chi = new ArrayList<>();
         if (options.contains(Action.Type.CHI)) {
             for (int[] combo : game.chiOptions(me.getSeat())) {
-                Map<String, Object> c = new LinkedHashMap<>();
+                Map<String, Object> otherMap = new LinkedHashMap<>();
                 List<Integer> codes = new ArrayList<>();
                 List<String> names = new ArrayList<>();
                 codes.add(combo[0]);
                 codes.add(combo[1]);
                 names.add(Tile.name(combo[0]));
                 names.add(Tile.name(combo[1]));
-                c.put("codes", codes);
-                c.put("names", names);
-                chi.add(c);
+                otherMap.put("codes", codes);
+                otherMap.put("names", names);
+                chi.add(otherMap);
             }
         }
         view.put("chiOptions", chi);
@@ -317,13 +317,13 @@ public final class GameView {
     private static List<Map<String, Object>> replayView(List<Game.ReplayStep> steps) {
         List<Map<String, Object>> list = new ArrayList<>();
         for (Game.ReplayStep step : steps) {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("t", step.text);
+            Map<String, Object> currentMap = new LinkedHashMap<>();
+            currentMap.put("t", step.text);
             // BUG-064：前端按 k 定位回放起点，文案只做显示
-            m.put("k", step.kind);
-            m.put("h", step.hands);
-            m.put("m", step.melds);
-            list.add(m);
+            currentMap.put("k", step.kind);
+            currentMap.put("h", step.hands);
+            currentMap.put("m", step.melds);
+            list.add(currentMap);
         }
         return list;
     }
@@ -335,53 +335,53 @@ public final class GameView {
      * @return 规则设置视图
      */
     private static Map<String, Object> settingsView(Room room) {
-        Map<String, Object> s = new LinkedHashMap<>();
-        s.put("require258", room.getSettings().isRequire258());
-        s.put("selfDrawOnly", room.getSettings().isSelfDrawOnly());
-        s.put("pingDu8", room.getSettings().isPingDu8());
-        s.put("kouTing", room.getSettings().isKouTing());
-        s.put("huangZhuangDouble", room.getSettings().isHuangZhuangDouble());
-        s.put("hunEnabled", room.getSettings().isHunEnabled());
-        s.put("turnSeconds", room.getSettings().getTurnSeconds());
-        s.put("allowChi", room.getSettings().isAllowChi());
-        s.put("aiLevel", room.getSettings().getAiLevel());
-        return s;
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("require258", room.getSettings().isRequire258());
+        map.put("selfDrawOnly", room.getSettings().isSelfDrawOnly());
+        map.put("pingDu8", room.getSettings().isPingDu8());
+        map.put("kouTing", room.getSettings().isKouTing());
+        map.put("huangZhuangDouble", room.getSettings().isHuangZhuangDouble());
+        map.put("hunEnabled", room.getSettings().isHunEnabled());
+        map.put("turnSeconds", room.getSettings().getTurnSeconds());
+        map.put("allowChi", room.getSettings().isAllowChi());
+        map.put("aiLevel", room.getSettings().getAiLevel());
+        return map;
     }
 
     public static Map<String, Object> resultView(GameResult result) {
         if (result == null) {
             return null;
         }
-        Map<String, Object> r = new LinkedHashMap<>();
-        r.put("drawGame", result.isDrawGame());
-        r.put("summary", result.getSummary());
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("drawGame", result.isDrawGame());
+        map.put("summary", result.getSummary());
         List<Map<String, Object>> winners = new ArrayList<>();
-        for (GameResult.Winner w : result.getWinners()) {
+        for (GameResult.Winner winner : result.getWinners()) {
             Map<String, Object> wv = new LinkedHashMap<>();
-            wv.put("seat", w.getSeat());
-            wv.put("name", w.getName());
-            wv.put("types", w.getTypes());
-            wv.put("base", w.getBase());
-            wv.put("multiplier", w.getMultiplier());
-            wv.put("score", w.getScore());
-            wv.put("selfDraw", w.isSelfDraw());
-            wv.put("fromSeat", w.getFromSeat());
-            wv.put("fromName", w.getFromName());
+            wv.put("seat", winner.getSeat());
+            wv.put("name", winner.getName());
+            wv.put("types", winner.getTypes());
+            wv.put("base", winner.getBase());
+            wv.put("multiplier", winner.getMultiplier());
+            wv.put("score", winner.getScore());
+            wv.put("selfDraw", winner.isSelfDraw());
+            wv.put("fromSeat", winner.getFromSeat());
+            wv.put("fromName", winner.getFromName());
             // 胡的那张牌：结算提示念「胡的谁的什么牌」要用，花牌胡不了，所以 0~33 就够
-            wv.put("winTile", w.getWinTile());
+            wv.put("winTile", winner.getWinTile());
             // 这一笔胡牌到底谁付多少（自摸 ×2、牵扯庄家再 ×2 都算在里面）：
             // 前端照着念，别自己拿 score ×3 拼，那样跟账目对不上
-            wv.put("payText", w.getPayText());
+            wv.put("payText", winner.getPayText());
             // 第 X 手：前端战绩和结算面板要显示「第 X 手胡的」
-            wv.put("handTurn", w.getHandTurn());
+            wv.put("handTurn", winner.getHandTurn());
             winners.add(wv);
         }
-        r.put("winners", winners);
+        map.put("winners", winners);
         List<Integer> deltas = new ArrayList<>();
         for (int delta : result.getDeltas()) {
             deltas.add(delta);
         }
-        r.put("deltas", deltas);
+        map.put("deltas", deltas);
         // 本局拆账：花杠当场结清的那部分 / 胡牌这一下的进出
         List<Integer> flush = new ArrayList<>();
         List<Integer> hu = new ArrayList<>();
@@ -389,8 +389,8 @@ public final class GameView {
             flush.add(result.getFlushDeltas()[seatIndex4]);
             hu.add(result.getHuDeltas()[seatIndex4]);
         }
-        r.put("flushDeltas", flush);
-        r.put("huDeltas", hu);
+        map.put("flushDeltas", flush);
+        map.put("huDeltas", hu);
         // 花分 / 杠分再拆一层：结算面板要把「那几张花牌值多少分」交代清楚
         List<Integer> flowerD = new ArrayList<>();
         List<Integer> gangD = new ArrayList<>();
@@ -398,36 +398,36 @@ public final class GameView {
             flowerD.add(result.getFlowerDeltas()[seatIndex5]);
             gangD.add(result.getGangDeltas()[seatIndex5]);
         }
-        r.put("flowerDeltas", flowerD);
-        r.put("gangDeltas", gangD);
+        map.put("flowerDeltas", flowerD);
+        map.put("gangDeltas", gangD);
         // 第 X 手：4 家各一个，结算面板和战绩里要显示
         List<Integer> hts = new ArrayList<>();
         for (int seatIndex6 = 0; seatIndex6 < 4; seatIndex6++) hts.add(result.getHandTurns()[seatIndex6]);
-        r.put("handTurns", hts);
+        map.put("handTurns", hts);
         List<Integer> broke = new ArrayList<>(result.getBankruptSeats());
-        r.put("bankruptSeats", broke);
-        return r;
+        map.put("bankruptSeats", broke);
+        return map;
     }
 
     public static List<Map<String, Object>> tileList(List<TileItem> tiles) {
         List<Map<String, Object>> list = new ArrayList<>();
-        for (TileItem t : tiles) {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("id", t.getId());
-            m.put("code", t.getCode());
-            m.put("name", t.name());
-            list.add(m);
+        for (TileItem tileitem : tiles) {
+            Map<String, Object> map = new LinkedHashMap<>();
+            map.put("id", tileitem.getId());
+            map.put("code", tileitem.getCode());
+            map.put("name", tileitem.name());
+            list.add(map);
         }
         return list;
     }
 
     public static List<Map<String, Object>> meldList(List<Meld> melds) {
         List<Map<String, Object>> list = new ArrayList<>();
-        for (Meld m : melds) {
+        for (Meld meld : melds) {
             Map<String, Object> mv = new LinkedHashMap<>();
-            mv.put("type", m.getType().name());
-            mv.put("fromSeat", m.getFromSeat());
-            mv.put("tiles", tileList(m.getTiles()));
+            mv.put("type", meld.getType().name());
+            mv.put("fromSeat", meld.getFromSeat());
+            mv.put("tiles", tileList(meld.getTiles()));
             list.add(mv);
         }
         return list;

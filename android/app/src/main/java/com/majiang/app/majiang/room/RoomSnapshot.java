@@ -133,147 +133,147 @@ public final class RoomSnapshot {
     // =========================================================================
 
     public static RoomSnapshot capture(Room room) {
-        RoomSnapshot s = new RoomSnapshot();
-        s.id = room.getId();
-        s.name = room.getName();
-        s.ownerToken = room.getOwnerToken();
-        s.lastEvent = room.getLastEvent();
-        s.dealerReason = room.getDealerReason();
-        s.status = room.getStatus();
-        s.settings = room.getSettings();   // GameSettings 是纯数据
-        s.handNo = room.getHandNo();
-        s.handSeq = room.getHandSeq();
-        s.dealerSeat = room.getDealerSeat();
-        s.tableNo = room.getTableNo();
-        s.roundIndex = room.getRoundIndex();
-        s.roundProgress = room.getRoundProgress();
-        s.dealerDiceA = room.getDealerDiceA();
-        s.dealerDiceB = room.getDealerDiceB();
-        s.diceDecide = room.isDiceDecide();
-        s.tableOver = room.isTableOver();
-        s.huangZhuangPending = room.isHuangZhuangPending();
-        s.awaitRoll = room.isAwaitRoll();
-        s.rollStage = room.getRollStage();
-        s.singlePlayer = room.isSinglePlayer();
-        System.arraycopy(room.getDiceA(), 0, s.diceA, 0, 4);
-        System.arraycopy(room.getDiceB(), 0, s.diceB, 0, 4);
-        System.arraycopy(room.getDealerRolled(), 0, s.dealerRolled, 0, 4);
+        RoomSnapshot snapshot = new RoomSnapshot();
+        snapshot.id = room.getId();
+        snapshot.name = room.getName();
+        snapshot.ownerToken = room.getOwnerToken();
+        snapshot.lastEvent = room.getLastEvent();
+        snapshot.dealerReason = room.getDealerReason();
+        snapshot.status = room.getStatus();
+        snapshot.settings = room.getSettings();   // GameSettings 是纯数据
+        snapshot.handNo = room.getHandNo();
+        snapshot.handSeq = room.getHandSeq();
+        snapshot.dealerSeat = room.getDealerSeat();
+        snapshot.tableNo = room.getTableNo();
+        snapshot.roundIndex = room.getRoundIndex();
+        snapshot.roundProgress = room.getRoundProgress();
+        snapshot.dealerDiceA = room.getDealerDiceA();
+        snapshot.dealerDiceB = room.getDealerDiceB();
+        snapshot.diceDecide = room.isDiceDecide();
+        snapshot.tableOver = room.isTableOver();
+        snapshot.huangZhuangPending = room.isHuangZhuangPending();
+        snapshot.awaitRoll = room.isAwaitRoll();
+        snapshot.rollStage = room.getRollStage();
+        snapshot.singlePlayer = room.isSinglePlayer();
+        System.arraycopy(room.getDiceA(), 0, snapshot.diceA, 0, 4);
+        System.arraycopy(room.getDiceB(), 0, snapshot.diceB, 0, 4);
+        System.arraycopy(room.getDealerRolled(), 0, snapshot.dealerRolled, 0, 4);
         // BUG-077 / BUG-073：这两份都只在内存里，房主一被杀就没了
-        s.chats = new ArrayList<>(room.chatSnapshot());
-        s.chatSeq = room.getChatSeq();
-        s.profiles = new LinkedHashMap<>(room.getSeatProfiles());
+        snapshot.chats = new ArrayList<>(room.chatSnapshot());
+        snapshot.chatSeq = room.getChatSeq();
+        snapshot.profiles = new LinkedHashMap<>(room.getSeatProfiles());
 
         // 4 个座位
-        for (GamePlayer p : room.getSeats()) {
-            if (p == null) continue;
+        for (GamePlayer player : room.getSeats()) {
+            if (player == null) continue;
             PlayerSnap ps = new PlayerSnap();
-            ps.seat = p.getSeat();
-            ps.name = p.getName();
-            ps.token = p.getToken();
-            ps.ai = p.isAi();
-            ps.ready = p.isReady();
-            ps.disconnected = p.isDisconnected();
-            ps.offlineSince = p.getOfflineSince();
-            ps.lastSeen = p.getLastSeen();
-            ps.hand = new ArrayList<>(p.getHand());
-            ps.flowers = new ArrayList<>(p.getFlowers());
-            ps.flowersOut = new ArrayList<>(p.getFlowersOut());
+            ps.seat = player.getSeat();
+            ps.name = player.getName();
+            ps.token = player.getToken();
+            ps.ai = player.isAi();
+            ps.ready = player.isReady();
+            ps.disconnected = player.isDisconnected();
+            ps.offlineSince = player.getOfflineSince();
+            ps.lastSeen = player.getLastSeen();
+            ps.hand = new ArrayList<>(player.getHand());
+            ps.flowers = new ArrayList<>(player.getFlowers());
+            ps.flowersOut = new ArrayList<>(player.getFlowersOut());
             ps.melds = new ArrayList<>();
-            for (Meld m : p.getMelds()) ps.melds.add(m.copy());
-            ps.discards = new ArrayList<>(p.getDiscards());
-            ps.ting = p.isTing();
-            ps.tingLocked = p.isTingLocked();
-            ps.drawnOnce = p.isDrawnOnce();
-            ps.firstDraw = p.isFirstDraw();
-            ps.score = p.getScore();
-            ps.totalScore = p.getTotalScore();
-            ps.flowerScore = p.getFlowerScore();
-            ps.gangScore = p.getGangScore();
-            s.players.add(ps);
+            for (Meld meld : player.getMelds()) ps.melds.add(meld.copy());
+            ps.discards = new ArrayList<>(player.getDiscards());
+            ps.ting = player.isTing();
+            ps.tingLocked = player.isTingLocked();
+            ps.drawnOnce = player.isDrawnOnce();
+            ps.firstDraw = player.isFirstDraw();
+            ps.score = player.getScore();
+            ps.totalScore = player.getTotalScore();
+            ps.flowerScore = player.getFlowerScore();
+            ps.gangScore = player.getGangScore();
+            snapshot.players.add(ps);
         }
 
         // Game 状态
-        Game g = room.getGame();
-        if (g == null) {
-            s.gameActive = false;
-            return s;
+        Game game = room.getGame();
+        if (game == null) {
+            snapshot.gameActive = false;
+            return snapshot;
         }
-        s.gameActive = true;
-        s.phase = g.getPhase();
-        s.currentSeat = g.getCurrentSeat();
-        s.hunCode = g.getHunCode();
-        s.hunIndicator = g.getHunIndicator();
-        s.hunSlot = g.getHunSlot();
-        s.hunDiceA = g.getHunDiceA();
-        s.hunDiceB = g.getHunDiceB();
-        s.hunRerolls = g.getHunRerolls();
-        s.hunRolled = g.isHunRolled();
-        s.huangZhuangDoubleActive = g.isHuangZhuangDoubleActive();
-        s.aiDelayBoostMs = g.getAiDelayBoostMs();
-        s.openSeat = g.getOpenSeat();
-        s.openDiceA = g.getOpenDiceA();
-        s.openDiceB = g.getOpenDiceB();
-        s.dealDice2A = g.getDealDice2A();
-        s.dealDice2B = g.getDealDice2B();
-        s.openDice1Shown = g.isOpenDice1Shown();
-        s.openDice2Shown = g.isOpenDice2Shown();
-        s.dealDice1Logged = g.isDealDice1Logged();
-        s.dealDice2Logged = g.isDealDice2Logged();
-        s.dealTotalStacks = g.getDealTotalStacks();
-        s.dealStep = g.getDealStep();
-        s.dealSeat = g.getDealSeat();
-        s.dealBatch = g.getDealBatch();
-        s.dealerExtraTile = g.getDealerExtraTile();
-        s.lastDiscardTile = g.getLastDiscardTile();
-        s.lastDiscardSeat = g.getLastDiscardSeat();
-        s.lastDrawTile = g.getLastDrawTile();
-        s.lastDrawFromGang = g.isLastDrawFromGang();
-        s.lastGangSeat = g.getLastGangSeat();
-        s.noChiOnDiscard = g.isNoChiOnDiscard();
-        s.anyDiscard = g.isAnyDiscard();
-        s.actionTimeoutSeconds = g.getActionTimeoutSeconds();
-        s.deadline = g.getDeadline();
-        s.turnToken = g.getTurnToken();
-        s.firstTurnOfGame = g.isFirstTurnOfGame();
-        s.result = g.getResult();
+        snapshot.gameActive = true;
+        snapshot.phase = game.getPhase();
+        snapshot.currentSeat = game.getCurrentSeat();
+        snapshot.hunCode = game.getHunCode();
+        snapshot.hunIndicator = game.getHunIndicator();
+        snapshot.hunSlot = game.getHunSlot();
+        snapshot.hunDiceA = game.getHunDiceA();
+        snapshot.hunDiceB = game.getHunDiceB();
+        snapshot.hunRerolls = game.getHunRerolls();
+        snapshot.hunRolled = game.isHunRolled();
+        snapshot.huangZhuangDoubleActive = game.isHuangZhuangDoubleActive();
+        snapshot.aiDelayBoostMs = game.getAiDelayBoostMs();
+        snapshot.openSeat = game.getOpenSeat();
+        snapshot.openDiceA = game.getOpenDiceA();
+        snapshot.openDiceB = game.getOpenDiceB();
+        snapshot.dealDice2A = game.getDealDice2A();
+        snapshot.dealDice2B = game.getDealDice2B();
+        snapshot.openDice1Shown = game.isOpenDice1Shown();
+        snapshot.openDice2Shown = game.isOpenDice2Shown();
+        snapshot.dealDice1Logged = game.isDealDice1Logged();
+        snapshot.dealDice2Logged = game.isDealDice2Logged();
+        snapshot.dealTotalStacks = game.getDealTotalStacks();
+        snapshot.dealStep = game.getDealStep();
+        snapshot.dealSeat = game.getDealSeat();
+        snapshot.dealBatch = game.getDealBatch();
+        snapshot.dealerExtraTile = game.getDealerExtraTile();
+        snapshot.lastDiscardTile = game.getLastDiscardTile();
+        snapshot.lastDiscardSeat = game.getLastDiscardSeat();
+        snapshot.lastDrawTile = game.getLastDrawTile();
+        snapshot.lastDrawFromGang = game.isLastDrawFromGang();
+        snapshot.lastGangSeat = game.getLastGangSeat();
+        snapshot.noChiOnDiscard = game.isNoChiOnDiscard();
+        snapshot.anyDiscard = game.isAnyDiscard();
+        snapshot.actionTimeoutSeconds = game.getActionTimeoutSeconds();
+        snapshot.deadline = game.getDeadline();
+        snapshot.turnToken = game.getTurnToken();
+        snapshot.firstTurnOfGame = game.isFirstTurnOfGame();
+        snapshot.result = game.getResult();
 
         // Pending — RESPONSE 阶段的等待窗口，房主被杀时必须一起带走
-        if (g.pending != null) {
+        if (game.pending != null) {
             PendingSnap ps = new PendingSnap();
-            ps.discardSeat = g.pending.discardSeat;
-            ps.tile = g.pending.tile;
-            ps.options = new LinkedHashMap<>(g.pending.options);
-            ps.responses = new LinkedHashMap<>(g.pending.responses);
-            ps.chiChoices = new LinkedHashMap<>(g.pending.chiChoices);
-            ps.qiangGang = g.pending.qiangGang;
-            ps.gangSeat = g.pending.gangSeat;
-            ps.code = g.pending.code;
-            s.pending = ps;
+            ps.discardSeat = game.pending.discardSeat;
+            ps.tile = game.pending.tile;
+            ps.options = new LinkedHashMap<>(game.pending.options);
+            ps.responses = new LinkedHashMap<>(game.pending.responses);
+            ps.chiChoices = new LinkedHashMap<>(game.pending.chiChoices);
+            ps.qiangGang = game.pending.qiangGang;
+            ps.gangSeat = game.pending.gangSeat;
+            ps.code = game.pending.code;
+            snapshot.pending = ps;
         }
 
-        s.discardLine = new ArrayList<>(g.discardLine);
-        s.logs = new ArrayList<>(g.getLogs());
-        s.revealHands = new LinkedHashMap<>(g.revealHands);
-        s.winTiles = new LinkedHashMap<>(g.winTiles);
+        snapshot.discardLine = new ArrayList<>(game.discardLine);
+        snapshot.logs = new ArrayList<>(game.getLogs());
+        snapshot.revealHands = new LinkedHashMap<>(game.revealHands);
+        snapshot.winTiles = new LinkedHashMap<>(game.winTiles);
 
         // Wall
-        Wall w = g.getWall();
-        if (w != null) {
+        Wall wall = game.getWall();
+        if (wall != null) {
             WallSnap ws = new WallSnap();
-            ws.tiles = new ArrayList<>(w.getTiles());
-            ws.index = w.getIndex();
-            ws.frontTaken = w.getFrontTaken();
-            ws.tailTaken = w.getTailTaken();
-            ws.takenPos = new HashSet<>(w.getTakenPos());
-            ws.holeStacks = new ArrayList<>(w.getHoleStacks());
-            ws.flippedPos = w.getFlippedPos();
-            ws.flippedSlot = w.getFlippedSlot();
-            ws.diceA = w.getDiceA();
-            ws.diceB = w.getDiceB();
-            s.wall = ws;
+            ws.tiles = new ArrayList<>(wall.getTiles());
+            ws.index = wall.getIndex();
+            ws.frontTaken = wall.getFrontTaken();
+            ws.tailTaken = wall.getTailTaken();
+            ws.takenPos = new HashSet<>(wall.getTakenPos());
+            ws.holeStacks = new ArrayList<>(wall.getHoleStacks());
+            ws.flippedPos = wall.getFlippedPos();
+            ws.flippedSlot = wall.getFlippedSlot();
+            ws.diceA = wall.getDiceA();
+            ws.diceB = wall.getDiceB();
+            snapshot.wall = ws;
         }
 
-        return s;
+        return snapshot;
     }
 
     /**
@@ -308,25 +308,25 @@ public final class RoomSnapshot {
 
         // 4 个座位（seats 是 final 数组但元素可以直接赋值）
         for (PlayerSnap ps : players) {
-            GamePlayer p = new GamePlayer(ps.seat, ps.name, ps.token, ps.ai);
-            p.setReady(ps.ready);
-            p.setDisconnected(ps.disconnected);
-            p.setOfflineSince(ps.offlineSince);
-            p.setLastSeen(ps.lastSeen);
-            p.getHand().addAll(ps.hand);
-            p.getFlowers().addAll(ps.flowers);
-            p.getFlowersOut().addAll(ps.flowersOut);
-            p.getMelds().addAll(ps.melds);
-            p.getDiscards().addAll(ps.discards);
-            p.setTing(ps.ting);
-            p.setTingLocked(ps.tingLocked);
-            p.setDrawnOnce(ps.drawnOnce);
-            p.setFirstDraw(ps.firstDraw);
-            p.setScore(ps.score);
-            p.setTotalScore(ps.totalScore);
-            p.setFlowerScore(ps.flowerScore);
-            p.setGangScore(ps.gangScore);
-            room.getSeats()[ps.seat] = p;
+            GamePlayer arguments = new GamePlayer(ps.seat, ps.name, ps.token, ps.ai);
+            arguments.setReady(ps.ready);
+            arguments.setDisconnected(ps.disconnected);
+            arguments.setOfflineSince(ps.offlineSince);
+            arguments.setLastSeen(ps.lastSeen);
+            arguments.getHand().addAll(ps.hand);
+            arguments.getFlowers().addAll(ps.flowers);
+            arguments.getFlowersOut().addAll(ps.flowersOut);
+            arguments.getMelds().addAll(ps.melds);
+            arguments.getDiscards().addAll(ps.discards);
+            arguments.setTing(ps.ting);
+            arguments.setTingLocked(ps.tingLocked);
+            arguments.setDrawnOnce(ps.drawnOnce);
+            arguments.setFirstDraw(ps.firstDraw);
+            arguments.setScore(ps.score);
+            arguments.setTotalScore(ps.totalScore);
+            arguments.setFlowerScore(ps.flowerScore);
+            arguments.setGangScore(ps.gangScore);
+            room.getSeats()[ps.seat] = arguments;
         }
 
         // Game 状态
@@ -336,18 +336,18 @@ public final class RoomSnapshot {
         // 聊天与座位档案：放在最后，房间对象已经完整
         room.restoreChats(chats, chatSeq);
         if (profiles != null) {
-            for (Map.Entry<Integer, String[]> e : profiles.entrySet()) {
-                String[] p = e.getValue();
-                if (p == null || p.length < 3) {
+            for (Map.Entry<Integer, String[]> entry : profiles.entrySet()) {
+                String[] arguments = entry.getValue();
+                if (arguments == null || arguments.length < 3) {
                     continue;
                 }
                 int vip = 0;
                 try {
-                    vip = Integer.parseInt(p[2]);
+                    vip = Integer.parseInt(arguments[2]);
                 } catch (NumberFormatException ignore) {
                     // VIP 只影响显示，解析不了按 0
                 }
-                room.setSeatProfile(e.getKey(), p[0], p[1], vip);
+                room.setSeatProfile(entry.getKey(), arguments[0], arguments[1], vip);
             }
         }
         return room;
@@ -362,61 +362,61 @@ public final class RoomSnapshot {
         // GamePlayer 列表用 Room 里已经入座的那几个（seatPlayer 已经填进 room.seats 了）
         List<GamePlayer> playerList = new ArrayList<>();
         for (int seatIndex = 0; seatIndex < 4; seatIndex++) {
-            GamePlayer p = room.getSeats()[seatIndex];
-            if (p != null) playerList.add(p);
+            GamePlayer player = room.getSeats()[seatIndex];
+            if (player != null) playerList.add(player);
         }
         // 造一个带 Wall 的 Game — 先用正常构造，再手动塞 Wall 和各字段
-        Game g = new Game(settings, playerList, new Random(), room.getScheduler(), aiDelayBoostMs, room);
-        g.getWall().restoreFrom(wall);
+        Game game = new Game(settings, playerList, new Random(), room.getScheduler(), aiDelayBoostMs, room);
+        game.getWall().restoreFrom(wall);
         // 恢复 Wall 后要同步一下 settings.hunCode（Game.start 里会设，这里跳过了 start 得手动设）
         settings.setHunCode(hunCode);
-        g.setPhase(phase);
-        g.setCurrentSeat(currentSeat);
-        g.setHunCode(hunCode);
-        g.setHunIndicator(hunIndicator);
-        g.setHunSlot(hunSlot);
-        g.setHunDiceA(hunDiceA);
-        g.setHunDiceB(hunDiceB);
-        g.setHunRerolls(hunRerolls);
-        g.setHunRolled(hunRolled);
-        g.setHuangZhuangDoubleActive(huangZhuangDoubleActive);
-        g.setAiDelayBoostMs(aiDelayBoostMs);
-        g.setOpenSeat(openSeat);
-        g.setOpenDiceA(openDiceA);
-        g.setOpenDiceB(openDiceB);
-        g.setDealDice2A(dealDice2A);
-        g.setDealDice2B(dealDice2B);
-        g.setOpenDice1Shown(openDice1Shown);
-        g.setOpenDice2Shown(openDice2Shown);
-        g.setDealDice1Logged(dealDice1Logged);
-        g.setDealDice2Logged(dealDice2Logged);
-        g.setDealTotalStacks(dealTotalStacks);
-        g.setDealStep(dealStep);
-        g.setDealSeat(dealSeat);
-        g.setDealBatch(dealBatch);
-        g.setDealerExtraTile(dealerExtraTile);
-        g.setLastDiscardTile(lastDiscardTile);
-        g.setLastDiscardSeat(lastDiscardSeat);
-        g.setLastDrawTile(lastDrawTile);
-        g.setLastDrawFromGang(lastDrawFromGang);
-        g.setLastGangSeat(lastGangSeat);
-        g.setNoChiOnDiscard(noChiOnDiscard);
-        g.setAnyDiscard(anyDiscard);
-        g.setActionTimeoutSeconds(actionTimeoutSeconds);
+        game.setPhase(phase);
+        game.setCurrentSeat(currentSeat);
+        game.setHunCode(hunCode);
+        game.setHunIndicator(hunIndicator);
+        game.setHunSlot(hunSlot);
+        game.setHunDiceA(hunDiceA);
+        game.setHunDiceB(hunDiceB);
+        game.setHunRerolls(hunRerolls);
+        game.setHunRolled(hunRolled);
+        game.setHuangZhuangDoubleActive(huangZhuangDoubleActive);
+        game.setAiDelayBoostMs(aiDelayBoostMs);
+        game.setOpenSeat(openSeat);
+        game.setOpenDiceA(openDiceA);
+        game.setOpenDiceB(openDiceB);
+        game.setDealDice2A(dealDice2A);
+        game.setDealDice2B(dealDice2B);
+        game.setOpenDice1Shown(openDice1Shown);
+        game.setOpenDice2Shown(openDice2Shown);
+        game.setDealDice1Logged(dealDice1Logged);
+        game.setDealDice2Logged(dealDice2Logged);
+        game.setDealTotalStacks(dealTotalStacks);
+        game.setDealStep(dealStep);
+        game.setDealSeat(dealSeat);
+        game.setDealBatch(dealBatch);
+        game.setDealerExtraTile(dealerExtraTile);
+        game.setLastDiscardTile(lastDiscardTile);
+        game.setLastDiscardSeat(lastDiscardSeat);
+        game.setLastDrawTile(lastDrawTile);
+        game.setLastDrawFromGang(lastDrawFromGang);
+        game.setLastGangSeat(lastGangSeat);
+        game.setNoChiOnDiscard(noChiOnDiscard);
+        game.setAnyDiscard(anyDiscard);
+        game.setActionTimeoutSeconds(actionTimeoutSeconds);
         // P2 边界补丁：房主被杀那一刻的 deadline 已经过期，新 owner 接手后
         // 等待阶段要从头计时，否则进入 RESPONSE/PLAY 时会立刻触发超时
-        g.setDeadline(0);
-        g.setTurnToken(turnToken);
-        g.setFirstTurnOfGame(firstTurnOfGame);
-        g.setResult(result);
-        g.discardLine.clear();
-        g.discardLine.addAll(discardLine);
-        g.getLogs().clear();
-        g.getLogs().addAll(logs);
-        g.revealHands.clear();
-        g.revealHands.putAll(revealHands);
-        g.winTiles.clear();
-        g.winTiles.putAll(winTiles);
+        game.setDeadline(0);
+        game.setTurnToken(turnToken);
+        game.setFirstTurnOfGame(firstTurnOfGame);
+        game.setResult(result);
+        game.discardLine.clear();
+        game.discardLine.addAll(discardLine);
+        game.getLogs().clear();
+        game.getLogs().addAll(logs);
+        game.revealHands.clear();
+        game.revealHands.putAll(revealHands);
+        game.winTiles.clear();
+        game.winTiles.putAll(winTiles);
 
         // Pending 恢复 — 房主在 RESPONSE 阶段被杀的话，pending 里记着谁出牌、等谁响应
         if (pending != null) {
@@ -429,21 +429,21 @@ public final class RoomSnapshot {
             np.qiangGang = pending.qiangGang;
             np.gangSeat = pending.gangSeat;
             np.code = pending.code;
-            g.pending = np;
+            game.pending = np;
         }
 
         // 安全网：历史快照可能留下 phase=FINISHED 但 result=null 的半成品
         // （老版 SettleFlow.finish 里 phase 先设 FINISHED，result 最后才设，
         //  中间 30 行代码窗口房主被杀 → 加入者 restore 后卡死在"本局结束"）
         // 这种情况把 phase 回退到 RESPONSE，让加入者能继续正常交互。
-        if (g.getPhase() == Game.Phase.FINISHED
-                && g.getResult() == null) {
+        if (game.getPhase() == Game.Phase.FINISHED
+                && game.getResult() == null) {
             Log.w(TAG, "restore 发现 phase=FINISHED 但 result=null（历史脏快照），"
                     + "回退到 RESPONSE 避免卡死");
-            g.setPhase(Game.Phase.RESPONSE);
+            game.setPhase(Game.Phase.RESPONSE);
         }
 
-        room.setGame(g);
+        room.setGame(game);
     }
 
     // =========================================================================

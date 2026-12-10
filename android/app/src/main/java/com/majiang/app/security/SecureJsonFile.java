@@ -124,15 +124,15 @@ public class SecureJsonFile {
     public synchronized String load() {
         File dir = file.getParentFile();
         if (file.exists()) {
-            Verified v = readVerifiedEx(file);
-            if (v != null) {
-                if (v.legacy || !markerExists()) {
+            Verified verified = readVerifiedEx(file);
+            if (verified != null) {
+                if (verified.legacy || !markerExists()) {
                     // 旧密钥签的（从旧版本升上来）或老版本明文：认下内容，立刻用当前密钥重签
-                    write(file, v.data);
-                    write(bak, v.data);
+                    write(file, verified.data);
+                    write(bak, verified.data);
                 }
-                lastSaved = v.data;
-                return v.data;
+                lastSaved = verified.data;
+                return verified.data;
             }
             // 主存档校验不过：先记一笔，再用备份回滚到上一次合法值
             tampered = true;
@@ -216,7 +216,7 @@ public class SecureJsonFile {
     public void noteSaveFailure(String reason) {
         ArchiveHealth.noteFailure(file.getParentFile(), file.getName(), reason);
         // O-29：这条要能跟着日志一起导出，光记在 ArchiveHealth 里玩家带不出来
-        RunLog.e("archive", file.getName() + " 写入失败：" + reason, null);
+        RunLog.exception("archive", file.getName() + " 写入失败：" + reason, null);
     }
 
     /**
@@ -226,8 +226,8 @@ public class SecureJsonFile {
      * @return 校验通过的 payload；不存在 / 格式不对 / 签名不对返回 null
      */
     private String readVerified(File src) {
-        Verified v = readVerifiedEx(src);
-        return v == null ? null : v.data;
+        Verified verified = readVerifiedEx(src);
+        return verified == null ? null : verified.data;
     }
 
     /**
@@ -280,7 +280,7 @@ public class SecureJsonFile {
         try {
             JsonObject obj = JsonParser.parseString(text).getAsJsonObject();
             return obj.has("sig") && obj.has("data");
-        } catch (Exception e) {
+        } catch (Exception exception) {
             return false;
         }
     }
@@ -308,7 +308,7 @@ public class SecureJsonFile {
                 return new Verified(data, true);
             }
             return null;
-        } catch (Exception e) {
+        } catch (Exception exception) {
             return null;
         }
     }
@@ -317,8 +317,8 @@ public class SecureJsonFile {
      * 只认信封的字符串版本
      */
     private String readEnvelope(String text) {
-        Verified v = verify(text);
-        return v == null ? null : v.data;
+        Verified verified = verify(text);
+        return verified == null ? null : verified.data;
     }
 
     /**
@@ -359,7 +359,7 @@ public class SecureJsonFile {
             }
             ensureMarker();
             return true;
-        } catch (Exception e) {
+        } catch (Exception exception) {
             return false;
         } finally {
             IoUtil.closeQuietly(out);
@@ -373,16 +373,11 @@ public class SecureJsonFile {
     private String sign(String payload) {
         try {
             return signer.sign(payload);
-        } catch (Exception e) {
+        } catch (Exception exception) {
             return null;
         }
     }
 
-    /**
-     * 判断加密文件旁边有没有「已迁移」标记，防止重复迁移。
-     *
-     * @return 有标记返回 true
-     */
     /**
      * 判断加密文件旁边有没有「已迁移」标记，防止重复迁移。
      *
@@ -409,11 +404,6 @@ public class SecureJsonFile {
      *
      * @return 已被锁返回 true
      */
-    /**
-     * 判断当前是不是已经有人拿到了迁移锁（避免两个进程同时迁移同一个文件）。
-     *
-     * @return 已被锁返回 true
-     */
     private boolean migrationLocked() {
         File lock = migrationLock();
         // 锁本身按信封校验（直接读，不再 new SecureJsonFile，免得锁被改成明文时递归）
@@ -424,9 +414,6 @@ public class SecureJsonFile {
         return markerExists() || readEnvelope(bak) != null;
     }
 
-    /**
-     * 抢迁移锁，抢到之后才能改文件，改完在 finally 里放锁。
-     */
     /**
      * 抢迁移锁，抢到之后才能改文件，改完在 finally 里放锁。
      */
@@ -458,7 +445,7 @@ public class SecureJsonFile {
             if (!marker.createNewFile()) {
                 return;
             }
-        } catch (Exception e) {
+        } catch (Exception exception) {
             return;
         }
         try {
@@ -466,7 +453,7 @@ public class SecureJsonFile {
             writer.write(String.valueOf(VERSION));
             writer.flush();
             writer.close();
-        } catch (Exception e) {
+        } catch (Exception exception) {
             // 标记里写什么不重要，文件存在就行
         }
     }
@@ -508,7 +495,7 @@ public class SecureJsonFile {
                 out.write(buf, 0, readBytes);
             }
             out.flush();
-        } catch (Exception e) {
+        } catch (Exception exception) {
             // 备份失败不影响本次写入，只是少了一层保险
         } finally {
             IoUtil.closeQuietly(in);
@@ -543,7 +530,7 @@ public class SecureJsonFile {
                 sb.append(buf, 0, readBytes);
             }
             return sb.toString();
-        } catch (Exception e) {
+        } catch (Exception exception) {
             return null;
         } finally {
             IoUtil.closeQuietly(in);

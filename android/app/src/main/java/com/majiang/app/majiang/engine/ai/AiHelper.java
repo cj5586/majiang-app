@@ -116,21 +116,21 @@ public final class AiHelper {
      * 高级阈值更宽（异色牌多一点也敢拆）。晚巡 / 过了止损巡目一律回标准型，
      * 对应「靠不上就尽快止损」。
      */
-    public static Route planRoute(AiContext c) {
-        int std = HandShape.standardShanten(c.realCounts, c.meldCount, c.hun);
+    public static Route planRoute(AiContext context) {
+        int std = HandShape.standardShanten(context.realCounts, context.meldCount, context.hun);
         Route standard = new Route(ROUTE_STANDARD, -1, std);
-        if (c.level <= AiContext.LEVEL_LOW || c.late() || std <= 0) {
+        if (context.level <= AiContext.LEVEL_LOW || context.late() || std <= 0) {
             return standard;
         }
-        boolean high = c.level >= AiContext.LEVEL_HIGH;
+        boolean high = context.level >= AiContext.LEVEL_HIGH;
         // 高级会看分数局势：领先时早点收手做标准型，落后时多给高分路线几巡
         int giveUpTurn;
         if (high) {
-            giveUpTurn = AiTuning.highRouteGiveUpTurn(c);
+            giveUpTurn = AiTuning.highRouteGiveUpTurn(context);
         } else {
             giveUpTurn = AiTuning.MID_ROUTE_GIVEUP_TURN;
         }
-        if (c.turn() >= giveUpTurn) {
+        if (context.turn() >= giveUpTurn) {
             return standard;
         }
         // BUG-085 的「进张止损」：标准型已经一向听（或更好）时，不再为大牌拆手牌。
@@ -139,50 +139,50 @@ public final class AiHelper {
             return standard;
         }
         // 必须门清的三条路线只在前几巡守：过了这个巡目还没做成，就放开吃碰提速
-        boolean closedRouteOpen = !high || c.turn() <= AiTuning.HIGH_CLOSED_ROUTE_TURNS;
+        boolean closedRouteOpen = !high || context.turn() <= AiTuning.HIGH_CLOSED_ROUTE_TURNS;
 
         int total = 0;
-        for (int tileCode : c.realCounts) {
+        for (int tileCode : context.realCounts) {
             total += tileCode;
         }
 
         // 闭门大牌：十三幺 / 十三不靠 / 七对
-        if (closedRouteOpen && c.meldCount == 0 && c.flowers == 0) {
+        if (closedRouteOpen && context.meldCount == 0 && context.flowers == 0) {
             // 真实的特殊牌型向听，不再用「大概还差几张」估
-            int orphanDist = HandShape.thirteenOrphansShanten(c.realCounts, c.hun);
+            int orphanDist = HandShape.thirteenOrphansShanten(context.realCounts, context.hun);
             if (orphanDist <= (high ? AiTuning.HIGH_ORPHAN_MAX_DIST : AiTuning.MID_ORPHAN_MAX_DIST)) {
                 return new Route(ROUTE_THIRTEEN_ORPHANS, -1, orphanDist);
             }
-            int unrelDist = HandShape.thirteenUnrelatedShanten(c.realCounts, c.hun);
+            int unrelDist = HandShape.thirteenUnrelatedShanten(context.realCounts, context.hun);
             if (unrelDist <= (high ? AiTuning.HIGH_UNRELATED_MAX_DIST : AiTuning.MID_UNRELATED_MAX_DIST)) {
                 return new Route(ROUTE_THIRTEEN_UNRELATED, -1, unrelDist);
             }
 
-            int seven = sevenPairsShanten(c.realCounts, c.hun);
+            int seven = sevenPairsShanten(context.realCounts, context.hun);
             int minPairs = high ? AiTuning.HIGH_SEVEN_PAIRS_MIN_PAIRS : AiTuning.MID_SEVEN_PAIRS_MIN_PAIRS;
             int maxSeven = high ? AiTuning.HIGH_SEVEN_PAIRS_MAX_DIST : AiTuning.MID_SEVEN_PAIRS_MAX_DIST;
-            if (pairs(c.realCounts) >= minPairs && seven <= maxSeven) {
+            if (pairs(context.realCounts) >= minPairs && seven <= maxSeven) {
                 return new Route(ROUTE_SEVEN_PAIRS, -1, seven);
             }
         }
 
         // 清一色 / 混一色
-        int dom = dominantSuit(c.realCounts);
+        int dom = dominantSuit(context.realCounts);
         if (dom >= 0) {
-            int domCount = suitCount(c.realCounts, dom);
+            int domCount = suitCount(context.realCounts, dom);
             int offSuit = total - domCount;
-            int offNoHonor = offSuit - honorCount(c.realCounts);
+            int offNoHonor = offSuit - honorCount(context.realCounts);
             int maxOff = high ? AiTuning.HIGH_SUIT_MAX_OFF : AiTuning.MID_SUIT_MAX_OFF;
-            if (domCount + c.hun >= 8 && offSuit <= maxOff) {
+            if (domCount + context.hun >= 8 && offSuit <= maxOff) {
                 return new Route(ROUTE_PURE_SUIT, dom, offSuit);
             }
-            if (domCount + honorCount(c.realCounts) + c.hun >= 9 && offNoHonor <= maxOff) {
+            if (domCount + honorCount(context.realCounts) + context.hun >= 9 && offNoHonor <= maxOff) {
                 return new Route(ROUTE_MIXED_SUIT, dom, offNoHonor);
             }
         }
 
         // 对对胡
-        int triplets = countTriplets(c.realCounts);
+        int triplets = countTriplets(context.realCounts);
         if (triplets >= 2 && 3 - triplets <= 2) {
             return new Route(ROUTE_ALL_TRIPLETS, -1, 3 - triplets);
         }
@@ -197,13 +197,13 @@ public final class AiHelper {
      * 走这条路线时，这张牌额外值多少「留」。
      * 正数是舍不得打，负数是鼓励打掉（异色牌）。
      */
-    public static int routeKeep(AiContext c, Route route, int code) {
+    public static int routeKeep(AiContext context, Route route, int code) {
         if (route == null || route.kind == ROUTE_STANDARD) {
             return 0;
         }
-        int have = c.realCounts[code];
+        int have = context.realCounts[code];
         // 十三幺 / 十三不靠一旦决定做，就要真留牌；否则每张牌都被「标准向听」拉回去，等于白规划
-        int specialFactor = c.level >= AiContext.LEVEL_HIGH ? 20 : 6;
+        int specialFactor = context.level >= AiContext.LEVEL_HIGH ? 20 : 6;
         switch (route.kind) {
             case ROUTE_SEVEN_PAIRS:
                 return have >= 2 ? 8 : (have == 1 ? 3 : 0);
@@ -305,15 +305,15 @@ public final class AiHelper {
     public static int[] visibleCounts(Game game) {
         int[] visible = new int[Tile.KIND_COUNT];
         for (GamePlayer gp : game.getPlayers()) {
-            for (TileItem t : gp.getDiscards()) {
-                if (Tile.isValid(t.getCode())) {
-                    visible[t.getCode()]++;
+            for (TileItem tileitem : gp.getDiscards()) {
+                if (Tile.isValid(tileitem.getCode())) {
+                    visible[tileitem.getCode()]++;
                 }
             }
             for (Meld meld : gp.getMelds()) {
-                for (TileItem t : meld.getTiles()) {
-                    if (Tile.isValid(t.getCode())) {
-                        visible[t.getCode()]++;
+                for (TileItem tileitem : meld.getTiles()) {
+                    if (Tile.isValid(tileitem.getCode())) {
+                        visible[tileitem.getCode()]++;
                     }
                 }
             }
@@ -330,8 +330,8 @@ public final class AiHelper {
      */
     public static int dangerAgainst(GamePlayer opponent, int code) {
         int seen = 0;
-        for (TileItem t : opponent.getDiscards()) {
-            if (t.getCode() == code) {
+        for (TileItem tileitem : opponent.getDiscards()) {
+            if (tileitem.getCode() == code) {
                 seen++;
             }
         }
@@ -346,8 +346,8 @@ public final class AiHelper {
         }
         int suit = code / 9;
         int rank = Tile.rank(code);
-        for (TileItem t : opponent.getDiscards()) {
-            int tileCode3 = t.getCode();
+        for (TileItem tileitem : opponent.getDiscards()) {
+            int tileCode3 = tileitem.getCode();
             if (tileCode3 >= 27 || tileCode3 / 9 != suit) {
                 continue;
             }
@@ -373,30 +373,30 @@ public final class AiHelper {
      */
     public static int threatDanger(Game game, int mySeat, int code, int[] visible) {
         int worst = 0;
-        for (GamePlayer o : game.getPlayers()) {
-            if (o.getSeat() == mySeat) {
+        for (GamePlayer player : game.getPlayers()) {
+            if (player.getSeat() == mySeat) {
                 continue;
             }
-            int dangerScore = dangerAgainst(o, code);
+            int dangerScore = dangerAgainst(player, code);
             if (dangerScore == 0) {
                 continue;
             }
             if (Tile.isHonor(code) && visible != null && visible[code] >= 3) {
                 dangerScore = Math.max(0, dangerScore - 1);
             } else if (Tile.isNumber(code)) {
-                dangerScore = adjustBySuitTendency(o, code, dangerScore);
+                dangerScore = adjustBySuitTendency(player, code, dangerScore);
             }
             if (dangerScore == 0) {
                 continue;
             }
             int weight = 1;
-            if (o.getSeat() == game.getDealerSeat()) {
+            if (player.getSeat() == game.getDealerSeat()) {
                 weight *= 2;
             }
-            if (o.getMelds().size() >= 2 || o.getDiscards().size() >= 8) {
+            if (player.getMelds().size() >= 2 || player.getDiscards().size() >= 8) {
                 weight = weight * 3 / 2;
             }
-            if (o.isTingLocked()) {
+            if (player.isTingLocked()) {
                 weight *= 2;
             }
             worst = Math.max(worst, dangerScore * weight);
@@ -414,8 +414,8 @@ public final class AiHelper {
         }
         int suit = Tile.suit(code);
         int same = 0;
-        for (TileItem t : opponent.getDiscards()) {
-            int tileCode4 = t.getCode();
+        for (TileItem tileitem : opponent.getDiscards()) {
+            int tileCode4 = tileitem.getCode();
             if (Tile.isNumber(tileCode4) && Tile.suit(tileCode4) == suit) {
                 same++;
             }
@@ -468,19 +468,19 @@ public final class AiHelper {
     /**
      * 房间规则带来的保留价值（中级 / 高级）：258 将、平度 8 主花色
      */
-    public static int settingKeep(AiContext c, int code) {
+    public static int settingKeep(AiContext context, int code) {
         int count2 = 0;
-        if (c.settings != null && c.settings.isRequire258()) {
-            boolean has = has258PairOrHun(c.realCounts, c.hun);
-            if (c.realCounts[code] >= 2 && Tile.is258(code)) {
+        if (context.settings != null && context.settings.isRequire258()) {
+            boolean has = has258PairOrHun(context.realCounts, context.hun);
+            if (context.realCounts[code] >= 2 && Tile.is258(code)) {
                 count2 += 10;
             } else if (!has && Tile.is258(code)) {
                 count2 += 4;
             }
         }
-        if (c.settings != null && c.settings.isPingDu8()) {
-            int dom = dominantSuit(c.realCounts);
-            if (dom >= 0 && suitCount(c.realCounts, dom) < 8 && Tile.suit(code) == dom) {
+        if (context.settings != null && context.settings.isPingDu8()) {
+            int dom = dominantSuit(context.realCounts);
+            if (dom >= 0 && suitCount(context.realCounts, dom) < 8 && Tile.suit(code) == dom) {
                 count2 += 12;
             }
         }
@@ -490,14 +490,14 @@ public final class AiHelper {
     /**
      * 低级对规则的粗糙理解：258 和平度 8 都只给很小的权重
      */
-    public static int lowSettingKeep(AiContext c, int code, boolean has258) {
+    public static int lowSettingKeep(AiContext context, int code, boolean has258) {
         int count3 = 0;
-        if (has258 && c.realCounts[code] >= 2 && Tile.is258(code)) {
+        if (has258 && context.realCounts[code] >= 2 && Tile.is258(code)) {
             count3 += 3;
         }
-        if (c.settings != null && c.settings.isPingDu8()) {
-            int dom = dominantSuit(c.realCounts);
-            if (dom >= 0 && suitCount(c.realCounts, dom) < 8 && Tile.suit(code) == dom) {
+        if (context.settings != null && context.settings.isPingDu8()) {
+            int dom = dominantSuit(context.realCounts);
+            if (dom >= 0 && suitCount(context.realCounts, dom) < 8 && Tile.suit(code) == dom) {
                 count3 += 2;
             }
         }

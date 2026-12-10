@@ -56,9 +56,9 @@ public class Action {
     }
 
     public static Action discard(int tileId) {
-        Action a = new Action(Type.DISCARD);
-        a.tileId = tileId;
-        return a;
+        Action action = new Action(Type.DISCARD);
+        action.tileId = tileId;
+        return action;
     }
 
     public static Action of(Type type) {
@@ -66,15 +66,15 @@ public class Action {
     }
 
     public static Action code(Type type, int code) {
-        Action a = new Action(type);
-        a.tileCode = code;
-        return a;
+        Action action = new Action(type);
+        action.tileCode = code;
+        return action;
     }
 
     public static Action chi(int chiIndex) {
-        Action a = new Action(Type.CHI);
-        a.chiIndex = chiIndex;
-        return a;
+        Action action = new Action(Type.CHI);
+        action.chiIndex = chiIndex;
+        return action;
     }
 
     @Override

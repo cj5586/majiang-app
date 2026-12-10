@@ -138,15 +138,15 @@ public class GamePlayer {
      * 判断能不能吃碰杠时用这个，避免混牌被当成它牌面上的那张牌用掉。
      */
     public int[] counts(int excludeCode) {
-        int[] c = new int[Tile.KIND_COUNT];
-        for (TileItem t : hand) {
-            int code = t.getCode();
+        int[] items = new int[Tile.KIND_COUNT];
+        for (TileItem tileitem : hand) {
+            int code = tileitem.getCode();
             if (Tile.isFlower(code) || code == excludeCode) {
                 continue;
             }
-            c[code]++;
+            items[code]++;
         }
-        return c;
+        return items;
     }
 
     /**
@@ -171,9 +171,9 @@ public class GamePlayer {
     }
 
     public TileItem findById(int id) {
-        for (TileItem t : hand) {
-            if (t.getId() == id) {
-                return t;
+        for (TileItem tileitem : hand) {
+            if (tileitem.getId() == id) {
+                return tileitem;
             }
         }
         return null;
@@ -181,8 +181,8 @@ public class GamePlayer {
 
     public int countCode(int code) {
         int count = 0;
-        for (TileItem t : hand) {
-            if (t.getCode() == code) {
+        for (TileItem tileitem : hand) {
+            if (tileitem.getCode() == code) {
                 count++;
             }
         }
@@ -231,11 +231,11 @@ public class GamePlayer {
     }
 
     public void sortHand() {
-        hand.sort((a, b) -> {
-            if (a.getCode() != b.getCode()) {
-                return a.getCode() - b.getCode();
+        hand.sort((firstTile, secondTile) -> {
+            if (firstTile.getCode() != secondTile.getCode()) {
+                return firstTile.getCode() - secondTile.getCode();
             }
-            return a.getId() - b.getId();
+            return firstTile.getId() - secondTile.getId();
         });
     }
 

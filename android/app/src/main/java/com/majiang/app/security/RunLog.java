@@ -74,10 +74,10 @@ public final class RunLog {
                 dir.mkdirs();
             }
             file = new File(dir, "run-log.txt");
-        } catch (Exception e) {
+        } catch (Exception exception) {
             dir = null;
             file = null;
-            Log.w(TAG, "日志目录不可用，只在内存里留", e);
+            Log.w(TAG, "日志目录不可用，只在内存里留", exception);
         }
     }
 
@@ -85,20 +85,20 @@ public final class RunLog {
         return dir;
     }
 
-    public static void i(String tag, String msg) {
+    public static void info(String tag, String msg) {
         record("I", tag, msg, null);
     }
 
-    public static void w(String tag, String msg) {
+    public static void warn(String tag, String msg) {
         record("W", tag, msg, null);
     }
 
-    public static void w(String tag, String msg, Throwable t) {
-        record("W", tag, msg, t);
+    public static void warn(String tag, String msg, Throwable throwable) {
+        record("W", tag, msg, throwable);
     }
 
-    public static void e(String tag, String msg, Throwable t) {
-        record("E", tag, msg, t);
+    public static void exception(String tag, String msg, Throwable throwable) {
+        record("E", tag, msg, throwable);
     }
 
     /**
@@ -107,22 +107,22 @@ public final class RunLog {
      * @param level I / W / E
      * @param tag   业务标签，导出时一眼能看出是哪块出的问题
      * @param msg   一句话说明
-     * @param t     异常，可空
+     * @param throwable 异常，可空
      */
-    public static void record(String level, String tag, String msg, Throwable t) {
+    public static void record(String level, String tag, String msg, Throwable throwable) {
         String line;
         try {
             String time = new SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US).format(new Date());
             StringBuilder sb = new StringBuilder(96);
             sb.append(time).append(' ').append(level).append('/').append(tag).append(' ').append(msg);
-            if (t != null) {
-                sb.append(" | ").append(t.getClass().getSimpleName());
-                if (t.getMessage() != null) {
-                    sb.append(": ").append(t.getMessage());
+            if (throwable != null) {
+                sb.append(" | ").append(throwable.getClass().getSimpleName());
+                if (throwable.getMessage() != null) {
+                    sb.append(": ").append(throwable.getMessage());
                 }
             }
             line = sb.toString();
-        } catch (Exception e) {
+        } catch (Exception exception) {
             return;
         }
         synchronized (LINES) {
@@ -147,14 +147,14 @@ public final class RunLog {
                 //noinspection ResultOfMethodCallIgnored
                 file.renameTo(old);
             }
-            try (Writer w = new OutputStreamWriter(new FileOutputStream(file, true),
+            try (Writer writer = new OutputStreamWriter(new FileOutputStream(file, true),
                     StandardCharsets.UTF_8)) {
-                w.write(line);
-                w.write('\n');
+                writer.write(line);
+                writer.write('\n');
             }
-        } catch (Exception e) {
+        } catch (Exception exception) {
             // 只打一次系统日志，不再回来记自己，免得递归
-            Log.w(TAG, "日志写盘失败", e);
+            Log.w(TAG, "日志写盘失败", exception);
         }
     }
 
@@ -195,22 +195,22 @@ public final class RunLog {
     }
 
     /** 磁盘日志的尾巴：只在内存缓冲被重启清空时用 */
-    private static List<String> readTail(File f) {
+    private static List<String> readTail(File file) {
         List<String> out = new ArrayList<>();
-        if (f == null || !f.isFile()) {
+        if (file == null || !file.isFile()) {
             return out;
         }
-        try (BufferedReader r = new BufferedReader(new InputStreamReader(
-                new FileInputStream(f), StandardCharsets.UTF_8))) {
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                new FileInputStream(file), StandardCharsets.UTF_8))) {
             String line;
-            while ((line = r.readLine()) != null) {
+            while ((line = reader.readLine()) != null) {
                 out.add(line);
             }
             if (out.size() > MAX_LINES) {
                 return out.subList(out.size() - MAX_LINES, out.size());
             }
-        } catch (Exception e) {
-            Log.w(TAG, "日志回读失败", e);
+        } catch (Exception exception) {
+            Log.w(TAG, "日志回读失败", exception);
         }
         return out;
     }

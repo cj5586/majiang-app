@@ -11300,3 +11300,91 @@ Mach-O cffaedfe (arm64)   www 资源 639 个   无 _CodeSignature / embedded.mob
 - 扫码页横屏时左侧还剩一条系统导航栏宽度的黑边（`FLAG_LAYOUT_NO_LIMITS` +
   `SYSTEM_UI_FLAG_HIDE_NAVIGATION` 在这台小米上没吃掉），只影响观感，不影响识别。
 - 排查用的 4 条 `Log.i` 已删除，只保留 `openCamera` / 预览会话的 `Log.e`。
+
+## 一百一十五、按阿里审计规范整理全库，托管口径 / S-01 / token 档案 / 换机二维码 / S-08 一起落地（2.0.182）
+
+本轮没有新功能，全是「把账算清、把代码理顺」。爸爸给的范围两条：一是按阿里巴巴代码审计要求过一遍前后端；
+二是在这之外加码——不许有单字母变量、重复逻辑抽出来、每个 private 方法都要有注释、删掉没用的代码和没用到的参数，
+目标是「普通程序员能读懂的代码」。
+
+### 一、托管口径（2026-12-10 定稿）
+
+先把「3 分钟不动」纠正成「只要有一手牌到时限没出就托管」，又否掉轮询（「用 WebSocket 判断人在不在」），
+最后定「所有地方都是这个规则」。现在实际行为：
+
+- 出牌窗口到点：整座托管，电脑接手；响应窗口（吃/碰/杠）到点同样托管；
+- 该座位 WebSocket 还连着（30 秒 ping 有 pong）：**不扣分**，人回来直接收回座位；
+- WebSocket 已断（主动退出，或 60 秒没 pong 被踢）：按中途退出扣 2 分，人回来 reclaim 时退回；
+- 单机只有一座：不扣分；
+- 骰子阶段不托管，只自动摇骰（否则会卡在骰子界面等人）。
+
+落点：`AiFlow.onTimeout` 收敛成一个参数、删掉 `waitingOnlyHuman` / `singleHumanAttentive` / `scheduleFallback`
+三处单机宽松分支；`Room.markManaged` 的扣分条件改成 `playing && player.isDisconnected()`；
+`Room.quitByToken(token, false)` 掉线扣 2 分并立刻落账；`table.js onClaimIdle` 改调 `POST /api/rooms/{id}/manage`，
+「2 分预警 / 30 秒」那套整套删掉。
+
+### 二、S-01 选 C：离开房间只关服务，进程不退
+
+按爸爸拍板，联机离开/散桌只关 LAN（8888 / WS 8889 / UDP 8890），App 进程留着，直接回首页；
+首页原有的「创建房间 / 搜索加入 / 蓝牙对战 / 单机开始」就是重新开的入口。
+`nav.js shutLan` 不再区分 `byUser`，`MainActivity` 删掉 `stopLan()` / `quitAppAfterLan()`，只留 `stopLanQuiet()`。
+
+### 三、档案、战绩、积分一律认设备 token
+
+`ApiRouter.loadLocalProfile/saveLocalProfile` 全部改用 `localLedgerKey()`（token 键），
+首次读到老的昵称键会**自动搬进 token 键**（老用户不会掉档）。新增 `copyProfileEntry` / `readProfileEntry`
+两个私有方法把重复的 map 拷贝抽出来。改名（`renameWallet`）只动显示名和 `OrderStore.renamePlayer`，不动任何账本。
+
+### 四、换机改走二维码，只迁重要数据
+
+爸爸先问「单机数据同步是不是只能 wifi/蓝牙」，最后定「用二维码，战绩不要，只把积分、昵称传过去」。
+`MigrateCode` 载荷从 3 段（昵称/积分/时间）扩成 5 段（昵称/积分/时间/历史最高分/称号），
+`decode` 兼容老的 3 段码；`TITLE_LIMIT=20`、`SCORE_LIMIT=100000` 改成 public 给 `ApiRouter` 复用。
+前端钱包新增 `#migQrCanvas` + 「扫码迁入」按钮，`home.js onQrScanned` 先认 `MJ1-` 前缀再转交迁入，避免被当成房间码。
+等级不迁（VIP 按充值派生）。
+
+### 五、S-08「收紧」：签名器拿不到钥匙就只读
+
+爸爸说「收紧，不能随便调整数据」。新增 `SealedSigner`（`sign` 返 null、`verify` 返 false、id 固定 `sealed-readonly`），
+`Integrity.signer()` 在 Keystore 不可用时从「用固定 key 的 HmacSigner」改为它：那份存档能读、能靠旧签名验，但不再写。
+
+### 六、S-09 规则文档补 6 处
+
+`RULES.md` 补齐：碰/吃之后这一手只能出牌（不能点胡）；扣听与荒庄同时命中按 2×2 叠乘；
+四暗刻与对对胡+5、三暗刻+5 同时成立合计 +20；倍数表补叠乘说明；托管整段按 2026-12-10 口径重写；
+出牌时限表改成「单机联机同一口径：到点整座托管，连着 WS 不扣分，掉线扣 2 分回来退回」。
+
+### 七、阿里审计规范落地（本轮主体）
+
+- **单字母变量清零**：全库 44 个文件 288 处声明，按方法块作用域批量改名，`catch (Exception e)` 与
+  `for (Type x : ...)` 单独处理（159 组），残留孤字母（`Game.p`、`ApiRouter.m/w/h/d`、`GameView.r`、
+  lamda `(a,b)` 等）按语义逐个补名（`player` / `map` / `writer` / `reader` / `firstTile` / `secondTile` 之类）。
+- **改名踩坑与回修**：自动改名会撞名，撞出过 `player.getSeat() != player.getSeat()`（自比较）、
+  `tile = tile;`（自赋值）、`listener = listener;`（字段赋值丢失）、`return return;`、参数被内层循环变量遮蔽
+  这些**语义破坏**，全部按原意修回；第二轮脚本加了冲突检测、`this.x` 支持、方法块配平，避免再撞。
+- **编码事故**：PowerShell 写文件带 BOM、python 写回产生 `\r\r\n`，把 `ApiRouter` 行号翻倍到 5791。
+  已清 BOM、跑 `fix_crlf` 批量修 5 个文件。
+- **private 方法注释**：347 个 private 方法全部有 javadoc，缺的 5 个补上（`handleBack`、`createRoom`、
+  `parseType`、`clearPending`、`serveApi`），顺手清掉 `MainActivity` 三处重复 javadoc 与 `SecureJsonFile` 三处重复 javadoc。
+- **重复逻辑抽取**：`copyProfileEntry` / `readProfileEntry`（档案 map 拷贝）；`OrderStore.renamePlayer`（改名一处走）；
+  `HandShape` 的 clone 局部变量统一；`HandAnalyzer.better(candidate, currentCandidate)`。
+- **无用代码/参数清理**：`AiFlow` 删 `waitingOnlyHuman` / `singleHumanAttentive` / `scheduleFallback`；
+  `MainActivity` 删 `stopLan` / `quitAppAfterLan`；`table.js` 删「2 分 30 秒预警」整套；
+  字段 `currentGame`（257 处）统一成 `game`，名字不再两头指同一个东西。
+- **前端同样过一遍**：`frontendCheck` 门禁扩到 42 个文件，卡「嵌套循环变量同名」「单字母变量」，本轮全绿。
+
+### 八、门禁与验证
+
+- `frontendCheck`：42 个文件，无嵌套同名、无单字母，通过。
+- `compileDebugJavaWithJavac`：通过。
+- `testDebugUnitTest`：**158 个用例全过**。其中 4 个旧口径的用例随规则改写：
+  `TurnDeadlineTest > 单机切后台时不催也不挂读秒` → `单机到点也按托管处理`；
+  `ManagedSeatTest` 两条与 `RoomIdleManagedTest` 那条的「托管当场扣 2 分」补了 `setDisconnected(true)` 前提，
+  因为新口径是「在线不扣、掉线才扣」。
+- 顺手修了 `MigrateCode.decode` 的一个真 bug：空称号 + 负分时 `body.split("\n")` 会丢掉尾段，导致老码解不出——
+  改成 `split("\n", -1)`。
+
+### 九、遗留（明写）
+
+- 托管差额、举报入口、Playwright e2e、CI 出包、动作计数器：按爸爸拍板**不做**，清单里已标「已决定不做」。
+- 移机码与存档签名的密钥仍在 APK 内：能挡手搓、挡不住反编译，这是无云本地 App 的上限。

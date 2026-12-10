@@ -103,9 +103,9 @@ public class LinkGameStore {
     static String today() {
         // BUG-032：以前用手机本地时区，把系统时区改到 UTC-12 就能重刷每日次数；
         // 统一按北京时间算一天，跟牌局账本一个口径。
-        SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd", Locale.CHINA);
-        f.setTimeZone(TimeZone.getTimeZone("Asia/Shanghai"));
-        return f.format(new Date());
+        SimpleDateFormat simpledateformat = new SimpleDateFormat("yyyy-MM-dd", Locale.CHINA);
+        simpledateformat.setTimeZone(TimeZone.getTimeZone("Asia/Shanghai"));
+        return simpledateformat.format(new Date());
     }
 
     /**
@@ -251,8 +251,8 @@ public class LinkGameStore {
      * 昵称清洗后取当天局数
      */
     private int playsOf(String rawName) {
-        Integer v = plays.get(WalletStore.cleanName(rawName));
-        return v == null ? 0 : Math.max(0, v);
+        Integer count = plays.get(WalletStore.cleanName(rawName));
+        return count == null ? 0 : Math.max(0, count);
     }
 
     /**
@@ -318,9 +318,9 @@ public class LinkGameStore {
         }
         date = data.date;
         plays.clear();
-        for (Map.Entry<String, Integer> e : diskPlays.entrySet()) {
-            if (e.getKey() != null && e.getValue() != null) {
-                plays.put(e.getKey(), e.getValue());
+        for (Map.Entry<String, Integer> entry : diskPlays.entrySet()) {
+            if (entry.getKey() != null && entry.getValue() != null) {
+                plays.put(entry.getKey(), entry.getValue());
             }
         }
     }
@@ -350,7 +350,7 @@ public class LinkGameStore {
         }
         try {
             return gson.fromJson(json, Data.class);
-        } catch (Exception e) {
+        } catch (Exception exception) {
             return null;
         }
     }

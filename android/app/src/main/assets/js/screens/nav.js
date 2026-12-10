@@ -155,11 +155,12 @@ function isLanSession() {
 /**
  * 回首页。
  *
+ * <p>2026-12-10 爸爸口径（S-01 选 C）：不再区分「自己点离开」和「被动掉出」——
+ * 两种情况都只关联机服务、把 App 进程留着，回首页重新开一桌就行。
+ *
  * @param {string} [notice] 首页顶上那行提示
- * @param {boolean} [byUser] true = 用户自己点「离开 / 返回首页 / 返回键」；
- *        默认 false = 被动掉出（房间被系统解散、被踢、轮询判定房没了）
  */
-function leaveToHome(notice, byUser) {
+function leaveToHome(notice) {
     stopPolling();
     S.pollBusy = false;
     forgetSeat();
@@ -210,11 +211,11 @@ function leaveToHome(notice, byUser) {
         refreshWallet(true);
     };
     // 联机房收摊：先让服务端把「离开」处理完，再停 LAN。
-    // BUG-114：只有用户自己点「离开 / 返回首页 / 返回键」才退进程（byUser）；
-    // 被动掉出（房间被解散、被踢、轮询判定房没了）只收 8888 与广播、进程留着 ——
-    // 以前这两条也走 stopLan，房主 App 直接被结束，想重开一桌只能重开 App。
+    // 2026-12-10 爸爸口径（S-01 选 C）：不管是自己点「离开」，还是房间被别人散了、
+    // 被踢、轮询发现房没了，都只关掉 8888 与 UDP 广播，App 进程留着并回首页。
+    // 想再开一桌，直接点首页那几个按钮就行，不用重开 App。
     var lanSession = isLanSession();
-    var shutLan = function (quit) {
+    var shutLan = function () {
         if (!lanSession) {
             return;
         }
@@ -223,9 +224,7 @@ function leaveToHome(notice, byUser) {
             if (!window.MajiangNative) {
                 return;
             }
-            if (quit && window.MajiangNative.stopLan) {
-                window.MajiangNative.stopLan();
-            } else if (window.MajiangNative.stopLanQuiet) {
+            if (window.MajiangNative.stopLanQuiet) {
                 window.MajiangNative.stopLanQuiet();
             }
         } catch (e) {
@@ -233,11 +232,11 @@ function leaveToHome(notice, byUser) {
         }
     };
     if (leaving && leaving.then) {
-        leaving.then(function () { sync(); shutLan(byUser); })
-            .catch(function () { sync(); shutLan(byUser); });
+        leaving.then(function () { sync(); shutLan(); })
+            .catch(function () { sync(); shutLan(); });
     } else {
         sync();
-        shutLan(byUser);
+        shutLan();
     }
 }
 

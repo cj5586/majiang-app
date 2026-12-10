@@ -44,56 +44,56 @@ public final class HighAiStrategy extends MidAiStrategy {
     }
 
     @Override
-    protected int discardBias(AiContext c, int code, int[] visible) {
-        int[] seen = visible == null ? AiHelper.visibleCounts(c.game) : visible;
+    protected int discardBias(AiContext context, int code, int[] visible) {
+        int[] seen = visible == null ? AiHelper.visibleCounts(context.game) : visible;
         // 死搭子、孤张都给负分，鼓励优先打掉
-        return AiHelper.deadWaitPenalty(c.realCounts, code, seen, c.hunCode) * 12;
+        return AiHelper.deadWaitPenalty(context.realCounts, code, seen, context.hunCode) * 12;
     }
 
     @Override
-    protected int defenseGuard(AiContext c, int shantenAfter, boolean aggressive) {
-        int before = c.shanten();
+    protected int defenseGuard(AiContext context, int shantenAfter, boolean aggressive) {
+        int before = context.shanten();
         // 手牌越远越怕放炮；已经听牌就以和牌为主
         // BUG-085：远端 guard 从 26 收到 14，否则「危险度×guard」能压过 0.3 向听，
         // 高级把智力全花在躲炮上，实测中→高没有任何优势
         int guard = before >= 2 ? AiTuning.HIGH_GUARD_FAR : AiTuning.HIGH_GUARD_NEAR;
         // 分数局势：领先稳守（防守权重放大），落后更敢冲（权重收小）
-        if (c.hasScoreSpread()) {
-            if (c.rank() == 0) {
+        if (context.hasScoreSpread()) {
+            if (context.rank() == 0) {
                 guard = guard * AiTuning.HIGH_GUARD_LEAD_NUM / AiTuning.HIGH_GUARD_LEAD_DEN;
-            } else if (c.rank() == 3) {
+            } else if (context.rank() == 3) {
                 guard = guard * AiTuning.HIGH_GUARD_LAST_NUM / AiTuning.HIGH_GUARD_LAST_DEN;
             }
         }
         // 最后几巡：海底捞 +5，先把牌做完，防守让一半
-        if (c.wallLeft <= AiTuning.HIGH_WALL_END) {
+        if (context.wallLeft <= AiTuning.HIGH_WALL_END) {
             guard = Math.max(1, guard / 2);
         }
         return aggressive ? guard / 2 : guard;
     }
 
     @Override
-    protected int dangerFor(AiContext c, int code, int[] visible) {
+    protected int dangerFor(AiContext context, int code, int[] visible) {
         // 三家一起看，庄家 ×2，可能听牌的加重；再按牌河剩余和对手舍牌倾向微调
-        return AiHelper.threatDanger(c.game, c.seat, code, visible);
+        return AiHelper.threatDanger(context.game, context.seat, code, visible);
     }
 
     @Override
-    protected boolean isAggressive(AiContext c, int before) {
+    protected boolean isAggressive(AiContext context, int before) {
         // 落后时手牌不远就主动抢分；领先时只靠荒庄翻倍才冒险
-        if (c.hasScoreSpread() && c.rank() >= 2 && before <= 2) {
+        if (context.hasScoreSpread() && context.rank() >= 2 && before <= 2) {
             return true;
         }
         // 牌墙见底：冲海底捞，手牌只要不远就进攻
-        if (c.wallLeft <= 8 && before <= 1) {
+        if (context.wallLeft <= 8 && before <= 1) {
             return true;
         }
-        return c.settings != null && c.settings.isHuangZhuangDouble() && before <= 1;
+        return context.settings != null && context.settings.isHuangZhuangDouble() && before <= 1;
     }
 
     @Override
-    protected boolean shouldBuGang(AiContext c, int code) {
-        if (c.isDealer()) {
+    protected boolean shouldBuGang(AiContext context, int code) {
+        if (context.isDealer()) {
             return true;
         }
         boolean middle = Tile.isNumber(code)
@@ -101,13 +101,13 @@ public final class HighAiStrategy extends MidAiStrategy {
                 && Tile.rank(code) <= 7;
         // 高级更谨慎：中张补杠在手牌还差两张时就先缓一缓
         // BUG-085：杠分当场结清，缓一手等于白送；线收紧到和中级一样（≤1 才缓）
-        return !(middle && c.shanten() <= AiTuning.HIGH_BUGANG_MAX_SHANTEN);
+        return !(middle && context.shanten() <= AiTuning.HIGH_BUGANG_MAX_SHANTEN);
     }
 
     @Override
-    protected boolean allowChiByLevel(AiContext c, int after) {
+    protected boolean allowChiByLevel(AiContext context, int after) {
         // 手牌还远时少吃，留住门清做清一色 / 碰碰胡
-        return after <= 1 || c.meldCount <= 1;
+        return after <= 1 || context.meldCount <= 1;
     }
 
     /**
@@ -117,36 +117,36 @@ public final class HighAiStrategy extends MidAiStrategy {
      * 让牌本身是负期望操作，条件刻意收得很窄；不满足任何一条都直接胡。
      */
     @Override
-    public boolean shouldYieldWin(AiContext c) {
+    public boolean shouldYieldWin(AiContext context) {
         // BUG-085：让牌是负期望（下面这套条件原来就写着「刻意收得很窄」，实测还是亏），
         // 默认整条关掉，只在调参做 A/B 时打开
         if (!AiTuning.HIGH_YIELD_WIN) {
             return false;
         }
-        if (!c.opts.contains(Action.Type.PASS)) {
+        if (!context.opts.contains(Action.Type.PASS)) {
             return false;
         }
         // 抢杠胡 +5，不让
-        if (c.game.isQiangGangWindow()) {
+        if (context.game.isQiangGangWindow()) {
             return false;
         }
-        int from = c.game.pendingDiscardSeat();
+        int from = context.game.pendingDiscardSeat();
         // 自摸 / 庄家点炮 / 自己坐庄：都不让
-        if (from < 0 || from == c.dealerSeat || c.isDealer()) {
+        if (from < 0 || from == context.dealerSeat || context.isDealer()) {
             return false;
         }
-        if (!c.hasScoreSpread() || c.rank() != 0) {
+        if (!context.hasScoreSpread() || context.rank() != 0) {
             return false;
         }
         // 晚巡先把到手的分拿住，不赌自摸
-        if (c.late()) {
+        if (context.late()) {
             return false;
         }
-        if (leadOverSecond(c) < 10) {
+        if (leadOverSecond(context) < 10) {
             return false;
         }
-        WinInfo info = c.game.checkWinWith(c.seat,
-                new TileItem(-1, c.game.pendingCode()), false, false);
+        WinInfo info = context.game.checkWinWith(context.seat,
+                new TileItem(-1, context.game.pendingCode()), false, false);
         // 只让很小的屁胡，大牌照胡
         return info != null && info.isWin() && info.getScore() <= 6;
     }
@@ -157,13 +157,13 @@ public final class HighAiStrategy extends MidAiStrategy {
      * @param c 当前座位的只读视图
      * @return 领先步数，负数表示落后
      */
-    private int leadOverSecond(AiContext c) {
+    private int leadOverSecond(AiContext context) {
         int second = Integer.MIN_VALUE;
-        for (GamePlayer p : c.game.getPlayers()) {
-            if (p.getSeat() != c.seat) {
-                second = Math.max(second, p.getTotalScore());
+        for (GamePlayer player : context.game.getPlayers()) {
+            if (player.getSeat() != context.seat) {
+                second = Math.max(second, player.getTotalScore());
             }
         }
-        return c.me.getTotalScore() - second;
+        return context.me.getTotalScore() - second;
     }
 }

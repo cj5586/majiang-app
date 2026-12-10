@@ -96,8 +96,8 @@ public final class KeystoreSigner implements ArchiveSigner {
                 return null;
             }
             return signer;
-        } catch (Throwable t) {
-            Log.w("KeystoreSigner", "create failed: " + t);
+        } catch (Throwable throwable) {
+            Log.w("KeystoreSigner", "create failed: " + throwable);
             return null;
         }
     }
@@ -110,18 +110,18 @@ public final class KeystoreSigner implements ArchiveSigner {
     @Override
     public String sign(String payload) {
         try {
-            Signature s = Signature.getInstance(ALG);
-            s.initSign(priv);
-            s.update((payload == null ? "" : payload).getBytes(StandardCharsets.UTF_8));
-            byte[] raw = s.sign();
+            Signature signature = Signature.getInstance(ALG);
+            signature.initSign(priv);
+            signature.update((payload == null ? "" : payload).getBytes(StandardCharsets.UTF_8));
+            byte[] raw = signature.sign();
             StringBuilder sb = new StringBuilder(raw.length * 2);
             for (byte dataByte : raw) {
                 sb.append(Character.forDigit((dataByte >> 4) & 0xF, 16));
                 sb.append(Character.forDigit(dataByte & 0xF, 16));
             }
             return sb.toString();
-        } catch (Throwable t) {
-            Log.w("KeystoreSigner", "sign failed: " + t);
+        } catch (Throwable throwable) {
+            Log.w("KeystoreSigner", "sign failed: " + throwable);
             return null;
         }
     }
@@ -136,11 +136,11 @@ public final class KeystoreSigner implements ArchiveSigner {
             for (int index = 0; index < raw.length; index++) {
                 raw[index] = (byte) Integer.parseInt(sig.substring(index * 2, index * 2 + 2), 16);
             }
-            Signature s = Signature.getInstance(ALG);
-            s.initVerify(pub);
-            s.update((payload == null ? "" : payload).getBytes(StandardCharsets.UTF_8));
-            return s.verify(raw);
-        } catch (Throwable t) {
+            Signature signature = Signature.getInstance(ALG);
+            signature.initVerify(pub);
+            signature.update((payload == null ? "" : payload).getBytes(StandardCharsets.UTF_8));
+            return signature.verify(raw);
+        } catch (Throwable throwable) {
             return false;
         }
     }

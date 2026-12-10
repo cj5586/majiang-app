@@ -149,11 +149,11 @@ public class TurnDeadlineTest {
     }
 
     /**
-     * 反过来：单机局但前端已经很久没拉状态（切后台 / 锁屏），不许催、不许挂读秒。
-     * <p>挂在后台被 15 秒一次地自动出牌，等于整局白送。
+     * 2026-12-10 爸爸口径：单机也按出牌时限办 —— 到点没出就托管（没有房间回调时退回随机打一张）。
+     * <p>不再保留「单机不读秒、切后台就冻住」的老口径：桌面上只有一个人，照样会把牌局卡死。
      */
     @Test
-    public void 单机切后台时不催也不挂读秒() throws Exception {
+    public void 单机到点也按托管处理() throws Exception {
         ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(2);
         try {
             List<GamePlayer> players = new ArrayList<>();
@@ -167,15 +167,14 @@ public class TurnDeadlineTest {
             GamePlayer me = players.get(0);
             me.getHand().add(new TileItem(0, 0));
             me.getHand().add(new TileItem(1, 1));
-            // 一分钟前拉过状态 = 人已经不在看了
-            me.setLastSeen(System.currentTimeMillis() - 60_000L);
-
             game.aiFlow.scheduleTimeout();
-            assertEquals("人不在就别挂读秒", 0L, game.deadline);
+            assertTrue("单机也要挂读秒", game.deadline > System.currentTimeMillis());
 
             Thread.sleep(1_600L);
-            assertEquals("人不在时不许替他出牌", 2, me.getHand().size());
-            assertTrue("人不在时不该有牌被丢出去", me.getDiscards().isEmpty());
+            assertTrue("到点要替他托管，手牌有变化或者已经收摊",
+                    !me.getDiscards().isEmpty()
+                            || me.getHand().size() != 2
+                            || game.phase == Game.Phase.FINISHED);
         } finally {
             scheduler.shutdownNow();
         }

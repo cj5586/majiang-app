@@ -35,66 +35,66 @@ public final class LowAiStrategy extends BaseAiStrategy {
     private static final int FORGET_RULE_RATE = 40;
 
     @Override
-    protected Action chooseDiscard(AiContext c) {
+    protected Action chooseDiscard(AiContext context) {
         List<TileItem> candidates = new ArrayList<>();
-        for (TileItem t : c.me.getHand()) {
-            if (!Tile.isFlower(t.getCode())) {
-                candidates.add(t);
+        for (TileItem tileitem : context.me.getHand()) {
+            if (!Tile.isFlower(tileitem.getCode())) {
+                candidates.add(tileitem);
             }
         }
         if (candidates.isEmpty()) {
-            return c.me.getHand().isEmpty()
-                    ? null : Action.discard(c.me.getHand().get(0).getId());
+            return context.me.getHand().isEmpty()
+                    ? null : Action.discard(context.me.getHand().get(0).getId());
         }
-        int roll = c.game.getRandom().nextInt(100);
+        int roll = context.game.getRandom().nextInt(100);
         if (roll < RANDOM_RATE) {
             // 一小部分是「不知道混牌值钱」，直接把万能牌打出去
             if (roll < HUN_MISTAKE_RATE) {
-                for (TileItem t : candidates) {
-                    if (t.getCode() == c.hunCode) {
-                        return Action.discard(t.getId());
+                for (TileItem tileitem : candidates) {
+                    if (tileitem.getCode() == context.hunCode) {
+                        return Action.discard(tileitem.getId());
                     }
                 }
             }
             List<TileItem> pool = new ArrayList<>();
-            for (TileItem t : candidates) {
-                if (t.getCode() != c.hunCode) {
-                    pool.add(t);
+            for (TileItem tileitem : candidates) {
+                if (tileitem.getCode() != context.hunCode) {
+                    pool.add(tileitem);
                 }
             }
             if (pool.isEmpty()) {
                 pool = candidates;
             }
-            return Action.discard(pool.get(c.game.getRandom().nextInt(pool.size())).getId());
+            return Action.discard(pool.get(context.game.getRandom().nextInt(pool.size())).getId());
         }
 
-        boolean has258 = AiHelper.has258Pair(c.realCounts);
-        boolean forgetRule = c.game.getRandom().nextInt(100) < FORGET_RULE_RATE;
+        boolean has258 = AiHelper.has258Pair(context.realCounts);
+        boolean forgetRule = context.game.getRandom().nextInt(100) < FORGET_RULE_RATE;
         int bestShanten = Integer.MAX_VALUE;
         int bestKeep = Integer.MAX_VALUE;
         TileItem best = null;
-        for (TileItem t : candidates) {
-            int code = t.getCode();
-            int[] real = c.realCounts.clone();
-            int hunLeft = c.hun;
-            if (code == c.hunCode) {
+        for (TileItem tileitem : candidates) {
+            int code = tileitem.getCode();
+            int[] real = context.realCounts.clone();
+            int hunLeft = context.hun;
+            if (code == context.hunCode) {
                 hunLeft--;
             } else {
                 real[code]--;
             }
-            int shanten = AiHelper.shanten(real, c.meldCount, hunLeft);
-            int keep = AiHelper.keepValue(c.realCounts, code);
+            int shanten = AiHelper.shanten(real, context.meldCount, hunLeft);
+            int keep = AiHelper.keepValue(context.realCounts, code);
             if (!forgetRule) {
-                keep += AiHelper.lowSettingKeep(c, code, has258);
+                keep += AiHelper.lowSettingKeep(context, code, has258);
             }
             // 正常选牌不会主动打混牌（随手乱打那 20% 已经单独处理）
-            if (code == c.hunCode) {
+            if (code == context.hunCode) {
                 shanten += 1000;
             }
             if (shanten < bestShanten || (shanten == bestShanten && keep < bestKeep)) {
                 bestShanten = shanten;
                 bestKeep = keep;
-                best = t;
+                best = tileitem;
             }
         }
         return Action.discard(best == null ? candidates.get(0).getId() : best.getId());
@@ -104,15 +104,15 @@ public final class LowAiStrategy extends BaseAiStrategy {
      * 低级：有副露机会就要，不判断牌型好坏
      */
     @Override
-    public Action decideResponse(AiContext c) {
-        if (c.opts.contains(Action.Type.GANG)) {
-            return Action.code(Action.Type.GANG, c.game.pendingCode());
+    public Action decideResponse(AiContext context) {
+        if (context.opts.contains(Action.Type.GANG)) {
+            return Action.code(Action.Type.GANG, context.game.pendingCode());
         }
-        if (c.opts.contains(Action.Type.PENG)) {
+        if (context.opts.contains(Action.Type.PENG)) {
             return Action.of(Action.Type.PENG);
         }
-        if (c.opts.contains(Action.Type.CHI)) {
-            List<int[]> combos = c.game.chiOptions(c.seat);
+        if (context.opts.contains(Action.Type.CHI)) {
+            List<int[]> combos = context.game.chiOptions(context.seat);
             if (!combos.isEmpty()) {
                 return Action.chi(0);
             }
@@ -121,27 +121,27 @@ public final class LowAiStrategy extends BaseAiStrategy {
     }
 
     @Override
-    protected boolean shouldNiuHua(AiContext c) {
+    protected boolean shouldNiuHua(AiContext context) {
         return true;
     }
 
     @Override
-    protected boolean niuWorthwhile(AiContext c, int[] combo, boolean tailDraw) {
+    protected boolean niuWorthwhile(AiContext context, int[] combo, boolean tailDraw) {
         return true;
     }
 
     @Override
-    protected int maxHunPerNiu(AiContext c, boolean tailDraw) {
+    protected int maxHunPerNiu(AiContext context, boolean tailDraw) {
         return Integer.MAX_VALUE;
     }
 
     @Override
-    protected boolean shouldAnGang(AiContext c, int code) {
+    protected boolean shouldAnGang(AiContext context, int code) {
         return true;
     }
 
     @Override
-    protected boolean shouldBuGang(AiContext c, int code) {
+    protected boolean shouldBuGang(AiContext context, int code) {
         return true;
     }
 

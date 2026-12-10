@@ -47,19 +47,19 @@ public final class JoinThrottle {
         if (ip == null || ip.isEmpty()) {
             return true;
         }
-        long[] w = book.get(ip);
-        if (w == null) {
+        long[] items = book.get(ip);
+        if (items == null) {
             return true;
         }
-        synchronized (w) {
-            if (now - w[0] >= windowMs) {
+        synchronized (items) {
+            if (now - items[0] >= windowMs) {
                 // 窗口过期：旧账清零，重新数
-                w[0] = now;
-                w[1] = 0;
-                w[2] = 0;
+                items[0] = now;
+                items[1] = 0;
+                items[2] = 0;
                 return true;
             }
-            return w[1] < limit;
+            return items[1] < limit;
         }
     }
 
@@ -74,17 +74,17 @@ public final class JoinThrottle {
         if (ip == null || ip.isEmpty()) {
             return false;
         }
-        long[] w = book.computeIfAbsent(ip, k -> new long[]{now, 0, 0});
+        long[] items = book.computeIfAbsent(ip, item -> new long[]{now, 0, 0});
         boolean alarm = false;
-        synchronized (w) {
-            if (now - w[0] >= windowMs) {
-                w[0] = now;
-                w[1] = 0;
-                w[2] = 0;
+        synchronized (items) {
+            if (now - items[0] >= windowMs) {
+                items[0] = now;
+                items[1] = 0;
+                items[2] = 0;
             }
-            w[1]++;
-            if (w[1] >= limit && w[2] == 0) {
-                w[2] = 1;
+            items[1]++;
+            if (items[1] >= limit && items[2] == 0) {
+                items[2] = 1;
                 alarm = true;
             }
         }
@@ -94,12 +94,12 @@ public final class JoinThrottle {
 
     /** 窗口内撞了几次（排查 / 测试用） */
     public int count(String ip, long now) {
-        long[] w = ip == null ? null : book.get(ip);
-        if (w == null) {
+        long[] items = ip == null ? null : book.get(ip);
+        if (items == null) {
             return 0;
         }
-        synchronized (w) {
-            return now - w[0] >= windowMs ? 0 : (int) w[1];
+        synchronized (items) {
+            return now - items[0] >= windowMs ? 0 : (int) items[1];
         }
     }
 
@@ -108,11 +108,11 @@ public final class JoinThrottle {
         if (book.size() <= 64) {
             return;
         }
-        for (Map.Entry<String, long[]> e : new ArrayList<>(book.entrySet())) {
-            long[] v = e.getValue();
-            synchronized (v) {
-                if (now - v[0] >= windowMs) {
-                    book.remove(e.getKey());
+        for (Map.Entry<String, long[]> entry : new ArrayList<>(book.entrySet())) {
+            long[] items = entry.getValue();
+            synchronized (items) {
+                if (now - items[0] >= windowMs) {
+                    book.remove(entry.getKey());
                 }
             }
         }

@@ -199,14 +199,14 @@ public final class AiTuning {
     /**
      * 高级的路线止损巡目：按分数局势分三档
      */
-    public static int highRouteGiveUpTurn(AiContext c) {
-        if (!c.hasScoreSpread()) {
+    public static int highRouteGiveUpTurn(AiContext context) {
+        if (!context.hasScoreSpread()) {
             return HIGH_ROUTE_GIVEUP_TURN;
         }
-        if (c.rank() == 0) {
+        if (context.rank() == 0) {
             return HIGH_ROUTE_GIVEUP_TURN_LEAD;
         }
-        if (c.rank() >= 2) {
+        if (context.rank() >= 2) {
             return HIGH_ROUTE_GIVEUP_TURN_LAST;
         }
         return HIGH_ROUTE_GIVEUP_TURN;

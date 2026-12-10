@@ -96,7 +96,7 @@ window.appBack = function () {
             okText: '退出本局',
             cancelText: '继续打',
             onOk: function () {
-                leaveToHome('', true);
+                leaveToHome('');
             }
         });
         return 'handled';

@@ -14,32 +14,32 @@ public final class HandShape {
     }
 
     /** 从 start 开始把剩余牌全部拆成 needed 组面子（可用 hun 张混牌补位） */
-    public static boolean canFormMeldsFrom(int[] c, int start, int needed, int hun) {
+    public static boolean canFormMeldsFrom(int[] counts, int start, int needed, int hun) {
         if (needed == 0) {
             if (hun != 0) {
                 return false;
             }
             for (int index = start; index < Tile.KIND_COUNT; index++) {
-                if (c[index] > 0) {
+                if (counts[index] > 0) {
                     return false;
                 }
             }
             return true;
         }
         int cursorIndex = start;
-        while (cursorIndex < Tile.KIND_COUNT && c[cursorIndex] == 0) {
+        while (cursorIndex < Tile.KIND_COUNT && counts[cursorIndex] == 0) {
             cursorIndex++;
         }
         if (cursorIndex >= Tile.KIND_COUNT) {
             return hun >= needed * 3;
         }
         // 刻子
-        int use = Math.min(3, c[cursorIndex]);
+        int use = Math.min(3, counts[cursorIndex]);
         int need = 3 - use;
         if (need <= hun) {
-            c[cursorIndex] -= use;
-            boolean ok = canFormMeldsFrom(c, cursorIndex, needed - 1, hun - need);
-            c[cursorIndex] += use;
+            counts[cursorIndex] -= use;
+            boolean ok = canFormMeldsFrom(counts, cursorIndex, needed - 1, hun - need);
+            counts[cursorIndex] += use;
             if (ok) {
                 return true;
             }
@@ -52,17 +52,17 @@ public final class HandShape {
                 if (base < suitStart || base % 9 > 6) {
                     continue;
                 }
-                int useA = c[base] > 0 ? 1 : 0;
-                int useB = c[base + 1] > 0 ? 1 : 0;
-                int useC = c[base + 2] > 0 ? 1 : 0;
-                c[base] -= useA;
-                c[base + 1] -= useB;
-                c[base + 2] -= useC;
+                int useA = counts[base] > 0 ? 1 : 0;
+                int useB = counts[base + 1] > 0 ? 1 : 0;
+                int useC = counts[base + 2] > 0 ? 1 : 0;
+                counts[base] -= useA;
+                counts[base + 1] -= useB;
+                counts[base + 2] -= useC;
                 int hunUse = 3 - useA - useB - useC;
-                boolean ok = hunUse <= hun && canFormMeldsFrom(c, base, needed - 1, hun - hunUse);
-                c[base] += useA;
-                c[base + 1] += useB;
-                c[base + 2] += useC;
+                boolean ok = hunUse <= hun && canFormMeldsFrom(counts, base, needed - 1, hun - hunUse);
+                counts[base] += useA;
+                counts[base + 1] += useB;
+                counts[base + 2] += useC;
                 if (ok) {
                     return true;
                 }
@@ -72,33 +72,33 @@ public final class HandShape {
     }
 
     /** 只允许刻子（用于碰碰胡判定） */
-    public static boolean canFormTripletsFrom(int[] c, int start, int needed, int hun) {
+    public static boolean canFormTripletsFrom(int[] counts, int start, int needed, int hun) {
         if (needed == 0) {
             if (hun != 0) {
                 return false;
             }
             for (int index3 = start; index3 < Tile.KIND_COUNT; index3++) {
-                if (c[index3] > 0) {
+                if (counts[index3] > 0) {
                     return false;
                 }
             }
             return true;
         }
         int cursorIndex = start;
-        while (cursorIndex < Tile.KIND_COUNT && c[cursorIndex] == 0) {
+        while (cursorIndex < Tile.KIND_COUNT && counts[cursorIndex] == 0) {
             cursorIndex++;
         }
         if (cursorIndex >= Tile.KIND_COUNT) {
             return hun >= needed * 3;
         }
-        int use = Math.min(3, c[cursorIndex]);
+        int use = Math.min(3, counts[cursorIndex]);
         int need = 3 - use;
         if (need > hun) {
             return false;
         }
-        c[cursorIndex] -= use;
-        boolean ok = canFormTripletsFrom(c, cursorIndex, needed - 1, hun - need);
-        c[cursorIndex] += use;
+        counts[cursorIndex] -= use;
+        boolean ok = canFormTripletsFrom(counts, cursorIndex, needed - 1, hun - need);
+        counts[cursorIndex] += use;
         return ok;
     }
 
@@ -107,13 +107,13 @@ public final class HandShape {
     /* ------------------------------------------------------------------ */
 
     /** shanten = 8 - 2*melds - taatsu - pair，-1 表示已胡牌 */
-    public static int shanten(int[] counts, int meldCount, int hun) {
-        int std = standardShanten(counts, meldCount, hun);
-        int[] c = counts.clone();
+    public static int shanten(int[] tileCounts, int meldCount, int hun) {
+        int std = standardShanten(tileCounts, meldCount, hun);
+        int[] counts = tileCounts.clone();
         // 七对
         int pairs = 0;
         for (int index4 = 0; index4 < Tile.KIND_COUNT; index4++) {
-            pairs += c[index4] / 2;
+            pairs += counts[index4] / 2;
         }
         int seven = 6 - Math.min(7, pairs + hun);
         int result = Math.min(std, seven);
@@ -132,10 +132,10 @@ public final class HandShape {
      * @param hun       混牌张数（万能牌，每张近似降 1 向听）
      * @return 向听数，-1 表示已胡牌
      */
-    public static int standardShanten(int[] counts, int meldCount, int hun) {
-        int[] c = counts.clone();
+    public static int standardShanten(int[] tileCounts, int meldCount, int hun) {
+        int[] counts = tileCounts.clone();
         int[] best = {Integer.MIN_VALUE};
-        dfs(c, 0, meldCount, 0, 0, best);
+        dfs(counts, 0, meldCount, 0, 0, best);
         int std = 8 - best[0];
         // 混牌近似：每张混牌大约降低 1 向听
         if (hun > 0) {
@@ -256,19 +256,19 @@ public final class HandShape {
     /**
      * 深度优先搜最优拆牌：从第 start 个牌点往后，尝试凑面子 / 搭子 / 对子。
      *
-     * @param c       牌计数（搜索过程中会被改写再还原）
+     * @param counts       牌计数（搜索过程中会被改写再还原）
      * @param start   从哪个牌点开始搜
      * @param melds   已经凑好的面子数
      * @param taatsu  已经凑好的搭子数
      * @param pair    是否已经有将
      * @param best    当前找到的最优解，搜索过程中原地更新
      */
-    private static void dfs(int[] c, int start, int melds, int taatsu, int pair, int[] best) {
+    private static void dfs(int[] counts, int start, int melds, int taatsu, int pair, int[] best) {
         if (melds + taatsu > 4) {
             return;
         }
         int cursorIndex = start;
-        while (cursorIndex < Tile.KIND_COUNT && c[cursorIndex] == 0) {
+        while (cursorIndex < Tile.KIND_COUNT && counts[cursorIndex] == 0) {
             cursorIndex++;
         }
         if (cursorIndex >= Tile.KIND_COUNT) {
@@ -279,52 +279,52 @@ public final class HandShape {
             return;
         }
         // 孤张
-        c[cursorIndex]--;
-        dfs(c, cursorIndex, melds, taatsu, pair, best);
-        c[cursorIndex]++;
+        counts[cursorIndex]--;
+        dfs(counts, cursorIndex, melds, taatsu, pair, best);
+        counts[cursorIndex]++;
         // 刻子
-        if (c[cursorIndex] >= 3) {
-            c[cursorIndex] -= 3;
-            dfs(c, cursorIndex, melds + 1, taatsu, pair, best);
-            c[cursorIndex] += 3;
+        if (counts[cursorIndex] >= 3) {
+            counts[cursorIndex] -= 3;
+            dfs(counts, cursorIndex, melds + 1, taatsu, pair, best);
+            counts[cursorIndex] += 3;
         }
         // 顺子
-        if (cursorIndex < 27 && cursorIndex % 9 <= 6 && c[cursorIndex + 1] > 0 && c[cursorIndex + 2] > 0) {
-            c[cursorIndex]--;
-            c[cursorIndex + 1]--;
-            c[cursorIndex + 2]--;
-            dfs(c, cursorIndex, melds + 1, taatsu, pair, best);
-            c[cursorIndex]++;
-            c[cursorIndex + 1]++;
-            c[cursorIndex + 2]++;
+        if (cursorIndex < 27 && cursorIndex % 9 <= 6 && counts[cursorIndex + 1] > 0 && counts[cursorIndex + 2] > 0) {
+            counts[cursorIndex]--;
+            counts[cursorIndex + 1]--;
+            counts[cursorIndex + 2]--;
+            dfs(counts, cursorIndex, melds + 1, taatsu, pair, best);
+            counts[cursorIndex]++;
+            counts[cursorIndex + 1]++;
+            counts[cursorIndex + 2]++;
         }
         // 将（对子）
-        if (pair == 0 && c[cursorIndex] >= 2) {
-            c[cursorIndex] -= 2;
-            dfs(c, cursorIndex, melds, taatsu, pair + 1, best);
-            c[cursorIndex] += 2;
+        if (pair == 0 && counts[cursorIndex] >= 2) {
+            counts[cursorIndex] -= 2;
+            dfs(counts, cursorIndex, melds, taatsu, pair + 1, best);
+            counts[cursorIndex] += 2;
         }
         // 搭子：对子
-        if (c[cursorIndex] >= 2) {
-            c[cursorIndex] -= 2;
-            dfs(c, cursorIndex, melds, taatsu + 1, pair, best);
-            c[cursorIndex] += 2;
+        if (counts[cursorIndex] >= 2) {
+            counts[cursorIndex] -= 2;
+            dfs(counts, cursorIndex, melds, taatsu + 1, pair, best);
+            counts[cursorIndex] += 2;
         }
         // 搭子：两面 / 坎张
         if (cursorIndex < 27) {
-            if (cursorIndex % 9 <= 7 && c[cursorIndex + 1] > 0) {
-                c[cursorIndex]--;
-                c[cursorIndex + 1]--;
-                dfs(c, cursorIndex, melds, taatsu + 1, pair, best);
-                c[cursorIndex]++;
-                c[cursorIndex + 1]++;
+            if (cursorIndex % 9 <= 7 && counts[cursorIndex + 1] > 0) {
+                counts[cursorIndex]--;
+                counts[cursorIndex + 1]--;
+                dfs(counts, cursorIndex, melds, taatsu + 1, pair, best);
+                counts[cursorIndex]++;
+                counts[cursorIndex + 1]++;
             }
-            if (cursorIndex % 9 <= 6 && c[cursorIndex + 2] > 0) {
-                c[cursorIndex]--;
-                c[cursorIndex + 2]--;
-                dfs(c, cursorIndex, melds, taatsu + 1, pair, best);
-                c[cursorIndex]++;
-                c[cursorIndex + 2]++;
+            if (cursorIndex % 9 <= 6 && counts[cursorIndex + 2] > 0) {
+                counts[cursorIndex]--;
+                counts[cursorIndex + 2]--;
+                dfs(counts, cursorIndex, melds, taatsu + 1, pair, best);
+                counts[cursorIndex]++;
+                counts[cursorIndex + 2]++;
             }
         }
     }
@@ -351,38 +351,38 @@ public final class HandShape {
     }
 
     /** 判断 14 - 3*meldCount 张手牌是否成型（忽略 258 将等附加条件） */
-    public static boolean isComplete(int[] counts, int meldCount, int hun) {
+    public static boolean isComplete(int[] tileCounts, int meldCount, int hun) {
         int need = 4 - meldCount;
         if (need < 0) {
             return false;
         }
         int total = hun;
-        for (int tileCount : counts) {
+        for (int tileCount : tileCounts) {
             total += tileCount;
         }
         if (total != 3 * need + 2) {
             return false;
         }
-        int[] c = counts.clone();
+        int[] counts = tileCounts.clone();
         for (int index8 = 0; index8 < Tile.KIND_COUNT; index8++) {
-            if (c[index8] >= 2) {
-                c[index8] -= 2;
-                boolean ok = canFormMeldsFrom(c, 0, need, hun);
-                c[index8] += 2;
+            if (counts[index8] >= 2) {
+                counts[index8] -= 2;
+                boolean ok = canFormMeldsFrom(counts, 0, need, hun);
+                counts[index8] += 2;
                 if (ok) {
                     return true;
                 }
             }
-            if (c[index8] >= 1 && hun >= 1) {
-                c[index8]--;
-                boolean ok = canFormMeldsFrom(c, 0, need, hun - 1);
-                c[index8]++;
+            if (counts[index8] >= 1 && hun >= 1) {
+                counts[index8]--;
+                boolean ok = canFormMeldsFrom(counts, 0, need, hun - 1);
+                counts[index8]++;
                 if (ok) {
                     return true;
                 }
             }
         }
-        if (hun >= 2 && canFormMeldsFrom(c, 0, need, hun - 2)) {
+        if (hun >= 2 && canFormMeldsFrom(counts, 0, need, hun - 2)) {
             return true;
         }
         // 七对
@@ -391,8 +391,8 @@ public final class HandShape {
             int singles = 0;
             int hunLeft = hun;
             for (int count2 = 0; count2 < Tile.KIND_COUNT; count2++) {
-                pairs += c[count2] / 2;
-                if (c[count2] % 2 == 1) {
+                pairs += counts[count2] / 2;
+                if (counts[count2] % 2 == 1) {
                     singles++;
                 }
             }
@@ -434,9 +434,9 @@ public final class HandShape {
         int tileRank = Tile.rank(code);
         int base = code - (tileRank - 1);
         int[][] patterns = {{-2, -1}, {-1, 1}, {1, 2}};
-        for (int[] p : patterns) {
-            int r1 = tileRank + p[0];
-            int r2 = tileRank + p[1];
+        for (int[] pattern : patterns) {
+            int r1 = tileRank + pattern[0];
+            int r2 = tileRank + pattern[1];
             if (r1 < 1 || r1 > 9 || r2 < 1 || r2 > 9) {
                 continue;
             }

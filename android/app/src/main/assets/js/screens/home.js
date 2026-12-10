@@ -291,6 +291,15 @@ function bindHome() {
         }
         joinFallbackPending = false;
         var scanned = String(data.text).trim();
+        // 换机码（MJ1- 开头）：交给钱包的迁入流程，别当成房间二维码去解析房号
+        if (scanned.indexOf('MJ1-') === 0) {
+            if (typeof window.onMigrateScanned === 'function') {
+                window.onMigrateScanned(scanned);
+            } else {
+                $('homeMsg').textContent = '这是换机码，请在钱包里点「扫码迁入」';
+            }
+            return;
+        }
         var hostMatch = scanned.match(/([0-9]{1,3}(?:\.[0-9]{1,3}){3}):([0-9]{2,5})/);
         var roomMatch = scanned.match(/[?&]room=([0-9]{3,8})/);
         var host = hostMatch ? hostMatch[1] : '';
@@ -460,7 +469,7 @@ function bindHome() {
             okText: '离开',
             cancelText: '继续等',
             onOk: function () {
-                leaveToHome('', true);
+                leaveToHome('');
             }
         });
     });
@@ -513,7 +522,7 @@ function bindHome() {
         var midHand = S.view && S.view.phase && S.view.phase !== 'FINISHED';
         leaveToHome(midHand
             ? '已退出牌局，扣 ' + (S.view.quitPenalty || 2) + ' 分'
-            : '已退出房间', true);
+            : '已退出房间');
     });
 
     $('btnToggleLogs').addEventListener('click', function () {
@@ -552,7 +561,7 @@ function bindHome() {
             okText: '回首页',
             cancelText: '留在这桌',
             onOk: function () {
-                leaveToHome('', true);
+                leaveToHome('');
             }
         });
     });

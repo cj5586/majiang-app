@@ -52,19 +52,19 @@ public class GameSettings {
     private String aiLevel = "mid";
 
     public GameSettings copy() {
-        GameSettings s = new GameSettings();
-        s.require258 = require258;
-        s.selfDrawOnly = selfDrawOnly;
-        s.pingDu8 = pingDu8;
-        s.kouTing = kouTing;
-        s.huangZhuangDouble = huangZhuangDouble;
-        s.hunEnabled = hunEnabled;
-        s.hunCode = hunCode;
-        s.turnSeconds = turnSeconds;
-        s.allowChi = allowChi;
-        s.initialScore = initialScore;
-        s.loanScore = loanScore;
-        s.aiLevel = aiLevel;
-        return s;
+        GameSettings gamesettings = new GameSettings();
+        gamesettings.require258 = require258;
+        gamesettings.selfDrawOnly = selfDrawOnly;
+        gamesettings.pingDu8 = pingDu8;
+        gamesettings.kouTing = kouTing;
+        gamesettings.huangZhuangDouble = huangZhuangDouble;
+        gamesettings.hunEnabled = hunEnabled;
+        gamesettings.hunCode = hunCode;
+        gamesettings.turnSeconds = turnSeconds;
+        gamesettings.allowChi = allowChi;
+        gamesettings.initialScore = initialScore;
+        gamesettings.loanScore = loanScore;
+        gamesettings.aiLevel = aiLevel;
+        return gamesettings;
     }
 }

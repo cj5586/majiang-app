@@ -396,13 +396,18 @@ var VIEW_MODALS = `
                     <div class="wl-tip">积分按本机设备记账，换名字不会带走积分</div>
                     <div class="wl-tier" id="walletTiers"></div>
 
-                    <!-- 换手机（爸爸 2026-12-04 口径）：只把积分带过去，战绩头像不迁 -->
+                    <!-- 换手机（2026-12-10）：旧机出二维码，新机扫一下就迁过去；
+                         只带积分、昵称、称号，战绩留在旧手机 -->
                     <div class="wl-label">换 手 机</div>
                     <div class="wl-mig">
-                        <div class="wl-mig-code" id="migCode">换手机只带积分：旧机点「生成移机码」，新机粘贴后点「迁入」</div>
+                        <div class="wl-mig-code" id="migCode">旧机点「生成换机码」，把二维码给新机扫；新机扫完自动迁入</div>
+                        <canvas class="wl-mig-qr hidden" id="migQrCanvas" width="180" height="180"></canvas>
                         <div class="wl-mig-row">
-                            <button class="wl-mig-btn" id="btnMigExport" type="button">生成移机码</button>
-                            <input class="wl-mig-input" id="migInput" maxlength="120" placeholder="粘贴旧手机的移机码" />
+                            <button class="wl-mig-btn" id="btnMigExport" type="button">生成换机码</button>
+                            <button class="wl-mig-btn" id="btnMigScan" type="button">扫码迁入</button>
+                        </div>
+                        <div class="wl-mig-row">
+                            <input class="wl-mig-input" id="migInput" maxlength="120" placeholder="扫不了码就把换机码粘在这里" />
                             <button class="wl-mig-btn gold" id="btnMigImport" type="button">迁入</button>
                         </div>
                     </div>

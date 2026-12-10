@@ -101,8 +101,8 @@ public final class AiContext {
         this.flowers = me.getFlowers().size();
         this.wallLeft = game.getWall() == null ? 0 : game.getWall().remaining();
         int count = 0;
-        for (GamePlayer p : game.getPlayers()) {
-            count += p.getDiscards().size();
+        for (GamePlayer player : game.getPlayers()) {
+            count += player.getDiscards().size();
         }
         this.discardCount = count;
     }
@@ -166,8 +166,8 @@ public final class AiContext {
     public int rank() {
         int my = me.getTotalScore();
         int rank = 0;
-        for (GamePlayer p : game.getPlayers()) {
-            if (p.getSeat() != seat && p.getTotalScore() > my) {
+        for (GamePlayer player : game.getPlayers()) {
+            if (player.getSeat() != seat && player.getTotalScore() > my) {
                 rank++;
             }
         }
@@ -182,9 +182,9 @@ public final class AiContext {
     public boolean hasScoreSpread() {
         int min = Integer.MAX_VALUE;
         int max = Integer.MIN_VALUE;
-        for (GamePlayer p : game.getPlayers()) {
-            min = Math.min(min, p.getTotalScore());
-            max = Math.max(max, p.getTotalScore());
+        for (GamePlayer player : game.getPlayers()) {
+            min = Math.min(min, player.getTotalScore());
+            max = Math.max(max, player.getTotalScore());
         }
         return max - min >= 5;
     }

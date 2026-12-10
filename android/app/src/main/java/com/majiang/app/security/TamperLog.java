@@ -73,7 +73,7 @@ public final class TamperLog {
                     lines.remove(0);
                 }
                 writeLines(dir, lines);
-            } catch (Exception e) {
+            } catch (Exception exception) {
                 // 记录失败没有补救手段：宁可少一条记录，也不能影响存档正常读写
             }
         }
@@ -146,7 +146,7 @@ public final class TamperLog {
                     out.add(line);
                 }
             }
-        } catch (Exception e) {
+        } catch (Exception exception) {
             // 读不出来就当没有记录
         } finally {
             IoUtil.closeQuietly(reader);
@@ -176,7 +176,7 @@ public final class TamperLog {
                 writer.write("\n");
             }
             writer.flush();
-        } catch (Exception e) {
+        } catch (Exception exception) {
             // 同上：记录写不进去不影响主流程
         } finally {
             IoUtil.closeQuietly(writer);

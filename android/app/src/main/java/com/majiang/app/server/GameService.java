@@ -90,21 +90,21 @@ public class GameService {
         if (scheduler != null) {
             return;
         }
-        scheduler = Executors.newScheduledThreadPool(8, r -> {
-            Thread t = new Thread(r, "mahjong-timer");
-            t.setDaemon(true);
-            return t;
+        scheduler = Executors.newScheduledThreadPool(8, item -> {
+            Thread worker = new Thread(item, "mahjong-timer");
+            worker.setDaemon(true);
+            return worker;
         });
         // BUG-038：判负/托管计时与节奏分开，各自 4 线程足够——任务都是「到点抢锁做一下」
-        timerScheduler = Executors.newScheduledThreadPool(4, r -> {
-            Thread t = new Thread(r, "mahjong-deadline");
-            t.setDaemon(true);
-            return t;
+        timerScheduler = Executors.newScheduledThreadPool(4, item -> {
+            Thread worker = new Thread(item, "mahjong-deadline");
+            worker.setDaemon(true);
+            return worker;
         });
-        cleanupScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
-            Thread t = new Thread(r, "mahjong-cleanup");
-            t.setDaemon(true);
-            return t;
+        cleanupScheduler = Executors.newSingleThreadScheduledExecutor(item -> {
+            Thread worker = new Thread(item, "mahjong-cleanup");
+            worker.setDaemon(true);
+            return worker;
         });
         cleanupScheduler.scheduleWithFixedDelay(this::cleanupSafe, 5, 5, TimeUnit.MINUTES);
         // OO-08：启动自检 —— 托管差额的实际账和影子账对一下，不平就留痕（设置页也会看到）
@@ -120,8 +120,8 @@ public class GameService {
     private void cleanupSafe() {
         try {
             cleanup();
-        } catch (Throwable t) {
-            Log.w("GameService", "房间回收失败，下一轮再试", t);
+        } catch (Throwable throwable) {
+            Log.w("GameService", "房间回收失败，下一轮再试", throwable);
         }
     }
 
@@ -162,21 +162,21 @@ public class GameService {
             return null;
         }
         try {
-            ScheduledExecutorService rhythm = Executors.newSingleThreadScheduledExecutor(r -> {
-                Thread t = new Thread(r, "mahjong-room-" + id);
-                t.setDaemon(true);
-                return t;
+            ScheduledExecutorService rhythm = Executors.newSingleThreadScheduledExecutor(item -> {
+                Thread worker = new Thread(item, "mahjong-room-" + id);
+                worker.setDaemon(true);
+                return worker;
             });
-            ScheduledExecutorService deadline = Executors.newSingleThreadScheduledExecutor(r -> {
-                Thread t = new Thread(r, "mahjong-room-" + id + "-dl");
-                t.setDaemon(true);
-                return t;
+            ScheduledExecutorService deadline = Executors.newSingleThreadScheduledExecutor(item -> {
+                Thread worker = new Thread(item, "mahjong-room-" + id + "-dl");
+                worker.setDaemon(true);
+                return worker;
             });
             ScheduledExecutorService[] pair = new ScheduledExecutorService[]{rhythm, deadline};
             roomPools.put(id, pair);
             return pair;
-        } catch (Throwable t) {
-            Log.w("GameService", "房间 " + id + " 建独立调度线程失败，退回共享池", t);
+        } catch (Throwable worker) {
+            Log.w("GameService", "房间 " + id + " 建独立调度线程失败，退回共享池", worker);
             return null;
         }
     }
@@ -192,9 +192,9 @@ public class GameService {
         if (pair == null) {
             return;
         }
-        for (ScheduledExecutorService s : pair) {
-            if (s != null) {
-                s.shutdown();
+        for (ScheduledExecutorService scheduledexecutorservice : pair) {
+            if (scheduledexecutorservice != null) {
+                scheduledexecutorservice.shutdown();
             }
         }
     }
@@ -218,29 +218,29 @@ public class GameService {
      */
     private void cleanup() {
         long now = System.currentTimeMillis();
-        for (Map.Entry<String, Room> e : new ArrayList<>(rooms.entrySet())) {
-            Room r = e.getValue();
+        for (Map.Entry<String, Room> entry : new ArrayList<>(rooms.entrySet())) {
+            Room room = entry.getValue();
             // 爸爸 2026-12-04：一个真人都不剩的房间不用等一小时，直接删（托管清座后可能停在这里）
-            boolean noHuman = !r.hasHuman();
-            boolean stale = !noHuman && now - r.getLastActive() > ROOM_TTL_MS
-                    && r.getStatus() != Room.Status.PLAYING;
+            boolean noHuman = !room.hasHuman();
+            boolean stale = !noHuman && now - room.getLastActive() > ROOM_TTL_MS
+                    && room.getStatus() != Room.Status.PLAYING;
             // OO-17：开着局却没人真动过手（全员托管 + 引擎卡住），也收
             boolean zombiePlaying = !noHuman && !stale
-                    && r.idlePlayingTooLong(now, PLAYING_IDLE_MS);
+                    && room.idlePlayingTooLong(now, PLAYING_IDLE_MS);
             if (!noHuman && !stale && !zombiePlaying) {
                 continue;
             }
             // BUG-109：删房只有一条路径 —— 和 dissolveIfNoHuman 一样先 close() 结账再摘掉。
             // 以前这里直接 remove + 收线程，没走 close()/persistScoresAtClose，上一局的账不落。
             try {
-                r.close();
-            } catch (Throwable t) {
-                Log.w("GameService", "房间 " + e.getKey() + " 关闭落账失败", t);
+                room.close();
+            } catch (Throwable throwable) {
+                Log.w("GameService", "房间 " + entry.getKey() + " 关闭落账失败", throwable);
             }
-            RunLog.i("ROOM", "room=" + e.getKey() + " op=purge reason="
+            RunLog.info("ROOM", "room=" + entry.getKey() + " op=purge reason="
                     + (noHuman ? "no-human" : zombiePlaying ? "playing-idle-30m" : "idle-1h"));
-            rooms.remove(e.getKey());
-            releaseRoomPools(e.getKey());
+            rooms.remove(entry.getKey());
+            releaseRoomPools(entry.getKey());
         }
     }
 
@@ -297,7 +297,7 @@ public class GameService {
         }
         rooms.put(id, room);
         // OO-11：建房留痕（建房是整条时间线的起点，后面按 room= 就能串起来）
-        RunLog.i("ROOM", "room=" + id + " op=create single=" + (single ? 1 : 0)
+        RunLog.info("ROOM", "room=" + id + " op=create single=" + (single ? 1 : 0)
                 + " host=" + playerName + " seat0=" + (host == null ? "-" : host.getSeat()));
         return room;
         } catch (RuntimeException ex) {
@@ -326,13 +326,13 @@ public class GameService {
         if (room.freeSeat() < 0) {
             throw new ApiException("房间已满（4 人）");
         }
-        GamePlayer p = room.addHuman(playerName, deviceToken);
-        if (p == null) {
+        GamePlayer player = room.addHuman(playerName, deviceToken);
+        if (player == null) {
             throw new ApiException("房间已满（4 人）");
         }
         room.setLastEvent(playerName + " 加入房间");
-        RunLog.i("ROOM", "room=" + room.getId() + " op=join name=" + playerName + " seat=" + p.getSeat());
-        return p;
+        RunLog.info("ROOM", "room=" + room.getId() + " op=join name=" + playerName + " seat=" + player.getSeat());
+        return player;
     }
 
     public Room require(String roomId) {

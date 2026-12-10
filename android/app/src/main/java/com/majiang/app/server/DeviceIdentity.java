@@ -79,26 +79,26 @@ public final class DeviceIdentity {
             try {
                 String text = readAll(file);
                 @SuppressWarnings("unchecked")
-                Map<String, Object> m = new Gson().fromJson(text, Map.class);
-                if (m != null) {
-                    Object tokenValue = m.get("deviceToken");
+                Map<String, Object> map = new Gson().fromJson(text, Map.class);
+                if (map != null) {
+                    Object tokenValue = map.get("deviceToken");
                     if (tokenValue != null) {
                         String tokenText = String.valueOf(tokenValue).trim();
                         if (!tokenText.isEmpty()) {
                             token = tokenText;
                         }
                     }
-                    Object ipValue = m.get("ip");
+                    Object ipValue = map.get("ip");
                     if (ipValue != null) {
                         savedIp = String.valueOf(ipValue);
                     }
-                    Object createdValue = m.get("createdAt");
+                    Object createdValue = map.get("createdAt");
                     if (createdValue instanceof Number) {
                         savedAt = ((Number) createdValue).longValue();
                     }
                 }
-            } catch (Throwable e) {
-                Log.w(TAG, "读取设备身份存档失败，将重新生成", e);
+            } catch (Throwable throwable) {
+                Log.w(TAG, "读取设备身份存档失败，将重新生成", throwable);
             }
         }
 
@@ -162,9 +162,9 @@ public final class DeviceIdentity {
             sb.append(String.format("%02x", count & 0xFF));
         }
         sb.append(Long.toString(ts, 36));
-        Random r = new Random();
+        Random random = new Random();
         for (int index = 0; index < 6; index++) {
-            sb.append(Character.forDigit(r.nextInt(16), 16));
+            sb.append(Character.forDigit(random.nextInt(16), 16));
         }
         return sb.toString();
     }
@@ -172,12 +172,12 @@ public final class DeviceIdentity {
     /**
      * 简单读全文（存档很小，一次读完即可）
      */
-    private static String readAll(File f) throws Exception {
+    private static String readAll(File file) throws Exception {
         StringBuilder sb = new StringBuilder();
-        try (FileInputStream fis = new FileInputStream(f);
-             BufferedReader r = new BufferedReader(new InputStreamReader(fis, StandardCharsets.UTF_8))) {
+        try (FileInputStream fis = new FileInputStream(file);
+             BufferedReader bufferedreader = new BufferedReader(new InputStreamReader(fis, StandardCharsets.UTF_8))) {
             String line;
-            while ((line = r.readLine()) != null) {
+            while ((line = bufferedreader.readLine()) != null) {
                 sb.append(line);
             }
         }
@@ -209,31 +209,31 @@ public final class DeviceIdentity {
      * 给 NativeBridge / 管理接口用的完整信息
      */
     public Map<String, Object> toMap() {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("deviceToken", deviceToken);
-        m.put("ip", ip);
-        m.put("createdAt", createdAt);
-        return m;
+        Map<String, Object> currentMap = new LinkedHashMap<>();
+        currentMap.put("deviceToken", deviceToken);
+        currentMap.put("ip", ip);
+        currentMap.put("createdAt", createdAt);
+        return currentMap;
     }
 
     /**
      * 把身份写进 filesDir/device-id.json（只在首次生成时调用一次）
      */
     private void persist(String token, String ip, long createdAt) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("deviceToken", token);
-        m.put("ip", ip);
-        m.put("createdAt", createdAt);
-        m.put("version", 1);
-        String json = new Gson().toJson(m);
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("deviceToken", token);
+        map.put("ip", ip);
+        map.put("createdAt", createdAt);
+        map.put("version", 1);
+        String json = new Gson().toJson(map);
         try (FileOutputStream fos = new FileOutputStream(file);
-             OutputStreamWriter w = new OutputStreamWriter(fos, StandardCharsets.UTF_8)) {
-            w.write(json);
-            w.flush();
+             OutputStreamWriter outputstreamwriter = new OutputStreamWriter(fos, StandardCharsets.UTF_8)) {
+            outputstreamwriter.write(json);
+            outputstreamwriter.flush();
             Log.i(TAG, "设备身份已落盘: " + file.getAbsolutePath());
-        } catch (Exception e) {
+        } catch (Exception exception) {
             // 写盘失败也不影响本次运行，下次启动会再试；但不能把 token 丢了
-            Log.e(TAG, "设备身份写盘失败", e);
+            Log.e(TAG, "设备身份写盘失败", exception);
         }
     }
 }

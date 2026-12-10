@@ -45,12 +45,12 @@ public class LanDiscovery {
         try {
             return new RoomInfo(parts[0], Integer.parseInt(parts[1]), Integer.parseInt(parts[2]),
                     parts[3], Long.parseLong(parts[4]));
-        } catch (Exception e) {
+        } catch (Exception exception) {
             return null;
         }
     }
 
-    public interface OnRoomFound { void onRoom(RoomInfo r); }
+    public interface OnRoomFound { void onRoom(RoomInfo roominfo); }
 
     /**
      * 取本机局域网 IP：遍历网卡，跳过 loopback / virtual / p2p / 蜂窝网卡，
@@ -72,9 +72,9 @@ public class LanDiscovery {
                         || name.startsWith("dummy") || name.startsWith("ccmni")) continue;
                 Enumeration<InetAddress> addrs = ni.getInetAddresses();
                 while (addrs.hasMoreElements()) {
-                    InetAddress a = addrs.nextElement();
-                    if (!(a instanceof Inet4Address) || a.isLoopbackAddress()) continue;
-                    String ip = a.getHostAddress();
+                    InetAddress inetaddress = addrs.nextElement();
+                    if (!(inetaddress instanceof Inet4Address) || inetaddress.isLoopbackAddress()) continue;
+                    String ip = inetaddress.getHostAddress();
                     if (!isPrivateIpv4(ip)) continue;
                     // WiFi / 有线优先，其他私网网卡兜底
                     if (name.startsWith("wlan") || name.startsWith("eth")) return ip;
@@ -89,26 +89,26 @@ public class LanDiscovery {
     /** 加入者用：监听 UDP_PORT 毫秒，返回所有发现的房间 */
     public static List<RoomInfo> scan(int scanMs) {
         Map<String, RoomInfo> best = new ConcurrentHashMap<>();
-        try (DatagramSocket s = new DatagramSocket(UDP_PORT)) {
-            s.setSoTimeout(scanMs);
+        try (DatagramSocket socket = new DatagramSocket(UDP_PORT)) {
+            socket.setSoTimeout(scanMs);
             byte[] buf = new byte[512];
             long start = System.currentTimeMillis();
             while (System.currentTimeMillis() - start < scanMs) {
-                DatagramPacket p = new DatagramPacket(buf, buf.length);
-                try { s.receive(p); } catch (IOException e) { break; }
-                String msg = new String(buf, 0, p.getLength(), StandardCharsets.UTF_8);
-                RoomInfo r = parse(msg);
-                if (r != null && System.currentTimeMillis() - r.ts < TTL_MS) {
+                DatagramPacket datagrampacket = new DatagramPacket(buf, buf.length);
+                try { socket.receive(datagrampacket); } catch (IOException iOException) { break; }
+                String msg = new String(buf, 0, datagrampacket.getLength(), StandardCharsets.UTF_8);
+                RoomInfo roominfo = parse(msg);
+                if (roominfo != null && System.currentTimeMillis() - roominfo.ts < TTL_MS) {
                     // 同一台手机可能同时发几条广播，保留最新的
-                    RoomInfo old = best.get(r.ip);
-                    if (old == null || r.ts > old.ts) best.put(r.ip, r);
+                    RoomInfo old = best.get(roominfo.ip);
+                    if (old == null || roominfo.ts > old.ts) best.put(roominfo.ip, roominfo);
                 }
             }
-        } catch (SocketException e) {
-            Log.w(TAG, "scan 中断: " + e.getMessage());
+        } catch (SocketException socketException) {
+            Log.w(TAG, "scan 中断: " + socketException.getMessage());
         }
         List<RoomInfo> out = new CopyOnWriteArrayList<>(best.values());
-        Collections.sort(out, (a, b) -> Long.compare(b.ts, a.ts));
+        Collections.sort(out, (firstEntry, secondEntry) -> Long.compare(secondEntry.ts, firstEntry.ts));
         return out;
     }
 
@@ -119,10 +119,10 @@ public class LanDiscovery {
         if (ip == null) return false;
         if (ip.startsWith("10.") || ip.startsWith("192.168.")) return true;
         if (ip.startsWith("172.")) {
-            String[] p = ip.split("\\.");
-            if (p.length == 4) {
+            String[] arguments = ip.split("\\.");
+            if (arguments.length == 4) {
                 try {
-                    int second = Integer.parseInt(p[1]);
+                    int second = Integer.parseInt(arguments[1]);
                     return second >= 16 && second <= 31;
                 } catch (NumberFormatException ignored) {
                 }
@@ -161,7 +161,7 @@ public class LanDiscovery {
         private final int wsPort;
         private String roomId;
         private volatile boolean running;
-        private Thread t;
+        private Thread thread;
 
         /**
          * @param httpPort 房主 HTTP 实际监听端口（加入者 fetch 用，必须一起广播，否则会打到错误端口）
@@ -179,7 +179,7 @@ public class LanDiscovery {
             bindIp = getLanIp();
             if (bindIp == null) { Log.w(TAG, "没连 WiFi，不发广播"); return; }
             try { socket = new DatagramSocket(); socket.setBroadcast(true); }
-            catch (SocketException e) { Log.e(TAG, "广播 socket 失败", e);
+            catch (SocketException socketException) { Log.e(TAG, "广播 socket 失败", socketException);
                 return;
             }
             running = true;
@@ -192,25 +192,25 @@ public class LanDiscovery {
                     InetAddress subnet = InetAddress.getByName(pa[0] + "." + pa[1] + "." + pa[2] + ".255");
                     if (!targets.contains(subnet)) targets.add(subnet);
                 }
-            } catch (Exception e) {
-                Log.w(TAG, "组装广播地址失败", e);
+            } catch (Exception exception) {
+                Log.w(TAG, "组装广播地址失败", exception);
             }
-            t = new Thread(() -> {
+            thread = new Thread(() -> {
                 while (running) {
                     try {
                         // 格式：MAJIA:ip:httpPort:wsPort:roomId:timestamp
                         String msg = PREFIX + bindIp + ":" + httpPort + ":" + wsPort + ":"
                                 + roomId + ":" + System.currentTimeMillis();
                         byte[] data = msg.getBytes(StandardCharsets.UTF_8);
-                        for (InetAddress a : targets) {
-                            socket.send(new DatagramPacket(data, data.length, a, UDP_PORT));
+                        for (InetAddress inetaddress : targets) {
+                            socket.send(new DatagramPacket(data, data.length, inetaddress, UDP_PORT));
                         }
-                    } catch (IOException e) { Log.w(TAG, "广播发送失败: " + e.getMessage()); }
-                    try { Thread.sleep(1000); } catch (InterruptedException e) { break; }
+                    } catch (IOException iOException) { Log.w(TAG, "广播发送失败: " + iOException.getMessage()); }
+                    try { Thread.sleep(1000); } catch (InterruptedException interruptedException) { break; }
                 }
             }, "udp-broadcast");
-            t.setDaemon(true);
-            t.start();
+            thread.setDaemon(true);
+            thread.start();
         }
 
         public synchronized void stop() {

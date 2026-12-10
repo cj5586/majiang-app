@@ -374,9 +374,9 @@ public class MainActivity extends AppCompatActivity {
                 });
                 server = candidate;
                 return true;
-            } catch (IOException e) {
-                lastError = e;
-                Log.w(TAG, "端口 " + port + " 启动失败，尝试下一个", e);
+            } catch (IOException iOException) {
+                lastError = iOException;
+                Log.w(TAG, "端口 " + port + " 启动失败，尝试下一个", iOException);
                 try {
                     candidate.stop();
                 } catch (Exception ignored) {
@@ -416,15 +416,11 @@ public class MainActivity extends AppCompatActivity {
     /* WebView                                                             */
     /* ------------------------------------------------------------------ */
 
+    /**
+     * 创建承载整个前端的 WebView，并把 JS 桥、下载、权限这些一次性接好。
+     * <p>只在这里 new 一次，改配置统一改这个方法的链式调用，别在别处再建第二个 WebView。
+     */
     @SuppressLint("SetJavaScriptEnabled")
-    /**
-     * 创建承载整个前端的 WebView，并把 JS 桥、下载、权限这些一次性接好。
-     * <p>只在这里 new 一次，改配置统一改这个方法的链式调用，别在别处再建第二个 WebView。
-     */
-    /**
-     * 创建承载整个前端的 WebView，并把 JS 桥、下载、权限这些一次性接好。
-     * <p>只在这里 new 一次，改配置统一改这个方法的链式调用，别在别处再建第二个 WebView。
-     */
     private void createWebView() {
         webView = new WebView(this);
         webView.setBackgroundColor(Color.parseColor("#0D5C36"));
@@ -447,35 +443,35 @@ public class MainActivity extends AppCompatActivity {
                 FrameLayout.LayoutParams.MATCH_PARENT));
         setContentView(root);
 
-        WebSettings s = webView.getSettings();
-        s.setJavaScriptEnabled(true);
+        WebSettings websettings = webView.getSettings();
+        websettings.setJavaScriptEnabled(true);
         // localStorage：设置项、昵称、主题都靠它持久化
-        s.setDomStorageEnabled(true);
+        websettings.setDomStorageEnabled(true);
         // 页面全部走 http://127.0.0.1，不需要文件系统浏览；但选头像要能从系统图片库里取一张，
         // 图片库给的是 content:// 地址，所以 content 访问得开着（只在这条链路上用到）
-        s.setAllowFileAccess(false);
-        s.setAllowContentAccess(true);
-        s.setJavaScriptCanOpenWindowsAutomatically(false);
-        s.setSupportMultipleWindows(false);
-        s.setUseWideViewPort(true);
+        websettings.setAllowFileAccess(false);
+        websettings.setAllowContentAccess(true);
+        websettings.setJavaScriptCanOpenWindowsAutomatically(false);
+        websettings.setSupportMultipleWindows(false);
+        websettings.setUseWideViewPort(true);
         // 关掉 overview：它会把页面又缩回整屏宽度，从而顶掉下面算好的 setInitialScale
-        s.setLoadWithOverviewMode(false);
-        s.setSupportZoom(false);
-        s.setBuiltInZoomControls(false);
-        s.setDisplayZoomControls(false);
-        s.setMediaPlaybackRequiresUserGesture(false);
+        websettings.setLoadWithOverviewMode(false);
+        websettings.setSupportZoom(false);
+        websettings.setBuiltInZoomControls(false);
+        websettings.setDisplayZoomControls(false);
+        websettings.setMediaPlaybackRequiresUserGesture(false);
         // 固定文字缩放：系统字体调大时不破坏牌桌布局
-        s.setTextZoom(100);
+        websettings.setTextZoom(100);
         // 缓存策略：本地资源，每次校验，改了前端不用清数据
-        s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        websettings.setCacheMode(WebSettings.LOAD_DEFAULT);
         // minSdk 26，不用再判版本
-        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        websettings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
 
         // ---- 渲染性能（老内核如 A35 Chrome 76 需要显式提示） ----
         // 提升渲染优先级：WebView 在主线程上渲染动画时能抢更多 CPU
-        s.setRenderPriority(WebSettings.RenderPriority.HIGH);
+        websettings.setRenderPriority(WebSettings.RenderPriority.HIGH);
         // 平滑过渡：CSS transition/animation 在老内核上走更优的合成路径
-        s.setEnableSmoothTransition(true);
+        websettings.setEnableSmoothTransition(true);
         applyPageScale(webView);
         // 内核太旧时页面只剩一块说明 + 一个按钮，按钮通过这个桥把应用市场直接叫起来
         webView.addJavascriptInterface(nativeBridge = new NativeBridge(), "MajiangNative");
@@ -505,8 +501,8 @@ public class MainActivity extends AppCompatActivity {
                 try {
                     startActivityForResult(intent, REQ_PICK_IMAGE);
                     return true;
-                } catch (Exception e) {
-                    Log.w(TAG, "打不开系统图片库", e);
+                } catch (Exception exception) {
+                    Log.w(TAG, "打不开系统图片库", exception);
                     filePathCallback = null;
                     callback.onReceiveValue(null);
                     Toast.makeText(MainActivity.this, "打不开图片库", Toast.LENGTH_SHORT).show();
@@ -588,8 +584,8 @@ public class MainActivity extends AppCompatActivity {
         webView = null;
         try {
             createWebView();
-        } catch (Exception e) {
-            Log.e(TAG, "重建 WebView 失败", e);
+        } catch (Exception exception) {
+            Log.e(TAG, "重建 WebView 失败", exception);
         }
         if (old != null) {
             try {
@@ -719,9 +715,9 @@ public class MainActivity extends AppCompatActivity {
                     return "{\"ok\":false,\"msg\":\"WS 启动失败\"}";
                 }
                 return "{\"ok\":true,\"wsPort\":" + wsPort + "}";
-            } catch (Throwable t) {
-                Log.e(TAG, "startSoloPush 异常", t);
-                return "{\"ok\":false,\"msg\":\"" + t.getClass().getSimpleName() + "\"}";
+            } catch (Throwable throwable) {
+                Log.e(TAG, "startSoloPush 异常", throwable);
+                return "{\"ok\":false,\"msg\":\"" + throwable.getClass().getSimpleName() + "\"}";
             }
         }
 
@@ -754,76 +750,35 @@ public class MainActivity extends AppCompatActivity {
                 String json = gson.toJson(resp);
                 Log.i(TAG, "startLan 成功: " + json);
                 return json;
-            } catch (IOException e) {
-                Log.e(TAG, "startLan 失败(IOException)", e);
-                return "{\"ok\":false,\"msg\":\"启动 LAN 失败: " + e.getMessage() + "\"}";
-            } catch (Throwable t) {
-                Log.e(TAG, "startLan 异常", t);
-                return "{\"ok\":false,\"msg\":\"startLan异常: " + t.getClass().getSimpleName() + ": " + t.getMessage() + "\"}";
+            } catch (IOException iOException) {
+                Log.e(TAG, "startLan 失败(IOException)", iOException);
+                return "{\"ok\":false,\"msg\":\"启动 LAN 失败: " + iOException.getMessage() + "\"}";
+            } catch (Throwable throwable) {
+                Log.e(TAG, "startLan 异常", throwable);
+                return "{\"ok\":false,\"msg\":\"startLan异常: " + throwable.getClass().getSimpleName() + ": " + throwable.getMessage() + "\"}";
             }
         }
 
         /**
-         * 房主调用：退出 LAN 模式，停 WS 和 UDP 广播。
+         * 离开联机房间时唯一要调的一条：只收 8888 / WS / UDP 广播，App 进程留着。
          *
-         * <p>2026-12-07 爸爸口径：联机这场结束就直接退进程，不能把 8888 一直对全网开着。
-         * 所以只要这次调用真是在 LAN 模式里收摊，停完服务就把 App 关掉。
-         */
-        @JavascriptInterface
-        public String stopLan() {
-            boolean wasLan = false;
-            try {
-                wasLan = server != null && server.isLanMode();
-                if (server != null) {
-                    server.stopLan();
-                }
-            } catch (Throwable t) {
-                Log.e(TAG, "stopLan 异常", t);
-                return "{\"ok\":false,\"msg\":\"stopLan异常: " + t.getMessage() + "\"}";
-            }
-            if (wasLan) {
-                RunLog.i("APP", "op=quit trigger=stopLan");
-                quitAppAfterLan();
-            }
-            return "{\"ok\":true}";
-        }
-
-        /**
-         * BUG-114：被动掉出房间时用这一条 —— 只收 8888 / WS / UDP 广播，进程留着。
-         *
-         * <p>房间被系统解散、被踢、断线判定房没了，这些都不是用户主动收摊：以前一律走
-         * {@link #stopLan()}，房主 App 直接被结束，想重开一桌只能重开 App。
-         * 主动点「离开」仍然走 stopLan（那个才退进程）。
+         * <p>2026-12-10 爸爸口径（S-01 选 C）：不管是自己点「离开」，还是房间被解散、被踢、
+         * 断线判定房没了，都走这里 —— 停完服务回首页，想再开一桌直接点首页的按钮。
+         * 以前房主自己点离开会把整个 App 结束掉，重开一桌还得重开 App。
          */
         @JavascriptInterface
         public String stopLanQuiet() {
-            // BUG-114：被动掉出走这条，进程留着 —— 日志里能和「主动离开」分开对
-            RunLog.i("APP", "op=lan-stop quiet=1");
+            // 日志里统一记一条，排查「回家后 8888 还开着」时好对上
+            RunLog.info("APP", "op=lan-stop quiet=1");
             try {
                 if (server != null) {
                     server.stopLan();
                 }
-            } catch (Throwable t) {
-                Log.e(TAG, "stopLanQuiet 异常", t);
-                return "{\"ok\":false,\"msg\":\"stopLanQuiet异常: " + t.getMessage() + "\"}";
+            } catch (Throwable throwable) {
+                Log.e(TAG, "stopLanQuiet 异常", throwable);
+                return "{\"ok\":false,\"msg\":\"stopLanQuiet异常: " + throwable.getMessage() + "\"}";
             }
             return "{\"ok\":true}";
-        }
-
-        /** 联机收摊：先回一句悄悄话，再把进程收掉（爸爸 2026-12-07 口径） */
-        private void quitAppAfterLan() {
-            RunLog.i(TAG, "op=quit finishAndRemoveTask");
-            MainActivity.this.runOnUiThread(() -> {
-                Toast.makeText(MainActivity.this, "联机已结束，程序退出", Toast.LENGTH_SHORT).show();
-                try {
-                    MainActivity.this.finishAndRemoveTask();
-                } catch (Throwable t) {
-                    MainActivity.this.finish();
-                }
-                // finish 之后服务端线程和 WebView 还在，手动收一下，别留后台监听
-                new Handler(Looper.getMainLooper()).postDelayed(
-                        () -> Process.killProcess(Process.myPid()), 700);
-            });
         }
 
         /**
@@ -841,17 +796,17 @@ public class MainActivity extends AppCompatActivity {
                 List<LanDiscovery.RoomInfo> rooms =
                         LanDiscovery.scan(scanMs);
                 List<Map<String, Object>> out = new ArrayList<>();
-                for (LanDiscovery.RoomInfo r : rooms) {
-                    Map<String, Object> m = new LinkedHashMap<>();
-                    m.put("ip", r.ip);
-                    m.put("port", r.httpPort);
-                    m.put("wsPort", r.wsPort);
-                    m.put("roomId", r.roomId);
-                    out.add(m);
+                for (LanDiscovery.RoomInfo roominfo : rooms) {
+                    Map<String, Object> currentMap = new LinkedHashMap<>();
+                    currentMap.put("ip", roominfo.ip);
+                    currentMap.put("port", roominfo.httpPort);
+                    currentMap.put("wsPort", roominfo.wsPort);
+                    currentMap.put("roomId", roominfo.roomId);
+                    out.add(currentMap);
                 }
                 return gson.toJson(out);
-            } catch (Throwable t) {
-                Log.e(TAG, "scanLan 异常", t);
+            } catch (Throwable throwable) {
+                Log.e(TAG, "scanLan 异常", throwable);
                 return "[]";
             }
         }
@@ -872,8 +827,8 @@ public class MainActivity extends AppCompatActivity {
         public String getDeviceToken() {
             try {
                 return gson.toJson(DeviceIdentity.get(getApplicationContext()).toMap());
-            } catch (Throwable t) {
-                Log.e(TAG, "getDeviceToken 失败", t);
+            } catch (Throwable throwable) {
+                Log.e(TAG, "getDeviceToken 失败", throwable);
                 return "{\"deviceToken\":\"\"}";
             }
         }
@@ -901,18 +856,18 @@ public class MainActivity extends AppCompatActivity {
                     return "{\"ok\":false,\"needEnable\":true,\"msg\":\"请先打开蓝牙\"}";
                 }
                 List<Map<String, Object>> list = new ArrayList<>();
-                for (BluetoothDevice d : ba.getBondedDevices()) {
-                    Map<String, Object> m = new LinkedHashMap<>();
-                    m.put("name", d.getName() == null ? "未知设备" : d.getName());
-                    m.put("address", d.getAddress());
-                    list.add(m);
+                for (BluetoothDevice bluetoothdevice : ba.getBondedDevices()) {
+                    Map<String, Object> map = new LinkedHashMap<>();
+                    map.put("name", bluetoothdevice.getName() == null ? "未知设备" : bluetoothdevice.getName());
+                    map.put("address", bluetoothdevice.getAddress());
+                    list.add(map);
                 }
                 Map<String, Object> resp = new LinkedHashMap<>();
                 resp.put("ok", true);
                 resp.put("devices", list);
                 return gson.toJson(resp);
-            } catch (Throwable t) {
-                Log.e(TAG, "btList 异常", t);
+            } catch (Throwable throwable) {
+                Log.e(TAG, "btList 异常", throwable);
                 return "{\"ok\":false,\"msg\":\"读取蓝牙列表失败\"}";
             }
         }
@@ -940,9 +895,9 @@ public class MainActivity extends AppCompatActivity {
                 server.setBtRelay(btRelay);
                 Log.i(TAG, "btHostStart room=" + roomId + " ok=" + ok);
                 return ok ? "{\"ok\":true}" : "{\"ok\":false,\"msg\":\"蓝牙启动失败，请确认蓝牙已打开\"}";
-            } catch (Throwable t) {
-                Log.e(TAG, "btHostStart 异常", t);
-                return "{\"ok\":false,\"msg\":\"蓝牙启动异常：" + t.getClass().getSimpleName() + "\"}";
+            } catch (Throwable throwable) {
+                Log.e(TAG, "btHostStart 异常", throwable);
+                return "{\"ok\":false,\"msg\":\"蓝牙启动异常：" + throwable.getClass().getSimpleName() + "\"}";
             }
         }
 
@@ -960,7 +915,7 @@ public class MainActivity extends AppCompatActivity {
                     server.setBtRelay(null);
                 }
                 return "{\"ok\":true}";
-            } catch (Throwable t) {
+            } catch (Throwable throwable) {
                 return "{\"ok\":false,\"msg\":\"关闭蓝牙失败\"}";
             }
         }
@@ -1034,8 +989,8 @@ public class MainActivity extends AppCompatActivity {
                 }
                 Log.w(TAG, "btConnect 失败: " + address);
                 return "{\"ok\":false,\"msg\":\"连不上对方，请确认两台手机已配对、房主已点「蓝牙开房」\"}";
-            } catch (Throwable t) {
-                Log.e(TAG, "btConnect 异常", t);
+            } catch (Throwable throwable) {
+                Log.e(TAG, "btConnect 异常", throwable);
                 return "{\"ok\":false,\"msg\":\"蓝牙连接异常\"}";
             }
         }
@@ -1051,8 +1006,8 @@ public class MainActivity extends AppCompatActivity {
                 }
                 String info = btClient.info();
                 return "{\"ok\":true,\"info\":" + info + "}";
-            } catch (Throwable t) {
-                Log.w(TAG, "btInfo 失败: " + t.getMessage());
+            } catch (Throwable throwable) {
+                Log.w(TAG, "btInfo 失败: " + throwable.getMessage());
                 return "{\"ok\":false,\"msg\":\"读取房间信息失败\"}";
             }
         }
@@ -1068,7 +1023,7 @@ public class MainActivity extends AppCompatActivity {
                 }
                 boolean ok = btClient.bind(roomId, token);
                 return ok ? "{\"ok\":true}" : "{\"ok\":false,\"msg\":\"绑定座位失败\"}";
-            } catch (Throwable t) {
+            } catch (Throwable throwable) {
                 return "{\"ok\":false,\"msg\":\"绑定座位失败\"}";
             }
         }
@@ -1087,7 +1042,7 @@ public class MainActivity extends AppCompatActivity {
                     server.setBtClient(null);
                 }
                 return "{\"ok\":true}";
-            } catch (Throwable t) {
+            } catch (Throwable throwable) {
                 return "{\"ok\":false,\"msg\":\"断开失败\"}";
             }
         }
@@ -1151,18 +1106,18 @@ public class MainActivity extends AppCompatActivity {
                 if (!dir.exists() && !dir.mkdirs()) {
                     return "{\"ok\":false,\"msg\":\"目录创建失败\"}";
                 }
-                File f = new File(dir, name);
-                FileOutputStream fos = new FileOutputStream(f);
+                File file = new File(dir, name);
+                FileOutputStream fos = new FileOutputStream(file);
                 try {
                     fos.write(bytes);
                     fos.flush();
                 } finally {
                     fos.close();
                 }
-                return "{\"ok\":true,\"path\":\"" + f.getAbsolutePath() + "\"}";
-            } catch (Throwable t) {
-                Log.e(TAG, "saveImage 失败", t);
-                return "{\"ok\":false,\"msg\":\"保存失败：" + t.getClass().getSimpleName() + "\"}";
+                return "{\"ok\":true,\"path\":\"" + file.getAbsolutePath() + "\"}";
+            } catch (Throwable throwable) {
+                Log.e(TAG, "saveImage 失败", throwable);
+                return "{\"ok\":false,\"msg\":\"保存失败：" + throwable.getClass().getSimpleName() + "\"}";
             }
         }
 
@@ -1180,8 +1135,8 @@ public class MainActivity extends AppCompatActivity {
                 if (!dir.exists() && !dir.mkdirs()) {
                     return "{\"ok\":false,\"msg\":\"临时目录创建失败\"}";
                 }
-                final File f = new File(dir, cleanImageName(fileName));
-                FileOutputStream fos = new FileOutputStream(f);
+                final File file = new File(dir, cleanImageName(fileName));
+                FileOutputStream fos = new FileOutputStream(file);
                 try {
                     fos.write(bytes);
                     fos.flush();
@@ -1189,7 +1144,7 @@ public class MainActivity extends AppCompatActivity {
                     fos.close();
                 }
                 final Uri uri = androidx.core.content.FileProvider.getUriForFile(
-                        MainActivity.this, getPackageName() + ".fileprovider", f);
+                        MainActivity.this, getPackageName() + ".fileprovider", file);
                 runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
@@ -1199,14 +1154,14 @@ public class MainActivity extends AppCompatActivity {
                         it.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                         try {
                             startActivity(Intent.createChooser(it, "分享战绩"));
-                        } catch (Throwable t) {
-                            Log.w(TAG, "分享面板打不开: " + t.getMessage());
+                        } catch (Throwable throwable) {
+                            Log.w(TAG, "分享面板打不开: " + throwable.getMessage());
                         }
                     }
                 });
                 return "{\"ok\":true}";
-            } catch (Throwable t) {
-                Log.e(TAG, "shareImage 失败", t);
+            } catch (Throwable throwable) {
+                Log.e(TAG, "shareImage 失败", throwable);
                 return "{\"ok\":false,\"msg\":\"分享失败\"}";
             }
         }
@@ -1224,8 +1179,8 @@ public class MainActivity extends AppCompatActivity {
             }
             try {
                 return Base64.decode(dataUrl.substring(comma + 1), Base64.DEFAULT);
-            } catch (Throwable t) {
-                Log.w(TAG, "图片 base64 解析失败: " + t.getMessage());
+            } catch (Throwable throwable) {
+                Log.w(TAG, "图片 base64 解析失败: " + throwable.getMessage());
                 return null;
             }
         }
@@ -1263,11 +1218,6 @@ public class MainActivity extends AppCompatActivity {
         return null;
     }
 
-    /**
-     * 读系统 WebView 内核版本号。
-     *
-     * @return 版本号字符串，读不到时返回「未知」
-     */
     /**
      * 读系统 WebView 内核版本号。
      *
@@ -1375,17 +1325,17 @@ public class MainActivity extends AppCompatActivity {
 
     /** 页面首帧已出，淡出并摘掉启动画面；重复调用无副作用 */
     private void hideSplash() {
-        final View v = splashView;
-        if (v == null) {
+        final View view = splashView;
+        if (view == null) {
             return;
         }
         splashView = null;
-        v.animate().alpha(0f).setDuration(280).withEndAction(new Runnable() {
+        view.animate().alpha(0f).setDuration(280).withEndAction(new Runnable() {
             @Override
             public void run() {
-                ViewGroup parent = (ViewGroup) v.getParent();
+                ViewGroup parent = (ViewGroup) view.getParent();
                 if (parent != null) {
-                    parent.removeView(v);
+                    parent.removeView(view);
                 }
             }
         }).start();
@@ -1395,6 +1345,10 @@ public class MainActivity extends AppCompatActivity {
     /* 返回键：优先让玩家退回首页，而不是直接退出 App                        */
     /* ------------------------------------------------------------------ */
 
+    /**
+     * 返回键：页面能回退就先回退；退不动了交给前端 appBack() 判断，
+     * 前端回 exit 才走「再按一次退出」的确认，免得在牌桌上误触退出。
+     */
     private void handleBack() {
         if (webView == null) {
             // 页面都没起来，没什么可退的，直接关掉
@@ -1419,9 +1373,6 @@ public class MainActivity extends AppCompatActivity {
                 });
     }
 
-    /**
-     * 按返回键时的退出确认：牌桌 / 表单里先让页面自己处理，页面不要才弹二次确认。
-     */
     /**
      * 按返回键时的退出确认：牌桌 / 表单里先让页面自己处理，页面不要才弹二次确认。
      */

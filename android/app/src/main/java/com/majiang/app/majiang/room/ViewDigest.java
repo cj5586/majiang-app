@@ -49,24 +49,24 @@ public final class ViewDigest {
             return seed * 31 + 7;
         }
         if (value instanceof Map) {
-            Map<?, ?> m = (Map<?, ?>) value;
-            int out = seed * 31 + m.size();
-            for (Map.Entry<?, ?> e : m.entrySet()) {
+            Map<?, ?> map = (Map<?, ?>) value;
+            int out = seed * 31 + map.size();
+            for (Map.Entry<?, ?> entry : map.entrySet()) {
                 // 读秒不是牌局状态：它每秒都在变，混进来号码就每秒都变，
                 // 增量接口（unchanged）永远命中不了。牌桌读秒本来就是前端本地跑的，
                 // 服务端这一份只当校准值用，所以这里跳过它。
-                if (COUNTDOWN_KEY.equals(e.getKey())) {
+                if (COUNTDOWN_KEY.equals(entry.getKey())) {
                     continue;
                 }
-                out = mix(out, e.getKey());
-                out = mix(out, e.getValue());
+                out = mix(out, entry.getKey());
+                out = mix(out, entry.getValue());
             }
             return out;
         }
         if (value instanceof List) {
-            List<?> l = (List<?>) value;
-            int out = seed * 31 + l.size();
-            for (Object item : l) {
+            List<?> list = (List<?>) value;
+            int out = seed * 31 + list.size();
+            for (Object item : list) {
                 out = mix(out, item);
             }
             return out;

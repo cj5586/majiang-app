@@ -42,7 +42,7 @@ public final class HmacSigner implements ArchiveSigner {
             mac.init(new SecretKeySpec(key.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
             byte[] raw = mac.doFinal((payload == null ? "" : payload).getBytes(StandardCharsets.UTF_8));
             return IoUtil.hex(raw);
-        } catch (Exception e) {
+        } catch (Exception exception) {
             return null;
         }
     }
@@ -77,7 +77,7 @@ public final class HmacSigner implements ArchiveSigner {
                 sb.append(Character.forDigit(raw[seatIndex] & 0xF, 16));
             }
             return sb.toString();
-        } catch (Exception e) {
+        } catch (Exception exception) {
             return "nokey";
         }
     }

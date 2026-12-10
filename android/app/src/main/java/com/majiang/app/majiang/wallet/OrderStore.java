@@ -122,6 +122,35 @@ public class OrderStore {
         return fen / 100;
     }
 
+    /**
+     * 改名：把这批订单上的玩家昵称一起换掉。
+     *
+     * <p>2026-12-10 爸爸口径：积分和档案都按设备 token 认，昵称只是显示名。
+     * VIP 是按充值金额算的、订单还挂在昵称上，所以改名要把订单上的名字一起搬，
+     * 否则玩家改个名字，VIP 看起来就归零了。
+     *
+     * @param oldName 旧昵称
+     * @param newName 新昵称
+     * @return 改了几笔订单
+     */
+    public synchronized int renamePlayer(String oldName, String newName) {
+        syncFromDisk();
+        if (oldName == null || newName == null || oldName.equals(newName)) {
+            return 0;
+        }
+        int changed = 0;
+        for (PayOrder order : orders.values()) {
+            if (oldName.equals(order.playerName)) {
+                order.playerName = newName;
+                changed++;
+            }
+        }
+        if (changed > 0) {
+            flush();
+        }
+        return changed;
+    }
+
     /** 内存里只留最近 {@link #KEEP} 单 */
     private void trim() {
         while (orders.size() > KEEP) {
@@ -168,7 +197,7 @@ public class OrderStore {
                     orders.put(order.orderNo, order);
                 }
             }
-        } catch (Exception e) {
+        } catch (Exception exception) {
             // 解析不出来就保留内存里那份
         }
     }

@@ -53,13 +53,13 @@ public class WinContext {
         ctx.settings = settings == null ? new GameSettings() : settings;
         ctx.melds = melds == null ? new ArrayList<>() : new ArrayList<>(melds);
         int hunCode = -1;
-        for (TileItem t : hand) {
-            if (Tile.isFlower(t.getCode())) {
+        for (TileItem tileitem : hand) {
+            if (Tile.isFlower(tileitem.getCode())) {
                 ctx.flowerCount++;
-            } else if (settings != null && settings.isHunEnabled() && t.getCode() == settings.getHunCode()) {
+            } else if (settings != null && settings.isHunEnabled() && tileitem.getCode() == settings.getHunCode()) {
                 ctx.hunCount++;
             } else {
-                ctx.counts[t.getCode()]++;
+                ctx.counts[tileitem.getCode()]++;
             }
         }
         return ctx;
@@ -78,21 +78,21 @@ public class WinContext {
     }
 
     public WinContext copy() {
-        WinContext c = new WinContext();
-        c.counts = counts.clone();
-        c.flowerCount = flowerCount;
-        c.hunCount = hunCount;
-        c.melds = new ArrayList<>(melds);
-        c.selfDraw = selfDraw;
-        c.tianHu = tianHu;
-        c.diHu = diHu;
-        c.gangShangHua = gangShangHua;
-        c.haiDiLao = haiDiLao;
-        c.qiangGangHu = qiangGangHu;
-        c.shouBaYi = shouBaYi;
-        c.kouTingHu = kouTingHu;
-        c.huangZhuangDouble = huangZhuangDouble;
-        c.settings = settings;
-        return c;
+        WinContext wincontext = new WinContext();
+        wincontext.counts = counts.clone();
+        wincontext.flowerCount = flowerCount;
+        wincontext.hunCount = hunCount;
+        wincontext.melds = new ArrayList<>(melds);
+        wincontext.selfDraw = selfDraw;
+        wincontext.tianHu = tianHu;
+        wincontext.diHu = diHu;
+        wincontext.gangShangHua = gangShangHua;
+        wincontext.haiDiLao = haiDiLao;
+        wincontext.qiangGangHu = qiangGangHu;
+        wincontext.shouBaYi = shouBaYi;
+        wincontext.kouTingHu = kouTingHu;
+        wincontext.huangZhuangDouble = huangZhuangDouble;
+        wincontext.settings = settings;
+        return wincontext;
     }
 }

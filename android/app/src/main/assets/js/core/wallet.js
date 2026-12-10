@@ -395,56 +395,124 @@ function bindWallet() {
 }
 
 /**
- * 换手机：旧机生成移机码，新机粘进来迁入（爸爸 2026-12-04 口径：只带积分）。
+ * 换手机：旧机生成一张带签名的二维码，新机扫码（或粘贴）迁入。
  *
- * <p>码是服务端签过名的，前端不用管怎么校验，只管把字符串递过去。
+ * <p>2026-12-10 爸爸口径：换机走二维码，只带「积分 + 昵称 + 称号 + 历史最高分」，
+ * 战绩留在旧手机。码是服务端签过名的，前端不用管校验，只管把字符串递过去。
  */
 function bindMigrate() {
-    var exp = $('btnMigExport');
-    var imp = $('btnMigImport');
-    var box = $('migCode');
-    if (exp) {
-        exp.addEventListener('click', async function () {
-            exp.disabled = true;
+    var exportButton = $('btnMigExport');
+    var importButton = $('btnMigImport');
+    var scanButton = $('btnMigScan');
+    var codeBox = $('migCode');
+    var codeInput = $('migInput');
+    var qrCanvas = $('migQrCanvas');
+
+    if (exportButton) {
+        exportButton.addEventListener('click', async function () {
+            exportButton.disabled = true;
             try {
                 var data = await api('/api/wallet/migrate?playerName='
                     + encodeURIComponent(walletPlayerName()));
-                if (box) {
-                    box.textContent = data.code;
-                    box.classList.add('has-code');
+                if (codeBox) {
+                    codeBox.textContent = data.code;
+                    codeBox.classList.add('has-code');
                 }
+                drawMigrateQr(qrCanvas, data.code);
                 if (navigator.clipboard) {
                     navigator.clipboard.writeText(data.code).catch(function () { });
                 }
-                toast('移机码已生成（' + data.score + ' 分），已尝试复制');
-            } catch (e) {
-                toast(e.message || '生成移机码失败', true);
+                toast('换机码已生成（' + data.score + ' 分），让新手机扫这张码');
+            } catch (error) {
+                toast(error.message || '生成换机码失败', true);
             } finally {
-                exp.disabled = false;
+                exportButton.disabled = false;
             }
         });
     }
-    if (imp) {
-        imp.addEventListener('click', async function () {
-            var input = $('migInput');
-            var code = input ? (input.value || '').trim() : '';
-            if (!code) {
-                toast('先把旧手机的移机码粘进来', true);
+
+    if (importButton) {
+        importButton.addEventListener('click', function () {
+            applyMigrateCode(codeInput ? (codeInput.value || '').trim() : '');
+        });
+    }
+
+    if (scanButton) {
+        scanButton.addEventListener('click', function () {
+            var bridge = window.MajiangNative;
+            if (!bridge || typeof bridge.scanQr !== 'function') {
+                toast('这台设备没有相机，直接把换机码粘进输入框', true);
                 return;
             }
-            imp.disabled = true;
             try {
-                var data = await api('/api/wallet/migrate', {body: {code: code}});
-                toast(data.message || '迁入成功');
-                if (input) {
-                    input.value = '';
-                }
-                await refreshWallet(true);
-            } catch (e) {
-                toast(e.message || '迁入失败', true);
-            } finally {
-                imp.disabled = false;
+                bridge.scanQr();
+            } catch (error) {
+                toast('相机打不开：' + (error && error.message ? error.message : error), true);
             }
         });
     }
 }
+
+/**
+ * 把换机码画成二维码；码太长画不下就只留文字，照旧能粘。
+ *
+ * @param {HTMLCanvasElement} canvas 画布
+ * @param {string} code 换机码
+ */
+function drawMigrateQr(canvas, code) {
+    if (!canvas || !code || typeof qrDrawToCanvas !== 'function') {
+        return;
+    }
+    try {
+        qrDrawToCanvas(canvas, qrMakeMatrix(code), 180);
+        canvas.classList.remove('hidden');
+    } catch (error) {
+        canvas.classList.add('hidden');
+    }
+}
+
+/**
+ * 迁入一张换机码：粘贴和扫码共用这一条路，别各写一遍。
+ *
+ * @param {string} code 换机码
+ */
+async function applyMigrateCode(code) {
+    if (!code) {
+        toast('先把旧手机的换机码扫进来或粘进来', true);
+        return;
+    }
+    var importButton = $('btnMigImport');
+    if (importButton) {
+        importButton.disabled = true;
+    }
+    try {
+        var data = await api('/api/wallet/migrate', {body: {code: code}});
+        toast(data.message || '迁入成功');
+        var codeInput = $('migInput');
+        if (codeInput) {
+            codeInput.value = '';
+        }
+        await refreshWallet(true);
+    } catch (error) {
+        toast(error.message || '迁入失败', true);
+    } finally {
+        if (importButton) {
+            importButton.disabled = false;
+        }
+    }
+}
+
+/** 扫到换机码以后从这里回来：home.js 的扫码回调认 MJ1- 前缀就转到这里 */
+window.onMigrateScanned = function (payload) {
+    var text = typeof payload === 'string' ? payload : (payload && payload.text ? payload.text : '');
+    var code = String(text || '').trim();
+    if (!/^MJ1-/.test(code)) {
+        toast('这张不是换机码', true);
+        return;
+    }
+    var codeInput = $('migInput');
+    if (codeInput) {
+        codeInput.value = code;
+    }
+    applyMigrateCode(code);
+};

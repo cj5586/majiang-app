@@ -74,10 +74,10 @@ public class ScoreArchive {
     /** 合并写的延迟：短到进程被杀丢不了多少，长到能把一步里的 4 家并成一次写 */
     private static final long FLUSH_DELAY_MS = 1200L;
     /** 单线程守护定时器：只负责延后那一次落盘，不跟游戏线程抢锁 */
-    private static final ScheduledExecutorService FLUSHER = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread t = new Thread(r, "score-archive-flush");
-        t.setDaemon(true);
-        return t;
+    private static final ScheduledExecutorService FLUSHER = Executors.newSingleThreadScheduledExecutor(item -> {
+        Thread worker = new Thread(item, "score-archive-flush");
+        worker.setDaemon(true);
+        return worker;
     });
 
     /**
@@ -128,10 +128,10 @@ public class ScoreArchive {
      */
     public synchronized int restore(String ledgerKey, int fallback) {
         syncFromDisk();
-        Integer v = scores.get(ledgerKey);
+        Integer count = scores.get(ledgerKey);
         // BUG-057：负数要原样带进牌桌。截到 0 等于替玩家把欠的分免了，
         // 账面就跟别家的输赢对不上；欠分靠看广告借分 / 充值补正后才谈得上继续。
-        return v == null ? fallback : v;
+        return count == null ? fallback : count;
     }
 
     /**
@@ -142,8 +142,8 @@ public class ScoreArchive {
      */
     public synchronized int peek(String ledgerKey) {
         syncFromDisk();
-        Integer v = scores.get(ledgerKey);
-        return v == null ? -1 : v;
+        Integer count = scores.get(ledgerKey);
+        return count == null ? -1 : count;
     }
 
     /**
@@ -176,19 +176,19 @@ public class ScoreArchive {
      */
     public synchronized int auditTwoBook(String bookedKey, String rawKey) {
         syncFromDisk();
-        Integer b = scores.get(bookedKey);
-        Integer r = scores.get(rawKey);
-        if (r == null) {
-            if (b == null) {
+        Integer bookedValue = scores.get(bookedKey);
+        Integer rawValue = scores.get(rawKey);
+        if (rawValue == null) {
+            if (bookedValue == null) {
                 return 0;
             }
             // 老账本：从这一版开始记影子账
-            scores.put(rawKey, b);
+            scores.put(rawKey, bookedValue);
             dirty = true;
             flushSoon();
             return 0;
         }
-        return (b == null ? 0 : b) - r;
+        return (bookedValue == null ? 0 : bookedValue) - rawValue;
     }
 
     /**
@@ -326,18 +326,18 @@ public class ScoreArchive {
                 return;
             }
             scores.clear();
-            for (Map.Entry<String, Integer> e : saved.entrySet()) {
-                if (e.getKey() == null || e.getValue() == null) {
+            for (Map.Entry<String, Integer> entry : saved.entrySet()) {
+                if (entry.getKey() == null || entry.getValue() == null) {
                     continue;
                 }
                 // BUG-056：没有前缀的键是升级前按昵称记的老账，主键一换就作废（爸爸 2026-12-04 口径：分没了就没了）
-                if (LedgerKey.isLegacy(e.getKey())) {
+                if (LedgerKey.isLegacy(entry.getKey())) {
                     continue;
                 }
-                scores.put(e.getKey(), e.getValue());
+                scores.put(entry.getKey(), entry.getValue());
             }
             prune();
-        } catch (Exception e) {
+        } catch (Exception exception) {
             // 解析不出来就保留内存里那份
         }
     }
@@ -367,10 +367,10 @@ public class ScoreArchive {
         }
         Iterator<Map.Entry<String, Integer>> it = scores.entrySet().iterator();
         while (scores.size() > MAX_ENTRIES && it.hasNext()) {
-            Map.Entry<String, Integer> e = it.next();
+            Map.Entry<String, Integer> exception = it.next();
             // BUG-113：s: 前缀是公共科目（托管差额等），不是玩家账。按插入顺序裁会把「本该留着对账」
             // 的科目删掉，玩家的账合不上、科目也没了。
-            if (e.getKey() != null && e.getKey().startsWith("s:")) {
+            if (exception.getKey() != null && exception.getKey().startsWith("s:")) {
                 continue;
             }
             it.remove();

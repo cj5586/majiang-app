@@ -196,15 +196,15 @@ public class LocalServer extends NanoHTTPD {
         stopPresenceSweeper();
         // 广播线程池：每次 startLan 都重建，避免 stopLan 后残留任务
         stopBroadcastPool();
-        broadcastPool = Executors.newFixedThreadPool(4, r -> {
-            Thread t = new Thread(r, "lan-broadcast");
-            t.setDaemon(true);
-            return t;
+        broadcastPool = Executors.newFixedThreadPool(4, item -> {
+            Thread worker = new Thread(item, "lan-broadcast");
+            worker.setDaemon(true);
+            return worker;
         });
-        presenceSweeper = Executors.newSingleThreadScheduledExecutor(r -> {
-            Thread t = new Thread(r, "lan-presence");
-            t.setDaemon(true);
-            return t;
+        presenceSweeper = Executors.newSingleThreadScheduledExecutor(item -> {
+            Thread worker = new Thread(item, "lan-presence");
+            worker.setDaemon(true);
+            return worker;
         });
         presenceSweeper.scheduleWithFixedDelay(this::sweepPresence, 10, 5, TimeUnit.SECONDS);
     }
@@ -243,15 +243,15 @@ public class LocalServer extends NanoHTTPD {
                     continue;
                 }
                 boolean changed = false;
-                for (GamePlayer p : room.getSeats()) {
-                    if (p == null || p.isAi() || p.isDisconnected()) {
+                for (GamePlayer player : room.getSeats()) {
+                    if (player == null || player.isAi() || player.isDisconnected()) {
                         continue;
                     }
-                    if (now - p.getLastSeen() <= PRESENCE_TIMEOUT_MS) {
+                    if (now - player.getLastSeen() <= PRESENCE_TIMEOUT_MS) {
                         continue;
                     }
-                    if (room.markDisconnected(p.getToken())) {
-                        Log.i(TAG, "✗ 轮询超时，标记掉线: " + p.getName() + " @" + room.getId());
+                    if (room.markDisconnected(player.getToken())) {
+                        Log.i(TAG, "✗ 轮询超时，标记掉线: " + player.getName() + " @" + room.getId());
                         changed = true;
                     }
                 }
@@ -259,8 +259,8 @@ public class LocalServer extends NanoHTTPD {
                     broadcastRoomState(room.getId(), "{}");
                 }
             }
-        } catch (Throwable t) {
-            Log.w(TAG, "在场巡检异常", t);
+        } catch (Throwable throwable) {
+            Log.w(TAG, "在场巡检异常", throwable);
         }
     }
 
@@ -323,8 +323,8 @@ public class LocalServer extends NanoHTTPD {
                 try {
                     start(SOCKET_READ_TIMEOUT, false);
                     back = true;
-                } catch (Exception e) {
-                    Log.w(TAG, "切回 localhost 失败（第 " + (attempt + 1) + " 次）", e);
+                } catch (Exception exception) {
+                    Log.w(TAG, "切回 localhost 失败（第 " + (attempt + 1) + " 次）", exception);
                     try {
                         Thread.sleep(200L);
                     } catch (InterruptedException ie) {
@@ -405,14 +405,14 @@ public class LocalServer extends NanoHTTPD {
         // --- 第一步：把 HTTP 从 127.0.0.1 切到 0.0.0.0 ---
         try {
             super.stop();
-        } catch (Exception e) {
-            Log.w(TAG, "停 localhost HTTP 时的小异常", e);
+        } catch (Exception exception) {
+            Log.w(TAG, "停 localhost HTTP 时的小异常", exception);
         }
         // BUG-105：绑 0.0.0.0 由 BindAwareSocket 按 lanBind 决定，不再反射改私有 hostname
         lanBind = true;
         try {
             start(SOCKET_READ_TIMEOUT, false);
-        } catch (IOException e) {
+        } catch (IOException iOException) {
             // 起不来就别把 lanBind 留在 true，否则 isLanMode() 会骗前端说「已经在联机模式」
             lanBind = false;
             try {
@@ -420,7 +420,7 @@ public class LocalServer extends NanoHTTPD {
             } catch (IOException ignored) {
                 // 连本机都起不来，交给宿主兜（onServerBroken 重建）
             }
-            throw e;
+            throw iOException;
         }
         Log.i(TAG, "✓ LAN HTTP 已启动：0.0.0.0:" + port);
 
@@ -428,10 +428,10 @@ public class LocalServer extends NanoHTTPD {
         try {
             ensureWsStarted();
             Log.i(TAG, "✓ WebSocket 已启动：" + wsServer.actualPort());
-        } catch (IOException e) {
-            Log.e(TAG, "✗ WebSocket 启动失败", e);
+        } catch (IOException iOException) {
+            Log.e(TAG, "✗ WebSocket 启动失败", iOException);
             stopLanInternal();
-            throw e;
+            throw iOException;
         }
 
         // --- 第三步：起 UDP 广播 ---
@@ -441,10 +441,10 @@ public class LocalServer extends NanoHTTPD {
             lanBroadcaster.start();
             Log.i(TAG, "✓ UDP 广播已启动：8890，roomId=" + roomId
                     + ", HTTP=" + port + ", WS=" + wsServer.actualPort());
-        } catch (Exception e) {
-            Log.e(TAG, "✗ UDP 广播启动失败", e);
+        } catch (Exception exception) {
+            Log.e(TAG, "✗ UDP 广播启动失败", exception);
             stopLanInternal();
-            throw new IOException("UDP 广播启动失败", e);
+            throw new IOException("UDP 广播启动失败", exception);
         }
 
         Log.i(TAG, "★ LAN 联机全部就绪：HTTP=" + port + " WS=" + wsServer.actualPort() + " UDP=8890");
@@ -462,13 +462,13 @@ public class LocalServer extends NanoHTTPD {
         }
         wsServer = new WsServer(WS_PORT, new WsServer.Listener() {
             @Override
-            public void onConnect(WsServer.Client c) {
-                Log.i(TAG, "WS 连接: " + c.id);
+            public void onConnect(WsServer.Client client) {
+                Log.i(TAG, "WS 连接: " + client.id);
             }
 
             @Override
-            public void onDisconnect(WsServer.Client c) {
-                Log.i(TAG, "WS 断开: " + c.id + " room=" + c.roomId);
+            public void onDisconnect(WsServer.Client client) {
+                Log.i(TAG, "WS 断开: " + client.id + " room=" + client.roomId);
                 // 故意不在这里 markDisconnected：
                 // 模拟器互连（guest→10.0.2.2→adb forward）时 WS 长连接会被中间层静默掐断，
                 // 但客户端仍在每秒 HTTP 轮询。掉线判定统一交给 presenceSweeper，
@@ -476,13 +476,13 @@ public class LocalServer extends NanoHTTPD {
             }
 
             @Override
-            public void onMessage(WsServer.Client c, String text) {
+            public void onMessage(WsServer.Client client, String text) {
                 try {
-                    Map<?, ?> m = gson.fromJson(text, Map.class);
-                    if ("bind".equals(m.get("action"))) {
-                        String roomId = String.valueOf(m.get("roomId"));
-                        String token = String.valueOf(m.get("token"));
-                        c.bind(roomId, token);
+                    Map<?, ?> map = gson.fromJson(text, Map.class);
+                    if ("bind".equals(map.get("action"))) {
+                        String roomId = String.valueOf(map.get("roomId"));
+                        String token = String.valueOf(map.get("token"));
+                        client.bind(roomId, token);
                         // 如果 Room 里这个玩家是掉线状态 → 标记已重连
                         try {
                             Room room = router.gameService().find(roomId);
@@ -490,16 +490,16 @@ public class LocalServer extends NanoHTTPD {
                                 boolean rc = room.markReconnected(token);
                                 Log.i(TAG, "WS bind 后 markReconnected: " + (rc) + " roomId=" + roomId);
                             }
-                        } catch (Throwable t) {
-                            Log.w(TAG, "markReconnected 异常", t);
+                        } catch (Throwable throwable) {
+                            Log.w(TAG, "markReconnected 异常", throwable);
                         }
-                        wsServer.sendRaw(c, WsServer.encodeText(gson.toJson(Collections.singletonMap("ok", true))));
-                    } else if ("ping".equals(m.get("action"))) {
+                        wsServer.sendRaw(client, WsServer.encodeText(gson.toJson(Collections.singletonMap("ok", true))));
+                    } else if ("ping".equals(map.get("action"))) {
                         // 加入者保活用：回一个 pong，既刷新双向 NAT 映射，也帮客户端看门狗确认链路
-                        wsServer.sendRaw(c, WsServer.encodeText("{\"type\":\"pong\"}"));
+                        wsServer.sendRaw(client, WsServer.encodeText("{\"type\":\"pong\"}"));
                     }
-                } catch (Exception e) {
-                    Log.w(TAG, "WS 消息解析失败: " + text, e);
+                } catch (Exception exception) {
+                    Log.w(TAG, "WS 消息解析失败: " + text, exception);
                 }
             }
         });
@@ -514,15 +514,15 @@ public class LocalServer extends NanoHTTPD {
     public synchronized int startSoloPush() {
         try {
             ensureWsStarted();
-        } catch (IOException e) {
-            Log.e(TAG, "单机 WS 启动失败", e);
+        } catch (IOException iOException) {
+            Log.e(TAG, "单机 WS 启动失败", iOException);
             return -1;
         }
         if (soloPushSweeper == null) {
-            soloPushSweeper = Executors.newSingleThreadScheduledExecutor(r -> {
-                Thread t = new Thread(r, "solo-push");
-                t.setDaemon(true);
-                return t;
+            soloPushSweeper = Executors.newSingleThreadScheduledExecutor(item -> {
+                Thread worker = new Thread(item, "solo-push");
+                worker.setDaemon(true);
+                return worker;
             });
             soloPushSweeper.scheduleWithFixedDelay(this::sweepSoloPush, 200, 200, TimeUnit.MILLISECONDS);
         }
@@ -540,12 +540,12 @@ public class LocalServer extends NanoHTTPD {
                 if (!room.isSinglePlayer()) {
                     continue;
                 }
-                Game g = room.getGame();
-                if (g == null) {
+                Game game = room.getGame();
+                if (game == null) {
                     continue;
                 }
                 alive.add(room.getId());
-                int seq = g.stateSeq();
+                int seq = game.stateSeq();
                 Integer seen = soloSeqSeen.get(room.getId());
                 if (seen != null && seen == seq) {
                     continue;
@@ -557,8 +557,8 @@ public class LocalServer extends NanoHTTPD {
             if (soloSeqSeen.size() > alive.size()) {
                 soloSeqSeen.keySet().retainAll(alive);
             }
-        } catch (Throwable t) {
-            Log.w(TAG, "单机推送巡检异常", t);
+        } catch (Throwable throwable) {
+            Log.w(TAG, "单机推送巡检异常", throwable);
         }
     }
 
@@ -575,8 +575,8 @@ public class LocalServer extends NanoHTTPD {
             evt.put("roomId", roomId);
             evt.put("data", Collections.emptyMap());
             wsServer.broadcast(gson.toJson(evt));
-        } catch (Exception e) {
-            Log.w(TAG, "单机推送失败", e);
+        } catch (Exception exception) {
+            Log.w(TAG, "单机推送失败", exception);
         }
     }
 
@@ -605,8 +605,8 @@ public class LocalServer extends NanoHTTPD {
             } catch (Exception ex) {
                 Log.w(TAG, "广播房间快照失败", ex);
             }
-        } catch (Exception e) {
-            Log.w(TAG, "广播房间状态失败", e);
+        } catch (Exception exception) {
+            Log.w(TAG, "广播房间状态失败", exception);
         }
     }
 
@@ -670,9 +670,9 @@ public class LocalServer extends NanoHTTPD {
             Log.i(TAG, "已切换为房主模式 roomId=" + room.getId());
 
             return jsonOk();
-        } catch (Exception e) {
-            Log.e(TAG, "becomeOwner 异常", e);
-            return jsonError("接盘失败：" + e.getMessage());
+        } catch (Exception exception) {
+            Log.e(TAG, "becomeOwner 异常", exception);
+            return jsonError("接盘失败：" + exception.getMessage());
         }
     }
 
@@ -750,16 +750,16 @@ public class LocalServer extends NanoHTTPD {
                 return null;
             }
             return new long[]{start, end};
-        } catch (NumberFormatException e) {
+        } catch (NumberFormatException numberFormatException) {
             return null;
         }
     }
 
     /** LAN 模式下给每个响应加跨域头，否则加入者手机 fetch 会被浏览器拦掉 */
-    private void addCorsHeaders(Response r) {
-        r.addHeader("Access-Control-Allow-Origin", "*");
-        r.addHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
-        r.addHeader("Access-Control-Allow-Headers", "Content-Type");
+    private void addCorsHeaders(Response response) {
+        response.addHeader("Access-Control-Allow-Origin", "*");
+        response.addHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
+        response.addHeader("Access-Control-Allow-Headers", "Content-Type");
     }
 
     /**
@@ -771,19 +771,19 @@ public class LocalServer extends NanoHTTPD {
         if (name.indexOf('%') >= 0) {
             try {
                 name = URLDecoder.decode(name.replace("+", "%2B"), StandardCharsets.UTF_8.name());
-            } catch (Exception e) {
-                Log.w(TAG, "缩略图路径解码失败: " + raw, e);
+            } catch (Exception exception) {
+                Log.w(TAG, "缩略图路径解码失败: " + raw, exception);
             }
         }
-        File f = router.skinThumbFile(name);
-        if (f == null) {
+        File file = router.skinThumbFile(name);
+        if (file == null) {
             return NotFound();
         }
         try {
             return newFixedLengthResponse(Response.Status.OK, "image/jpeg",
-                    new FileInputStream(f), f.length());
-        } catch (IOException e) {
-            Log.w(TAG, "缩略图读取失败: " + name, e);
+                    new FileInputStream(file), file.length());
+        } catch (IOException iOException) {
+            Log.w(TAG, "缩略图读取失败: " + name, iOException);
             return NotFound();
         }
     }
@@ -792,6 +792,13 @@ public class LocalServer extends NanoHTTPD {
     /* API                                                                 */
     /* ------------------------------------------------------------------ */
 
+    /**
+     * 本机 HTTP 的 API 入口：读 body、拦「成为房主」、蓝牙转发，最后交给 {@link ApiRouter}。
+     *
+     * @param session NanoHTTPD 的这一次请求
+     * @param uri     已去掉查询串的路径
+     * @return 可直接写回的响应
+     */
     private Response serveApi(IHTTPSession session, String uri) {
         String body = null;
         if (session.getMethod() == Method.POST) {
@@ -810,16 +817,16 @@ public class LocalServer extends NanoHTTPD {
         if (bt != null && !uri.startsWith("/api/local/")) {
             try {
                 JSONObject query = new JSONObject();
-                for (Map.Entry<String, List<String>> e : session.getParameters().entrySet()) {
-                    List<String> vals = e.getValue();
-                    query.put(e.getKey(), vals == null || vals.isEmpty() ? "" : vals.get(0));
+                for (Map.Entry<String, List<String>> entry : session.getParameters().entrySet()) {
+                    List<String> vals = entry.getValue();
+                    query.put(entry.getKey(), vals == null || vals.isEmpty() ? "" : vals.get(0));
                 }
                 String respBody = bt.btHttp(session.getMethod().name(), uri, query, body);
                 byte[] respBytes = respBody.getBytes(StandardCharsets.UTF_8);
                 return newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8",
                         new ByteArrayInputStream(respBytes), respBytes.length);
-            } catch (Exception e) {
-                Log.w(TAG, "蓝牙转发失败: " + uri, e);
+            } catch (Exception exception) {
+                Log.w(TAG, "蓝牙转发失败: " + uri, exception);
                 String err = "{\"success\":false,\"message\":\"蓝牙连接已断开，请重新连接房主\"}";
                 byte[] errBytes = err.getBytes(StandardCharsets.UTF_8);
                 return newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8",
@@ -880,7 +887,7 @@ public class LocalServer extends NanoHTTPD {
         int len;
         try {
             len = raw == null ? -1 : Integer.parseInt(raw.trim());
-        } catch (NumberFormatException e) {
+        } catch (NumberFormatException numberFormatException) {
             return null;
         }
         if (len <= 0) {
@@ -898,8 +905,8 @@ public class LocalServer extends NanoHTTPD {
                 }
                 off += readBytes;
             }
-        } catch (IOException e) {
-            Log.w(TAG, "读取请求体失败", e);
+        } catch (IOException iOException) {
+            Log.w(TAG, "读取请求体失败", iOException);
             return null;
         }
         return off == 0 ? null : new String(buf, 0, off, StandardCharsets.UTF_8);
@@ -976,9 +983,9 @@ public class LocalServer extends NanoHTTPD {
 
         // CORS preflight —— LAN 模式下，加入者手机跨域请求时会先打 OPTIONS
         if (Method.OPTIONS == session.getMethod()) {
-            Response r = newFixedLengthResponse(Response.Status.OK, "text/plain", "");
-            addCorsHeaders(r);
-            return r;
+            Response response = newFixedLengthResponse(Response.Status.OK, "text/plain", "");
+            addCorsHeaders(response);
+            return response;
         }
 
         // 去掉可能的 query（NanoHTTPD 的 getUri() 一般不含 query，这里兜一层）
@@ -1036,8 +1043,8 @@ public class LocalServer extends NanoHTTPD {
         if (path.indexOf('%') >= 0) {
             try {
                 path = URLDecoder.decode(path.replace("+", "%2B"), StandardCharsets.UTF_8.name());
-            } catch (Exception e) {
-                Log.w(TAG, "静态资源路径解码失败: " + path, e);
+            } catch (Exception exception) {
+                Log.w(TAG, "静态资源路径解码失败: " + path, exception);
             }
         }
 
@@ -1050,14 +1057,14 @@ public class LocalServer extends NanoHTTPD {
         long total = -1;
         try (AssetFileDescriptor afd = context.getAssets().openFd(path)) {
             total = afd.getLength();
-        } catch (IOException e) {
+        } catch (IOException iOException) {
             // 压缩存储在 assets 里的条目没有 fd，属于正常情况，不是错误
         }
 
         InputStream in;
         try {
             in = context.getAssets().open(path);
-        } catch (IOException e) {
+        } catch (IOException iOException) {
             Log.w(TAG, "资源不存在: " + path);
             return NotFound();
         }
@@ -1095,8 +1102,8 @@ public class LocalServer extends NanoHTTPD {
             res.addHeader("Accept-Ranges", "bytes");
             res.addHeader("Cache-Control", "no-cache");
             return res;
-        } catch (Exception e) {
-            Log.w(TAG, "静态资源响应失败: " + path, e);
+        } catch (Exception exception) {
+            Log.w(TAG, "静态资源响应失败: " + path, exception);
             try {
                 in.close();
             } catch (IOException ignored) {

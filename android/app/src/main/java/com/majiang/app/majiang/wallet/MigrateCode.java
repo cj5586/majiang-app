@@ -35,6 +35,8 @@ public final class MigrateCode {
     public static final long TTL_MS = 90L * 24 * 3600 * 1000;
     /** 分数上限：防止有人手搓一个天文数字进来（贷款都没这么高） */
     private static final int SCORE_LIMIT = 100_000;
+    /** 称号最长 20 字：档案保存和移机码共用这一个上限，别各写一份 */
+    public static final int TITLE_LIMIT = 20;
 
     /** 工具类，禁止实例化。 */
     private MigrateCode() {
@@ -48,25 +50,38 @@ public final class MigrateCode {
         public final int score;
         /** 生成时间（毫秒） */
         public final long at;
+        /** 旧手机上的历史最高积分：身份名按它算，带过去才不会一换机就掉身份 */
+        public final int peak;
+        /** 旧手机上的称号，空串表示没设 */
+        public final String title;
 
-        Payload(String name, int score, long at) {
+        Payload(String name, int score, long at, int peak, String title) {
             this.name = name;
             this.score = score;
             this.at = at;
+            this.peak = peak;
+            this.title = title;
         }
     }
 
     /**
      * 生成移机码。
      *
-     * @param rawName 昵称
-     * @param score   当前积分（可以是负数：欠的分也一起带过去，不然等于白送）
-     * @param at      生成时间，毫秒
+     * <p>2026-12-10 爸爸口径：换机只带「积分 + 昵称 + 称号 + 历史最高积分」，战绩留在旧手机 ——
+     * 战绩是几百条历史，塞进二维码既装不下也没必要；等级是充值算出来的派生值，不迁，新机重新算。
+     *
+     * @param rawName  昵称
+     * @param score    当前积分（可以是负数：欠的分也一起带过去，不然等于白送）
+     * @param at       生成时间，毫秒
+     * @param peak     历史最高积分（决定身份名）
+     * @param rawTitle 称号，可空
      * @return 移机码
      */
-    public static String encode(String rawName, int score, long at) {
+    public static String encode(String rawName, int score, long at, int peak, String rawTitle) {
         String name = WalletStore.cleanName(rawName);
-        String body = name + "\n" + score + "\n" + at;
+        String title = cleanTitle(rawTitle);
+        int safePeak = Math.max(-SCORE_LIMIT, Math.min(SCORE_LIMIT, peak));
+        String body = name + "\n" + score + "\n" + at + "\n" + safePeak + "\n" + title;
         return PREFIX + "-" + IoUtil.hex(body.getBytes(StandardCharsets.UTF_8)) + "-" + sign(body);
     }
 
@@ -90,25 +105,46 @@ public final class MigrateCode {
         if (body == null || !sign(body).equals(parts[2])) {
             return null;
         }
-        String[] f = body.split("\n");
-        if (f.length != 3) {
+        String[] fields = body.split("\n", -1);
+        // 老码只有 3 段（昵称 / 积分 / 时间），2.0.182 之后是 5 段；两种都认，老码照样能迁
+        if (fields.length != 3 && fields.length != 5) {
             return null;
         }
         int score;
         long at;
+        int peak = 0;
+        String title = "";
         try {
-            score = Integer.parseInt(f[1].trim());
-            at = Long.parseLong(f[2].trim());
-        } catch (NumberFormatException e) {
+            score = Integer.parseInt(fields[1].trim());
+            at = Long.parseLong(fields[2].trim());
+            if (fields.length == 5) {
+                peak = Integer.parseInt(fields[3].trim());
+                title = cleanTitle(fields[4]);
+            }
+        } catch (NumberFormatException numberFormatException) {
             return null;
         }
-        if (Math.abs((long) score) > SCORE_LIMIT) {
+        if (Math.abs((long) score) > SCORE_LIMIT || Math.abs((long) peak) > SCORE_LIMIT) {
             return null;
         }
         if (at <= 0 || now - at > TTL_MS) {
             return null;
         }
-        return new Payload(WalletStore.cleanName(f[0]), score, at);
+        return new Payload(WalletStore.cleanName(fields[0]), score, at, peak, title);
+    }
+
+    /**
+     * 称号统一收拾：去掉首尾空白，最长 20 字（和档案保存那边同一个上限）。
+     *
+     * @param rawTitle 原始称号，可空
+     * @return 收拾好的称号，空串表示没设
+     */
+    private static String cleanTitle(String rawTitle) {
+        if (rawTitle == null) {
+            return "";
+        }
+        String trimmed = rawTitle.trim();
+        return trimmed.length() > TITLE_LIMIT ? trimmed.substring(0, TITLE_LIMIT) : trimmed;
     }
 
     /** 签名：HMAC-SHA256 取前 {@link #SIG_LEN} 位十六进制；算法不可用时给空串（decode 会当成签名不对） */
@@ -118,7 +154,7 @@ public final class MigrateCode {
             mac.init(new SecretKeySpec(SECRET.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
             String full = IoUtil.hex(mac.doFinal(body.getBytes(StandardCharsets.UTF_8)));
             return full.substring(0, SIG_LEN);
-        } catch (Exception e) {
+        } catch (Exception exception) {
             return "";
         }
     }

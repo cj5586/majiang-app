@@ -27,56 +27,56 @@ public abstract class BaseAiStrategy implements AiStrategy {
     /* ------------------------------------------------------------------ */
 
     @Override
-    public Action decideTurn(AiContext c) {
+    public Action decideTurn(AiContext context) {
         // 扣听了就是「摸什么打什么」，不挑牌
-        if (c.me.isTingLocked()) {
-            TileItem last = c.game.getLastDrawTile();
-            if (last != null && c.me.getHand().contains(last)) {
+        if (context.me.isTingLocked()) {
+            TileItem last = context.game.getLastDrawTile();
+            if (last != null && context.me.getHand().contains(last)) {
                 return Action.discard(last.getId());
             }
         }
         // 扭花：中 / 高级早巡单张花留着等暗花，晚巡再单扭止损
-        if (c.opts.contains(Action.Type.NIU_HUA) && shouldNiuHua(c)) {
+        if (context.opts.contains(Action.Type.NIU_HUA) && shouldNiuHua(context)) {
             return Action.of(Action.Type.NIU_HUA);
         }
         // 扭牌：补牌型（四风）门槛低，非补牌型（幺鸡东南 / 中发白）门槛高
-        if (c.opts.contains(Action.Type.NIU_WIND)
-                && niuWorthwhile(c, NiuRules.WIND4, true)) {
+        if (context.opts.contains(Action.Type.NIU_WIND)
+                && niuWorthwhile(context, NiuRules.WIND4, true)) {
             return Action.of(Action.Type.NIU_WIND);
         }
-        if (c.opts.contains(Action.Type.NIU_JI_DONG_NAN)
-                && niuWorthwhile(c, NiuRules.JI_DONG_NAN, false)) {
+        if (context.opts.contains(Action.Type.NIU_JI_DONG_NAN)
+                && niuWorthwhile(context, NiuRules.JI_DONG_NAN, false)) {
             return Action.of(Action.Type.NIU_JI_DONG_NAN);
         }
-        if (c.opts.contains(Action.Type.NIU_ZFB)
-                && niuWorthwhile(c, NiuRules.ZFB, false)) {
+        if (context.opts.contains(Action.Type.NIU_ZFB)
+                && niuWorthwhile(context, NiuRules.ZFB, false)) {
             return Action.of(Action.Type.NIU_ZFB);
         }
         // 续扭 / 换回混牌：摸到扭出去的那张真牌，把混牌换回手里，手牌张数不变
-        if (c.opts.contains(Action.Type.NIU_MORE)) {
-            List<Integer> more = c.game.niuMoreCodes(c.seat);
+        if (context.opts.contains(Action.Type.NIU_MORE)) {
+            List<Integer> more = context.game.niuMoreCodes(context.seat);
             if (!more.isEmpty()) {
                 return Action.code(Action.Type.NIU_MORE, more.get(0));
             }
         }
         // 暗杠：杠分当场结清，庄家翻倍，庄家更愿意开
-        List<Integer> anGangs = c.game.anGangCodes(c.seat);
-        if (!anGangs.isEmpty() && shouldAnGang(c, anGangs.get(0))) {
+        List<Integer> anGangs = context.game.anGangCodes(context.seat);
+        if (!anGangs.isEmpty() && shouldAnGang(context, anGangs.get(0))) {
             return Action.code(Action.Type.AN_GANG, anGangs.get(0));
         }
         // 续杠：中 / 高级要权衡暴露牌型与抢杠风险
-        List<Integer> buGangs = c.game.buGangCodes(c.seat);
-        if (!buGangs.isEmpty() && shouldBuGang(c, buGangs.get(0))) {
+        List<Integer> buGangs = context.game.buGangCodes(context.seat);
+        if (!buGangs.isEmpty() && shouldBuGang(context, buGangs.get(0))) {
             return Action.code(Action.Type.BU_GANG, buGangs.get(0));
         }
         // 扣听：低级听就扣，中 / 高级听口太窄不锁死手牌
-        if (c.opts.contains(Action.Type.TING)) {
-            Action ting = tryKouTing(c, minTingTiles());
+        if (context.opts.contains(Action.Type.TING)) {
+            Action ting = tryKouTing(context, minTingTiles());
             if (ting != null) {
                 return ting;
             }
         }
-        return chooseDiscard(c);
+        return chooseDiscard(context);
     }
 
     /**
@@ -86,33 +86,33 @@ public abstract class BaseAiStrategy implements AiStrategy {
      * 所以早巡单张花先留着等第二张；牌墙不足三分之一还没等到，再单扭止损。
      * 缺将且春夏都在的时候，留着做花将（花将不受 258 限制）。
      */
-    protected boolean shouldNiuHua(AiContext c) {
-        if (keepFlowerForPair(c)) {
+    protected boolean shouldNiuHua(AiContext context) {
+        if (keepFlowerForPair(context)) {
             return false;
         }
-        if (c.flowers >= 2) {
+        if (context.flowers >= 2) {
             return true;
         }
-        return c.late();
+        return context.late();
     }
 
     /**
      * 缺将、没有混牌、春夏都在手里：留着做将，不扭
      */
-    protected boolean keepFlowerForPair(AiContext c) {
-        if (c.settings == null || !c.settings.isRequire258() || c.hun > 0) {
+    protected boolean keepFlowerForPair(AiContext context) {
+        if (context.settings == null || !context.settings.isRequire258() || context.hun > 0) {
             return false;
         }
         boolean spring = false;
         boolean summer = false;
-        for (TileItem t : c.me.getFlowers()) {
-            if (t.getCode() == Tile.FLOWER_SPRING) {
+        for (TileItem tile : context.me.getFlowers()) {
+            if (tile.getCode() == Tile.FLOWER_SPRING) {
                 spring = true;
-            } else if (t.getCode() == Tile.FLOWER_SUMMER) {
+            } else if (tile.getCode() == Tile.FLOWER_SUMMER) {
                 summer = true;
             }
         }
-        return spring && summer && !AiHelper.has258Pair(c.realCounts);
+        return spring && summer && !AiHelper.has258Pair(context.realCounts);
     }
 
     /**
@@ -124,8 +124,8 @@ public abstract class BaseAiStrategy implements AiStrategy {
      *
      * @param tailDraw 是否是「补一张牌」的扭法（四风扭），价值比净减三张的扭法高
      */
-    protected boolean niuWorthwhile(AiContext c, int[] combo, boolean tailDraw) {
-        int[] real = c.realCounts.clone();
+    protected boolean niuWorthwhile(AiContext context, int[] combo, boolean tailDraw) {
+        int[] real = context.realCounts.clone();
         int missing = 0;
         int realUsed = 0;
         for (int code : combo) {
@@ -140,11 +140,11 @@ public abstract class BaseAiStrategy implements AiStrategy {
         if (realUsed == 0) {
             return false;
         }
-        if (missing > maxHunPerNiu(c, tailDraw) || missing > c.hun) {
+        if (missing > maxHunPerNiu(context, tailDraw) || missing > context.hun) {
             return false;
         }
-        int before = AiHelper.shanten(c.realCounts, c.meldCount, c.hun);
-        int after = AiHelper.shanten(real, c.meldCount + 1, c.hun - missing);
+        int before = AiHelper.shanten(context.realCounts, context.meldCount, context.hun);
+        int after = AiHelper.shanten(real, context.meldCount + 1, context.hun - missing);
         if (tailDraw) {
             // 四风扭：补一张牌、手牌总数不变，价值最高，不倒退就扭
             return after <= before;
@@ -154,27 +154,27 @@ public abstract class BaseAiStrategy implements AiStrategy {
             return true;
         }
         // 庄家杠 / 花 / 胡都翻倍，副露还少的时候可以宽一点
-        return c.isDealer() && c.meldCount < 2;
+        return context.isDealer() && context.meldCount < 2;
     }
 
     /**
      * 这组扭牌最多允许用几张混牌顶位
      */
-    protected int maxHunPerNiu(AiContext c, boolean tailDraw) {
+    protected int maxHunPerNiu(AiContext context, boolean tailDraw) {
         return 1;
     }
 
     /**
      * 暗杠值不值（中 / 高级）：杠完向听不倒退才杠
      */
-    protected boolean shouldAnGang(AiContext c, int code) {
-        int[] real = c.realCounts.clone();
+    protected boolean shouldAnGang(AiContext context, int code) {
+        int[] real = context.realCounts.clone();
         real[code] -= 4;
         if (real[code] < 0) {
             return false;
         }
-        int before = c.shanten();
-        int after = AiHelper.shanten(real, c.meldCount + 1, c.hun);
+        int before = context.shanten();
+        int after = AiHelper.shanten(real, context.meldCount + 1, context.hun);
         return after <= before;
     }
 
@@ -184,13 +184,13 @@ public abstract class BaseAiStrategy implements AiStrategy {
      * 杠分当场结清（庄家翻倍），但补杠会亮出第四张、有被抢杠的风险。
      * 中级：手牌快听牌时，中张牌的补杠先缓一缓；庄家收益翻倍，照杠。
      */
-    protected boolean shouldBuGang(AiContext c, int code) {
-        if (c.isDealer()) {
+    protected boolean shouldBuGang(AiContext context, int code) {
+        if (context.isDealer()) {
             return true;
         }
         boolean middle = Tile.isNumber(code)
                 && Tile.rank(code) >= 3 && Tile.rank(code) <= 7;
-        return !(middle && c.shanten() <= 1);
+        return !(middle && context.shanten() <= 1);
     }
 
     /**
@@ -203,23 +203,23 @@ public abstract class BaseAiStrategy implements AiStrategy {
     /**
      * 试扣听：哪张打出去能听、且听口够宽
      */
-    protected Action tryKouTing(AiContext c, int minTing) {
-        for (TileItem t : c.me.getHand()) {
-            if (Tile.isFlower(t.getCode())) {
+    protected Action tryKouTing(AiContext context, int minTing) {
+        for (TileItem tile : context.me.getHand()) {
+            if (Tile.isFlower(tile.getCode())) {
                 continue;
             }
-            int[] after = c.counts.clone();
-            boolean isHun = t.getCode() == c.hunCode;
-            after[t.getCode()]--;
-            int afterHun = c.hun - (isHun ? 1 : 0);
+            int[] after = context.counts.clone();
+            boolean isHun = tile.getCode() == context.hunCode;
+            after[tile.getCode()]--;
+            int afterHun = context.hun - (isHun ? 1 : 0);
             List<Integer> ting = HandAnalyzer.tingTiles(
-                    after, c.flowers, c.me.getMelds(), afterHun, c.settings);
+                    after, context.flowers, context.me.getMelds(), afterHun, context.settings);
             if (ting.size() < minTing) {
                 continue;
             }
-            Action a = Action.of(Action.Type.TING);
-            a.setTileId(t.getId());
-            return a;
+            Action action = Action.of(Action.Type.TING);
+            action.setTileId(tile.getId());
+            return action;
         }
         return null;
     }
@@ -229,74 +229,74 @@ public abstract class BaseAiStrategy implements AiStrategy {
     /* ------------------------------------------------------------------ */
 
     @Override
-    public Action decideResponse(AiContext c) {
-        int code = c.game.pendingCode();
-        int current = c.shanten();
-        boolean had258 = c.settings != null && c.settings.isRequire258()
-                && AiHelper.has258PairOrHun(c.realCounts, c.hun);
-        if (c.opts.contains(Action.Type.GANG) && allowResponseGang(c, code, current)) {
+    public Action decideResponse(AiContext context) {
+        int code = context.game.pendingCode();
+        int current = context.shanten();
+        boolean had258 = context.settings != null && context.settings.isRequire258()
+                && AiHelper.has258PairOrHun(context.realCounts, context.hun);
+        if (context.opts.contains(Action.Type.GANG) && allowResponseGang(context, code, current)) {
             return Action.code(Action.Type.GANG, code);
         }
-        if (c.opts.contains(Action.Type.PENG) && allowPeng(c, code, current, had258)) {
+        if (context.opts.contains(Action.Type.PENG) && allowPeng(context, code, current, had258)) {
             return Action.of(Action.Type.PENG);
         }
-        Action chi = chooseChi(c, code, current, had258);
+        Action chi = chooseChi(context, code, current, had258);
         if (chi != null) {
             return chi;
         }
         return Action.of(Action.Type.PASS);
     }
 
-    protected boolean allowResponseGang(AiContext c, int code, int current) {
-        if (!routeAllowsMeld(c, code)) {
+    protected boolean allowResponseGang(AiContext context, int code, int current) {
+        if (!routeAllowsMeld(context, code)) {
             return false;
         }
-        int[] real = c.realCounts.clone();
+        int[] real = context.realCounts.clone();
         if (real[code] < 3) {
             return false;
         }
         real[code] -= 3;
-        int after = AiHelper.shanten(real, c.meldCount + 1, c.hun);
+        int after = AiHelper.shanten(real, context.meldCount + 1, context.hun);
         if (after < current) {
             return true;
         }
-        if (c.meldCount <= 2) {
+        if (context.meldCount <= 2) {
             return true;
         }
-        return c.isDealer() && after <= current;
+        return context.isDealer() && after <= current;
     }
 
-    protected boolean allowPeng(AiContext c, int code, int current, boolean had258) {
-        if (!routeAllowsMeld(c, code)) {
+    protected boolean allowPeng(AiContext context, int code, int current, boolean had258) {
+        if (!routeAllowsMeld(context, code)) {
             return false;
         }
-        int[] real = c.realCounts.clone();
+        int[] real = context.realCounts.clone();
         if (real[code] < 2) {
             return false;
         }
         real[code] -= 2;
-        int after = AiHelper.shanten(real, c.meldCount + 1, c.hun);
-        if (after < current && !breaks258(real, c, had258)) {
+        int after = AiHelper.shanten(real, context.meldCount + 1, context.hun);
+        if (after < current && !breaks258(real, context, had258)) {
             return true;
         }
         // 已有三副露：再碰就是四副露 + 单吊，胡了有手把一 +5
-        if (c.meldCount == 3 && after <= current && !breaks258(real, c, had258)) {
+        if (context.meldCount == 3 && after <= current && !breaks258(real, context, had258)) {
             return true;
         }
         // 已经有两组以上刻子、手牌也近了，才往碰碰胡靠
-        return current <= 1 && c.meldCount >= 2
+        return current <= 1 && context.meldCount >= 2
                 && AiHelper.countTriplets(real) >= 2;
     }
 
-    protected Action chooseChi(AiContext c, int code, int current, boolean had258) {
-        if (!routeAllowsMeld(c, code)) {
+    protected Action chooseChi(AiContext context, int code, int current, boolean had258) {
+        if (!routeAllowsMeld(context, code)) {
             return null;
         }
-        List<int[]> combos = c.game.chiOptions(c.seat);
+        List<int[]> combos = context.game.chiOptions(context.seat);
         int best = 99;
         int bestIdx = -1;
         for (int index = 0; index < combos.size(); index++) {
-            int[] real = c.realCounts.clone();
+            int[] real = context.realCounts.clone();
             int firstTileCode = combos.get(index)[0];
             int secondTileCode = combos.get(index)[1];
             if (real[firstTileCode] <= 0 || real[secondTileCode] <= 0) {
@@ -304,17 +304,17 @@ public abstract class BaseAiStrategy implements AiStrategy {
             }
             real[firstTileCode]--;
             real[secondTileCode]--;
-            if (breaks258(real, c, had258)) {
+            if (breaks258(real, context, had258)) {
                 continue;
             }
-            int shantenValue = AiHelper.shanten(real, c.meldCount + 1, c.hun);
+            int shantenValue = AiHelper.shanten(real, context.meldCount + 1, context.hun);
             if (shantenValue < best) {
                 best = shantenValue;
                 bestIdx = index;
             }
         }
-        if (bestIdx >= 0 && (best < current || (c.meldCount == 3 && best <= current))
-                && allowChiByLevel(c, best)) {
+        if (bestIdx >= 0 && (best < current || (context.meldCount == 3 && best <= current))
+                && allowChiByLevel(context, best)) {
             return Action.chi(bestIdx);
         }
         return null;
@@ -323,23 +323,23 @@ public abstract class BaseAiStrategy implements AiStrategy {
     /**
      * 高级手牌还远时少吃，留住门清做清一色 / 碰碰胡
      */
-    protected boolean allowChiByLevel(AiContext c, int after) {
+    protected boolean allowChiByLevel(AiContext context, int after) {
         return true;
     }
 
     /**
      * 打之前有 258 将、打完就没了：中 / 高级不干这种拆将的事
      */
-    protected boolean breaks258(int[] after, AiContext c, boolean had258) {
-        return had258 && !AiHelper.has258PairOrHun(after, c.hun);
+    protected boolean breaks258(int[] after, AiContext context, boolean had258) {
+        return had258 && !AiHelper.has258PairOrHun(after, context.hun);
     }
 
     /**
      * 往高分路线走的时候，吃碰杠会不会把这手牌拆散。
      * 七对 / 十三幺 / 十三不靠必须门清，一律不吃碰；清一色只要本门牌。
      */
-    protected boolean routeAllowsMeld(AiContext c, int code) {
-        AiHelper.Route route = AiHelper.planRoute(c);
+    protected boolean routeAllowsMeld(AiContext context, int code) {
+        AiHelper.Route route = AiHelper.planRoute(context);
         switch (route.kind) {
             case AiHelper.ROUTE_SEVEN_PAIRS:
             case AiHelper.ROUTE_THIRTEEN_ORPHANS:
@@ -358,49 +358,49 @@ public abstract class BaseAiStrategy implements AiStrategy {
     /* 出牌（中级通用，低级与高级各自覆盖取舍）                            */
     /* ------------------------------------------------------------------ */
 
-    protected Action chooseDiscard(AiContext c) {
-        AiHelper.Route route = AiHelper.planRoute(c);
-        int[] visible = useLiveUkeire() ? AiHelper.visibleCounts(c.game) : null;
-        int before = c.shanten();
-        boolean aggressive = isAggressive(c, before);
+    protected Action chooseDiscard(AiContext context) {
+        AiHelper.Route route = AiHelper.planRoute(context);
+        int[] visible = useLiveUkeire() ? AiHelper.visibleCounts(context.game) : null;
+        int before = context.shanten();
+        boolean aggressive = isAggressive(context, before);
         int bestScore = Integer.MAX_VALUE;
         TileItem best = null;
         boolean[] seen = new boolean[Tile.KIND_COUNT];
-        for (TileItem t : c.me.getHand()) {
-            int code = t.getCode();
+        for (TileItem tile : context.me.getHand()) {
+            int code = tile.getCode();
             if (Tile.isFlower(code) || seen[code]) {
                 continue;
             }
             seen[code] = true;
-            int[] real = c.realCounts.clone();
-            int hunLeft = c.hun;
-            if (code == c.hunCode) {
+            int[] real = context.realCounts.clone();
+            int hunLeft = context.hun;
+            if (code == context.hunCode) {
                 hunLeft--;
             } else {
                 real[code]--;
             }
-            int sh = AiHelper.shanten(real, c.meldCount, hunLeft);
-            int uke = AiHelper.ukeire(real, c.meldCount, hunLeft, c.hunCode, visible);
-            int keep = AiHelper.keepValue(c.realCounts, code)
-                    + AiHelper.settingKeep(c, code)
-                    + AiHelper.routeKeep(c, route, code);
+            int sh = AiHelper.shanten(real, context.meldCount, hunLeft);
+            int uke = AiHelper.ukeire(real, context.meldCount, hunLeft, context.hunCode, visible);
+            int keep = AiHelper.keepValue(context.realCounts, code)
+                    + AiHelper.settingKeep(context, code)
+                    + AiHelper.routeKeep(context, route, code);
             int score = sh * 1000 - uke * ukeireWeight() - keep;
-            if (code == c.hunCode) {
+            if (code == context.hunCode) {
                 score += hunDiscardPenalty();
             }
             // 高级提前拆死搭子：扣分让这张牌更愿意被打出去
-            score -= discardBias(c, code, visible);
-            int guard = defenseGuard(c, sh, aggressive);
+            score -= discardBias(context, code, visible);
+            int guard = defenseGuard(context, sh, aggressive);
             if (guard > 0) {
-                score += dangerFor(c, code, visible) * guard;
+                score += dangerFor(context, code, visible) * guard;
             }
             if (score < bestScore) {
                 bestScore = score;
-                best = t;
+                best = tile;
             }
         }
-        if (best == null && !c.me.getHand().isEmpty()) {
-            best = c.me.getHand().get(0);
+        if (best == null && !context.me.getHand().isEmpty()) {
+            best = context.me.getHand().get(0);
         }
         return best == null ? null : Action.discard(best.getId());
     }
@@ -426,23 +426,23 @@ public abstract class BaseAiStrategy implements AiStrategy {
     /**
      * 正数 = 更愿意打掉这张（高级拆死搭子用）
      */
-    protected int discardBias(AiContext c, int code, int[] visible) {
+    protected int discardBias(AiContext context, int code, int[] visible) {
         return 0;
     }
 
     /**
      * 防守权重：手牌越远越该防；荒庄翻倍自己又快听牌时，进攻优先
      */
-    protected int defenseGuard(AiContext c, int shantenAfter, boolean aggressive) {
-        int guard = c.shanten() >= 3 ? AiTuning.MID_GUARD_FAR : 0;
+    protected int defenseGuard(AiContext context, int shantenAfter, boolean aggressive) {
+        int guard = context.shanten() >= 3 ? AiTuning.MID_GUARD_FAR : 0;
         return aggressive ? guard / 2 : guard;
     }
 
-    protected int dangerFor(AiContext c, int code, int[] visible) {
-        return AiHelper.nextSeatDanger(c.game, c.seat, code);
+    protected int dangerFor(AiContext context, int code, int[] visible) {
+        return AiHelper.nextSeatDanger(context.game, context.seat, code);
     }
 
-    protected boolean isAggressive(AiContext c, int before) {
-        return c.settings != null && c.settings.isHuangZhuangDouble() && before <= 2;
+    protected boolean isAggressive(AiContext context, int before) {
+        return context.settings != null && context.settings.isHuangZhuangDouble() && before <= 2;
     }
 }

@@ -21,12 +21,12 @@ public interface AiStrategy {
     /**
      * 轮到自己出牌时的决策
      */
-    Action decideTurn(AiContext c);
+    Action decideTurn(AiContext context);
 
     /**
      * 别人打出牌后的响应（吃 / 碰 / 杠 / 过）
      */
-    Action decideResponse(AiContext c);
+    Action decideResponse(AiContext currentContext);
 
     /**
      * 能胡的这张牌要不要主动让掉。
@@ -34,7 +34,7 @@ public interface AiStrategy {
      * 默认「能胡必胡」。只有高级在「大幅领先 + 小牌 + 早巡 + 不是庄家点炮」时才可能让，
      * 为的是等自摸多收两家；其余情况都不该放弃已经到手的胡牌。
      */
-    default boolean shouldYieldWin(AiContext c) {
+    default boolean shouldYieldWin(AiContext context) {
         return false;
     }
 }

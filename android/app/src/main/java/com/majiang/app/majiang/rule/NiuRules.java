@@ -50,9 +50,9 @@ public final class NiuRules {
         }
         List<TileItem> huns = new ArrayList<>();
         if (hunCode >= 0) {
-            for (TileItem t : hand) {
-                if (t.getCode() == hunCode) {
-                    huns.add(t);
+            for (TileItem tileitem : hand) {
+                if (tileitem.getCode() == hunCode) {
+                    huns.add(tileitem);
                 }
             }
         }
@@ -61,9 +61,9 @@ public final class NiuRules {
         int realCount = 0;
         for (int code : need) {
             TileItem found = null;
-            for (TileItem t : hand) {
-                if (t.getCode() == code && !used.contains(t) && !huns.contains(t)) {
-                    found = t;
+            for (TileItem tileitem : hand) {
+                if (tileitem.getCode() == code && !used.contains(tileitem) && !huns.contains(tileitem)) {
+                    found = tileitem;
                     break;
                 }
             }

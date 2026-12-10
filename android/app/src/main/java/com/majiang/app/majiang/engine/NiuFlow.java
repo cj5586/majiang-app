@@ -15,30 +15,30 @@ import java.util.Set;
 
 /**
  * 扭花与扭牌：花牌当场算分、四风 / 幺鸡东南 / 中发白 亮出去从牌尾补牌。
- * <p>
+ * <player>
  * 补牌一律从牌尾摸，从正面补等于占了别人的牌，手牌张数一乱就成了相公。
  *
  * @author PC
  */
 class NiuFlow {
 
-    private final Game g;
+    private final Game game;
 
     NiuFlow(Game game) {
-        this.g = game;
+        this.game = game;
     }
 
     /**
      * 扭花：手里的花牌亮出门前，明花每家 1 分、暗花（同时扭两张）每家 2 分，当场结清，再从牌尾补牌。
      *
-     * <p>只有玩家点「扭花」才走到这里，摸牌、发牌都不替人扭：手里攥着一张花可以先不扭，
+     * <player>只有玩家点「扭花」才走到这里，摸牌、发牌都不替人扭：手里攥着一张花可以先不扭，
      * 等第二张凑成暗花一起亮，这个账让玩家自己算。
      *
-     * <p>{@code gain} 是**每家**要付的分，不是总数：扭一张收三家共 3 分，
+     * <player>{@code gain} 是**每家**要付的分，不是总数：扭一张收三家共 3 分，
      * 同时扭两张收三家共 6 分（原来乘了张数，两张花每家要付 4 分，跟规矩对不上）。
      */
-    void doNiuHua(GamePlayer p) {
-        int flowerCount = p.getFlowers().size();
+    void doNiuHua(GamePlayer currentPlayer) {
+        int flowerCount = currentPlayer.getFlowers().size();
         if (flowerCount == 0) {
             return;
         }
@@ -47,67 +47,67 @@ class NiuFlow {
         StringBuilder names = new StringBuilder();
         // 扭出去的花牌：从手牌里拿出来亮在门前，一直留到本局结束（看得见谁扭了什么），
         // 亮出去几张就从牌墙补回几张，手牌张数始终不变
-        for (TileItem t : p.getFlowers()) {
-            names.append(t.name());
-            p.getHand().remove(t);
-            p.getFlowersOut().add(t);
+        for (TileItem tile : currentPlayer.getFlowers()) {
+            names.append(tile.name());
+            currentPlayer.getHand().remove(tile);
+            currentPlayer.getFlowersOut().add(tile);
         }
-        p.getFlowers().clear();
-        for (GamePlayer o : g.players) {
-            if (o.getSeat() != p.getSeat()) {
+        currentPlayer.getFlowers().clear();
+        for (GamePlayer player : game.players) {
+            if (player.getSeat() != currentPlayer.getSeat()) {
                 // 庄家翻倍：庄家付、或庄家收，这一笔 ×2
-                int pay = ScoreBook.dealerDouble(gain, o.getSeat(), p.getSeat(), g.dealerSeat);
-                o.addScore(-pay);
-                o.setFlowerScore(o.getFlowerScore() - pay);
-                p.addScore(pay);
-                p.setFlowerScore(p.getFlowerScore() + pay);
+                int pay = ScoreBook.dealerDouble(gain, player.getSeat(), currentPlayer.getSeat(), game.dealerSeat);
+                player.addScore(-pay);
+                player.setFlowerScore(player.getFlowerScore() - pay);
+                currentPlayer.addScore(pay);
+                currentPlayer.setFlowerScore(currentPlayer.getFlowerScore() + pay);
             }
         }
-        String perText = p.getSeat() == g.dealerSeat
+        String perText = currentPlayer.getSeat() == game.dealerSeat
                 ? "庄家收，三家各付 " + gain * 2 + " 分"
                 : "每家 " + gain + " 分，庄家付 " + gain * 2 + " 分";
-        g.log(p.getName() + " 扭花「" + names + "」，"
+        game.log(currentPlayer.getName() + " 扭花「" + names + "」，"
                 + (per >= NiuRules.DARK_FLOWER_PER ? "暗花，" : "明花，") + perText);
         // 扭花补牌一律从**牌尾**摸（跟杠、扭牌一个规矩），从正面补就等于占了别人的牌，
         // 手牌张数、牌墙顺序都会乱，最后就成了打不成牌的相公
         for (int index = 0; index < flowerCount; index++) {
-            TileItem t = g.wall.drawFromTail();
-            if (t == null) {
-                g.settleFlow.settleDraw();
+            TileItem tile = game.wall.drawFromTail();
+            if (tile == null) {
+                game.settleFlow.settleDraw();
                 return;
             }
-            while (Tile.isFlower(t.getCode())) {
+            while (Tile.isFlower(tile.getCode())) {
                 // 补到花牌就亮出门前按明花算分，接着再摸尾牌补一张
                 int extra = 1;
-                for (GamePlayer o : g.players) {
-                    if (o.getSeat() != p.getSeat()) {
-                        int pay = ScoreBook.dealerDouble(extra, o.getSeat(), p.getSeat(), g.dealerSeat);
-                        o.addScore(-pay);
-                        o.setFlowerScore(o.getFlowerScore() - pay);
-                        p.addScore(pay);
-                        p.setFlowerScore(p.getFlowerScore() + pay);
+                for (GamePlayer player : game.players) {
+                    if (player.getSeat() != currentPlayer.getSeat()) {
+                        int pay = ScoreBook.dealerDouble(extra, player.getSeat(), currentPlayer.getSeat(), game.dealerSeat);
+                        player.addScore(-pay);
+                        player.setFlowerScore(player.getFlowerScore() - pay);
+                        currentPlayer.addScore(pay);
+                        currentPlayer.setFlowerScore(currentPlayer.getFlowerScore() + pay);
                     }
                 }
-                p.getFlowersOut().add(t);
-                g.log(p.getName() + " 补花又摸到「" + t.name() + "」，明花，牵扯庄家翻倍");
-                t = g.wall.drawFromTail();
-                if (t == null) {
-                    g.settleFlow.settleDraw();
+                currentPlayer.getFlowersOut().add(tile);
+                game.log(currentPlayer.getName() + " 补花又摸到「" + tile.name() + "」，明花，牵扯庄家翻倍");
+                tile = game.wall.drawFromTail();
+                if (tile == null) {
+                    game.settleFlow.settleDraw();
                     return;
                 }
             }
-            p.addTile(t);
+            currentPlayer.addTile(tile);
         }
-        p.sortHand();
+        currentPlayer.sortHand();
         // 扭花补牌补到第四张混牌：四混满贯当场胡牌
-        if (g.settleFourHun(p.getSeat())) {
+        if (game.settleFourHun(currentPlayer.getSeat())) {
             return;
         }
-        g.currentSeat = p.getSeat();
-        g.phase = Phase.TURN;
-        g.turnToken++;
-        g.aiFlow.scheduleTimeoutKeepingDeadline();
-        g.aiFlow.maybeTriggerAi();
+        game.currentSeat = currentPlayer.getSeat();
+        game.phase = Phase.TURN;
+        game.turnToken++;
+        game.aiFlow.scheduleTimeoutKeepingDeadline();
+        game.aiFlow.maybeTriggerAi();
     }
 
     /**
@@ -115,45 +115,45 @@ class NiuFlow {
      * 东南西北四张：从牌墙尾部补一张牌，再出牌；
      * 幺鸡东南 / 中发白 三张：扭出后直接出牌。
      */
-    boolean doNiu(GamePlayer p, int[] need, MeldType type) {
+    boolean doNiu(GamePlayer player, int[] need, MeldType type) {
         // 摇骰定混都没走完，牌局还没开打，扭什么扭（前端旧状态也挡得住）
-        if (!g.hunRolled) {
+        if (!game.hunRolled) {
             return false;
         }
         // 扭牌只在「自己还没打出过第一张牌」之前能开新组：
         // 吃、碰、杠都不算出牌，所以摸完第一手、或者刚吃碰完那一手，都还扭得了；
         // 一旦打出过牌就只能续扭（NIU_MORE），不能再另起一组
-        if (!p.isFirstDraw()) {
+        if (!player.isFirstDraw()) {
             return false;
         }
         // 扭牌可以重复：只要手牌里又凑齐了组合，就能再扭一次
-        int hun = g.settings.isHunEnabled() ? g.hunCode : -1;
-        List<TileItem> picked = NiuRules.pick(p.getHand(), need, hun);
+        int hun = game.settings.isHunEnabled() ? game.hunCode : -1;
+        List<TileItem> picked = NiuRules.pick(player.getHand(), need, hun);
         if (picked == null) {
             return false;
         }
-        for (TileItem t : picked) {
-            p.getHand().remove(t);
+        for (TileItem tile : picked) {
+            player.getHand().remove(tile);
         }
-        p.getMelds().add(new Meld(type, picked, -1, -1));
+        player.getMelds().add(new Meld(type, picked, -1, -1));
         StringBuilder sb = new StringBuilder();
-        for (TileItem t : picked) {
-            sb.append(t.name());
+        for (TileItem tile : picked) {
+            sb.append(tile.name());
         }
-        g.log(p.getName() + " 扭牌「" + sb + "」");
-        g.turnToken++;
+        game.log(player.getName() + " 扭牌「" + sb + "」");
+        game.turnToken++;
         if (NiuRules.needTailDraw(need)) {
-            if (!niuTailDraw(p)) {
+            if (!niuTailDraw(player)) {
                 return true;
             }
         }
-        g.currentSeat = p.getSeat();
-        g.phase = Phase.TURN;
-        g.lastGangSeat = -1;
+        game.currentSeat = player.getSeat();
+        game.phase = Phase.TURN;
+        game.lastGangSeat = -1;
         // 扭完这一手打出的牌，别人只能碰/杠/胡，不能吃
-        g.noChiOnDiscard = true;
-        g.aiFlow.scheduleTimeoutKeepingDeadline();
-        g.aiFlow.maybeTriggerAi();
+        game.noChiOnDiscard = true;
+        game.aiFlow.scheduleTimeoutKeepingDeadline();
+        game.aiFlow.maybeTriggerAi();
         return true;
     }
 
@@ -162,20 +162,20 @@ class NiuFlow {
         List<Action.Type> list = new ArrayList<>();
         // 轮到本人出牌、而且摇骰定混已经走完了才谈得上扭牌：
         // 抓完牌到摇完混之间（ROLL_HUN）牌局还没开打，谁都不能先扭
-        if (g.phase != Phase.TURN || seat != g.currentSeat || !g.hunRolled) {
+        if (game.phase != Phase.TURN || seat != game.currentSeat || !game.hunRolled) {
             return list;
         }
-        GamePlayer p = g.players.get(seat);
+        GamePlayer player = game.players.get(seat);
         // 花牌就摆在手牌里，整局随时能扭，不受「本人出没出过牌」的限制
-        if (!p.getFlowers().isEmpty()) {
+        if (!player.getFlowers().isEmpty()) {
             list.add(Action.Type.NIU_HUA);
         }
         // 扭牌开新组：自己还没出过第一张牌才行（吃碰杠不算出牌）
-        if (!p.isFirstDraw()) {
+        if (!player.isFirstDraw()) {
             return list;
         }
-        int hun = g.settings.isHunEnabled() ? g.hunCode : -1;
-        List<TileItem> hand = p.getHand();
+        int hun = game.settings.isHunEnabled() ? game.hunCode : -1;
+        List<TileItem> hand = player.getHand();
         if (NiuRules.pick(hand, NiuRules.WIND4, hun) != null) {
             list.add(Action.Type.NIU_WIND);
         }
@@ -191,7 +191,7 @@ class NiuFlow {
     /**
      * 可以「再扭」的牌面（去重，按手牌的先后）。
      *
-     * <p>两种都算：
+     * <player>两种都算：
      * <ul>
      *     <li><b>续扭</b>：手里摸到了之前扭出去的那组里的某一张，把它也亮出去，再从牌尾补一张；</li>
      *     <li><b>换回混牌</b>：扭出去的组里有混牌顶着的位（比如用混牌顶白板扭「中发白」），
@@ -203,37 +203,37 @@ class NiuFlow {
      */
     List<Integer> niuMoreCodes(int seat) {
         List<Integer> list = new ArrayList<>();
-        if (g.phase != Phase.TURN || seat != g.currentSeat || !g.hunRolled) {
+        if (game.phase != Phase.TURN || seat != game.currentSeat || !game.hunRolled) {
             return list;
         }
-        GamePlayer p = g.players.get(seat);
+        GamePlayer player = game.players.get(seat);
         // 扣听之后手牌锁死，续扭属于「换牌」，一律不给
-        if (p.isTingLocked()) {
+        if (player.isTingLocked()) {
             return list;
         }
-        int hun = g.settings.isHunEnabled() ? g.hunCode : -1;
+        int hun = game.settings.isHunEnabled() ? game.hunCode : -1;
         Set<Integer> niuCodes = new LinkedHashSet<>();
         Set<Integer> hunFilled = new LinkedHashSet<>();
-        for (Meld m : p.getMelds()) {
-            if (!m.isNiu()) {
+        for (Meld meld : player.getMelds()) {
+            if (!meld.isNiu()) {
                 continue;
             }
-            for (TileItem t : m.getTiles()) {
-                if (t.getCode() != hun) {
-                    niuCodes.add(t.getCode());
+            for (TileItem tile : meld.getTiles()) {
+                if (tile.getCode() != hun) {
+                    niuCodes.add(tile.getCode());
                 }
             }
-            hunFilled.addAll(hunFilledCodes(m, hun));
+            hunFilled.addAll(hunFilledCodes(meld, hun));
         }
-        for (TileItem t : p.getHand()) {
-            int tileCode = t.getCode();
+        for (TileItem tile : player.getHand()) {
+            int tileCode = tile.getCode();
             // 混牌是万能牌，留着顶别的牌，不拿来续扭
             if (tileCode == hun || !niuCodes.contains(tileCode) || list.contains(tileCode)) {
                 continue;
             }
             // 别家明摆着能碰（两个东）、能杠的牌，轮不到自己扭：
             // 续扭到底是从手里出去一张牌，跟打出这张牌一样得先让别家要
-            if (claimableByOthers(p, t)) {
+            if (claimableByOthers(player, tile)) {
                 continue;
             }
             list.add(tileCode);
@@ -244,8 +244,8 @@ class NiuFlow {
             if (list.contains(want)) {
                 continue;
             }
-            for (TileItem t : p.getHand()) {
-                if (t.getCode() == want) {
+            for (TileItem tile : player.getHand()) {
+                if (tile.getCode() == want) {
                     list.add(want);
                     break;
                 }
@@ -257,31 +257,31 @@ class NiuFlow {
     /**
      * 这副扭牌里被混牌顶掉的牌。
      *
-     * <p>混牌本身不带「我顶的是哪一张」的信息，只能对着组合反推：
+     * <player>混牌本身不带「我顶的是哪一张」的信息，只能对着组合反推：
      * 组合该有的牌里，哪几张副露中没有真牌，那就是混牌顶着的。
      *
      * @param m   一副扭牌
      * @param hun 混牌编码，没启用混牌时传 -1
      * @return 被顶掉的牌编码（按组合顺序）；没有混牌或缺牌时给空集合
      */
-    private Set<Integer> hunFilledCodes(Meld m, int hun) {
+    private Set<Integer> hunFilledCodes(Meld meld, int hun) {
         Set<Integer> out = new LinkedHashSet<>();
-        if (hun < 0 || m == null || !m.isNiu()) {
+        if (hun < 0 || meld == null || !meld.isNiu()) {
             return out;
         }
         boolean hasHun = false;
         Set<Integer> real = new LinkedHashSet<>();
-        for (TileItem t : m.getTiles()) {
-            if (t.getCode() == hun) {
+        for (TileItem tile : meld.getTiles()) {
+            if (tile.getCode() == hun) {
                 hasHun = true;
             } else {
-                real.add(t.getCode());
+                real.add(tile.getCode());
             }
         }
         if (!hasHun) {
             return out;
         }
-        int[] need = needOf(m.getType());
+        int[] need = needOf(meld.getType());
         if (need == null) {
             return out;
         }
@@ -313,30 +313,30 @@ class NiuFlow {
     /**
      * 这张牌要是当弃牌打出去，有没有别家能碰 / 杠走。
      *
-     * <p>续扭是把摸到的那张重复字牌亮到门前再补一张，可它终究是从手里出去的一张牌：
+     * <player>续扭是把摸到的那张重复字牌亮到门前再补一张，可它终究是从手里出去的一张牌：
      * 别家明摆着两个东等着碰，这张东就得先让人碰走，自己扭不成——碰优先。
      * 吃的路子不算（续扭出来的都是字牌 / 幺鸡，扭牌本来也不许吃）。
      *
-     * <p>判据只用「手里同牌够两张」，够两张就能碰、够三张连带能杠，
+     * <player>判据只用「手里同牌够两张」，够两张就能碰、够三张连带能杠，
      * 不必真去跑一遍胡牌分析：每次轮询都会问这个，别为几张候选牌把
      * 三家手牌各拆一遍。
      *
-     * @param p    要扭牌的人
+     * @param player    要扭牌的人
      * @param tile 打算扭出去的那张
      * @return 有别家能要这张牌就给 true，这时候不许扭
      */
-    private boolean claimableByOthers(GamePlayer p, TileItem tile) {
+    private boolean claimableByOthers(GamePlayer currentPlayer, TileItem tile) {
         int code = tile.getCode();
         // 花牌、混牌没人碰得动（跟 ResponseFlow.optionsForDiscard 一个口径）
-        if (Tile.isFlower(code) || g.isHunCode(code)) {
+        if (Tile.isFlower(code) || game.isHunCode(code)) {
             return false;
         }
-        for (GamePlayer o : g.players) {
+        for (GamePlayer player : game.players) {
             // 扣了听的人只等胡，不碰不杠
-            if (o.getSeat() == p.getSeat() || o.isTingLocked()) {
+            if (player.getSeat() == currentPlayer.getSeat() || player.isTingLocked()) {
                 continue;
             }
-            if (o.countCode(code) >= 2) {
+            if (player.countCode(code) >= 2) {
                 return true;
             }
         }
@@ -344,41 +344,41 @@ class NiuFlow {
     }
 
     /** 续扭：把手里这张（此前扭出去过的牌）接着扭出去，再从牌尾补一张 */
-    boolean doNiuMore(GamePlayer p, int code) {
+    boolean doNiuMore(GamePlayer player, int code) {
         // 摇骰定混没走完就没有续扭可言（niuMoreCodes 里也挡了一道，这里明写出来）
-        if (!g.hunRolled) {
+        if (!game.hunRolled) {
             return false;
         }
-        if (code <= 0 || !niuMoreCodes(p.getSeat()).contains(code)) {
+        if (code <= 0 || !niuMoreCodes(player.getSeat()).contains(code)) {
             return false;
         }
-        int hun = g.settings.isHunEnabled() ? g.hunCode : -1;
+        int hun = game.settings.isHunEnabled() ? game.hunCode : -1;
         // 混牌顶着的位摸到真牌了：换进副露、混牌回手，先从这条路上走
-        if (hun >= 0 && code != hun && swapHunBack(p, code, hun)) {
+        if (hun >= 0 && code != hun && swapHunBack(player, code, hun)) {
             return true;
         }
-        TileItem tile = null;
-        for (TileItem t : p.getHand()) {
-            if (t.getCode() == code) {
-                tile = t;
+        TileItem foundTile = null;
+        for (TileItem handTile : player.getHand()) {
+            if (handTile.getCode() == code) {
+                foundTile = handTile;
                 break;
             }
         }
-        if (tile == null) {
+        if (foundTile == null) {
             return false;
         }
         // 前端拿的是旧状态时再拦一道：别家能碰 / 杠这张，碰优先，扭不成
-        if (claimableByOthers(p, tile)) {
+        if (claimableByOthers(player, foundTile)) {
             return false;
         }
         Meld target = null;
-        for (Meld m : p.getMelds()) {
-            if (!m.isNiu()) {
+        for (Meld meld : player.getMelds()) {
+            if (!meld.isNiu()) {
                 continue;
             }
-            for (TileItem t : m.getTiles()) {
-                if (t.getCode() == code) {
-                    target = m;
+            for (TileItem meldTile : meld.getTiles()) {
+                if (meldTile.getCode() == code) {
+                    target = meld;
                     break;
                 }
             }
@@ -389,41 +389,41 @@ class NiuFlow {
         if (target == null) {
             return false;
         }
-        p.getHand().remove(tile);
-        target.getTiles().add(tile);
+        player.getHand().remove(foundTile);
+        target.getTiles().add(foundTile);
         // 续扭不消耗「本人未出过牌」这条：开新组才看 firstDraw，续扭是接回已经扭出去的组，
         // master 在这里不动 firstDraw，接线保持一致
-        g.log(p.getName() + " 又摸到扭出去的「" + tile.name() + "」，继续扭牌");
-        g.turnToken++;
-        if (!niuTailDraw(p)) {
+        game.log(player.getName() + " 又摸到扭出去的「" + foundTile.name() + "」，继续扭牌");
+        game.turnToken++;
+        if (!niuTailDraw(player)) {
             return true;
         }
-        g.currentSeat = p.getSeat();
-        g.phase = Phase.TURN;
-        g.lastGangSeat = -1;
-        g.noChiOnDiscard = true;
-        g.aiFlow.scheduleTimeoutKeepingDeadline();
-        g.aiFlow.maybeTriggerAi();
+        game.currentSeat = player.getSeat();
+        game.phase = Phase.TURN;
+        game.lastGangSeat = -1;
+        game.noChiOnDiscard = true;
+        game.aiFlow.scheduleTimeoutKeepingDeadline();
+        game.aiFlow.maybeTriggerAi();
         return true;
     }
 
     /**
      * 把扭牌里顶着的混牌换回手里，摸到的那张真牌亮进副露。
      *
-     * <p>用混牌顶白板扭出「中发白」，之后又摸到真白板：混牌落回手里，白板顶上那一格，
+     * <player>用混牌顶白板扭出「中发白」，之后又摸到真白板：混牌落回手里，白板顶上那一格，
      * 组里就全是真的了。真牌出去、混牌进来，**手牌张数没变**，所以不像续扭那样从牌尾补一张：
      * 补了手牌就比该有的多一张，打到最后就是相公。
      *
-     * @param p    换牌的人
+     * @param player    换牌的人
      * @param code 摸到的真牌
      * @param hun  混牌编码
      * @return 换成了没有（没有顶着的位、或者手里没这张真牌，给 false 让续扭接着处理）
      */
-    private boolean swapHunBack(GamePlayer p, int code, int hun) {
+    private boolean swapHunBack(GamePlayer player, int code, int hun) {
         Meld target = null;
-        for (Meld m : p.getMelds()) {
-            if (m.isNiu() && hunFilledCodes(m, hun).contains(code)) {
-                target = m;
+        for (Meld meld : player.getMelds()) {
+            if (meld.isNiu() && hunFilledCodes(meld, hun).contains(code)) {
+                target = meld;
                 break;
             }
         }
@@ -431,48 +431,48 @@ class NiuFlow {
             return false;
         }
         TileItem real = null;
-        for (TileItem t : p.getHand()) {
-            if (t.getCode() == code) {
-                real = t;
+        for (TileItem tile : player.getHand()) {
+            if (tile.getCode() == code) {
+                real = tile;
                 break;
             }
         }
         TileItem hunTile = null;
-        for (TileItem t : target.getTiles()) {
-            if (t.getCode() == hun) {
-                hunTile = t;
+        for (TileItem tile : target.getTiles()) {
+            if (tile.getCode() == hun) {
+                hunTile = tile;
                 break;
             }
         }
         if (real == null || hunTile == null) {
             return false;
         }
-        p.getHand().remove(real);
+        player.getHand().remove(real);
         target.getTiles().remove(hunTile);
         target.getTiles().add(real);
-        p.getHand().add(hunTile);
-        p.sortHand();
+        player.getHand().add(hunTile);
+        player.sortHand();
         // 换进来的真牌按组合顺序摆好，别让「中发白」摆成「中白发」
         sortByNeed(target);
-        g.log(p.getName() + " 摸到「" + real.name() + "」，把扭牌里顶着的混牌换回手里");
-        g.turnToken++;
-        g.currentSeat = p.getSeat();
-        g.phase = Phase.TURN;
-        g.lastGangSeat = -1;
+        game.log(player.getName() + " 摸到「" + real.name() + "」，把扭牌里顶着的混牌换回手里");
+        game.turnToken++;
+        game.currentSeat = player.getSeat();
+        game.phase = Phase.TURN;
+        game.lastGangSeat = -1;
         // 跟续扭一样：这一手打出的牌别人只能碰/杠/胡，不能吃
-        g.noChiOnDiscard = true;
-        g.aiFlow.scheduleTimeoutKeepingDeadline();
-        g.aiFlow.maybeTriggerAi();
+        game.noChiOnDiscard = true;
+        game.aiFlow.scheduleTimeoutKeepingDeadline();
+        game.aiFlow.maybeTriggerAi();
         return true;
     }
 
     /** 按组合规定的顺序摆副露里的牌：中、发、白，而不是谁先换进来谁排最后 */
-    private void sortByNeed(Meld m) {
-        int[] need = needOf(m.getType());
+    private void sortByNeed(Meld meld) {
+        int[] need = needOf(meld.getType());
         if (need == null) {
             return;
         }
-        List<TileItem> pool = new ArrayList<>(m.getTiles());
+        List<TileItem> pool = new ArrayList<>(meld.getTiles());
         List<TileItem> ordered = new ArrayList<>(pool.size());
         for (int tileCode : need) {
             for (int index = 0; index < pool.size(); index++) {
@@ -484,40 +484,40 @@ class NiuFlow {
         }
         // 还顶着位的混牌留在队尾（它不对应组合里的任何一张真牌）
         ordered.addAll(pool);
-        m.getTiles().clear();
-        m.getTiles().addAll(ordered);
+        meld.getTiles().clear();
+        meld.getTiles().addAll(ordered);
     }
 
     /** 扭牌后从牌尾补一张（摸到花牌按明花处理再补），牌墙摸空则荒庄 */
-    private boolean niuTailDraw(GamePlayer p) {
-        TileItem t = g.wall.drawFromTail();
-        while (t != null && Tile.isFlower(t.getCode())) {
-            for (GamePlayer o : g.players) {
-                if (o.getSeat() != p.getSeat()) {
-                    int pay = ScoreBook.dealerDouble(1, o.getSeat(), p.getSeat(), g.dealerSeat);
-                    o.addScore(-pay);
-                    o.setFlowerScore(o.getFlowerScore() - pay);
-                    p.addScore(pay);
-                    p.setFlowerScore(p.getFlowerScore() + pay);
+    private boolean niuTailDraw(GamePlayer currentPlayer) {
+        TileItem tile = game.wall.drawFromTail();
+        while (tile != null && Tile.isFlower(tile.getCode())) {
+            for (GamePlayer player : game.players) {
+                if (player.getSeat() != currentPlayer.getSeat()) {
+                    int pay = ScoreBook.dealerDouble(1, player.getSeat(), currentPlayer.getSeat(), game.dealerSeat);
+                    player.addScore(-pay);
+                    player.setFlowerScore(player.getFlowerScore() - pay);
+                    currentPlayer.addScore(pay);
+                    currentPlayer.setFlowerScore(currentPlayer.getFlowerScore() + pay);
                 }
             }
-            g.log(p.getName() + " 扭牌后从牌尾摸到花牌「" + t.name() + "」，明花 1 分（牵扯庄家翻倍）");
+            game.log(currentPlayer.getName() + " 扭牌后从牌尾摸到花牌「" + tile.name() + "」，明花 1 分（牵扯庄家翻倍）");
             // 补到的花牌亮在门前结算掉；手里原有的花牌（等着扭的）不能动，动了分就白丢了
-            p.getFlowersOut().add(t);
-            t = g.wall.drawFromTail();
+            currentPlayer.getFlowersOut().add(tile);
+            tile = game.wall.drawFromTail();
         }
-        if (t == null) {
-            g.settleFlow.settleDraw();
+        if (tile == null) {
+            game.settleFlow.settleDraw();
             return false;
         }
-        g.lastDrawTile = t;
-        p.addTile(t);
-        p.sortHand();
+        game.lastDrawTile = tile;
+        currentPlayer.addTile(tile);
+        currentPlayer.sortHand();
         // 扭牌从牌尾补到第四张混牌：四混满贯当场胡牌
-        if (g.settleFourHun(p.getSeat())) {
+        if (game.settleFourHun(currentPlayer.getSeat())) {
             return false;
         }
-        g.log(p.getName() + " 扭牌后从牌尾摸到「" + t.name() + "」，剩余 " + g.wall.remaining() + " 张");
+        game.log(currentPlayer.getName() + " 扭牌后从牌尾摸到「" + tile.name() + "」，剩余 " + game.wall.remaining() + " 张");
         return true;
     }
 }

@@ -146,12 +146,12 @@ public class WalletStore {
      */
     public synchronized int take(String ledgerKey) {
         syncFromDisk();
-        Integer v = balances.remove(ledgerKey);
-        if (v == null || v <= 0) {
+        Integer count = balances.remove(ledgerKey);
+        if (count == null || count <= 0) {
             return 0;
         }
         flush();
-        return v;
+        return count;
     }
 
     /**
@@ -161,8 +161,8 @@ public class WalletStore {
      * @return 余额分数
      */
     private int balanceOf(String ledgerKey) {
-        Integer v = balances.get(ledgerKey);
-        return v == null ? 0 : Math.max(0, v);
+        Integer count = balances.get(ledgerKey);
+        return count == null ? 0 : Math.max(0, count);
     }
 
     /**
@@ -201,18 +201,18 @@ public class WalletStore {
                 return;
             }
             balances.clear();
-            for (Map.Entry<String, Integer> e : saved.entrySet()) {
-                if (e.getKey() == null || e.getValue() == null) {
+            for (Map.Entry<String, Integer> entry : saved.entrySet()) {
+                if (entry.getKey() == null || entry.getValue() == null) {
                     continue;
                 }
                 // BUG-056：没有前缀的键是升级前按昵称记的老账，主键一换就作废（爸爸 2026-12-04 口径：分没了就没了）
-                if (LedgerKey.isLegacy(e.getKey())) {
+                if (LedgerKey.isLegacy(entry.getKey())) {
                     continue;
                 }
-                balances.put(e.getKey(), e.getValue());
+                balances.put(entry.getKey(), entry.getValue());
             }
             prune();
-        } catch (Exception e) {
+        } catch (Exception exception) {
             // 解析不出来就保留内存里那份
         }
     }

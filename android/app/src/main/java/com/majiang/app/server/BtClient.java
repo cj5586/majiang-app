@@ -58,8 +58,8 @@ public class BtClient {
     private CompletableFuture<String> pendingHttp;
     private CompletableFuture<String> pendingInfo;
 
-    public BtClient(Listener l) {
-        this.listener = l;
+    public BtClient(Listener listener) {
+        this.listener = listener;
     }
 
     /**
@@ -146,7 +146,7 @@ public class BtClient {
         try {
             try {
                 socket = dev.createRfcommSocketToServiceRecord(BtRelay.SDP_UUID);
-            } catch (Exception e) {
+            } catch (Exception exception) {
                 socket = dev.createInsecureRfcommSocketToServiceRecord(BtRelay.SDP_UUID);
             }
             // 搜索会拖慢连接，先停掉
@@ -165,8 +165,8 @@ public class BtClient {
             readerThread.start();
             Log.i(TAG, "蓝牙已连上 " + dev.getName() + " / " + dev.getAddress());
             return true;
-        } catch (IOException e) {
-            Log.e(TAG, "蓝牙连接失败: " + e.getMessage());
+        } catch (IOException iOException) {
+            Log.e(TAG, "蓝牙连接失败: " + iOException.getMessage());
             closeQuietly();
             return false;
         }
@@ -199,8 +199,8 @@ public class BtClient {
             if (body != null) {
                 req.put("body", body);
             }
-        } catch (JSONException e) {
-            throw new IOException(e);
+        } catch (JSONException jSONException) {
+            throw new IOException(jSONException);
         }
         send(encode(BtRelay.T_HTTP_REQ, req.toString().getBytes(StandardCharsets.UTF_8)));
         return await(future, true);
@@ -234,7 +234,7 @@ public class BtClient {
             req.put("token", token);
             send(encode(BtRelay.T_WS_BIND, req.toString().getBytes(StandardCharsets.UTF_8)));
             return true;
-        } catch (Exception e) {
+        } catch (Exception exception) {
             return false;
         }
     }
@@ -295,14 +295,14 @@ public class BtClient {
     private String await(CompletableFuture<String> future, boolean http) throws IOException {
         try {
             return future.get(REQ_TIMEOUT_MS, TimeUnit.MILLISECONDS);
-        } catch (InterruptedException e) {
+        } catch (InterruptedException interruptedException) {
             Thread.currentThread().interrupt();
             clearPending(future, http);
             throw new IOException("蓝牙请求被中断");
-        } catch (ExecutionException e) {
+        } catch (ExecutionException executionException) {
             clearPending(future, http);
             throw new IOException("蓝牙请求失败");
-        } catch (TimeoutException e) {
+        } catch (TimeoutException timeoutException) {
             clearPending(future, http);
             throw new IOException("蓝牙请求超时");
         }
@@ -310,6 +310,12 @@ public class BtClient {
 
     /* ----------------------- 协议帧 ----------------------- */
 
+    /**
+     * 请求结束后把挂着的 future 摘掉，免得读线程再去 complete 一个已经没人等的请求。
+     *
+     * @param future 本次请求的 future
+     * @param http   true = HTTP 那一路，false = 内部信息那一路
+     */
     private void clearPending(CompletableFuture<String> future, boolean http) {
         synchronized (ioLock) {
             if (http && pendingHttp == future) {
@@ -328,11 +334,11 @@ public class BtClient {
         String reason = "蓝牙连接已断开";
         try {
             while (readerRunning.get()) {
-                Frame f = readFrame(in);
-                if (f == null) {
+                Frame frame = readFrame(in);
+                if (frame == null) {
                     break;
                 }
-                switch (f.type) {
+                switch (frame.type) {
                     case BtRelay.T_HTTP_RESP: {
                         CompletableFuture<String> done;
                         synchronized (ioLock) {
@@ -340,7 +346,7 @@ public class BtClient {
                             pendingHttp = null;
                         }
                         if (done != null) {
-                            done.complete(new String(f.payload, StandardCharsets.UTF_8));
+                            done.complete(new String(frame.payload, StandardCharsets.UTF_8));
                         }
                         break;
                     }
@@ -351,12 +357,12 @@ public class BtClient {
                             pendingInfo = null;
                         }
                         if (done != null) {
-                            done.complete(new String(f.payload, StandardCharsets.UTF_8));
+                            done.complete(new String(frame.payload, StandardCharsets.UTF_8));
                         }
                         break;
                     }
                     case BtRelay.T_WS_EVENT: {
-                        String json = new String(f.payload, StandardCharsets.UTF_8);
+                        String json = new String(frame.payload, StandardCharsets.UTF_8);
                         if (listener != null) {
                             listener.onBroadcast(json);
                         }
@@ -374,27 +380,27 @@ public class BtClient {
                         break;
                 }
             }
-        } catch (IOException e) {
+        } catch (IOException iOException) {
             reason = "蓝牙连接中断";
-        } catch (Throwable t) {
-            Log.w(TAG, "读线程异常: " + t.getMessage());
+        } catch (Throwable throwable) {
+            Log.w(TAG, "读线程异常: " + throwable.getMessage());
         } finally {
             boolean notify = !manualClose;
             connected = false;
             readerRunning.set(false);
-            CompletableFuture<String> h;
-            CompletableFuture<String> i;
+            CompletableFuture<String> pendingHttpFuture;
+            CompletableFuture<String> pendingInfoFuture;
             synchronized (ioLock) {
-                h = pendingHttp;
-                i = pendingInfo;
+                pendingHttpFuture = pendingHttp;
+                pendingInfoFuture = pendingInfo;
                 pendingHttp = null;
                 pendingInfo = null;
             }
-            if (h != null) {
-                h.completeExceptionally(new IOException("蓝牙连接已断开"));
+            if (pendingHttpFuture != null) {
+                pendingHttpFuture.completeExceptionally(new IOException("蓝牙连接已断开"));
             }
-            if (i != null) {
-                i.completeExceptionally(new IOException("蓝牙连接已断开"));
+            if (pendingInfoFuture != null) {
+                pendingInfoFuture.completeExceptionally(new IOException("蓝牙连接已断开"));
             }
             closeQuietly();
             if (notify && listener != null) {

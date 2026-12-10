@@ -75,9 +75,9 @@ public class BtRelay {
      */
     private volatile String hostRoomId = "";
 
-    public BtRelay(Context ctx, GameService gs, ApiRouter r) {
+    public BtRelay(Context ctx, GameService gs, ApiRouter apirouter) {
         this.ctx = ctx; this.gameService = gs;
-        this.router = r;
+        this.router = apirouter;
     }
 
     public String getHostRoomId() {
@@ -98,7 +98,7 @@ public class BtRelay {
         if (ba == null) { Log.e(TAG, "没有蓝牙"); return false; }
         if (!ba.isEnabled()) {
             try { ctx.startActivity(new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
-            catch (Exception e) { Log.w(TAG, "无法自动开蓝牙: " + e.getMessage()); }
+            catch (Exception exception) { Log.w(TAG, "无法自动开蓝牙: " + exception.getMessage()); }
             Log.w(TAG, "蓝牙没开，请先手动打开");
             return false;
         }
@@ -112,7 +112,7 @@ public class BtRelay {
         } catch (Exception ignored) {}
         try {
             serverSocket = ba.listenUsingRfcommWithServiceRecord(SERVICE_NAME, SDP_UUID);
-        } catch (IOException e) { Log.e(TAG, "listenUsingRfcomm 失败", e); return false; }
+        } catch (IOException iOException) { Log.e(TAG, "listenUsingRfcomm 失败", iOException); return false; }
         running = true;
         new Thread(this::acceptLoop, "bt-accept").start();
         Log.i(TAG, "蓝牙桥接服务器启动，UUID=" + SDP_UUID);
@@ -131,7 +131,7 @@ public class BtRelay {
     /** 给所有连接的客户端广播一个事件（stateChanged、playerDisconnected 等） */
     public void broadcast(String json) {
         byte[] frame = encode(T_WS_EVENT, json.getBytes(StandardCharsets.UTF_8));
-        for (Session s : sessions) s.sendRaw(frame);
+        for (Session session : sessions) session.sendRaw(frame);
     }
 
     /**
@@ -143,10 +143,10 @@ public class BtRelay {
             while (running) {
                 BluetoothSocket sock;
                 try { sock = serverSocket.accept(); }
-                catch (IOException e) { if (running) Log.w(TAG, "accept 中断"); break; }
-                Session s = new Session("bt-" + (++seq), sock);
-                sessions.add(s);
-                new Thread(() -> s.run(), "bt-handle-" + seq).start();
+                catch (IOException iOException) { if (running) Log.w(TAG, "accept 中断"); break; }
+                Session session = new Session("bt-" + (++seq), sock);
+                sessions.add(session);
+                new Thread(() -> session.run(), "bt-handle-" + seq).start();
             }
         } catch (Throwable type2) { Log.e(TAG, "acceptLoop 崩溃", type2); }
     }
@@ -173,15 +173,15 @@ public class BtRelay {
         public String token;
         public volatile boolean alive = true;
 
-        Session(String id, BluetoothSocket s) { this.id = id; this.socket = s; }
+        Session(String id, BluetoothSocket bluetoothsocket) { this.id = id; this.socket = bluetoothsocket; }
 
         void run() {
             try {
                 InputStream in = socket.getInputStream();
                 while (running && alive) {
-                    Frame f = readFrame(in);
-                    if (f == null) break;
-                    handleFrame(f);
+                    Frame frame = readFrame(in);
+                    if (frame == null) break;
+                    handleFrame(frame);
                 }
             } catch (Throwable type2) {
                 Log.w(TAG, "session " + id + " 崩溃: " + type2.getMessage());
@@ -199,23 +199,23 @@ public class BtRelay {
         /**
          * 处理收到的一帧：按类型分发给对应的处理逻辑。
          *
-         * @param f 收到的帧
+         * @param frame 收到的帧
          */
-        private void handleFrame(Frame f) {
-            byte[] pl = f.payload;
+        private void handleFrame(Frame frame) {
+            byte[] pl = frame.payload;
             try {
-                switch (f.type) {
+                switch (frame.type) {
                     case T_HTTP_REQ: {
                         JSONObject req = new JSONObject(new String(pl, StandardCharsets.UTF_8));
                         String method = req.optString("method", "GET");
                         String path = req.optString("path", "/");
                         JSONObject query = req.optJSONObject("query");
                         String body = req.optString("body");
-                        ApiRouter.Result r = router.handle(method, path, toMap(query), body);
-                        byte[] respFrame = encode(T_HTTP_RESP, r.body.getBytes(StandardCharsets.UTF_8));
+                        ApiRouter.Result result = router.handle(method, path, toMap(query), body);
+                        byte[] respFrame = encode(T_HTTP_RESP, result.body.getBytes(StandardCharsets.UTF_8));
                         sendRaw(respFrame);
                         // 房主联机模式下 broadcast
-                        if (r.broadcastRoomId != null) broadcastState(r.broadcastRoomId);
+                        if (result.broadcastRoomId != null) broadcastState(result.broadcastRoomId);
                         break;
                     }
                     case T_WS_BIND: {
@@ -251,8 +251,8 @@ public class BtRelay {
                     }
                     default: break;
                 }
-            } catch (JSONException e) {
-                Log.w(TAG, "解析帧 JSON 失败: " + e.getMessage());
+            } catch (JSONException jSONException) {
+                Log.w(TAG, "解析帧 JSON 失败: " + jSONException.getMessage());
             }
         }
 
@@ -261,7 +261,7 @@ public class BtRelay {
             try {
                 OutputStream out = socket.getOutputStream();
                 out.write(data); out.flush();
-            } catch (IOException e) { alive = false; close(); sessions.remove(this); }
+            } catch (IOException iOException) { alive = false; close(); sessions.remove(this); }
         }
 
         void close() { IoUtil.closeQuietly(socket); }
@@ -347,13 +347,13 @@ public class BtRelay {
      * @param o 源 JSON 对象
      * @return 转换后的映射，入参为 null 时返回空映射
      */
-    private static Map<String, List<String>> toMap(JSONObject o) {
+    private static Map<String, List<String>> toMap(JSONObject jsonobject) {
         Map<String, List<String>> out = new HashMap<>();
-        if (o == null) return out;
-        Iterator<String> keys = o.keys();
+        if (jsonobject == null) return out;
+        Iterator<String> keys = jsonobject.keys();
         while (keys.hasNext()) {
             String key = keys.next();
-            out.put(key, Collections.singletonList(o.optString(key)));
+            out.put(key, Collections.singletonList(jsonobject.optString(key)));
         }
         return out;
     }

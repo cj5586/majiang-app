@@ -28,8 +28,8 @@ public class MidAiStrategy extends BaseAiStrategy {
     }
 
     @Override
-    protected int defenseGuard(AiContext c, int shantenAfter, boolean aggressive) {
-        int before = c.shanten();
+    protected int defenseGuard(AiContext context, int shantenAfter, boolean aggressive) {
+        int before = context.shanten();
         int guard;
         if (before >= 3) {
             guard = AiTuning.MID_GUARD_FAR;
@@ -43,26 +43,26 @@ public class MidAiStrategy extends BaseAiStrategy {
     }
 
     @Override
-    protected int dangerFor(AiContext c, int code, int[] visible) {
+    protected int dangerFor(AiContext context, int code, int[] visible) {
         // 中级只盯下家：尽量让下家胡不了
-        return AiHelper.nextSeatDanger(c.game, c.seat, code);
+        return AiHelper.nextSeatDanger(context.game, context.seat, code);
     }
 
     @Override
-    protected boolean isAggressive(AiContext c, int before) {
+    protected boolean isAggressive(AiContext context, int before) {
         // 中级也利用荒庄翻倍：手牌不算太远时更积极
-        return c.settings != null && c.settings.isHuangZhuangDouble() && before <= 2;
+        return context.settings != null && context.settings.isHuangZhuangDouble() && before <= 2;
     }
 
     @Override
-    protected boolean shouldBuGang(AiContext c, int code) {
+    protected boolean shouldBuGang(AiContext context, int code) {
         // 中张补杠亮给三家看、还可能被抢杠；手牌快听牌时先不杠（庄家杠分翻倍，照杠）
-        if (c.isDealer()) {
+        if (context.isDealer()) {
             return true;
         }
         boolean middle = Tile.isNumber(code)
                 && Tile.rank(code) >= 3
                 && Tile.rank(code) <= 7;
-        return !(middle && c.shanten() <= 1);
+        return !(middle && context.shanten() <= 1);
     }
 }

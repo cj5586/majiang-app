@@ -27,10 +27,10 @@ class DealFlow {
     /** 最后一批抓完再停一下，别让牌\"啪\"一下全到位 */
     private static final long DEAL_FINISH_MS = 520;
 
-    private final Game g;
+    private final Game game;
 
     DealFlow(Game game) {
-        this.g = game;
+        this.game = game;
     }
 
     /**
@@ -41,13 +41,13 @@ class DealFlow {
      */
     void runDeal(long firstDelayMs) {
         buildDealPlan();
-        g.dealStep = 0;
-        g.dealSeat = g.dealerSeat;
-        g.dealBatch = 0;
+        game.dealStep = 0;
+        game.dealSeat = game.dealerSeat;
+        game.dealBatch = 0;
         if (!pacedDeal()) {
             revealAllDealDice();
-            g.log("开始抓牌：庄家先抓两叠，按逆时针一家两叠连抓三轮，第 4 轮庄家跳牌——隔一叠拿上面那张");
-            while (g.dealStep < g.dealPlan.size()) {
+            game.log("开始抓牌：庄家先抓两叠，按逆时针一家两叠连抓三轮，第 4 轮庄家跳牌——隔一叠拿上面那张");
+            while (game.dealStep < game.dealPlan.size()) {
                 dealOneBatch();
             }
             finishDeal();
@@ -63,10 +63,10 @@ class DealFlow {
      * 玩家看着就是「我还没投骰，牌已经发完了」。
      */
     void holdDeal() {
-        if (g.phase != Phase.DEAL) {
+        if (game.phase != Phase.DEAL) {
             return;
         }
-        g.turnToken++;
+        game.turnToken++;
     }
 
     /**
@@ -77,10 +77,10 @@ class DealFlow {
      * @param firstDelayMs 骰子动画要播多久（毫秒），0 = 用默认值
      */
     void startDealNow(long firstDelayMs) {
-        if (g.phase != Phase.DEAL) {
+        if (game.phase != Phase.DEAL) {
             return;
         }
-        g.turnToken++;
+        game.turnToken++;
         scheduleDealStep(firstDelayMs > 0 ? firstDelayMs : DEAL_FIRST_DELAY_MS);
     }
 
@@ -90,17 +90,17 @@ class DealFlow {
      * 数到的那一家再摇两颗；两把点数合计就是从开门家门前数过去的叠数。
      */
     void rollDealDice() {
-        g.openDiceA = g.random.nextInt(6) + 1;
-        g.openDiceB = g.random.nextInt(6) + 1;
-        int sum1 = g.openDiceA + g.openDiceB;
-        g.openSeat = ((g.dealerSeat + sum1 - 1) % 4 + 4) % 4;
-        g.dealDice2A = g.random.nextInt(6) + 1;
-        g.dealDice2B = g.random.nextInt(6) + 1;
-        g.dealTotalStacks = sum1 + g.dealDice2A + g.dealDice2B;
-        g.openDice1Shown = false;
-        g.openDice2Shown = false;
-        g.dealDice1Logged = false;
-        g.dealDice2Logged = false;
+        game.openDiceA = game.random.nextInt(6) + 1;
+        game.openDiceB = game.random.nextInt(6) + 1;
+        int sum1 = game.openDiceA + game.openDiceB;
+        game.openSeat = ((game.dealerSeat + sum1 - 1) % 4 + 4) % 4;
+        game.dealDice2A = game.random.nextInt(6) + 1;
+        game.dealDice2B = game.random.nextInt(6) + 1;
+        game.dealTotalStacks = sum1 + game.dealDice2A + game.dealDice2B;
+        game.openDice1Shown = false;
+        game.openDice2Shown = false;
+        game.dealDice1Logged = false;
+        game.dealDice2Logged = false;
     }
 
     /**
@@ -110,26 +110,26 @@ class DealFlow {
      * 日志区就已经写着"庄家摇骰 3+4=7"，前后矛盾。
      */
     void logDealDice1() {
-        if (g.dealDice1Logged) {
+        if (game.dealDice1Logged) {
             return;
         }
-        g.dealDice1Logged = true;
-        int sum1 = g.openDiceA + g.openDiceB;
-        g.log("庄家 " + g.players.get(g.dealerSeat).getName() + " 摇骰 " + g.openDiceA + " + " + g.openDiceB + " = " + sum1
-                + "，从自己数到第 " + ((sum1 - 1) % 4 + 1) + " 家（" + g.players.get(g.openSeat).getName()
+        game.dealDice1Logged = true;
+        int sum1 = game.openDiceA + game.openDiceB;
+        game.log("庄家 " + game.players.get(game.dealerSeat).getName() + " 摇骰 " + game.openDiceA + " + " + game.openDiceB + " = " + sum1
+                + "，从自己数到第 " + ((sum1 - 1) % 4 + 1) + " 家（" + game.players.get(game.openSeat).getName()
                 + "），由它再摇一次");
     }
 
     /** 开门第二把的日志：那家再摇一次，两把合计就是从它门前数过去的叠数 */
     void logDealDice2() {
-        if (g.dealDice2Logged) {
+        if (game.dealDice2Logged) {
             return;
         }
-        g.dealDice2Logged = true;
-        g.log(g.players.get(g.openSeat).getName() + " 摇骰 " + g.dealDice2A + " + " + g.dealDice2B + " = "
-                + (g.dealDice2A + g.dealDice2B) + "，两把合计 " + g.dealTotalStacks
-                + " 叠：从 " + g.players.get(g.openSeat).getName() + " 门前的牌数过 " + g.dealTotalStacks
-                + " 叠（这几叠留作牌尾），庄家从第 " + (g.dealTotalStacks + 1) + " 叠开始抓");
+        game.dealDice2Logged = true;
+        game.log(game.players.get(game.openSeat).getName() + " 摇骰 " + game.dealDice2A + " + " + game.dealDice2B + " = "
+                + (game.dealDice2A + game.dealDice2B) + "，两把合计 " + game.dealTotalStacks
+                + " 叠：从 " + game.players.get(game.openSeat).getName() + " 门前的牌数过 " + game.dealTotalStacks
+                + " 叠（这几叠留作牌尾），庄家从第 " + (game.dealTotalStacks + 1) + " 叠开始抓");
         // 座次是逆时针（庄家→下家→对家→上家），牌墙却是顺时针被吃掉的，两者反着来
         StringBuilder cw = new StringBuilder();
         StringBuilder ccw = new StringBuilder();
@@ -138,79 +138,79 @@ class DealFlow {
                 cw.append(" → ");
                 ccw.append(" → ");
             }
-            cw.append(g.players.get(((g.openSeat - seatIndex) % 4 + 4) % 4).getName());
-            ccw.append(g.players.get(((g.dealerSeat + seatIndex) % 4 + 4) % 4).getName());
+            cw.append(game.players.get(((game.openSeat - seatIndex) % 4 + 4) % 4).getName());
+            ccw.append(game.players.get(((game.dealerSeat + seatIndex) % 4 + 4) % 4).getName());
         }
-        g.log("牌墙走向：从 " + g.players.get(g.openSeat).getName() + " 的墙开门，顺时针依次 " + cw
+        game.log("牌墙走向：从 " + game.players.get(game.openSeat).getName() + " 的墙开门，顺时针依次 " + cw
                 + "；抓牌顺序是逆时针 " + ccw);
     }
 
     /** 两把骰子一起亮（不看动画的场合：骰子直接算摇完，日志一次补全） */
     void revealAllDealDice() {
-        g.openDice1Shown = true;
-        g.openDice2Shown = true;
+        game.openDice1Shown = true;
+        game.openDice2Shown = true;
         logDealDice1();
         logDealDice2();
     }
 
     /** 发牌计划：前 3 轮每家 4 张，第 4 轮庄家跳牌 2 张、其余三家各 1 张，合计 53 张 */
     void buildDealPlan() {
-        g.dealPlan.clear();
+        game.dealPlan.clear();
         for (int round = 0; round < 3; round++) {
             for (int seatIndex = 0; seatIndex < 4; seatIndex++) {
-                g.dealPlan.add(new int[]{(g.dealerSeat + seatIndex) % 4, 4, 0});
+                game.dealPlan.add(new int[]{(game.dealerSeat + seatIndex) % 4, 4, 0});
             }
         }
-        g.dealPlan.add(new int[]{g.dealerSeat, 2, 1});
-        IntStream.range(1, 4).mapToObj(i -> new int[]{(g.dealerSeat + i) % 4, 1, 0}).forEachOrdered(g.dealPlan::add);
+        game.dealPlan.add(new int[]{game.dealerSeat, 2, 1});
+        IntStream.range(1, 4).mapToObj(item -> new int[]{(game.dealerSeat + item) % 4, 1, 0}).forEachOrdered(game.dealPlan::add);
     }
 
     /** 发牌要不要一批一批地走：只有真人对局（有动画节奏）才走，测试里一口气发完 */
     boolean pacedDeal() {
-        return g.scheduler != null && g.aiDelayMs > 0 && g.aiDelayMs <= 3000;
+        return game.scheduler != null && game.aiDelayMs > 0 && game.aiDelayMs <= 3000;
     }
 
     /** 发一批：这几张从牌头抓，抓完牌墙正面就少几张，前端看得见牌墙在少、那家的牌在长 */
     void dealOneBatch() {
-        if (g.dealStep < 0 || g.dealStep >= g.dealPlan.size()) {
+        if (game.dealStep < 0 || game.dealStep >= game.dealPlan.size()) {
             return;
         }
-        int[] batch = g.dealPlan.get(g.dealStep);
-        GamePlayer p = g.players.get(batch[0]);
+        int[] batch = game.dealPlan.get(game.dealStep);
+        GamePlayer player = game.players.get(batch[0]);
         // 庄家第 4 轮跳牌：第一张照常拿牌头那一叠的上面一张，第二张隔开一整叠再拿上面一张，
         // 中间那叠一张不动——牌墙上会留下一个洞，闲家照样一张一张接着摸
         boolean jump = batch[2] == 1 && batch[1] > 1;
         int got = 0;
         for (int index = 0; index < batch[1]; index++) {
-            TileItem t = jump && index == batch[1] - 1 ? g.wall.drawJump() : g.wall.draw();
-            if (t == null) {
+            TileItem tileitem = jump && index == batch[1] - 1 ? game.wall.drawJump() : game.wall.draw();
+            if (tileitem == null) {
                 break;
             }
-            p.addTile(t);
+            player.addTile(tileitem);
             got++;
             if (batch[2] == 1) {
-                g.dealerExtraTile = t;
+                game.dealerExtraTile = tileitem;
             }
         }
-        g.dealSeat = batch[0];
-        g.dealBatch = got;
-        g.dealStep++;
+        game.dealSeat = batch[0];
+        game.dealBatch = got;
+        game.dealStep++;
     }
 
     void scheduleDealStep(long delay) {
-        if (g.scheduler == null || g.phase != Phase.DEAL) {
+        if (game.scheduler == null || game.phase != Phase.DEAL) {
             return;
         }
-        final int token = g.turnToken;
+        final int token = game.turnToken;
         try {
-            g.scheduler.schedule(() -> {
-                synchronized (g.lock) {
+            game.scheduler.schedule(() -> {
+                synchronized (game.lock) {
                     dealNext(token);
                 }
             }, Math.max(1, delay), TimeUnit.MILLISECONDS);
-        } catch (Exception e) {
+        } catch (Exception exception) {
             // 调度器关了：别卡在发牌阶段，直接发完
-            while (g.dealStep < g.dealPlan.size()) {
+            while (game.dealStep < game.dealPlan.size()) {
                 dealOneBatch();
             }
             finishDeal();
@@ -219,21 +219,21 @@ class DealFlow {
 
     /** 一批一批地发牌：每批之间停一下，牌墙一张张少、各家手牌一点点长起来 */
     void dealNext(int token) {
-        if (token != g.turnToken || g.phase != Phase.DEAL) {
+        if (token != game.turnToken || game.phase != Phase.DEAL) {
             return;
         }
-        if (g.dealStep >= g.dealPlan.size()) {
+        if (game.dealStep >= game.dealPlan.size()) {
             finishDeal();
             return;
         }
-        if (g.dealStep == 0) {
+        if (game.dealStep == 0) {
             // 骰子摇完、正式开始搬牌了才写这两行日志：
             // 玩家还没投骰的时候日志里就写"庄家摇骰 3+4=7"，看着像已经摇过了
             revealAllDealDice();
-            g.log("开始抓牌：庄家先抓两叠，按逆时针一家两叠连抓三轮，第 4 轮庄家跳牌——隔一叠拿上面那张");
+            game.log("开始抓牌：庄家先抓两叠，按逆时针一家两叠连抓三轮，第 4 轮庄家跳牌——隔一叠拿上面那张");
         }
         dealOneBatch();
-        if (g.dealStep >= g.dealPlan.size()) {
+        if (game.dealStep >= game.dealPlan.size()) {
             scheduleDealStep(DEAL_FINISH_MS);
         } else {
             scheduleDealStep(DEAL_STEP_MS);
@@ -242,40 +242,40 @@ class DealFlow {
 
     /** 抓完了：理牌、记花，接着等庄家摇骰定混（或直接开牌） */
     void finishDeal() {
-        if (g.phase != Phase.DEAL) {
+        if (game.phase != Phase.DEAL) {
             return;
         }
-        for (GamePlayer p : g.players) {
-            p.sortHand();
+        for (GamePlayer player : game.players) {
+            player.sortHand();
         }
         // 起手花牌一律留在手里，扭不扭玩家自己点「扭花」决定：
         // 单张扭是明花（每家 1 分），攥着等第二张凑暗花（每家 2 分）也是他的账。
         // 以前单张花替玩家自动亮出去补一张，等于替他做了「现在就换分」这个决定
-        for (GamePlayer p : g.players) {
-            int flowers = p.getFlowers().size();
+        for (GamePlayer player : game.players) {
+            int flowers = player.getFlowers().size();
             if (flowers == 1) {
-                g.log(p.getName() + " 起手拿到花牌「" + p.getFlowers().get(0).name()
+                game.log(player.getName() + " 起手拿到花牌「" + player.getFlowers().get(0).name()
                         + "」，可以扭花（再摸一张凑暗花，每家 2 分）");
             } else if (flowers > 1) {
-                g.log(p.getName() + " 起手拿到 " + flowers + " 张花牌，可以扭花");
+                game.log(player.getName() + " 起手拿到 " + flowers + " 张花牌，可以扭花");
             }
         }
-        g.log("抓牌结束：庄家 14 张、闲家各 13 张，牌墙剩余 " + g.wall.remaining() + " 张");
+        game.log("抓牌结束：庄家 14 张、闲家各 13 张，牌墙剩余 " + game.wall.remaining() + " 张");
         // 庄家第 14 张是跳牌抓在手里的，不再走摸牌（再摸一张就是 15 张的相公）
-        g.lastDrawTile = g.dealerExtraTile;
-        g.dealerExtraTile = null;
-        g.firstTurnOfGame = true;
-        if (g.settings.isHunEnabled()) {
+        game.lastDrawTile = game.dealerExtraTile;
+        game.dealerExtraTile = null;
+        game.firstTurnOfGame = true;
+        if (game.settings.isHunEnabled()) {
             // 抓完牌先等庄家摇骰定混，摇完由庄家直接出牌（AI 庄家由下面的 AI 流程自动摇）
-            g.phase = Phase.ROLL_HUN;
-            g.currentSeat = g.dealerSeat;
-            g.pending = null;
-            g.log("等待庄家 " + g.players.get(g.dealerSeat).getName() + " 摇骰定混");
-            g.turnToken++;
-            g.aiFlow.scheduleTimeout();
-            g.aiFlow.maybeTriggerAi();
+            game.phase = Phase.ROLL_HUN;
+            game.currentSeat = game.dealerSeat;
+            game.pending = null;
+            game.log("等待庄家 " + game.players.get(game.dealerSeat).getName() + " 摇骰定混");
+            game.turnToken++;
+            game.aiFlow.scheduleTimeout();
+            game.aiFlow.maybeTriggerAi();
             return;
         }
-        g.enterDealerTurn();
+        game.enterDealerTurn();
     }
 }

@@ -18,18 +18,18 @@ import java.util.concurrent.TimeUnit;
 public class AiFlow {
 
 
-    private final Game g;
+    private final Game game;
 
     AiFlow(Game game) {
-        this.g = game;
+        this.game = game;
     }
 
     /** 结算后亮牌：这一家本局的手牌（没结算就返回 null，前端按未亮牌处理） */
     List<TileItem> revealHandOf(int seat) {
-        if (g.phase != Phase.FINISHED) {
+        if (game.phase != Phase.FINISHED) {
             return null;
         }
-        return g.revealHands.get(seat);
+        return game.revealHands.get(seat);
     }
 
     /* ------------------------------------------------------------------ */
@@ -37,11 +37,11 @@ public class AiFlow {
     /* ------------------------------------------------------------------ */
 
     /**
-     * 单机等真人时的「假死」兜底：3 分钟一点动静都没有，替他走一步。
+     * 一张牌都没动过时的第二道兜底：3 分钟。
      * <p>
-     * 单机不排 15 秒是本意，但客户端切后台被冻结、WebView 不再轮询时，
-     * 服务端要是一个任务都不排，牌局就永久停在「等你出牌」，只能杀进程。
-     * 3 分钟远超正常思考时间，人真的不在才动手。
+     * 第一道兜底是出牌时限（房间规则里的 15/30 秒），到点就把整座交给电脑；
+     * 这一道是给它兜底的 —— 万一那只超时任务没排上（客户端被冻结、调度线程异常），
+     * 房间巡检还能按「这么久没动手」把座位托管掉，牌局不至于永久停在「等你出牌」。
      * <p>
      * BUG-068：这个数原来在 AiFlow 和 Room 各写一份（180_000 / 180000），
      * 调一方另一方不动，投骰兜底和出牌兜底就对不上了。现在只此一处，Room 直接引用。
@@ -52,74 +52,17 @@ public class AiFlow {
     public static final long CLIENT_ALIVE_MS = 8_000L;
 
     /**
-     * 这一拍是不是在等桌上唯一的那个真人。
-     * <p>
-     * 单机局（另外三家都是电脑）里，等多久都不会拖住别人，就不该替他动手：
-     * 以前 15 秒一到「自动打出」一张，玩家看着就是「牌自己飞出去了」。
-     * 联机局里只要还有第二个真人，超时照旧，否则一个人愣住整桌都得陪等。
-     * <p>人数每拍现算（BUG-068）：联机里别人退出被托管成 AI 后，下一拍就该按单机处理。
-     */
-    private boolean waitingOnlyHuman() {
-        if (!g.singleHumanNow()) {
-            return false;
-        }
-        if (g.phase == Phase.TURN || g.phase == Phase.ROLL_HUN) {
-            GamePlayer p = g.players.get(g.currentSeat);
-            return p != null && !p.isAi();
-        }
-        if (g.pending != null) {
-            for (Integer s : g.pending.options.keySet()) {
-                if (!g.pending.responses.containsKey(s)) {
-                    GamePlayer p = g.players.get(s);
-                    if (p != null && !p.isAi()) {
-                        return true;
-                    }
-                }
-            }
-        }
-        return false;
-    }
-
-    /**
-     * 桌上唯一那个真人，前端最近还在拉状态吗（8 秒内有过一次）。
-     * <p>
-     * 2026-12-07 爸爸定 B：单机自己也读 15 秒。但「读秒」只对**正在看牌**的人有意义——
-     * 切后台 / 锁屏以后没人看得见数字，替他动手就是白扔一手牌。
-     * 所以单机局的催与不催，看这一座最近有没有轮询，而不是看桌上有几个真人。
-     */
-    private boolean singleHumanAttentive() {
-        if (!g.singleHumanNow()) {
-            return false;
-        }
-        long now = System.currentTimeMillis();
-        if (g.phase == Phase.TURN || g.phase == Phase.ROLL_HUN) {
-            GamePlayer p = g.players.get(g.currentSeat);
-            return p != null && !p.isAi() && now - p.getLastSeen() < CLIENT_ALIVE_MS;
-        }
-        if (g.pending != null) {
-            for (Integer s : g.pending.options.keySet()) {
-                if (!g.pending.responses.containsKey(s)) {
-                    GamePlayer p = g.players.get(s);
-                    if (p != null && !p.isAi() && now - p.getLastSeen() < CLIENT_ALIVE_MS) {
-                        return true;
-                    }
-                }
-            }
-        }
-        return false;
-    }
-    /**
      * 响应窗口里第一个还没表态的真人座位（托管用；没有就 -1）。
      */
     private int firstWaitingHumanSeat() {
-        if (g.pending == null) {
+        if (game.pending == null) {
             return -1;
         }
-        for (Integer s : g.pending.options.keySet()) {
-            if (!g.pending.responses.containsKey(s)) {
-                GamePlayer p = g.players.get(s);
-                if (p != null && !p.isAi()) {
-                    return s;
+        for (Integer count : game.pending.options.keySet()) {
+            if (!game.pending.responses.containsKey(count)) {
+                GamePlayer player = game.players.get(count);
+                if (player != null && !player.isAi()) {
+                    return count;
                 }
             }
         }
@@ -131,17 +74,13 @@ public class AiFlow {
      * <p>换人、换阶段（轮到下一家出牌、进入吃碰杠响应）都走这里。
      */
     void scheduleTimeout() {
-        if (g.scheduler == null || g.phase == Phase.FINISHED) {
+        if (game.scheduler == null || game.phase == Phase.FINISHED) {
             return;
         }
-        if (waitingOnlyHuman() && !singleHumanAttentive()) {
-            // 单机等真人：不显示读秒（deadline 清 0），但留一只 3 分钟的假死兜底
-            g.deadline = 0;
-            scheduleFallback();
-            return;
-        }
-        g.deadline = System.currentTimeMillis() + g.actionTimeoutSeconds * 1000L;
-        scheduleAt(g.deadline);
+        // 2026-12-10 爸爸口径：不分单机还是联机，一手牌到出牌时限没出就整座托管。
+        // 读秒一直显示（deadline 不再清 0），到点由 onTimeout 把这一座交给电脑。
+        game.deadline = System.currentTimeMillis() + game.actionTimeoutSeconds * 1000L;
+        scheduleAt(game.deadline);
     }
 
     /**
@@ -154,21 +93,16 @@ public class AiFlow {
      * 现在任务本身也钉在同一个 deadline 上，到点必动。
      */
     void scheduleTimeoutKeepingDeadline() {
-        if (g.scheduler == null || g.phase == Phase.FINISHED) {
+        if (game.scheduler == null || game.phase == Phase.FINISHED) {
             return;
         }
-        // 单机里那个真人还没动手：既不重新起表，也不补排到旧 deadline 上
-        if (waitingOnlyHuman() && !singleHumanAttentive()) {
-            g.deadline = 0;
-            scheduleFallback();
-            return;
-        }
+        // 2026-12-10：单机不再有「不排读秒」这条快捷路，统一按房间规则的表走
         long now = System.currentTimeMillis();
-        if (g.deadline <= now) {
+        if (game.deadline <= now) {
             // 已经过点（或本来就没有，比如轮到电脑）才重新起表，否则这一家永远等不到超时
-            g.deadline = now + g.actionTimeoutSeconds * 1000L;
+            game.deadline = now + game.actionTimeoutSeconds * 1000L;
         }
-        scheduleAt(g.deadline);
+        scheduleAt(game.deadline);
     }
 
     /**
@@ -177,150 +111,122 @@ public class AiFlow {
      * 后到的在 {@link #onTimeout(int)} 里一眼认出自己是旧的，直接返回。
      */
     private void scheduleAt(long dueAt) {
-        // 单机等真人：不排 15 秒那种「替他动手」的任务，只留假死兜底
-        if (waitingOnlyHuman() && !singleHumanAttentive()) {
-            g.deadline = 0;
-            scheduleFallback();
-            return;
-        }
-        final int token = g.turnToken;
+        final int token = game.turnToken;
         long delayMs = Math.max(0L, dueAt - System.currentTimeMillis());
         try {
             // BUG-038：判负走独立计时池，AI 节奏再挤也不会把超时推迟
-            g.timers().schedule(() -> {
-                synchronized (g.lock) {
+            game.timers().schedule(() -> {
+                synchronized (game.lock) {
                     onTimeout(token);
                 }
             }, delayMs, TimeUnit.MILLISECONDS);
-        } catch (Exception e) {
+        } catch (Exception exception) {
             // 调度器已关闭，忽略
         }
     }
 
     /**
-     * 排一只 3 分钟的假死兜底。
-     * <p>不是读秒表：{@code deadline} 始终是 0，前端不会出现倒计时；
-     * 到点时 {@code turnToken} 变了（人已经操作过 / 换人了）就自己作废。
-     */
-    private void scheduleFallback() {
-        if (g.scheduler == null) {
-            return;
-        }
-        final int token = g.turnToken;
-        try {
-            g.timers().schedule(() -> {
-                synchronized (g.lock) {
-                    onTimeout(token, true);
-                }
-            }, IDLE_FALLBACK_MS, TimeUnit.MILLISECONDS);
-        } catch (Exception e) {
-            // 调度器关了：忽略
-        }
-    }
-
-    /** 超时：当前玩家随机打出一张牌 / 未响应的玩家自动过 */
-    synchronized void onTimeout(int token) {
-        onTimeout(token, false);
-    }
-
-    /**
-     * 超时（或假死兜底）真的动手。
+     * 到点真的动手：出牌窗口和吃碰杠响应窗口一律「整座交给电脑」，
+     * 只有摇骰阶段保持自动摇（骰子交给电脑会停在骰子界面，见 2.0.160 那条经验）。
      *
-     * @param token 排队时的回合号
-     * @param force true = 单机局 3 分钟没人动，明知是等真人也替他走一步
+     * <p>为什么不再「替他打一张」：爸爸 2026-12-10 口径 —— 任何场景下一手牌到时限还没出，
+     * 就把这一座交给电脑托管，后面几手也由电脑接着打；人一操作（出牌 / 摇骰 / 聊天），
+     * {@code Room} 立刻把座位还给他。扣不扣分由 Room 按「这一座有没有掉线」判。
+     *
+     * @param token 排队时的回合号；和当前回合号不一致说明这任务是上一轮的，直接作废
      */
-    synchronized void onTimeout(int token, boolean force) {
-        if (token != g.turnToken || g.phase == Phase.FINISHED) {
+    synchronized void onTimeout(int token) {
+        if (token != game.turnToken || game.phase == Phase.FINISHED) {
             return;
         }
-        // 兜一层：单机等真人时，旧任务漏进来一律不许替他出牌；只有假死兜底能越过
-        if (!force && waitingOnlyHuman() && !singleHumanAttentive()) {
-            return;
-        }
-        if (force && waitingOnlyHuman()) {
-            // BUG-070：不是替他单独走一步，而是整个人交给电脑托管
-            // （人一操作 Room 就把座位还回去）。没接回调时仍走下面的老路。
-            int seat = g.phase == Phase.TURN || g.phase == Phase.ROLL_HUN
-                    ? g.currentSeat : firstWaitingHumanSeat();
-            if (g.idleTakeover != null && seat >= 0) {
-                g.idleTakeover.accept(seat);
-                return;
-            }
-            g.log("等你 3 分钟没动静，先替你走一步（回来接着打）");
-        }
-        if (g.phase == Phase.ROLL_HUN) {
+        if (game.phase == Phase.ROLL_HUN) {
             // 庄家（真人）迟迟不摇，超时自动摇，牌局不卡住
-            g.log(g.players.get(g.currentSeat).getName() + " 迟迟未摇骰，自动摇骰定混");
-            g.doRollHun(g.currentSeat);
-        } else if (g.phase == Phase.TURN) {
-            GamePlayer p = g.players.get(g.currentSeat);
-            if (p.getHand().isEmpty()) {
+            game.log(game.players.get(game.currentSeat).getName() + " 迟迟未摇骰，自动摇骰定混");
+            game.doRollHun(game.currentSeat);
+        } else if (game.phase == Phase.TURN) {
+            GamePlayer currentPlayer = game.players.get(game.currentSeat);
+            if (currentPlayer.getHand().isEmpty()) {
                 // BUG-017：手里一张牌都没有（数据异常或极端副露）时无人可出，
                 // 以前这里直接 return，deadline 已过、phase 还停在 TURN，整桌永远等下去。
                 // 没有可出的牌就直接荒庄收摊，别把牌桌吊死。
-                g.log(p.getName() + " 手里已无牌，本局荒庄");
-                g.settleFlow.settleDraw();
+                game.log(currentPlayer.getName() + " 手里已无牌，本局荒庄");
+                game.settleFlow.settleDraw();
                 return;
             }
             // 2.0.0 修 BUG-016：随机池先剔花牌。doDiscard 遇到花牌直接 return，
             // 而超时不会再排一次，deadline 已过、phase 仍是 TURN，牌局就卡在这一家。
-            List<TileItem> pool = new ArrayList<TileItem>();
-            for (TileItem c : p.getHand()) {
-                if (!Tile.isFlower(c.getCode())) {
-                    pool.add(c);
+            List<TileItem> discardPool = new ArrayList<TileItem>();
+            for (TileItem handTile : currentPlayer.getHand()) {
+                if (!Tile.isFlower(handTile.getCode())) {
+                    discardPool.add(handTile);
                 }
             }
-            if (pool.isEmpty()) {
+            if (discardPool.isEmpty()) {
                 // BUG-050：整手只剩花牌（数据异常）时以前退回打一张花，doDiscard 直接 return、
                 // 又不会重排超时，牌局照样卡死。没有能打的牌就荒庄收摊。
-                g.log(p.getName() + " 手里只剩花牌，本局荒庄");
-                g.settleFlow.settleDraw();
+                game.log(currentPlayer.getName() + " 手里只剩花牌，本局荒庄");
+                game.settleFlow.settleDraw();
                 return;
             }
-            TileItem t = pool.get(g.random.nextInt(pool.size()));
-            // 单机读秒到点：说清楚是「替你打了一张」，别让人以为牌自己飞了
-            g.log(g.singleHumanNow() ? "读秒到点，先替你打一张" : p.getName() + " 操作超时");
-            g.turnFlow.doDiscard(g.currentSeat, t, true);
-        } else if (g.pending != null) {
-            for (Integer s : g.pending.options.keySet()) {
-                if (!g.pending.responses.containsKey(s)) {
-                    g.pending.responses.put(s, Action.Type.PASS);
-                    g.log(g.players.get(s).getName() + " 响应超时，自动过");
+            // 2026-12-10 爸爸口径：到时限还没出牌 → 整座交给电脑托管，
+            // 后面几手它也接着打；人回来点一下「托管中」就把座位收回去。
+            if (game.idleTakeover != null) {
+                game.log(currentPlayer.getName() + " 到时限没出牌，整座交给电脑");
+                game.idleTakeover.accept(game.currentSeat);
+                return;
+            }
+            // 没接回调（单测里直接开 Game）：退回「随机替他打一张」，至少牌局能往下走
+            TileItem chosenTile = discardPool.get(game.random.nextInt(discardPool.size()));
+            game.log(currentPlayer.getName() + " 操作超时");
+            game.turnFlow.doDiscard(game.currentSeat, chosenTile, true);
+        } else if (game.pending != null) {
+            // 2026-12-10：吃 / 碰 / 杠 的按钮摆着没人点，也按「到点即托管」，
+            // 由电脑替他决定吃碰还是过。没接回调时退回原来的「自动过」。
+            int waitingSeat = firstWaitingHumanSeat();
+            if (game.idleTakeover != null && waitingSeat >= 0) {
+                game.log(game.players.get(waitingSeat).getName() + " 到时限没表态，整座交给电脑");
+                game.idleTakeover.accept(waitingSeat);
+                return;
+            }
+            for (Integer waitingSeatKey : game.pending.options.keySet()) {
+                if (!game.pending.responses.containsKey(waitingSeatKey)) {
+                    game.pending.responses.put(waitingSeatKey, Action.Type.PASS);
+                    game.log(game.players.get(waitingSeatKey).getName() + " 响应超时，自动过");
                 }
             }
-            g.responseFlow.resolveResponses();
+            game.responseFlow.resolveResponses();
         }
     }
 
     int remainingSeconds() {
-        if (g.phase == Phase.FINISHED || g.deadline <= 0) {
+        if (game.phase == Phase.FINISHED || game.deadline <= 0) {
             return 0;
         }
-        long left = g.deadline - System.currentTimeMillis();
+        long left = game.deadline - System.currentTimeMillis();
         return (int) Math.max(0, (left + 999) / 1000);
     }
 
     void maybeTriggerAi() {
-        if (g.phase == Phase.FINISHED) {
+        if (game.phase == Phase.FINISHED) {
             return;
         }
-        if (g.aiDelayMs <= 0) {
+        if (game.aiDelayMs <= 0) {
             // 同步模式（测试/无延迟）：用循环驱动，避免递归过深。
             // 没有动画可等，摇完混那笔等待直接作废
-            g.aiDelayBoostMs = 0;
-            if (g.aiPumping) {
+            game.aiDelayBoostMs = 0;
+            if (game.aiPumping) {
                 return;
             }
-            g.aiPumping = true;
+            game.aiPumping = true;
             try {
                 int guard = 0;
-                while (g.phase != Phase.FINISHED && guard++ < 20000) {
+                while (game.phase != Phase.FINISHED && guard++ < 20000) {
                     Integer seat = nextAiSeat();
                     if (seat == null) {
                         break;
                     }
-                    Action a = Ai.decide(g, seat);
-                    if (a == null || !g.act(seat, a)) {
+                    Action action = Ai.decide(game, seat);
+                    if (action == null || !game.act(seat, action)) {
                         // 这一手电脑给不出能执行的动作：先随手打一张再试，
                         // 兜不住才退出循环，否则 phase 停在 TURN，外面只会看到「一局打不完」
                         if (fallbackDiscard(seat)) {
@@ -330,31 +236,31 @@ public class AiFlow {
                     }
                 }
             } finally {
-                g.aiPumping = false;
+                game.aiPumping = false;
             }
             return;
         }
-        if (g.scheduler == null) {
+        if (game.scheduler == null) {
             return;
         }
         // 电脑刚摸完牌：先让界面上「牌墙少一张、手上多一张」停一下，看清是谁摸的牌，再出牌
-        long delay = g.aiDelayMs;
-        if (g.phase == Phase.TURN && g.lastDrawTile != null && g.players.get(g.currentSeat).isAi()) {
+        long delay = game.aiDelayMs;
+        if (game.phase == Phase.TURN && game.lastDrawTile != null && game.players.get(game.currentSeat).isAi()) {
             delay += Game.DRAW_PAUSE_MS;
         }
         // 刚摇完混那一下：等前端的骰子、翻混过场播完再让电脑出手。
         // 只有确实有电脑要动时才等、才清：庄家是真人时这笔等待用不上，
         // 留着会把下一手电脑的出牌也一起拖慢
         List<Integer> aiSeats = waitingAiSeats();
-        if (!aiSeats.isEmpty() && g.aiDelayBoostMs > 0) {
-            delay += g.aiDelayBoostMs;
-            g.aiDelayBoostMs = 0;
+        if (!aiSeats.isEmpty() && game.aiDelayBoostMs > 0) {
+            delay += game.aiDelayBoostMs;
+            game.aiDelayBoostMs = 0;
         }
-        for (Integer s : aiSeats) {
-            final int seat = s;
-            final int token = g.turnToken;
-            g.scheduler.schedule(() -> {
-                synchronized (g.lock) {
+        for (Integer count : aiSeats) {
+            final int seat = count;
+            final int token = game.turnToken;
+            game.scheduler.schedule(() -> {
+                synchronized (game.lock) {
                     runAi(seat, token);
                 }
             }, delay, TimeUnit.MILLISECONDS);
@@ -363,19 +269,19 @@ public class AiFlow {
 
     /** 当前需要电脑做决定的座位（没有则返回 null） */
     private Integer nextAiSeat() {
-        if (g.phase == Phase.FINISHED) {
+        if (game.phase == Phase.FINISHED) {
             return null;
         }
-        if (g.phase == Phase.ROLL_HUN) {
-            return g.players.get(g.currentSeat).isAi() ? g.currentSeat : null;
+        if (game.phase == Phase.ROLL_HUN) {
+            return game.players.get(game.currentSeat).isAi() ? game.currentSeat : null;
         }
-        if (g.phase == Phase.TURN) {
-            return g.players.get(g.currentSeat).isAi() ? g.currentSeat : null;
+        if (game.phase == Phase.TURN) {
+            return game.players.get(game.currentSeat).isAi() ? game.currentSeat : null;
         }
-        if (g.pending != null) {
-            for (Integer s : g.pending.options.keySet()) {
-                if (g.players.get(s).isAi() && !g.pending.responses.containsKey(s)) {
-                    return s;
+        if (game.pending != null) {
+            for (Integer count : game.pending.options.keySet()) {
+                if (game.players.get(count).isAi() && !game.pending.responses.containsKey(count)) {
+                    return count;
                 }
             }
         }
@@ -389,19 +295,19 @@ public class AiFlow {
      */
     private List<Integer> waitingAiSeats() {
         List<Integer> seats = new ArrayList<>();
-        if (g.phase == Phase.ROLL_HUN) {
+        if (game.phase == Phase.ROLL_HUN) {
             // AI 庄家自己摇骰，不用玩家点
-            if (g.players.get(g.currentSeat).isAi()) {
-                seats.add(g.currentSeat);
+            if (game.players.get(game.currentSeat).isAi()) {
+                seats.add(game.currentSeat);
             }
-        } else if (g.phase == Phase.TURN) {
-            if (g.players.get(g.currentSeat).isAi()) {
-                seats.add(g.currentSeat);
+        } else if (game.phase == Phase.TURN) {
+            if (game.players.get(game.currentSeat).isAi()) {
+                seats.add(game.currentSeat);
             }
-        } else if (g.pending != null) {
-            for (Integer s : g.pending.options.keySet()) {
-                if (g.players.get(s).isAi() && !g.pending.responses.containsKey(s)) {
-                    seats.add(s);
+        } else if (game.pending != null) {
+            for (Integer count : game.pending.options.keySet()) {
+                if (game.players.get(count).isAi() && !game.pending.responses.containsKey(count)) {
+                    seats.add(count);
                 }
             }
         }
@@ -409,21 +315,21 @@ public class AiFlow {
     }
 
     void runAi(int seat, int token) {
-        if (token != g.turnToken || g.phase == Phase.FINISHED) {
+        if (token != game.turnToken || game.phase == Phase.FINISHED) {
             return;
         }
-        if (g.phase == Phase.ROLL_HUN && seat != g.currentSeat) {
+        if (game.phase == Phase.ROLL_HUN && seat != game.currentSeat) {
             return;
         }
-        if (g.phase == Phase.TURN && seat != g.currentSeat) {
+        if (game.phase == Phase.TURN && seat != game.currentSeat) {
             return;
         }
-        if ((g.phase == Phase.RESPONSE || g.phase == Phase.QIANG_GANG)
-                && (g.pending == null || g.pending.responses.containsKey(seat))) {
+        if ((game.phase == Phase.RESPONSE || game.phase == Phase.QIANG_GANG)
+                && (game.pending == null || game.pending.responses.containsKey(seat))) {
             return;
         }
-        Action a = Ai.decide(g, seat);
-        if (a != null && g.act(seat, a)) {
+        Action action = Ai.decide(game, seat);
+        if (action != null && game.act(seat, action)) {
             return;
         }
         // 兜底：电脑没给出能执行的动作时，别把牌局晾在这儿等十几秒超时
@@ -441,25 +347,25 @@ public class AiFlow {
      * @return true = 已经替他打出了一张
      */
     private boolean fallbackDiscard(int seat) {
-        if (g.phase != Phase.TURN || seat != g.currentSeat) {
+        if (game.phase != Phase.TURN || seat != game.currentSeat) {
             return false;
         }
-        GamePlayer player = g.players.get(seat);
+        GamePlayer player = game.players.get(seat);
         if (player.getHand().isEmpty()) {
             // 一张牌都没有：没人能出，按荒庄收摊（和超时兜底同一口径）
-            g.log(player.getName() + " 手里已无牌，本局荒庄");
-            g.settleFlow.settleDraw();
+            game.log(player.getName() + " 手里已无牌，本局荒庄");
+            game.settleFlow.settleDraw();
             return true;
         }
-        for (TileItem t : player.getHand()) {
-            if (!Tile.isFlower(t.getCode())) {
-                g.turnFlow.doDiscard(seat, t, true);
+        for (TileItem tile : player.getHand()) {
+            if (!Tile.isFlower(tile.getCode())) {
+                game.turnFlow.doDiscard(seat, tile, true);
                 return true;
             }
         }
         // 整手只剩花牌：花牌打不出去，再等下去就是死锁，本局按荒庄收
-        g.log(player.getName() + " 手里只剩花牌，本局荒庄");
-        g.settleFlow.settleDraw();
+        game.log(player.getName() + " 手里只剩花牌，本局荒庄");
+        game.settleFlow.settleDraw();
         return true;
     }
 }

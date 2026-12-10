@@ -40,11 +40,11 @@ public class WsServer {
     private void heartbeatTick() {
         long now = System.currentTimeMillis();
         byte[] pingFrame = encodeFrame(0x9, new byte[0]);
-        for (Client c : clients) {
-            if (!c.alive || !c.ready) continue;
-            long idle = now - c.lastActivity;
-            if (idle > PING_TIMEOUT_MS) { try { c.socket.close(); } catch (IOException ignored) {} continue; }
-            sendRaw(c, pingFrame);
+        for (Client client : clients) {
+            if (!client.alive || !client.ready) continue;
+            long idle = now - client.lastActivity;
+            if (idle > PING_TIMEOUT_MS) { try { client.socket.close(); } catch (IOException ignored) {} continue; }
+            sendRaw(client, pingFrame);
         }
     }
 
@@ -59,10 +59,10 @@ public class WsServer {
      */
     private int actualPort;
 
-    public WsServer(int port, Listener l) {
+    public WsServer(int port, Listener listener) {
         this.port = port;
         this.actualPort = port;
-        this.listener = l;
+        this.listener = listener;
     }
 
     /**
@@ -85,16 +85,16 @@ public class WsServer {
                 actualPort = tryPort;
                 running = true;
                 new Thread(this::acceptLoop, "ws-accept").start();
-                heartbeater = Executors.newSingleThreadScheduledExecutor(r -> {
-                    Thread t = new Thread(r, "ws-heartbeat");
-                    t.setDaemon(true);
-                    return t;
+                heartbeater = Executors.newSingleThreadScheduledExecutor(item -> {
+                    Thread worker = new Thread(item, "ws-heartbeat");
+                    worker.setDaemon(true);
+                    return worker;
                 });
                 heartbeater.scheduleAtFixedRate(this::heartbeatTick, PING_INTERVAL_MS, PING_INTERVAL_MS, TimeUnit.MILLISECONDS);
                 Log.i(TAG, "WebSocket 监听 0.0.0.0:" + actualPort);
                 return;
-            } catch (IOException e) {
-                last = e;
+            } catch (IOException iOException) {
+                last = iOException;
                 Log.w(TAG, "端口 " + tryPort + " 被占，尝试下一个");
             }
         }
@@ -104,7 +104,7 @@ public class WsServer {
     public synchronized void stop() {
         running = false;
         if (heartbeater != null) { heartbeater.shutdownNow(); heartbeater = null; }
-        for (Client c : clients) IoUtil.closeQuietly(c.socket);
+        for (Client client : clients) IoUtil.closeQuietly(client.socket);
         clients.clear();
         IoUtil.closeQuietly(server); server = null;
     }
@@ -116,39 +116,39 @@ public class WsServer {
      *
      * @param c 客户端连接
      */
-    private void handleClient(Client c) {
+    private void handleClient(Client client) {
         try {
-            InputStream in = c.socket.getInputStream();
-            OutputStream out = c.socket.getOutputStream();
-            if (!doHandshake(in, out)) { IoUtil.closeQuietly(c.socket);
+            InputStream in = client.socket.getInputStream();
+            OutputStream out = client.socket.getOutputStream();
+            if (!doHandshake(in, out)) { IoUtil.closeQuietly(client.socket);
                 return;
             }
-            c.ready = true;
-            try { listener.onConnect(c); } catch (Throwable t) {}
-            while (running && c.alive) {
-                Frame f = readFrame(in);
-                if (f == null) break;
-                c.lastActivity = System.currentTimeMillis();
-                switch (f.opcode) {
+            client.ready = true;
+            try { listener.onConnect(client); } catch (Throwable throwable) {}
+            while (running && client.alive) {
+                Frame frame = readFrame(in);
+                if (frame == null) break;
+                client.lastActivity = System.currentTimeMillis();
+                switch (frame.opcode) {
                     case 0x1:
-                        try { listener.onMessage(c, new String(f.payload, StandardCharsets.UTF_8)); } catch (Throwable t) {}
+                        try { listener.onMessage(client, new String(frame.payload, StandardCharsets.UTF_8)); } catch (Throwable throwable) {}
                         break;
                     case 0x8:
-                        writeClose(c, f.payload);
+                        writeClose(client, frame.payload);
                         break;
                     case 0x9:
-                        writePong(c, f.payload); break;
+                        writePong(client, frame.payload); break;
                     default: break;
                 }
-                if (f.opcode == 0x8) break;
+                if (frame.opcode == 0x8) break;
             }
-        } catch (Throwable t) {
-            Log.w(TAG, "client " + c.id + " 崩溃: " + t.getMessage());
+        } catch (Throwable throwable) {
+            Log.w(TAG, "client " + client.id + " 崩溃: " + throwable.getMessage());
         } finally {
-            c.alive = false;
-            IoUtil.closeQuietly(c.socket);
-            if (clients.remove(c)) {
-                try { listener.onDisconnect(c); } catch (Throwable t) {}
+            client.alive = false;
+            IoUtil.closeQuietly(client.socket);
+            if (clients.remove(client)) {
+                try { listener.onDisconnect(client); } catch (Throwable throwable) {}
             }
         }
     }
@@ -160,18 +160,18 @@ public class WsServer {
         int seq = 0;
         try {
             while (running) {
-                Socket s;
-                try { s = server.accept(); } catch (IOException e) { if (running) Log.w(TAG, "accept 中断"); break; }
+                Socket socket;
+                try { socket = server.accept(); } catch (IOException iOException) { if (running) Log.w(TAG, "accept 中断"); break; }
                 try {
                     // 关掉 Nagle 算法：联机出牌都是小包，攒包会凭空多出几十毫秒延迟
-                    s.setTcpNoDelay(true);
+                    socket.setTcpNoDelay(true);
                 } catch (Throwable ignored) {
                 }
-                Client c = new Client("ws-" + (++seq), s);
-                clients.add(c);
-                new Thread(() -> handleClient(c), "ws-handle-" + seq).start();
+                Client client = new Client("ws-" + (++seq), socket);
+                clients.add(client);
+                new Thread(() -> handleClient(client), "ws-handle-" + seq).start();
             }
-        } catch (Throwable t) { Log.e(TAG, "acceptLoop 崩溃", t); }
+        } catch (Throwable throwable) { Log.e(TAG, "acceptLoop 崩溃", throwable); }
     }
 
     /**
@@ -181,9 +181,9 @@ public class WsServer {
      * @param payload 原样带回的心跳内容
      * @throws IOException 写出错
      */
-    private void writePong(Client c, byte[] payload) throws IOException {
-        synchronized (c.socket) {
-            OutputStream out = c.socket.getOutputStream();
+    private void writePong(Client client, byte[] payload) throws IOException {
+        synchronized (client.socket) {
+            OutputStream out = client.socket.getOutputStream();
             out.write(encodeFrame(0xA, payload));
             out.flush();
         }
@@ -291,9 +291,9 @@ public class WsServer {
      * @param payload 关闭原因（可为空）
      * @throws IOException 写出错
      */
-    private void writeClose(Client c, byte[] payload) throws IOException {
-        synchronized (c.socket) {
-            OutputStream out = c.socket.getOutputStream();
+    private void writeClose(Client client, byte[] payload) throws IOException {
+        synchronized (client.socket) {
+            OutputStream out = client.socket.getOutputStream();
             out.write(encodeFrame(0x8, payload));
             out.flush();
         }
@@ -301,23 +301,23 @@ public class WsServer {
 
     public void broadcast(String text) {
         byte[] frame = encodeText(text);
-        for (Client c : clients) {
-            if (!c.ready) continue;
-            sendRaw(c, frame);
+        for (Client client : clients) {
+            if (!client.ready) continue;
+            sendRaw(client, frame);
         }
     }
 
-    public void sendRaw(Client c, byte[] data) {
+    public void sendRaw(Client client, byte[] data) {
         try {
             // 心跳 ping、房间广播、pong 回包分别在不同线程写同一个 socket，
             // 不串行化会把帧字节写花，浏览器收到坏帧会直接断开连接
-            synchronized (c.socket) {
-                OutputStream out = c.socket.getOutputStream();
+            synchronized (client.socket) {
+                OutputStream out = client.socket.getOutputStream();
                 out.write(data);
                 out.flush();
             }
         }
-        catch (IOException e) { c.alive = false; IoUtil.closeQuietly(c.socket); clients.remove(c); try { listener.onDisconnect(c); } catch (Throwable t) {} }
+        catch (IOException iOException) { client.alive = false; IoUtil.closeQuietly(client.socket); clients.remove(client); try { listener.onDisconnect(client); } catch (Throwable throwable) {} }
     }
 
     public static class Client {
@@ -332,7 +332,7 @@ public class WsServer {
         public String token;
         public volatile long lastActivity = System.currentTimeMillis();
 
-        Client(String id, Socket s) { this.id = id; this.socket = s; }
+        Client(String id, Socket socket) { this.id = id; this.socket = socket; }
         public void bind(String roomId, String token) { this.roomId = roomId; this.token = token; }
     }
 
@@ -344,7 +344,7 @@ public class WsServer {
      * @throws IOException 算法不可用
      */
     private static byte[] sha1(byte[] data) throws IOException {
-        try { return MessageDigest.getInstance("SHA-1").digest(data); } catch (Exception e) { throw new IOException(e); }
+        try { return MessageDigest.getInstance("SHA-1").digest(data); } catch (Exception exception) { throw new IOException(exception); }
     }
     /**
      * 标准 Base64 编码（握手应答用）。

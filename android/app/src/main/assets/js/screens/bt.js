@@ -292,7 +292,7 @@ function btTryReconnect() {
         // 按钮还是 disabled，只能强杀 App。改成走已有的回首页入口 —— 它会一并停蓝牙、
         // 清掉座位与轮询，回到首页可以重新连。
         localStorage.removeItem('__bt_session');
-        leaveToHome('蓝牙重连失败，请回首页重新连接', true);
+        leaveToHome('蓝牙重连失败，请回首页重新连接');
         return;
     }
     btReconnectCount++;

@@ -119,11 +119,11 @@ public class Wall {
             frontTaken = index;
             return null;
         }
-        TileItem t = tiles.get(index++);
+        TileItem tileitem = tiles.get(index++);
         takenPos.add(index - 1);
         // 按「牌墙正面占掉几张」计，翻过去的那张也算一格，前端一墩一墩才对得上
         frontTaken = index;
-        return t;
+        return tileitem;
     }
 
     /**
@@ -142,10 +142,10 @@ public class Wall {
         if (target >= tiles.size()) {
             return draw();
         }
-        TileItem t = tiles.get(target);
+        TileItem tileitem = tiles.get(target);
         takenPos.add(target);
         holeStacks.add(target / 2);
-        return t;
+        return tileitem;
     }
 
     /** 剩余可摸张数（不含翻开的查混牌） */
@@ -176,7 +176,7 @@ public class Wall {
         if (pos < index) {
             return null;
         }
-        TileItem t = tiles.remove(pos);
+        TileItem tileitem = tiles.remove(pos);
         tailTaken++;
         // 删的是中间一张：它上面那些位置（查混牌、已摸走的位置）整体前移一格
         if (flippedPos > pos) {
@@ -190,7 +190,7 @@ public class Wall {
             takenPos.clear();
             takenPos.addAll(shifted);
         }
-        return t;
+        return tileitem;
     }
 
     /** 跳牌留下的半叠（0 基叠序号）：前端把这些叠画成只剩一张 */

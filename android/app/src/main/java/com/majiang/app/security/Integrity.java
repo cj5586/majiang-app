@@ -42,7 +42,6 @@ public final class Integrity {
     private static volatile ArchiveSigner cachedSigner;
 
     /** 工具类，禁止实例化。 */
-    /** 工具类，禁止实例化。 */
     private Integrity() {
     }
 
@@ -51,24 +50,26 @@ public final class Integrity {
      *
      * <p>BUG-057：原来的 {@link #key} 由「代码里的盐 + 证书指纹 + ANDROID_ID」算出，
      * 三者在本机都读得到，玩家能自己算出密钥、给改过分的存档重签名，等于没防护。
-     * 这里优先用 {@link KeystoreSigner}（密钥在 Keystore 内生成、不可导出、签名在系统里做），
-     * 只有这台机器 Keystore 用不了才退回旧推导密钥，保证 App 仍然能启动。
+     * 这里用 {@link KeystoreSigner}（密钥在 Keystore 内生成、不可导出、签名在系统里做）。
+     * <p>2026-12-10 爸爸口径（S-08 选 B）：Keystore 用不了时**不再退回弱密钥写存档**，
+     * 换成 {@link SealedSigner} —— 旧档照样能读，但一个字都写不出去。
+     * 宁可这台机器只能看不能改，也不让玩家自己算出钥匙给改过的数据重签名。
      *
      * @param context 应用上下文
-     * @return 可用的签名器，不为 null
+     * @return 可用的签名器，不为 null（可能是只读的 {@link SealedSigner}）
      */
     public static ArchiveSigner signer(Context context) {
-        ArchiveSigner s = cachedSigner;
-        if (s != null) {
-            return s;
+        ArchiveSigner cachedInstance = cachedSigner;
+        if (cachedInstance != null) {
+            return cachedInstance;
         }
-        KeystoreSigner ks = KeystoreSigner.create();
-        s = ks != null ? ks : new HmacSigner(key(context));
-        cachedSigner = s;
-        // 现场排查用：一眼看出这台机器用的是 Keystore 密钥还是退回旧推导密钥
-        Log.i("Integrity", "signer=" + s.id() + " legacy="
-                + (legacySigner0(context) != null ? legacySigner0(context).id() : "none"));
-        return s;
+        KeystoreSigner keystoreSigner = KeystoreSigner.create();
+        ArchiveSigner usableSigner = keystoreSigner != null ? keystoreSigner : new SealedSigner();
+        cachedSigner = usableSigner;
+        // 现场排查用：一眼看出这台机器用的是 Keystore 密钥，还是已经进入只读模式
+        Log.i("Integrity", "signer=" + usableSigner.id() + " legacy="
+                + legacySigner0(context).id());
+        return usableSigner;
     }
 
     /**
@@ -82,19 +83,15 @@ public final class Integrity {
     }
 
     /**
-     * 取 0 号历史签名器，用来校验老版本写下的账本（换签名方案后仍要能读旧数据）。
+     * 取 0 号历史签名器，只用来验老版本写下的账本（换签名方案后仍要能读旧数据）。
      *
-     * @param context 上下文
-     * @return 老版本使用的签名器
-     */
-    /**
-     * 取 0 号历史签名器，用来校验老版本写下的账本（换签名方案后仍要能读旧数据）。
+     * <p>2026-12-10：它只负责「验」，任何写入都不再经过它 —— 见 {@link SealedSigner}。
      *
      * @param context 上下文
      * @return 老版本使用的签名器
      */
     private static ArchiveSigner legacySigner0(Context context) {
-        return cachedSigner instanceof HmacSigner ? null : new HmacSigner(key(context));
+        return new HmacSigner(key(context));
     }
 
     /**
@@ -127,7 +124,7 @@ public final class Integrity {
                 MessageDigest md = MessageDigest.getInstance("SHA-256");
                 return IoUtil.hex(md.digest(sig.toByteArray()));
             }
-        } catch (Exception e) {
+        } catch (Exception exception) {
             // 取不到就走兜底
         }
         return "no-cert";
@@ -141,7 +138,7 @@ public final class Integrity {
             String id = Settings.Secure.getString(context.getContentResolver(),
                     Settings.Secure.ANDROID_ID);
             return id == null || id.isEmpty() ? "no-device-id" : id;
-        } catch (Exception e) {
+        } catch (Exception exception) {
             return "no-device-id";
         }
     }
@@ -152,26 +149,14 @@ public final class Integrity {
      * @param text 原文
      * @return 十六进制摘要
      */
-    /**
-     * 对文本做 SHA-256，返回十六进制摘要。
-     *
-     * @param text 原文
-     * @return 十六进制摘要
-     */
     private static String sha256Hex(String text) {
         try {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
             return IoUtil.hex(md.digest(text.getBytes(StandardCharsets.UTF_8)));
-        } catch (Exception e) {
+        } catch (Exception exception) {
             // SHA-256 一定存在；真取不到就退化成明文，至少别崩
             return text;
         }
     }
 
-    /**
-     * 字节数组转小写十六进制字符串。
-     *
-     * @param raw 原始字节
-     * @return 十六进制文本
-     */
 }

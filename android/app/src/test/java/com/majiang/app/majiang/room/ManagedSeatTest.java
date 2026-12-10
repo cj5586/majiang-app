@@ -181,7 +181,8 @@ public class ManagedSeatTest {
 
             GamePlayer jia = byName(room, "甲");
             jia.setTotalScore(11);
-            // 2026-12-07 爸爸口径：托管就等于跑了，当场扣 2 分并立刻落账
+            // 2026-12-10 爸爸口径：托管本身不扣分，掉线（WebSocket 已断）才按中途退出扣 2 分
+            jia.setDisconnected(true);
             assertTrue(room.markManaged(jia.getSeat(), "掉线"));
             assertEquals("托管当场扣 2 分", 9, jia.getTotalScore());
             assertEquals("扣的分马上写进账本", 9, archive.peek(jia.getLedgerKey()));
@@ -219,6 +220,7 @@ public class ManagedSeatTest {
 
             GamePlayer jia = byName(room, "甲");
             jia.setTotalScore(11);
+            jia.setDisconnected(true);
             assertTrue(room.markManaged(jia.getSeat(), "掉线"));
             assertEquals(9, jia.getTotalScore());
 

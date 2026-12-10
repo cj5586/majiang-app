@@ -102,10 +102,10 @@ public final class ArchiveHealth {
     /**
      * 设置回调；传 null 取消
      *
-     * @param l 回调
+     * @param callback 回调
      */
-    public static void setListener(Listener l) {
-        listener = l;
+    public static void setListener(Listener callback) {
+        listener = callback;
     }
 
     /**
@@ -135,15 +135,15 @@ public final class ArchiveHealth {
                 lines.add(line(STATE_FAIL, name, why));
                 trim(lines);
                 writeLines(dir, lines);
-            } catch (Exception e) {
+            } catch (Exception exception) {
                 // 记录本身失败没有补救手段，不能影响存档主流程
             }
         }
-        Listener l = listener;
-        if (l != null) {
+        Listener callback = listener;
+        if (callback != null) {
             try {
-                l.onSaveFailed(name, why);
-            } catch (Exception e) {
+                callback.onSaveFailed(name, why);
+            } catch (Exception exception) {
                 // 界面提示失败不能反过来搞坏存档
             }
         }
@@ -190,8 +190,8 @@ public final class ArchiveHealth {
         synchronized (LOCK) {
             List<String> lines = readLines(dir);
             Map<String, Entry> outstanding = outstandingByFile(lines);
-            for (Map.Entry<String, Entry> e : outstanding.entrySet()) {
-                lines.add(line(STATE_OK, e.getKey(), ""));
+            for (Map.Entry<String, Entry> entry : outstanding.entrySet()) {
+                lines.add(line(STATE_OK, entry.getKey(), ""));
             }
             if (!outstanding.isEmpty()) {
                 trim(lines);
@@ -232,8 +232,8 @@ public final class ArchiveHealth {
         }
         synchronized (LOCK) {
             List<String> lines = readLines(dir);
-            for (Entry e : outstandingByFile(lines).values()) {
-                out.add(e.line);
+            for (Entry entry : outstandingByFile(lines).values()) {
+                out.add(entry.line);
             }
         }
         return out;
@@ -246,8 +246,8 @@ public final class ArchiveHealth {
      * @return 「yyyy-MM-dd HH:mm:ss」；没有未恢复的返回空串
      */
     public static String lastTime(File dir) {
-        Entry e = lastOutstanding(dir);
-        return e == null ? "" : e.time;
+        Entry entry = lastOutstanding(dir);
+        return entry == null ? "" : entry.time;
     }
 
     /**
@@ -257,8 +257,8 @@ public final class ArchiveHealth {
      * @return 没有未恢复的返回空串
      */
     public static String lastReason(File dir) {
-        Entry e = lastOutstanding(dir);
-        return e == null ? "" : e.body;
+        Entry entry = lastOutstanding(dir);
+        return entry == null ? "" : entry.body;
     }
 
     /**
@@ -289,9 +289,9 @@ public final class ArchiveHealth {
         }
         synchronized (LOCK) {
             Entry last = null;
-            for (Entry e : outstandingByFile(readLines(dir)).values()) {
-                if (last == null || e.time.compareTo(last.time) >= 0) {
-                    last = e;
+            for (Entry entry : outstandingByFile(readLines(dir)).values()) {
+                if (last == null || entry.time.compareTo(last.time) >= 0) {
+                    last = entry;
                 }
             }
             return last;
@@ -304,13 +304,13 @@ public final class ArchiveHealth {
     private static Map<String, Entry> outstandingByFile(List<String> lines) {
         Map<String, Entry> byFile = new LinkedHashMap<>();
         for (String line : lines) {
-            Entry e = parse(line);
-            byFile.put(e.key, e);
+            Entry entry = parse(line);
+            byFile.put(entry.key, entry);
         }
         Map<String, Entry> out = new LinkedHashMap<>();
-        for (Map.Entry<String, Entry> e : byFile.entrySet()) {
-            if (e.getValue().fail) {
-                out.put(e.getKey(), e.getValue());
+        for (Map.Entry<String, Entry> entry : byFile.entrySet()) {
+            if (entry.getValue().fail) {
+                out.put(entry.getKey(), entry.getValue());
             }
         }
         return out;
@@ -333,9 +333,9 @@ public final class ArchiveHealth {
     private static Entry lastEntryFor(List<String> lines, String name) {
         Entry last = null;
         for (String line : lines) {
-            Entry e = parse(line);
-            if (e.key.equals(name)) {
-                last = e;
+            Entry entry = parse(line);
+            if (entry.key.equals(name)) {
+                last = entry;
             }
         }
         return last;
@@ -366,7 +366,7 @@ public final class ArchiveHealth {
             lines.add(line(STATE_OK, name, ""));
             trim(lines);
             writeLines(dir, lines);
-        } catch (Exception e) {
+        } catch (Exception exception) {
             // 同 noteFailure：恢复记录写不进去也不能影响主流程
         }
     }
@@ -507,7 +507,7 @@ public final class ArchiveHealth {
                     out.add(line);
                 }
             }
-        } catch (Exception e) {
+        } catch (Exception exception) {
             // 读不出来就当没有记录
         } finally {
             IoUtil.closeQuietly(reader);
@@ -537,7 +537,7 @@ public final class ArchiveHealth {
                 writer.write("\n");
             }
             writer.flush();
-        } catch (Exception e) {
+        } catch (Exception exception) {
             // 同上：记录写不进去不影响主流程
         } finally {
             IoUtil.closeQuietly(writer);

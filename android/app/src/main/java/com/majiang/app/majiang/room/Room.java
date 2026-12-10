@@ -145,7 +145,7 @@ public class Room {
      */
     private void trace(String op, String detail) {
         try {
-            RunLog.i("ROOM", "room=" + id + " op=" + op + (detail == null ? "" : " " + detail));
+            RunLog.info("ROOM", "room=" + id + " op=" + op + (detail == null ? "" : " " + detail));
         } catch (Throwable ignore) {
             // 埋点只是辅助手段，写不进去就算了
         }
@@ -319,8 +319,8 @@ public class Room {
      * @return 长度 3 的数组 {头像引用, 称号, VIP}，没有则给 null
      */
     public String[] seatProfile(int seat) {
-        String[] p = seatProfiles.get(seat);
-        return p == null ? new String[]{null, null, "0"} : p;
+        String[] arguments = seatProfiles.get(seat);
+        return arguments == null ? new String[]{null, null, "0"} : arguments;
     }
 
     /** 整份座位档案，接管快照要拿走（BUG-073 / BUG-077 同一批） */
@@ -411,23 +411,23 @@ public class Room {
         // 记账一律按设备 token（LedgerKey），昵称只是显示——两个人同名也各记各的账；
         // 用户口径：「同名进入房间的时候可以进，没问题，加个123区分一下」。
         String displayName = uniqueHumanName(playerName);
-        GamePlayer p = new GamePlayer(seat, displayName, token, false);
+        GamePlayer player = new GamePlayer(seat, displayName, token, false);
         // BUG-056：分按设备 token 记账，昵称只做显示。没有 token（老客户端 / 单机测试）
         // 才退回昵称键，绝不再按「前 5 字」猜归属。
-        p.setLedgerKey(LedgerKey.of(token, displayName));
+        player.setLedgerKey(LedgerKey.of(token, displayName));
         // O-06：给这一座发一张随机会话票据，入座响应里带回去，之后动这一座都要带
-        p.setTicket(UUID.randomUUID().toString().replace("-", ""));
+        player.setTicket(UUID.randomUUID().toString().replace("-", ""));
         // 上次下桌时剩多少分就接着用；只有新玩家（账本里没这个名字）才给开局分，
         // 输光就是 0 分——退出去再进来不白送分，否则看广告借分这条就形同虚设
-        p.setTotalScore(scoreArchive == null
+        player.setTotalScore(scoreArchive == null
                 ? settings.getInitialScore()
-                : scoreArchive.restore(p.getLedgerKey(), settings.getInitialScore()));
-        seats[seat] = p;
+                : scoreArchive.restore(player.getLedgerKey(), settings.getInitialScore()));
+        seats[seat] = player;
         if (ownerToken == null) {
             ownerToken = token;
         }
         touch();
-        return p;
+        return player;
     }
 
     /**
@@ -531,15 +531,15 @@ public class Room {
         // 按 AI_TOKENS 顺序取第一个还没被占用的固定 token；
         // 这样不管在哪个座位、哪台设备上，第一个电脑永远是 ai-1，第二个 ai-2……
         String token = nextAiToken(seat);
-        GamePlayer p = new GamePlayer(seat, aiNickname(index), token, true);
-        p.setTotalScore(settings.getInitialScore());
+        GamePlayer player = new GamePlayer(seat, aiNickname(index), token, true);
+        player.setTotalScore(settings.getInitialScore());
         // 电脑不用等人点准备：入座即算准备好
-        p.setReady(true);
-        seats[seat] = p;
+        player.setReady(true);
+        seats[seat] = player;
         touch();
         // 补上最后一个空位、而四家又都准备好了（比如原来有真人退座），直接开局
         startWhenAllReady(ownerToken);
-        return p;
+        return player;
     }
 
     /**
@@ -578,8 +578,8 @@ public class Room {
 
     public int playerCount() {
         int occupiedSeats = 0;
-        for (GamePlayer p : seats) {
-            if (p != null) {
+        for (GamePlayer player : seats) {
+            if (player != null) {
                 occupiedSeats++;
             }
         }
@@ -588,8 +588,8 @@ public class Room {
 
     public synchronized boolean removeByToken(String token) {
         for (int seatIndex = 0; seatIndex < 4; seatIndex++) {
-            GamePlayer p = seats[seatIndex];
-            if (p != null && p.getToken().equals(token)) {
+            GamePlayer player = seats[seatIndex];
+            if (player != null && player.getToken().equals(token)) {
                 if (status == Status.PLAYING) {
                     return false;
                 }
@@ -633,51 +633,57 @@ public class Room {
             return false;
         }
         for (int seatIndex = 0; seatIndex < 4; seatIndex++) {
-            GamePlayer p = seats[seatIndex];
-            if (p != null && token.equals(p.getToken())) {
+            GamePlayer player = seats[seatIndex];
+            if (player != null && token.equals(player.getToken())) {
                 if (status == Status.PLAYING) {
                     if (game != null && game.getPhase() != Game.Phase.FINISHED) {
                         if (intentional) {
                             // 分不够扣也要写成负数：截到 0 等于把这笔账抹掉，四个人的分数就不零和了。
                             // 负数靠看广告借分 / 充值补正，才能继续坐桌（BUG-057 口径）
-                            p.setTotalScore(p.getTotalScore() - QUIT_PENALTY);
+                            player.setTotalScore(player.getTotalScore() - QUIT_PENALTY);
                             // 2026-12-07：主动退出与托管同一口径 —— 扣完这 2 分，这一局后面
                             // 电脑替他打的输赢都不再记到他头上，散场按这个快照写账。
-                            p.setManagedPenalty(true);
-                            p.setManagedFromScore(p.getTotalScore());
-                            lastEvent = p.getName() + " 中途退出，扣 " + QUIT_PENALTY + " 分";
+                            player.setManagedPenalty(true);
+                            player.setManagedFromScore(player.getTotalScore());
+                            lastEvent = player.getName() + " 中途退出，扣 " + QUIT_PENALTY + " 分";
                             // BUG-036：退出扣分是「不能不落地」的一笔，走立刻写
                             persistScoresNow();
                         } else {
-                            lastEvent = p.getName() + " 掉线，电脑接管";
+                            // 2026-12-10 爸爸口径：WebSocket 已经断了才算「跑了」，扣 2 分；
+                            // 人在线只是没出牌不扣（那条走 markManaged）。
+                            // 牌局没结束人又回来，reclaim() 会把这 2 分退回。
+                            player.setTotalScore(player.getTotalScore() - QUIT_PENALTY);
+                            player.setManagedPenalty(true);
+                            persistScoresNow();
+                            lastEvent = player.getName() + " 掉线，电脑接管";
                         }
                     }
-                    p.setDisconnected(false);
-                    p.setOfflineSince(0);
+                    player.setDisconnected(false);
+                    player.setOfflineSince(0);
                     // BUG-046：先记一笔「这一座原本是真人」，再转电脑。
                     // 散场落账要靠它把这个人认回来，否则 persistScores 只写非 AI 座位，
                     // 荒庄算出的进出全作废。
                     // 已经是电脑（含已在托管）的座位不重记一遍，免得把 reclaimToken 覆盖成 ai-*
-                    boolean wasHuman = !p.isAi();
+                    boolean wasHuman = !player.isAi();
                     if (wasHuman) {
-                        p.setTookOverFromHuman(true);
+                        player.setTookOverFromHuman(true);
                         if (intentional) {
                             // 本人主动退的：座位收不回来，散场仍按 BUG-046 把这一局荒庄的进出记到他账上
-                            p.setManaged(false);
-                            p.setManagedOffline(false);
-                            p.setReclaimToken(null);
+                            player.setManaged(false);
+                            player.setManagedOffline(false);
+                            player.setReclaimToken(null);
                         } else {
                             // BUG-070 / BUG-051：掉线不是「不打了」，座位留着给他——
                             // 记下原设备 token 和托管那一刻的分，人一回来就还回去
-                            p.setManaged(true);
-                            p.setManagedOffline(true);
-                            p.setReclaimToken(token);
-                            p.setManagedFromScore(p.getTotalScore());
+                            player.setManaged(true);
+                            player.setManagedOffline(true);
+                            player.setReclaimToken(token);
+                            player.setManagedFromScore(player.getTotalScore());
                         }
                     }
-                    p.setAi(true);
+                    player.setAi(true);
                     // 真人转电脑后也换成固定电脑 token，和 addAi 加的电脑保持同一套身份
-                    p.setToken(nextAiToken(seatIndex));
+                    player.setToken(nextAiToken(seatIndex));
                 } else {
                     seats[seatIndex] = null;
                 }
@@ -710,11 +716,11 @@ public class Room {
 
     public synchronized boolean markReconnected(String token) {
         if (token == null) return false;
-        for (GamePlayer p : seats) {
-            if (p != null && token.equals(p.getToken()) && p.isDisconnected()) {
-                p.setDisconnected(false);
-                p.setOfflineSince(0);
-                lastEvent = p.getName() + " 已重连";
+        for (GamePlayer player : seats) {
+            if (player != null && token.equals(player.getToken()) && player.isDisconnected()) {
+                player.setDisconnected(false);
+                player.setOfflineSince(0);
+                lastEvent = player.getName() + " 已重连";
                 touch();
                 return true;
             }
@@ -744,12 +750,12 @@ public class Room {
      */
     public synchronized boolean markDisconnected(String token, boolean immediate) {
         if (token == null || singlePlayer) return false;
-        for (GamePlayer p : seats) {
-            if (p != null && !p.isAi() && token.equals(p.getToken())) {
-                if (p.isDisconnected()) return false;
-                p.setDisconnected(true);
-                p.setOfflineSince(System.currentTimeMillis());
-                lastEvent = p.getName() + " 掉线，等待重连…";
+        for (GamePlayer player : seats) {
+            if (player != null && !player.isAi() && token.equals(player.getToken())) {
+                if (player.isDisconnected()) return false;
+                player.setDisconnected(true);
+                player.setOfflineSince(System.currentTimeMillis());
+                lastEvent = player.getName() + " 掉线，等待重连…";
                 if (token.equals(ownerToken)) transferOwner();
                 scheduleDisconnectAi(token, immediate ? BT_DISCONNECT_AI_DELAY_MS : DISCONNECT_AI_DELAY_MS);
                 touch();
@@ -773,8 +779,8 @@ public class Room {
         timers().schedule(() -> {
             synchronized (Room.this) {
                 if (myToken != disconnectToken) return;
-                GamePlayer p = findByToken(token);
-                if (p == null || !p.isDisconnected()) return;
+                GamePlayer player = findByToken(token);
+                if (player == null || !player.isDisconnected()) return;
                 quitByToken(token, false);
             }
         }, delayMs, TimeUnit.MILLISECONDS);
@@ -789,12 +795,12 @@ public class Room {
     public synchronized int dropManagedSeats() {
         int droppedSeats = 0;
         for (int seatIndex = 0; seatIndex < 4; seatIndex++) {
-            GamePlayer p = seats[seatIndex];
-            if (p == null || !p.isManaged()) {
+            GamePlayer player = seats[seatIndex];
+            if (player == null || !player.isManaged()) {
                 continue;
             }
-            lastEvent = p.getName() + " 托管到本局结束还没回来，座位空出来了";
-            boolean wasOwner = p.getReclaimToken() != null && p.getReclaimToken().equals(ownerToken);
+            lastEvent = player.getName() + " 托管到本局结束还没回来，座位空出来了";
+            boolean wasOwner = player.getReclaimToken() != null && player.getReclaimToken().equals(ownerToken);
             seats[seatIndex] = null;
             droppedSeats++;
             if (wasOwner) {
@@ -809,8 +815,8 @@ public class Room {
 
     /** 还有没有空位（清掉托管座位后要靠它判断还开不开得了下一局） */
     public synchronized boolean hasEmptySeat() {
-        for (GamePlayer p : seats) {
-            if (p == null) {
+        for (GamePlayer player : seats) {
+            if (player == null) {
                 return true;
             }
         }
@@ -824,9 +830,9 @@ public class Room {
         status = Status.WAITING;
         game = null;
         awaitRoll = false;
-        for (GamePlayer p : seats) {
-            if (p != null && !p.isAi()) {
-                p.setReady(false);
+        for (GamePlayer player : seats) {
+            if (player != null && !player.isAi()) {
+                player.setReady(false);
             }
         }
         if (lastEvent == null || !lastEvent.contains("座位空出来")) {
@@ -861,40 +867,42 @@ public class Room {
         if (seat < 0 || seat >= 4) {
             return false;
         }
-        GamePlayer p = seats[seat];
-        if (p == null || p.isAi()) {
+        GamePlayer player = seats[seat];
+        if (player == null || player.isAi()) {
             return false;
         }
-        p.setManaged(true);
-        p.setManagedOffline(false);
-        p.setReclaimToken(p.getToken());
-        // 2026-12-07 爸爸口径：托管就等于「跑了」，不管是因为掉线还是发呆，
-        // 当场按中途退出扣 QUIT_PENALTY；牌局还没结束人就回来，这 2 分在 reclaim() 里退回，
-        // 托管期间电脑替他打的输赢一并作废。
-        // 只看房间在不在打，不看 game 是否为空：单机还没有 Game 实例时也算在局中
+        player.setManaged(true);
+        player.setManagedOffline(false);
+        player.setReclaimToken(player.getToken());
+        // 2026-12-10 爸爸口径：托管本身不扣分 —— 到时限没出牌，很可能只是去忙了一下。
+        // 只有这一座连 WebSocket 都断了（掉线，走 markDisconnected → quitByToken 那条路）
+        // 才算「跑了」，按中途退出扣 QUIT_PENALTY；牌局没结束人就回来，这 2 分在 reclaim() 里退回。
+        // 只看房间在不在打，不看 game 是否为空：单机还没有游戏实例时也算在局中。
         boolean playing = status == Status.PLAYING
                 && (game == null || game.getPhase() != Game.Phase.FINISHED);
-        if (playing) {
-            p.setTotalScore(p.getTotalScore() - QUIT_PENALTY);
-            p.setManagedPenalty(true);
+        boolean penalized = playing && player.isDisconnected();
+        if (penalized) {
+            player.setTotalScore(player.getTotalScore() - QUIT_PENALTY);
+            player.setManagedPenalty(true);
         }
         // 托管那一刻的分：散场落账按这个写（已经是扣过分的那个数），
         // 电脑替他赢的输的一概不往回加
-        p.setManagedFromScore(p.getTotalScore());
-        p.setTookOverFromHuman(true);
-        lastEvent = p.getName() + (reason == null || reason.isEmpty() ? " 一直没动静" : " " + reason)
-                + (playing ? "，按中途退出扣 " + QUIT_PENALTY + " 分（回来再退）" : "，电脑托管");
-        if (playing) {
+        player.setManagedFromScore(player.getTotalScore());
+        player.setTookOverFromHuman(true);
+        String reasonText = reason == null || reason.isEmpty() ? " 一直没动静" : " " + reason;
+        lastEvent = player.getName() + reasonText
+                + (penalized ? "，掉线按中途退出扣 " + QUIT_PENALTY + " 分（回来再退）" : "，交给电脑托管");
+        if (penalized) {
             // 扣的这一笔必须马上落盘：下一句 setAi(true) 之后账本就跳过这一座了
             persistScoresNow();
         }
-        p.setAi(true);
-        p.setDisconnected(false);
-        p.setOfflineSince(0);
+        player.setAi(true);
+        player.setDisconnected(false);
+        player.setOfflineSince(0);
         if (game != null) {
             game.onSeatTakenOver();
         }
-        trace("managed", "seat=" + seat + " quitPenalty=" + playing
+        trace("managed", "seat=" + seat + " quitPenalty=" + penalized
                 + " reason=" + (reason == null || reason.isEmpty() ? "-" : reason));
         touch();
         return true;
@@ -915,14 +923,14 @@ public class Room {
         if (token == null || token.trim().isEmpty()) {
             return false;
         }
-        for (GamePlayer p : seats) {
-            if (p == null || p.isAi()) {
+        for (GamePlayer player : seats) {
+            if (player == null || player.isAi()) {
                 continue;
             }
-            if (!token.equals(p.getToken())) {
+            if (!token.equals(player.getToken())) {
                 continue;
             }
-            return markManaged(p.getSeat(), reason);
+            return markManaged(player.getSeat(), reason);
         }
         return false;
     }
@@ -940,44 +948,44 @@ public class Room {
         if (token == null) {
             return false;
         }
-        for (GamePlayer p : seats) {
-            if (p == null || !p.isManaged()) {
+        for (GamePlayer player : seats) {
+            if (player == null || !player.isManaged()) {
                 continue;
             }
-            if (!token.equals(p.getReclaimToken())) {
+            if (!token.equals(player.getReclaimToken())) {
                 continue;
             }
             // 在线挂机的人一直在轮询：只看轮询就永远收不回来，这种必须等他真操作
-            if (!byAction && !p.isManagedOffline()) {
+            if (!byAction && !player.isManagedOffline()) {
                 continue;
             }
-            String original = p.getReclaimToken();
-            boolean refund = p.isManagedPenalty();
-            p.setToken(original);
-            p.setAi(false);
-            p.setManaged(false);
-            p.setManagedOffline(false);
-            p.setReclaimToken(null);
-            p.setTookOverFromHuman(false);
-            p.setDisconnected(false);
-            p.setOfflineSince(0);
-            p.setLastSeen(System.currentTimeMillis());
+            String original = player.getReclaimToken();
+            boolean refund = player.isManagedPenalty();
+            player.setToken(original);
+            player.setAi(false);
+            player.setManaged(false);
+            player.setManagedOffline(false);
+            player.setReclaimToken(null);
+            player.setTookOverFromHuman(false);
+            player.setDisconnected(false);
+            player.setOfflineSince(0);
+            player.setLastSeen(System.currentTimeMillis());
             // 刚把座位收回来，托管计时从这一刻重新算，别一回来就被判 3 分钟没动
-            noteSeatAct(p.getSeat());
+            noteSeatAct(player.getSeat());
             if (refund) {
                 // 2026-12-07：牌局还没结束就回来了 —— 托管时按退出扣的 2 分退回，
                 // 托管期间电脑替他打的输赢作废（回到托管那一刻的分再加回这 2 分）。
-                p.setTotalScore(p.getManagedFromScore() + QUIT_PENALTY);
-                p.setManagedPenalty(false);
-                lastEvent = p.getName() + " 回来了，扣的 " + QUIT_PENALTY + " 分已退回，接着自己打";
+                player.setTotalScore(player.getManagedFromScore() + QUIT_PENALTY);
+                player.setManagedPenalty(false);
+                lastEvent = player.getName() + " 回来了，扣的 " + QUIT_PENALTY + " 分已退回，接着自己打";
             } else {
-                lastEvent = p.getName() + " 回来了，接着自己打";
+                lastEvent = player.getName() + " 回来了，接着自己打";
             }
             if (game != null) {
                 game.onSeatReclaimed();
             }
             touch();
-            trace("reclaim", "seat=" + p.getSeat() + " refund=" + refund
+            trace("reclaim", "seat=" + player.getSeat() + " refund=" + refund
                     + " byAction=" + byAction);
             if (refund) {
                 persistScoresNow();
@@ -1037,8 +1045,8 @@ public class Room {
         }
         int managedSeats = 0;
         for (int seatIndex = 0; seatIndex < 4; seatIndex++) {
-            GamePlayer p = seats[seatIndex];
-            if (p == null || p.isAi() || p.isManaged() || p.isDisconnected()) {
+            GamePlayer player = seats[seatIndex];
+            if (player == null || player.isAi() || player.isManaged() || player.isDisconnected()) {
                 continue;
             }
             if (now - lastActAt(seatIndex) >= IDLE_MANAGE_MS) {
@@ -1081,11 +1089,11 @@ public class Room {
      * 主动退出的座位在 {@code quitByToken} 里已经把 managed 清了，不会算在这里。
      */
     public synchronized boolean hasHuman() {
-        for (GamePlayer p : seats) {
-            if (p == null) {
+        for (GamePlayer player : seats) {
+            if (player == null) {
                 continue;
             }
-            if (!p.isAi() || p.isManaged()) {
+            if (!player.isAi() || player.isManaged()) {
                 return true;
             }
         }
@@ -1125,8 +1133,8 @@ public class Room {
      * @return 错误提示；成功返回 {@code null}
      */
     public synchronized String chat(String token, String text) {
-        GamePlayer p = findByToken(token);
-        if (p == null) {
+        GamePlayer player = findByToken(token);
+        if (player == null) {
             return "你已不在该房间中";
         }
         String msg = text == null ? "" : text.trim();
@@ -1141,7 +1149,7 @@ public class Room {
         msg = maskChat(msg);
         // BUG-039：聊天以前不限速，一条长文本连发能把牌桌状态轮询挤掉；
         // 每人一秒一条，够喊「碰」了。
-        int chatSeat = p.getSeat();
+        int chatSeat = player.getSeat();
         long chatNow = System.currentTimeMillis();
         if (chatSeat >= 0 && chatSeat < chatAt.length && chatNow - chatAt[chatSeat] < 1000L) {
             return "别刷屏，一秒只能发一条";
@@ -1154,8 +1162,8 @@ public class Room {
         chatSeq++;
         Map<String, Object> item = new LinkedHashMap<>();
         item.put("seq", chatSeq);
-        item.put("seat", p.getSeat());
-        item.put("name", p.getName());
+        item.put("seat", player.getSeat());
+        item.put("name", player.getName());
         item.put("text", msg);
         item.put("t", System.currentTimeMillis());
         chats.add(item);
@@ -1243,9 +1251,9 @@ public class Room {
     }
 
     public synchronized GamePlayer findByToken(String token) {
-        for (GamePlayer p : seats) {
-            if (p != null && p.getToken().equals(token)) {
-                return p;
+        for (GamePlayer player : seats) {
+            if (player != null && player.getToken().equals(token)) {
+                return player;
             }
         }
         return null;
@@ -1301,11 +1309,11 @@ public class Room {
         if (token == null || token.isEmpty()) {
             return false;
         }
-        GamePlayer p = findByToken(token);
-        if (p == null) {
+        GamePlayer player = findByToken(token);
+        if (player == null) {
             return false;
         }
-        String want = p.getTicket();
+        String want = player.getTicket();
         if (want == null || want.isEmpty()) {
             return true;
         }
@@ -1331,11 +1339,11 @@ public class Room {
         if (checkTicket(token, ticket)) {
             return true;
         }
-        for (GamePlayer p : seats) {
-            if (p == null || p.getReclaimToken() == null || !token.equals(p.getReclaimToken())) {
+        for (GamePlayer player : seats) {
+            if (player == null || player.getReclaimToken() == null || !token.equals(player.getReclaimToken())) {
                 continue;
             }
-            String want = p.getTicket();
+            String want = player.getTicket();
             if (want == null || want.isEmpty()) {
                 return true;
             }
@@ -1361,13 +1369,13 @@ public class Room {
         if (status == Status.PLAYING) {
             return "游戏已经开始了";
         }
-        GamePlayer p = findByToken(token);
-        if (p == null) {
+        GamePlayer player = findByToken(token);
+        if (player == null) {
             return "不在房间中";
         }
-        if (!p.isReady()) {
-            p.setReady(true);
-            lastEvent = p.getName() + " 已准备";
+        if (!player.isReady()) {
+            player.setReady(true);
+            lastEvent = player.getName() + " 已准备";
             touch();
         }
         return startWhenAllReady(token);
@@ -1375,11 +1383,11 @@ public class Room {
 
     /** 四家是不是都准备好了：电脑入座即算准备，真人得自己点 */
     public boolean allReady() {
-        for (GamePlayer p : seats) {
-            if (p == null) {
+        for (GamePlayer player : seats) {
+            if (player == null) {
                 return false;
             }
-            if (!p.isAi() && !p.isReady()) {
+            if (!player.isAi() && !player.isReady()) {
                 return false;
             }
         }
@@ -1416,21 +1424,21 @@ public class Room {
         if (status != Status.WAITING || playerCount() < 4 || !allReady()) {
             return null;
         }
-        for (GamePlayer p : seats) {
+        for (GamePlayer player : seats) {
             // BUG-076 口径（爸爸 2026-12-04）：不是「0 分才算见底」，而是**不够一手开局分就不能开局**。
             // 兜里 5 分上桌，第一把花分杠分当场就结，押都押不上。
-            if (p == null || p.getTotalScore() >= settings.getInitialScore()) {
+            if (player == null || player.getTotalScore() >= settings.getInitialScore()) {
                 continue;
             }
-            if (p.isAi()) {
+            if (player.isAi()) {
                 // BUG-029：电脑没有钱包，以前这里每次自动补 loanScore，等于永远输不光；
                 // 现在不给它借，带负分继续陪打，结算照实记账。
                 continue;
-            } else if (p.getToken().equals(token)) {
-                return loanHint(p);
+            } else if (player.getToken().equals(token)) {
+                return loanHint(player);
             } else {
-                return p.getName() + " 的分不够开局，还差 "
-                        + loanNeeded(p.getTotalScore()) + " 分，需要先借分或充值";
+                return player.getName() + " 的分不够开局，还差 "
+                        + loanNeeded(player.getTotalScore()) + " 分，需要先借分或充值";
             }
         }
         startHand();
@@ -1515,7 +1523,7 @@ public class Room {
                 scheduleAutoRoll(rollToken);
             } else if (diceDecide) {
                 // 纯电脑对局也得把定庄骰播完，播完再进开门
-                scheduleStage(rollToken, DEALER_DICE_MS, t -> enterOpenDealerRoll(t, true));
+                scheduleStage(rollToken, DEALER_DICE_MS, item -> enterOpenDealerRoll(item, true));
             } else {
                 // 没有定庄这一步：直接进开门第一把
                 enterOpenDealerRoll(rollToken, true);
@@ -1528,8 +1536,8 @@ public class Room {
 
     /** 桌上有真人吗：全是电脑就不用等人点投骰 */
     private boolean hasHumanSeat() {
-        for (GamePlayer p : seats) {
-            if (p != null && !p.isAi()) {
+        for (GamePlayer player : seats) {
+            if (player != null && !player.isAi()) {
                 return true;
             }
         }
@@ -1579,7 +1587,7 @@ public class Room {
                     touch();
                 }
             }, Math.max(1, delay), TimeUnit.MILLISECONDS);
-        } catch (Exception e) {
+        } catch (Exception exception) {
             // 调度器关了：别卡住开局
             step.accept(token);
         }
@@ -1609,7 +1617,7 @@ public class Room {
         if (game != null) {
             game.revealOpenDice1();
         }
-        scheduleStage(token, OPEN_ROLL_MS, t -> enterOpenPick(t, true));
+        scheduleStage(token, OPEN_ROLL_MS, item -> enterOpenPick(item, true));
     }
 
     /**
@@ -1642,8 +1650,8 @@ public class Room {
      */
     private int humanCount() {
         int humanSeats = 0;
-        for (GamePlayer p : seats) {
-            if (p != null && !p.isAi()) {
+        for (GamePlayer player : seats) {
+            if (player != null && !player.isAi()) {
                 humanSeats++;
             }
         }
@@ -1666,8 +1674,8 @@ public class Room {
      */
     public synchronized boolean clientWatching() {
         long now = System.currentTimeMillis();
-        for (GamePlayer p : seats) {
-            if (p != null && !p.isAi() && now - p.getLastSeen() < AiFlow.CLIENT_ALIVE_MS) {
+        for (GamePlayer player : seats) {
+            if (player != null && !player.isAi() && now - player.getLastSeen() < AiFlow.CLIENT_ALIVE_MS) {
                 return true;
             }
         }
@@ -1704,7 +1712,7 @@ public class Room {
                         rollStage = 2;
                         rollToken++;
                         lastEvent = "等不到人投骰，自动摇完定庄";
-                        scheduleStage(rollToken, DEALER_DICE_MS, t -> enterOpenDealerRoll(t, true));
+                        scheduleStage(rollToken, DEALER_DICE_MS, item -> enterOpenDealerRoll(item, true));
                         touch();
                         return;
                     }
@@ -1717,7 +1725,7 @@ public class Room {
                     touch();
                 }
             }, waitMs, TimeUnit.MILLISECONDS);
-        } catch (Exception e) {
+        } catch (Exception exception) {
             // 调度器关了：别卡住开局
             awaitRoll = false;
             rollStage = 0;
@@ -1777,7 +1785,7 @@ public class Room {
             awaitRoll = false;
             rollStage = 2;
             lastEvent = "四家摇骰定庄";
-            scheduleStage(rollToken, DEALER_DICE_MS, t -> enterOpenDealerRoll(t, true));
+            scheduleStage(rollToken, DEALER_DICE_MS, item -> enterOpenDealerRoll(item, true));
             touch();
             return null;
         }
@@ -1787,7 +1795,7 @@ public class Room {
             rollToken++;
             lastEvent = "庄家摇骰开门";
             game.revealOpenDice1();
-            scheduleStage(rollToken, OPEN_ROLL_MS, t -> enterOpenPick(t, true));
+            scheduleStage(rollToken, OPEN_ROLL_MS, item -> enterOpenPick(item, true));
             touch();
             return null;
         }
@@ -1848,18 +1856,18 @@ public class Room {
             return "只有房主可以开始下一局";
         }
         // BUG-076：分不够开局分就不能开下一局（电脑不借分，BUG-029 不变）
-        for (GamePlayer p : seats) {
-            if (p == null || p.getTotalScore() >= settings.getInitialScore()) {
+        for (GamePlayer player : seats) {
+            if (player == null || player.getTotalScore() >= settings.getInitialScore()) {
                 continue;
             }
-            if (p.isAi()) {
+            if (player.isAi()) {
                 // BUG-029：电脑没有钱包，以前这里每次自动补 loanScore，等于永远输不光；
                 // 现在不给它借，带负分继续陪打，结算照实记账。
                 continue;
-            } else if (p.getToken().equals(token)) {
-                return loanHint(p);
+            } else if (player.getToken().equals(token)) {
+                return loanHint(player);
             } else {
-                return "有玩家分不够开局，还差 " + loanNeeded(p.getTotalScore())
+                return "有玩家分不够开局，还差 " + loanNeeded(player.getTotalScore())
                         + " 分，需要先借分或充值";
             }
         }
@@ -1883,8 +1891,8 @@ public class Room {
             return;
         }
         boolean dealerWin = false;
-        for (GameResult.Winner w : res.getWinners()) {
-            if (w.getSeat() == dealerSeat) {
+        for (GameResult.Winner winner : res.getWinners()) {
+            if (winner.getSeat() == dealerSeat) {
                 dealerWin = true;
                 break;
             }
@@ -1998,24 +2006,24 @@ public class Room {
     }
 
     /** 借分提示语：还差多少、要看几次，说清楚，别让人以为看一次就完事 */
-    private String loanHint(GamePlayer p) {
-        int need = loanNeeded(p.getTotalScore());
-        int ads = loanAdCount(p.getTotalScore());
-        return "你的分不够开局（要 " + settings.getInitialScore() + " 分，现在 " + p.getTotalScore()
+    private String loanHint(GamePlayer player) {
+        int need = loanNeeded(player.getTotalScore());
+        int ads = loanAdCount(player.getTotalScore());
+        return "你的分不够开局（要 " + settings.getInitialScore() + " 分，现在 " + player.getTotalScore()
                 + " 分），还差 " + need + " 分，要看 " + ads + " 次广告（每次 "
                 + settings.getLoanScore() + " 分），或者去充值";
     }
 
     /** 开始看借分广告：发一张票，前端倒计时结束后拿它来换分 */
     public synchronized LoanAdTicket startLoanAd(String token) {
-        GamePlayer p = findByToken(token);
-        if (p == null) {
+        GamePlayer player = findByToken(token);
+        if (player == null) {
             return new LoanAdTicket(null, 0, "不在房间中");
         }
-        if (p.getTotalScore() >= settings.getInitialScore()) {
+        if (player.getTotalScore() >= settings.getInitialScore()) {
             return new LoanAdTicket(null, 0, "当前分数充足，不需要借分");
         }
-        int seat = p.getSeat();
+        int seat = player.getSeat();
         if (seat < 0 || seat >= seats.length) {
             return new LoanAdTicket(null, 0, "座位异常，请重新进桌");
         }
@@ -2032,14 +2040,14 @@ public class Room {
 
     /** 借分：必须拿看满广告的票来换，分数见底时补一笔，继续打 */
     public synchronized String loan(String token, String ticket) {
-        GamePlayer p = findByToken(token);
-        if (p == null) {
+        GamePlayer player = findByToken(token);
+        if (player == null) {
             return "不在房间中";
         }
-        if (p.getTotalScore() >= settings.getInitialScore()) {
+        if (player.getTotalScore() >= settings.getInitialScore()) {
             return "当前分数充足，不需要借分";
         }
-        int seat = p.getSeat();
+        int seat = player.getSeat();
         if (seat < 0 || seat >= seats.length) {
             return "座位异常，请重新进桌";
         }
@@ -2057,16 +2065,16 @@ public class Room {
         }
         loanTickets[seat] = null;
         loanUsed[seat]++;
-        p.setTotalScore(p.getTotalScore() + settings.getLoanScore());
-        lastEvent = p.getName() + " 借分 " + settings.getLoanScore();
+        player.setTotalScore(player.getTotalScore() + settings.getLoanScore());
+        lastEvent = player.getName() + " 借分 " + settings.getLoanScore();
         // BUG-036：借来的分不能等合并写，当场落
         persistScoresNow();
         // 爸爸 2026-12-04：欠得多就一段一段看——这一笔还不够就别说「借分失败」，
         // 前端按座位分自己判断还差几次，接着弹下一段广告
-        if (p.getTotalScore() < settings.getInitialScore()) {
-            lastEvent = p.getName() + " 借了 " + settings.getLoanScore() + " 分，还差 "
-                    + loanNeeded(p.getTotalScore()) + " 分（再看 "
-                    + loanAdCount(p.getTotalScore()) + " 次）";
+        if (player.getTotalScore() < settings.getInitialScore()) {
+            lastEvent = player.getName() + " 借了 " + settings.getLoanScore() + " 分，还差 "
+                    + loanNeeded(player.getTotalScore()) + " 分（再看 "
+                    + loanAdCount(player.getTotalScore()) + " 次）";
             return null;
         }
         // 等待房间里本来就是「四家都准备好了、只差你这一分」，借完直接开局
@@ -2085,15 +2093,15 @@ public class Room {
      * @return 出错提示；正常返回 null
      */
     public synchronized String addScore(String token, int points, String reason) {
-        GamePlayer p = findByToken(token);
-        if (p == null) {
+        GamePlayer player = findByToken(token);
+        if (player == null) {
             return "不在房间中";
         }
         if (points <= 0) {
             return "分数不合法";
         }
-        p.setTotalScore(p.getTotalScore() + points);
-        lastEvent = p.getName() + " " + reason + " " + points + " 分";
+        player.setTotalScore(player.getTotalScore() + points);
+        lastEvent = player.getName() + " " + reason + " " + points + " 分";
         // BUG-036：充到座位的分立刻落盘，等合并写会丢
         persistScoresNow();
         return null;
@@ -2128,23 +2136,23 @@ public class Room {
     }
 
     public synchronized String act(String token, Action action) {
-        GamePlayer p = findByToken(token);
-        if (p == null) {
+        GamePlayer player = findByToken(token);
+        if (player == null) {
             return "不在这局游戏中";
         }
         // BUG-002：电脑座位的 token 是固定串（ai-1/ai-2/ai-3），谁都能猜到。
         // 电脑只由本地 AI 驱动，不接受客户端代为出牌。
-        if (p.isAi()) {
+        if (player.isAi()) {
             return "电脑座位不能代操作";
         }
         if (game == null || status != Status.PLAYING) {
             return "游戏未开始";
         }
-        if (!game.act(p.getSeat(), action)) {
+        if (!game.act(player.getSeat(), action)) {
             return "当前不能执行该操作";
         }
         // 这一手是真的点了（不是引擎替打），把「最后一次动手」往后推
-        noteSeatAct(p.getSeat());
+        noteSeatAct(player.getSeat());
         if (game.getPhase() == Game.Phase.FINISHED) {
             status = Status.FINISHED;
             lastEvent = "本局结束";
@@ -2187,9 +2195,9 @@ public class Room {
         if (scoreArchive == null) {
             return;
         }
-        for (GamePlayer p : seats) {
-            if (p != null && !p.isAi()) {
-                scoreArchive.putDeferred(p.getLedgerKey(), p.getTotalScore());
+        for (GamePlayer player : seats) {
+            if (player != null && !player.isAi()) {
+                scoreArchive.putDeferred(player.getLedgerKey(), player.getTotalScore());
             }
         }
         // BUG-036：出牌路径上只改内存，1.2s 内合并成一次写盘；
@@ -2207,9 +2215,9 @@ public class Room {
         if (scoreArchive == null) {
             return;
         }
-        for (GamePlayer p : seats) {
-            if (p != null && !p.isAi()) {
-                scoreArchive.putDeferred(p.getLedgerKey(), p.getTotalScore());
+        for (GamePlayer player : seats) {
+            if (player != null && !player.isAi()) {
+                scoreArchive.putDeferred(player.getLedgerKey(), player.getTotalScore());
             }
         }
         scoreArchive.flushNow();
@@ -2231,17 +2239,17 @@ public class Room {
             return;
         }
         int diff = 0;
-        for (GamePlayer p : seats) {
+        for (GamePlayer player : seats) {
             // 写：还在座上的真人，或者中途转电脑的那几座（BUG-046）；
             // 纯电脑座位不记账
-            if (p == null || (p.isAi() && !p.isTookOverFromHuman())) {
+            if (player == null || (player.isAi() && !player.isTookOverFromHuman())) {
                 continue;
             }
-            int actual = p.getTotalScore();
+            int actual = player.getTotalScore();
             // 2026-12-07 爸爸口径：托管 / 中途退出就等于「跑了」——当场已扣 QUIT_PENALTY，
             // 之后电脑替他打的输赢与他无关，账本写托管那一刻的快照。
-            int booked = p.isManagedPenalty() ? p.getManagedFromScore() : actual;
-            scoreArchive.putDeferred(p.getLedgerKey(), booked);
+            int booked = player.isManagedPenalty() ? player.getManagedFromScore() : actual;
+            scoreArchive.putDeferred(player.getLedgerKey(), booked);
             diff += booked - actual;
         }
         if (diff != 0) {

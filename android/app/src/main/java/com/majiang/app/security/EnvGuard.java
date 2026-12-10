@@ -64,17 +64,17 @@ public final class EnvGuard {
      * @return 单例
      */
     public static EnvGuard get(Context context) {
-        EnvGuard g = instance;
-        if (g == null) {
+        EnvGuard envguard = instance;
+        if (envguard == null) {
             synchronized (EnvGuard.class) {
-                g = instance;
-                if (g == null) {
-                    g = new EnvGuard();
-                    instance = g;
+                envguard = instance;
+                if (envguard == null) {
+                    envguard = new EnvGuard();
+                    instance = envguard;
                 }
             }
         }
-        return g;
+        return envguard;
     }
 
     /**
@@ -207,7 +207,7 @@ public final class EnvGuard {
                     }
                 }
             }
-        } catch (Exception e) {
+        } catch (Exception exception) {
             // 读不到 maps 就当没命中：不能因为系统限制把所有人都当风险设备
         } finally {
             if (reader != null) {
