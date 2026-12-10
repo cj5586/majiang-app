@@ -13,8 +13,8 @@ android {
         targetSdk = 34
         // 版本号规则：1.<小版本>.<构建号>，构建号 0-999，满 1000 进小版本；大改版才升 2.x
         // versionCode = 主*1000000 + 次*1000 + 构建号，保证单调递增且随进位自然增长
-        versionCode = 2000179
-        versionName = "2.0.179"
+        versionCode = 2000182
+        versionName = "2.0.182"
     }
 
     buildTypes {
@@ -293,6 +293,10 @@ tasks.withType(Test).configureEach {
 }
 
 dependencies {
+    // 本地 jar：目前只有 zxing-core（扫一扫的二维码解码）。构建全程 --offline，
+    // 走 Maven 依赖就必须联网拉包，所以直接锁一份 jar 在仓库里，换机器也能编。
+    implementation fileTree(dir: 'libs', include: ['*.jar'])
+
     implementation 'androidx.appcompat:appcompat:1.6.1'
     // 本地 HTTP 服务器：让前端 fetch('/api/...') 在 127.0.0.1 上原样工作
     implementation 'org.nanohttpd:nanohttpd:2.3.1'

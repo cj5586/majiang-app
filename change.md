@@ -11238,3 +11238,65 @@ Mach-O cffaedfe (arm64)   www 资源 639 个   无 _CodeSignature / embedded.mob
 - 目前只看到首启的设置页（首页在大厅后面露了一角）。想直接看大厅/牌桌，得先绕过首启设置页
   （往容器里预置 `local-profile.json` 带昵称，路径 `simctl get_app_container booted com.cj5586.majiang data`）。
 - 买断版还剩 VIP 字样（桌面 `meVip`、座位 `seat-vip`、设置卡 `profileVip`），去不去要爸爸拍板。
+
+## 一百一十四、安卓端扫码进房：内置相机 + 二维码按屏幕密度重画（2.0.182）
+
+### 一、加入方终于能在 App 里扫码
+
+之前只有房主出示码，加入的人得靠系统相机扫、或者手输「IP:端口 房号」。这一轮把相机做进 App：
+
+- `android/app/libs/zxing-core-3.5.3.jar`（607 KB，`com.google.zxing:core:3.5.3`），
+  `build.gradle` 里加 `implementation fileTree(dir: 'libs', include: ['*.jar'])`；
+- 新页 `QrScanActivity`：Camera2 后置预览（`TextureView` + `ImageReader`，取 ≥1280×720 里最小一档），
+  在 `HandlerThread` 上解码；`PlanarYUVLuminanceSource` 按 `rowStride` 当数据宽度再按真实宽高裁剪
+  （不能当紧凑数组用，否则每行错位、整张图花掉），`HybridBinarizer` + `MultiFormatReader`
+  只开 `QR_CODE` + `TRY_HARDER`；100 ms 限速、`AtomicBoolean` 防重入与防重复交付；
+  扫到即 `setResult(RESULT_OK, extra "scanText")` 并 `finish()`；
+- `MainActivity` 侧：`REQ_QR_SCAN = 2002` / `REQ_QR_PERM = 2003`，`onActivityResult` 里扫码分支
+  走 `deliverScanResult` → `webView.evaluateJavascript("window.onQrScanned(...)")`，
+  JSON 由自写的 `quoteJson` 转义（引号、反斜杠、换行、制表符、控制字符 `\uXXXX`）；
+  `NativeBridge.scanQr()` 同步返回 `{"ok":true}`，权限在 `onRequestPermissionsResult` 里补；
+- `AndroidManifest.xml`：`CAMERA` 权限、`<uses-feature camera required="false"/>`、扫码页
+  `exported="false"` + `sensorLandscape` + `Theme.NoTitleBar.Fullscreen`（主界面本身就是横屏，扫码跟着横）。
+
+### 二、入口只有一个：搜不到房间才转扫码
+
+首页**不加**独立的「扫二维码」按钮（加了会把四颗按钮挤成一行半，文字被裁）。现行口径：
+
+1. 点「搜索加入」→ 4 秒 UDP 广播；
+2. 搜不到房间 → `homeMsg` 提示「没搜到附近的房间，试试扫房主的二维码」→ 直接拉起相机；
+3. 扫码取消或没扫到 → `joinFallbackPending` 置位，自动接上「手动连接房主」输入框，
+   让玩家填 `IP:端口 房号`（老退路）；
+4. 扫到码 → `window.onQrScanned` 解析（`http://IP:端口/?room=房号` 优先，兼容老格式纯房号文本）
+   → 复用 `joinByAddress`，不再另写一条加入路。
+
+### 三、二维码按屏幕密度重画（2.0.181）
+
+原来的 canvas 是固定 222 位图铺 240 CSS 像素，在 440 dpi 的手机上被系统放大，边缘发虚、
+扫起来费劲。`qrDrawToCanvas` 改成按 `window.devicePixelRatio` 算位图：
+
+- `scale = floor(pixelSize * dpr / totalModules)`，`cssPixels = canvasPixels / dpr`；
+- `css/v2.css` 里 `#joinQrModal .join-qr-canvas` 宽高从 `240px !important` 改成 `auto !important`。
+
+### 四、扫码入座的身份缺陷（2.0.180）
+
+浏览器（没有原生桥）里 `myDeviceToken()` 返回空串，`ApiRouter.joinRoom` 收到空 token 时
+会退回房主自己的 `deviceIdentity.token()`——扫进来的人直接接管房主座位和积分。
+现在空 token 传 `null`，服务端按新设备建座；浏览器侧补 `BROWSER_DEVICE_TOKEN_KEY` 本地身份。
+
+### 五、真机验收
+
+- **扫码进房**：手机建房 → 屏幕摆码 → App 内相机扫到 → 解析出 `http://192.168.0.55:8888/?room=146371` → 进房，房号一致，座位是自己的。全程 10 秒内。
+- **BUG-127 定庄提示**（4.8 秒过场，80 ms 采样）：`dealerPending` 3087 ms 起，`infoDealer`、`#diceLayer`、
+  金底庄家座三者在 7915 ms 同帧出现，`leakCountBeforeReveal = 0`，HUD 全程「待定」。
+- 相机冷启动约 10 秒（先黑屏再出画面），截图取证要等够，不然会误判成「相机打不开」。
+
+### 六、已知限制与遗留
+
+- 单机自测时房主和加入者是同一台设备：房主一离开房间页（点离开、切回首页、进程重启），
+  按「没真人就解散」规则房间当场回收、8888 端口停掉，再扫码就会报
+  「连接不上房主的服务器」。完整双人闭环必须两台设备（房主停在房间页，另一台扫）。
+  按 Home 键切后台**不会**解散房间，这条路口实测可用。
+- 扫码页横屏时左侧还剩一条系统导航栏宽度的黑边（`FLAG_LAYOUT_NO_LIMITS` +
+  `SYSTEM_UI_FLAG_HIDE_NAVIGATION` 在这台小米上没吃掉），只影响观感，不影响识别。
+- 排查用的 4 条 `Log.i` 已删除，只保留 `openCamera` / 预览会话的 `Log.e`。

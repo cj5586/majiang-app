@@ -1,6 +1,6 @@
 {
   "name": "majiang-app-frontend",
-  "version": "2.0.179",
+  "version": "2.0.182",
   "private": true,
   "description": "青岛麻将前端纯函数单测（O-23）：不引打包器，node --test 直接跑 assets 里的 js",
   "scripts": {
