@@ -201,3 +201,16 @@ textarea:focus {
     mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), rgba(0, 0, 0, .3) 100%);
 }
 
+/* ------------------------------ 13. 首页那颗呼吸光晕别压到顶栏 ------------------------------ */
+
+/* .home-main::before 是按竖屏调的：直径 min(760px, 92vw)、中心在 56% 处。
+ * 横屏只有 381pt 高，760px 的圆大半露在屏外，只剩上半圈压在右上角「玩家 20 分」胶囊上，
+ * 看着像一块莫名其妙贴上去的米色圆片。矮屏下缩小、往下挪，让它只落在三张入口卡后面。 */
+@media (orientation: landscape) and (max-height: 430px) {
+    .home-main::before {
+        width: min(380px, 52vw);
+        top: 74%;
+        opacity: .55;
+    }
+}
+
