@@ -91,13 +91,13 @@ jobs:
               local bytes
               bytes=$(stat -f%z "$out" 2>/dev/null || echo 0)
               if [ "$bytes" -gt 300000 ]; then
-                echo "已截图 $name（$((bytes / 1024))KB）"
+                echo "已截图 ${name}: $((bytes / 1024))KB"
                 return 0
               fi
-              echo "截图 $name 只有 ${bytes} 字节，像空帧，2 秒后重拍（第 $tries 次）"
+              echo "截图 ${name} 只有 ${bytes} 字节, 像空帧, 2 秒后重拍 (第 ${tries} 次)"
               sleep 2
             done
-            echo "截图 $name 连拍三次都是空帧，先按空的留档"
+            echo "截图 ${name} 连拍三次都是空帧, 先按空的留档"
           }
           sleep 3;  snap  shot-01-3s
           sleep 4;  snap  shot-02-7s
@@ -122,13 +122,13 @@ jobs:
               local bytes
               bytes=$(stat -f%z "$out" 2>/dev/null || echo 0)
               if [ "$bytes" -gt 300000 ]; then
-                echo "已截图 $name（$((bytes / 1024))KB）"
+                echo "已截图 ${name}: $((bytes / 1024))KB"
                 return 0
               fi
-              echo "截图 $name 只有 ${bytes} 字节，像空帧，2 秒后重拍（第 $tries 次）"
+              echo "截图 ${name} 只有 ${bytes} 字节, 像空帧, 2 秒后重拍 (第 ${tries} 次)"
               sleep 2
             done
-            echo "截图 $name 连拍三次都是空帧，先按空的留档"
+            echo "截图 ${name} 连拍三次都是空帧, 先按空的留档"
           }
           for STEP in home settings rule sound color desktop tile history lobby table table-play; do
             xcrun simctl terminate "$UDID" com.cj5586.majiang >/dev/null 2>&1 || true
