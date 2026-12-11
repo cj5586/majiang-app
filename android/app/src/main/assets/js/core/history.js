@@ -309,17 +309,32 @@ function selectHistRow(list, idx) {
         fans.innerHTML = tags.map(function (t) { return '<span class="hf-chip">' + escapeHtml(t) + '</span>'; }).join('');
     }
     // 走势线：把筛选后的净积分累计画出来，看一眼就知道最近输赢
+    // 横轴固定铺满 240 宽，纵轴 72 高，把累计分压到 [78, 6] 这段可画区域里
     if (bar) {
-        var list2 = list, acc = 0, pts = [];
-        for (var index = 0; index < list2.length; index++) { acc += (list2[index].myDelta || 0); pts.push(acc); }
-        var maxV = 1, minV = -1;
-        pts.forEach(function (v) { if (v > maxV) { maxV = v; } if (v < minV) { minV = v; } });
-        var value = pts.map(function (v, k) {
-            var value2 = pts.length > 1 ? (k * 240 / (pts.length - 1)) : 0;
-            var value3 = 78 - ((v - minV) / (maxV - minV)) * 72;
-            return (k ? 'L' : 'M') + value2.toFixed(1) + ' ' + value3.toFixed(1);
+        var runningTotal = 0;
+        var cumulativePoints = [];
+        for (var pointIndex = 0; pointIndex < list.length; pointIndex++) {
+            runningTotal += (list[pointIndex].myDelta || 0);
+            cumulativePoints.push(runningTotal);
+        }
+        var highestPoint = 1;
+        var lowestPoint = -1;
+        cumulativePoints.forEach(function (pointScore) {
+            if (pointScore > highestPoint) {
+                highestPoint = pointScore;
+            }
+            if (pointScore < lowestPoint) {
+                lowestPoint = pointScore;
+            }
+        });
+        var chartPath = cumulativePoints.map(function (pointScore, pointIndex) {
+            var axisX = cumulativePoints.length > 1
+                ? (pointIndex * 240 / (cumulativePoints.length - 1))
+                : 0;
+            var axisY = 78 - ((pointScore - lowestPoint) / (highestPoint - lowestPoint)) * 72;
+            return (pointIndex ? 'L' : 'M') + axisX.toFixed(1) + ' ' + axisY.toFixed(1);
         }).join(' ');
-        bar.setAttribute('d', d);
+        bar.setAttribute('d', chartPath);
     }
 }
 
