@@ -544,6 +544,120 @@ function bindHome() {
             this.textContent = oldNextText;
         }
     });
+
+    // 首页插画牌面的翻转彩蛋（纯展示，不影响任何对局逻辑）
+    bindHomeShowcase();
+}
+
+/* ------------------------------------------------------------------ */
+/* 首页展示彩蛋：牌面翻转 + 标题翻转（对齐 PC 端定稿口径）              */
+/* ------------------------------------------------------------------ */
+
+/* 首页会重渲染，彩蛋只启一次，避免定时器越挂越多 */
+var homeShowcaseStarted = false;
+
+/** 动画时长与类名集中在这里，CSS 那边改时长时只改这一处 */
+var HOME_SHOWCASE = {
+    tileSelector: '#netMe i, #netFriend i, #linkQuad .lk-card',
+    tileClass: 'axis-spin',
+    tileDurationMs: 1100,
+    tileMinDelayMs: 3000,
+    tileMaxDelayMs: 10000,
+    titleSelector: '.brand-title',
+    titleClass: 'title-x-flip',
+    titleMinDelayMs: 7000,
+    titleMaxDelayMs: 14000
+};
+
+/**
+ * 在 [min, max) 之间取一个随机毫秒数。
+ * @param {number} min 下限（含）
+ * @param {number} max 上限（不含）
+ * @returns {number} 随机延迟
+ */
+function randomDelayBetween(min, max) {
+    return min + Math.random() * (max - min);
+}
+
+/**
+ * 给元素挂上动画类，到点自动摘掉。
+ * 不用 animationend：首页切走时动画不播、事件也不来，链条会断在这儿。
+ * @param {Element} element 目标元素
+ * @param {string} className 动画类名
+ * @param {number} durationMs 持续时间
+ */
+function flashClass(element, className, durationMs) {
+    element.classList.add(className);
+    window.setTimeout(function () {
+        element.classList.remove(className);
+    }, durationMs);
+}
+
+/**
+ * 联机卡角标与连连看卡牌面：每隔 3~10 秒挑 1~2 张绕纵轴翻一圈。
+ * 扇牌不参与——它自己有呼吸动画，再翻会显得乱（PC 定稿口径）。
+ */
+function startHomeTileSpin() {
+    /** 收集当前还能翻的牌（正在翻的排除掉） */
+    function collectIdleTiles() {
+        var tiles = document.querySelectorAll(HOME_SHOWCASE.tileSelector);
+        var idle = [];
+        for (var index = 0; index < tiles.length; index++) {
+            if (!tiles[index].classList.contains(HOME_SHOWCASE.tileClass)) {
+                idle.push(tiles[index]);
+            }
+        }
+        return idle;
+    }
+
+    /** 挑一批翻，然后排下一次 */
+    function spinOneGroup() {
+        var idle = collectIdleTiles();
+        var count = Math.min(Math.random() < 0.5 ? 1 : 2, idle.length);
+        for (var index = 0; index < count; index++) {
+            var picked = idle.splice(Math.floor(Math.random() * idle.length), 1)[0];
+            flashClass(picked, HOME_SHOWCASE.tileClass, HOME_SHOWCASE.tileDurationMs);
+        }
+        window.setTimeout(spinOneGroup, randomDelayBetween(
+            HOME_SHOWCASE.tileMinDelayMs, HOME_SHOWCASE.tileMaxDelayMs));
+    }
+
+    window.setTimeout(spinOneGroup, randomDelayBetween(
+        HOME_SHOWCASE.tileMinDelayMs, HOME_SHOWCASE.tileMaxDelayMs));
+}
+
+/**
+ * 标题「青岛麻将」：每隔 7~14 秒绕横轴翻一圈，底下金线与副标题不动。
+ */
+function startHomeTitleFlip() {
+    /** 翻一次标题，然后排下一次 */
+    function flipTitleOnce() {
+        var title = document.querySelector(HOME_SHOWCASE.titleSelector);
+        if (title && !title.classList.contains(HOME_SHOWCASE.titleClass)) {
+            flashClass(title, HOME_SHOWCASE.titleClass, 1000);
+        }
+        window.setTimeout(flipTitleOnce, randomDelayBetween(
+            HOME_SHOWCASE.titleMinDelayMs, HOME_SHOWCASE.titleMaxDelayMs));
+    }
+
+    window.setTimeout(flipTitleOnce, randomDelayBetween(
+        HOME_SHOWCASE.titleMinDelayMs, HOME_SHOWCASE.titleMaxDelayMs));
+}
+
+/**
+ * 首页展示彩蛋的统一入口：牌面翻转 + 标题翻转。
+ * 老内核（html.legacy，由兼容探针挂上）3D 层叠会闪，整套不启。
+ */
+function bindHomeShowcase() {
+    if (homeShowcaseStarted) {
+        return;
+    }
+    if (document.documentElement.classList.contains('legacy')) {
+        return;
+    }
+    homeShowcaseStarted = true;
+    startHomeTileSpin();
+    startHomeTitleFlip();
 }
 
 /* ------------------------------------------------------------------ */

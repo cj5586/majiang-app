@@ -7,6 +7,16 @@
         initial-scale 就会把它顶掉。
     -->
     <meta name="viewport" content="width=device-width,viewport-fit=cover"/>
+    <!--
+        刻意不抄安卓那段 --k 字号缩放：安卓的 WebView 把整页缩到「一屏放下牌桌」，
+        CSS 视口高基本恒定在 580，所以它按「视口高 / 580」算系数；平板高度超过 580
+        时字号才需要跟着放大。iPhone 这边是横屏固定 750×381，381/580 = 0.66，
+        照抄等于把所有字号砍掉三分之一 —— 那是把「适配」做成了「缩小」。
+
+        这里不写 setProperty('--k', …)，样式里所有 calc(px * var(--k, 1)) 都落到
+        兜底值 1，用的就是设计稿上的原始像素。
+    -->
+
     <!-- iOS：刘海与 Home 条的安全区由原生层让开（WebView 不铺到不安全区域），
          这里只声明 cover，避免 Safari 自己再加一层白边 -->
     <meta name="apple-mobile-web-app-capable" content="yes"/>
