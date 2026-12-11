@@ -324,3 +324,52 @@ textarea:focus {
     background: #fff;
     border: 2px solid #c79a4e;
 }
+
+/* ------------------------------ 18. 设置卡吃满可视高度 ------------------------------ */
+
+/* 第 9 节把卡片高度从 vh 改成 100%（跟着父容器走）之后，实测 381pt 的屏上
+ * 卡片只有 253pt 高，底下空了 128pt 全是背景；规则页那行「电脑难度 低级/中级/高级」
+ * 就卡在卡片下沿，被切掉一半。
+ * 这里在矮屏上直接用 vh 定高：日志里 hsCard 用 93vh 量到 354.3，
+ * 说明 vh 现在就是 381，按它算不会溢出。 */
+@media (max-height: 430px) {
+    #settingsModal .modal-card.st-card {
+        height: calc(100vh - 20px) !important;
+        max-height: calc(100vh - 20px) !important;
+    }
+
+    /* 卡片变高之后，面板里那句说明文字别再把底部撑出去 */
+    #settingsModal .st-panels .modal-body {
+        padding-bottom: 2px !important;
+    }
+}
+
+/* ------------------------------ 19. 首页右上那圈光晕再收一点 ------------------------------ */
+
+/* 第 13 节把光晕缩到 380px 宽、下移到 74%，实测还有一小段圆弧压在
+ * 「玩家 20 分」胶囊和「本桌规则」那一行上。矮屏再往下挪一档、压淡一点。 */
+@media (orientation: landscape) and (max-height: 430px) {
+    .home-main::before {
+        width: min(330px, 46vw);
+        top: 84%;
+        opacity: .42;
+    }
+}
+
+/* ------------------------------ 20. 战绩统计卡：数字别贴着卡片下沿 ------------------------------ */
+
+/* 四张统计卡在 381pt 高的屏上只剩 37pt，数字 b 的基线正好压在下边框上，
+ * 「0」「0%」「+0」「0」看着像被裁掉了下半截。给它一点内边距和行高。 */
+#historyModal .hs-stat {
+    padding: 6px 10px 7px !important;
+    justify-content: center !important;
+}
+
+#historyModal .hs-stat b {
+    line-height: 1.12 !important;
+    display: block !important;
+}
+
+#historyModal .hs-stat span {
+    line-height: 1.2 !important;
+}
