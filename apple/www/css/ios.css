@@ -382,6 +382,8 @@ textarea:focus {
  * 往上挪到弃牌区和提示之间的空当（38%），顺手把按钮收小一档。 */
 @media (max-height: 430px) {
     #game.t2 .t2-actions.center-dock {
+        left: 50% !important;
+        right: auto !important;
         top: 38% !important;
         transform: translate(-50%, -50%) !important;
     }
