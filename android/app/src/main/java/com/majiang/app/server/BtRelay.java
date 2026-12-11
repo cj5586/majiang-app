@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.util.Log;
 
+import com.majiang.app.server.api.ApiResult;
 import com.majiang.app.majiang.room.Room;
 import com.majiang.app.security.IoUtil;
 import java.util.Collections;
@@ -33,7 +34,7 @@ import java.util.concurrent.CopyOnWriteArraySet;
  *
  * 协议（单字节帧头 + 4 字节 BE 长度 + payload）：
  *   0x01 HTTP_REQUEST      客户端→房主  JSON {"method":"GET","path":"/api/...","query":{},"body":"..."}
- *   0x02 HTTP_RESPONSE     房主→客户端  JSON {ApiRouter.Result.body}
+ *   0x02 HTTP_RESPONSE     房主→客户端  JSON {ApiResult.body}
  *   0x10 WS_BIND           客户端→房主  JSON {"roomId":"...","token":"..."}
  *   0x11 WS_EVENT          房主→客户端  JSON 广播（stateChanged / playerDisconnected 等）
  *   0x20 PING              双向
@@ -211,7 +212,7 @@ public class BtRelay {
                         String path = req.optString("path", "/");
                         JSONObject query = req.optJSONObject("query");
                         String body = req.optString("body");
-                        ApiRouter.Result result = router.handle(method, path, toMap(query), body);
+                        ApiResult result = router.handle(method, path, toMap(query), body);
                         byte[] respFrame = encode(T_HTTP_RESP, result.body.getBytes(StandardCharsets.UTF_8));
                         sendRaw(respFrame);
                         // 房主联机模式下 broadcast

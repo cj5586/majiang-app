@@ -11960,3 +11960,102 @@ animation.volume = target * playPromise;
 - `ui/history-bg` 换成浅色书桌后，战绩页数字压在亮区（`总局 50`）比之前略费眼。
   压暗层现在是 `.30~.66`，真觉得糊就再压一档。
 
+## 一百二十四、OO-26 第一刀：把 3096 行的 ApiRouter 拆成六个类（2.0.191）
+
+### 一、为什么动它
+
+`server/ApiRouter.java` 一个文件 3096 行，装着一百多个接口：房间、对局、钱包、支付、档案、
+战绩存档、皮肤、安全、聊天、连连看全挤在一起。改一处支付逻辑，得在三千行里翻；
+新人接手基本读不动。审计那一轮（第一百二十节）只做了变量名、注释、去重和删死代码，
+结构调整一直挂着没动，这轮开工。
+
+爸爸的原话是「你可以调整代码，让他符合你需要的形式，只要以后方便修改的都可以调整」，
+所以这轮不是小修小补，是按「一个类只管一件事」硬拆。
+
+### 二、拆成什么样
+
+原则只有一条：**纯搬家，不改逻辑**。方法体一行不改，只换位置、换类名、换调用点。
+
+| 新文件 | 行数 | 管什么 |
+|---|---|---|
+| `server/api/LocalStore.java` | 283 | 本机 JSON 存档的读写与 `.bak` 自动备份/回滚 |
+| `server/api/AssetReader.java` | 49 | 从 assets 读文本（读不到给兜底串） |
+| `server/api/SkinCatalog.java` | 286 | 扫皮肤目录、生成 320px 缩略图、排序 |
+| `server/api/ApiResult.java` | 40 | 接口返回载体（body / mime / 要广播到哪个房间） |
+| `server/api/ApiResponses.java` | 58 | `ok` / `fail` / `json` 三个组包的壳 |
+| `server/api/LocalArchive.java` | 485 | 设置、皮肤、战绩三种存档 + 汇总 + 备份状态 + 日志导出 |
+
+`ApiRouter.java` 从 **3096 行降到 2248 行**，少了 848 行（−27%）。它现在只留一件事：
+收请求、按路径分发、调对应的方法、把结果吐回去。
+
+各刀做了什么：
+
+1. **LocalStore**：搬走 `readLocalArray` / `readLocalJson` / `bakFile` / `readOrRestore` /
+   `backupBeforeWrite` / `readTextFile` / `writeTextFile` / `parsesJson` / `localLabel` / `fmtTime`，
+   顺手把 `localXxx` 前缀去掉（类名已经说明是本地存档，方法再带一遍是废话）。
+   `RESTORE_NOTE` 那个静态标记改成该类私有，外面经 `takeRestoreNote()` 取。
+2. **AssetReader + SkinCatalog**：皮肤扫描原来有十几个私有方法和四个常量挂在 ApiRouter 里，
+   现在连常量一起搬走（`SKIN_DIR` / `SKIN_FILE` / `SKIN_ROLES` / `SKIN_THUMB_MAX`）。
+   ApiRouter 只留两个瘦壳 `skinSets()` 和 `skinThumbFile(String)`，因为 `LocalServer` 第 778 行
+   还在调后者，外壳先不动。
+3. **ApiResult + ApiResponses**：原来 `ApiRouter.Result` 是个内部类，`BtRelay`、`LocalServer`
+   都得写 `ApiRouter.Result` 才能用，很绕。独立成顶层类，`broadcastTo(roomId)` 返回自身方便链式。
+   组包方法 `json()` 改成委托 `ApiResponses.json(gson, obj)`，六十处 `Result` 全量改名成 `ApiResult`。
+4. **LocalArchive**：设置、皮肤、战绩三套存档，加战绩汇总（`tallyHistory` / `writeTotals` /
+   `countWinRecords` / `topSig` / `isWinRecord`）、备份状态、日志导出，整块搬走，约 500 行。
+   方法名去前缀：`loadLocalSettings` → `loadSettings` 这一路。
+
+### 三、顺手清掉的东西
+
+- **21 个无用 import**：ApiRouter 里 20 个（ContentValues / Bitmap / BitmapFactory / Uri / Build /
+  Environment / MediaStore / ByteArrayOutputStream / FileOutputStream / IOException / InputStream /
+  OutputStream / OutputStreamWriter / Writer / StandardCharsets / Arrays / Objects / TreeMap /
+  Matcher / Pattern），MainActivity 里 1 个（`android.os.Process`）。搬完代码它们就没人用了。
+  写了个脚本扫「声明的类名在正文里还出现几次」，一次找全，没有再靠肉眼翻。
+- **三个残留常量**：`JSON_SUFFIX` / `LEGACY_HISTORY_FILE` / `LEGACY_HISTORY_TOTALS_FILE` 随方法一起进 LocalArchive。
+- **一段没有方法体的孤立 javadoc**：ApiRouter 里挂着 `vipLevel` 的注释，底下方法早搬走了，
+  只剩注释悬在那儿，删。
+- **换行复原**：库里的 java 一直是 CRLF，但搬运脚本重写文件时把几个文件的换行洗成了 LF
+  （Ai / AiStrategy / JoinThrottle / SealedSigner / ApiRouter / BtClient / DeviceIdentity 七个，
+  ApiRouter 里混着 20 处）。全部还原成 CRLF 无 BOM 后，那六个文件的 diff 直接消失了——
+  说明它们本来就跟库一致，只是工作区被写脏了。现在 `src/main/java` 下 39 个 java 都是纯 CRLF。
+
+### 四、怎么保证没改坏
+
+纯搬家的活儿最怕「以为没改其实改了」，所以三层校验：
+
+- **编译**：`compileDebugJavaWithJavac` 每搬一刀就跑一次，不攒到最后。
+- **单测**：`assembleDebug` + `testDebugUnitTest`，**failed 0**。前端四道门禁（ESLint 42 文件）一起跑过。
+- **搬运脚本自己带断言**：按签名定位方法块时，先算区间（往上吞 javadoc、往下配大括号），
+  断言首尾行的内容对得上才动手；删块按行号降序删，避免行号漂移；
+  调用点改名放在删块**之后**做，否则方法签名自己也会被替换掉。先干跑打印，确认无误才 `--apply`。
+
+### 五、真机验证（40a77941，2.0.191）
+
+- 首页读档正常：玩家 33 分，总局 84、胜率 14%。
+- 设置页：昵称「玩家」、称号初来乍到，向下滚到「存档」区能看到
+  「自动备份：皮肤 12-08 15:46 · 战绩 12-11 13:04」——这条走的就是 `LocalArchive.backupStatus()`。
+- 单机开一局（房号 164911）打到结算：小豆子自摸屁胡，玩家 −4 总分 29，花牌单列夏 / 春，
+  四家手牌与得分都对。
+- 结算后翻存档文件核对：`local-history-totals-c0a80037….json` 里 `{"played":85,"wins":12,
+  "lastSig":"164911#1#1"}`——总局从 84 变 85、签名就是这局房号，说明 `saveHistory` + `tallyHistory`
+  确实落盘了，不是只改了内存。
+- 旧的全机文件 `local-history.json`（244KB）和 `local-history-totals.json` 都还在，没被删，能回退。
+- logcat 无 Uncaught / ReferenceError / TypeError / Exception。
+
+### 六、还没拆的
+
+这一刀只切了 ApiRouter 一块。OO-26 的名单上还剩：
+
+- `majiang/room/Room.java` 约 2294 行（对局状态机）
+- `MainActivity.java` 1438 行
+- `majiang/engine/Game.java` 1194 行
+- `server/LocalServer.java` 1115 行（静态服务 + 路由）
+- `majiang/rule/HandAnalyzer.java` 899 行（胡牌判定）
+- `assets/js/core/audio.js` 2483 行（音效与语音）
+
+`ApiRouter` 自己也还有 2248 行，里面按业务域还能再切七八块：
+房间对局一批、钱包档案一批、支付一批、连连看一批、安全一批、聊天一批、玩家档案一批，
+外加十个请求 DTO 内部类。下一刀建议从「支付 + 连连看 + 聊天」这三个最独立的下手，
+它们跟对局状态没有耦合，切起来风险最低。
+

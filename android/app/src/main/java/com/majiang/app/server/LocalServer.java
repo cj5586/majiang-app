@@ -5,6 +5,7 @@ import android.content.res.AssetFileDescriptor;
 import android.util.Log;
 
 import com.google.gson.Gson;
+import com.majiang.app.server.api.ApiResult;
 import com.majiang.app.majiang.engine.Game;
 import com.majiang.app.majiang.engine.GamePlayer;
 import com.majiang.app.majiang.room.Room;
@@ -835,7 +836,7 @@ public class LocalServer extends NanoHTTPD {
         }
 
         // OO-13：把来源地址一起带进去 —— 撞号限频要知道是谁在试
-        ApiRouter.Result result = router.handle(
+        ApiResult result = router.handle(
                 session.getMethod().name(), uri, session.getParameters(), body,
                 session.getRemoteIpAddress());
 

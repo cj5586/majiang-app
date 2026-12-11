@@ -1,13 +1,6 @@
 package com.majiang.app.server;
 
-import android.content.ContentValues;
 import android.content.Context;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
-import android.net.Uri;
-import android.os.Build;
-import android.os.Environment;
-import android.provider.MediaStore;
 import android.util.Log;
 
 import com.google.gson.Gson;
@@ -31,33 +24,23 @@ import com.majiang.app.security.ArchiveHealth;
 import com.majiang.app.security.EnvGuard;
 import com.majiang.app.security.JoinThrottle;
 import com.majiang.app.security.RunLog;
-import com.majiang.app.security.TamperLog;
+import com.majiang.app.security.TamperLog;import com.majiang.app.server.api.ApiResponses;
+import com.majiang.app.server.api.AssetReader;
+import com.majiang.app.server.api.ApiResult;
+import com.majiang.app.server.api.LocalArchive;
+import com.majiang.app.server.api.LocalStore;
+import com.majiang.app.server.api.SkinCatalog;
 
-import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.io.OutputStreamWriter;
-import java.io.Writer;
-import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
-import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.concurrent.atomic.AtomicReference;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * API 路由：把原来 Spring 的 GameController / RulesController 手写实现一遍。
@@ -110,23 +93,6 @@ public class ApiRouter {
     /** 单笔上限（元），防手滑 */
     private static final int MAX_YUAN = 10000;
 
-    /** 图片套系目录（assets 内）：往这里放图就生效，不用改代码 */
-    private static final String SKIN_DIR = "images/skins";
-
-    /**
-     * 文件名的意思：套系名-部位.扩展名。
-     *
-     * <p>套系名允许带连字符和中文，所以前半段是贪婪匹配；
-     * 部位只认 bg（首页背景）、desk（台面）、face（牌面）、back（牌背）四个。
-     */
-    private static final Pattern SKIN_FILE = Pattern.compile(
-            "(.+?)-(bg|desk|face|back)\\.(png|jpg|jpeg|webp)$", Pattern.CASE_INSENSITIVE);
-
-    /** 部位清单，顺序就是返回时的顺序 */
-    private static final List<String> SKIN_ROLES = Arrays.asList("bg", "desk", "face", "back");
-
-    /** 缩略图最长边：卡片在横屏只有 38~58px 高，按 3 倍屏给到 320 已经够用 */
-    private static final int SKIN_THUMB_MAX = 320;
 
     /** VIP 等级门槛（累计充值元），从低到高；等级 = 命中档位序号 */
     private static final long[] VIP_YUAN_THRESHOLDS = {
@@ -138,14 +104,8 @@ public class ApiRouter {
             100, 300, 800, 2000, 5000, 10000, 20000, 50000
     };
 
-    /** 本机存档统一用 JSON 后缀 */
-    private static final String JSON_SUFFIX = ".json";
 
-    /** 老版本（全机一份、不分玩家）的战绩文件名，只在首次搬迁时读一次 */
-    private static final String LEGACY_HISTORY_FILE = "local-history.json";
 
-    /** 老版本（全机一份）的战绩累计文件名，同上 */
-    private static final String LEGACY_HISTORY_TOTALS_FILE = "local-history-totals.json";
 
     private final GameService gameService;
     private final Context context;
@@ -163,6 +123,12 @@ public class ApiRouter {
      */
     private final DeviceIdentity deviceIdentity;
 
+    /** 图片套系目录：扫 assets/images/skins，顺带出缩略图 */
+    private final SkinCatalog skinCatalog;
+
+    /** 本机存档：设置 / 皮肤 / 战绩，以及备份状态和日志导出 */
+    private final LocalArchive localArchive;
+
     public ApiRouter(Context context, GameService gameService) {
         this.context = context.getApplicationContext();
         this.gameService = gameService;
@@ -170,6 +136,8 @@ public class ApiRouter {
         this.orderStore = new OrderStore(this.context);
         this.linkStore = new LinkGameStore(this.context);
         this.deviceIdentity = DeviceIdentity.get(this.context);
+        this.skinCatalog = new SkinCatalog(this.context);
+        this.localArchive = new LocalArchive(this.context, this.deviceIdentity);
         // 不要序列化 null，和 Spring 的 Jackson 默认行为保持一致，省流量也更干净
         this.gson = new GsonBuilder().serializeNulls().create();
         dedupeWalletAgainstArchive();
@@ -206,19 +174,6 @@ public class ApiRouter {
         }
     }
 
-    /** 路由结果：正文 + MIME 类型 */
-    public static class Result {
-        public final String body;
-        public final String mimeType;
-        /** 写操作后需要广播的房间号（null 表示不需要广播） */
-        public String broadcastRoomId;
-
-        Result(String body, String mimeType) {
-            this.body = body;
-            this.mimeType = mimeType;
-        }
-    }
-
     /* ================================================================== */
     /* 统一入口                                                            */
     /* ================================================================== */
@@ -229,7 +184,7 @@ public class ApiRouter {
      * @param query  query 参数（token 等）
      * @param body   POST 的原始请求体（可能是 null）
      */
-    public Result handle(String method, String path, Map<String, List<String>> query, String body) {
+    public ApiResult handle(String method, String path, Map<String, List<String>> query, String body) {
         return handle(method, path, query, body, null);
     }
 
@@ -238,7 +193,7 @@ public class ApiRouter {
      *
      * @param remote 来源 IP，可为 null（单机进程内调用 / 单测）
      */
-    public Result handle(String method, String path, Map<String, List<String>> query, String body,
+    public ApiResult handle(String method, String path, Map<String, List<String>> query, String body,
                          String remote) {
         REMOTE_IP.set(remote);
         try {
@@ -379,7 +334,7 @@ public class ApiRouter {
      * @param body 请求体（房号、昵称、设备 token、头像档案）
      * @return 座位信息 + 这一座的初始状态
      */
-    private Result joinRoom(String body) {
+    private ApiResult joinRoom(String body) {
         JoinRequest req = parse(body, JoinRequest.class);
         if (req == null) {
             throw new ApiException("参数错误");
@@ -473,7 +428,7 @@ public class ApiRouter {
      * @param body   请求体原文，可能为空
      * @return 统一的三段式返回
      */
-    private Result dispatch(String method, String path, Map<String, List<String>> query, String body) {
+    private ApiResult dispatch(String method, String path, Map<String, List<String>> query, String body) {
         String[] arguments = path.split("/");
         // p[0] 是空串，p[1] = "api"
 
@@ -483,10 +438,10 @@ public class ApiRouter {
 
         /* ---------------------------- 文档 ---------------------------- */
         if ("rules".equals(arguments[2]) && arguments.length == 3) {
-            return new Result(readAsset("RULES.md", "# 规则暂不可用"), "text/markdown; charset=utf-8");
+            return new ApiResult(AssetReader.read(context, "RULES.md", "# 规则暂不可用"), "text/markdown; charset=utf-8");
         }
         if ("changelog".equals(arguments[2]) && arguments.length == 3) {
-            return new Result(readAsset("CHANGELOG.md", "# 变更日志暂不可用"), "text/markdown; charset=utf-8");
+            return new ApiResult(AssetReader.read(context, "CHANGELOG.md", "# 变更日志暂不可用"), "text/markdown; charset=utf-8");
         }
 
         /* ---------------------- 图片套系清单 -------------------------- */
@@ -499,17 +454,17 @@ public class ApiRouter {
         /* ---------------------- 本机设置存档 -------------------------- */
         // O-22：自动备份状态。玩家不用点导出，设置页只显示「上次自动备份是什么时候」
         if ("local".equals(arguments[2]) && arguments.length == 4 && "backup".equals(arguments[3])) {
-            return backupStatus();
+            return localArchive.backupStatus();
         }
         // O-29：运行日志导出成文件，落到「下载/麻将App」
         if ("log".equals(arguments[2]) && arguments.length == 4 && "export".equals(arguments[3])) {
-            return exportRunLog();
+            return localArchive.exportRunLog();
         }
         if ("local".equals(arguments[2]) && arguments.length == 4 && "settings".equals(arguments[3])) {
             if ("POST".equals(method)) {
-                return saveLocalSettings(body);
+                return localArchive.saveSettings(body);
             }
-            return loadLocalSettings();
+            return localArchive.loadSettings();
         }
 
         /* ---------------------- 最近战绩存档 -------------------------- */
@@ -518,13 +473,13 @@ public class ApiRouter {
         if ("local".equals(arguments[2]) && arguments.length == 5 && "history".equals(arguments[3])
                 && "summary".equals(arguments[4])) {
             // BUG-080：战绩列表只留最近 50 条，总局 / 胜场另记一份累计值
-            return loadHistorySummary();
+            return localArchive.historySummary();
         }
         if ("local".equals(arguments[2]) && arguments.length == 4 && "history".equals(arguments[3])) {
             if ("POST".equals(method)) {
-                return saveLocalHistory(body);
+                return localArchive.saveHistory(body);
             }
-            return loadLocalHistory();
+            return localArchive.loadHistory();
         }
 
         /* ---------------------- 联机：别人的头像 ---------------------- */
@@ -532,7 +487,7 @@ public class ApiRouter {
         // 之后自己缓存；不把图片塞进每 380ms 一帧的房间状态
         if ("local".equals(arguments[2]) && arguments.length == 5 && "avatar".equals(arguments[3])) {
             String blob = avatarBlobs.get(arguments[4]);
-            Result result = new Result(blob == null ? "" : blob, "text/plain; charset=utf-8");
+            ApiResult result = new ApiResult(blob == null ? "" : blob, "text/plain; charset=utf-8");
             return result;
         }
 
@@ -568,15 +523,15 @@ public class ApiRouter {
         // 路径跟网页版保持一致（SkinsController 的 /api/skins），前端 settings.js 调的就是这个
         if ("skins".equals(arguments[2]) && arguments.length == 3) {
             if ("POST".equals(method)) {
-                return saveLocalSkins(body);
+                return localArchive.saveSkins(body);
             }
-            return loadLocalSkins();
+            return localArchive.loadSkins();
         }
         if ("local".equals(arguments[2]) && arguments.length == 4 && "skins".equals(arguments[3])) {
             if ("POST".equals(method)) {
-                return saveLocalSkins(body);
+                return localArchive.saveSkins(body);
             }
-            return loadLocalSkins();
+            return localArchive.loadSkins();
         }
 
         /* ---------------------------- 支付 ---------------------------- */
@@ -771,7 +726,7 @@ public class ApiRouter {
      * @param body JSON 请求体（roomName、playerName、mode、settings）
      * @return 房间号、房主 token 与首帧状态
      */
-    private Result createRoom(String body) {
+    private ApiResult createRoom(String body) {
         CreateRequest req = parse(body, CreateRequest.class);
         if (req == null) {
             req = new CreateRequest();
@@ -821,7 +776,7 @@ public class ApiRouter {
      * @param roomId 房号
      * @return {exists: true|false}
      */
-    private Result exists(String roomId) {
+    private ApiResult exists(String roomId) {
         // OO-02：只回「有没有」。房名、人数、开没开局都是别人局里的信息，
         // 不能让局域网里随便一台设备靠枚举房号看出来（BUG-040 那次只砍了列表，这里漏着）。
         String ip = REMOTE_IP.get();
@@ -845,7 +800,7 @@ public class ApiRouter {
      * @param body   请求体（token + 会话票）
      * @return 开局后的状态
      */
-    private Result start(String roomId, String body) {
+    private ApiResult start(String roomId, String body) {
         TokenRequest req = parse(body, TokenRequest.class);
         String token = req == null ? null : req.token;
         Room room = gameService.require(roomId);
@@ -860,7 +815,7 @@ public class ApiRouter {
     }
 
     /** 等待房间里点「准备」：四家都准备好就自动开局 */
-    private Result ready(String roomId, String body) {
+    private ApiResult ready(String roomId, String body) {
         TokenRequest req = parse(body, TokenRequest.class);
         String token = req == null ? null : req.token;
         Room room = gameService.require(roomId);
@@ -881,7 +836,7 @@ public class ApiRouter {
      * @param body   请求体（token + 会话票）
      * @return 补位后的状态
      */
-    private Result addAi(String roomId, String body) {
+    private ApiResult addAi(String roomId, String body) {
         TokenRequest req = parse(body, TokenRequest.class);
         String token = req == null ? null : req.token;
         Room room = gameService.require(roomId);
@@ -901,7 +856,7 @@ public class ApiRouter {
     }
 
     /** 玩家点「投骰子」：开局摇骰这一步等真人点了才滚骰子 */
-    private Result roll(String roomId, String body) {
+    private ApiResult roll(String roomId, String body) {
         TokenRequest req = parse(body, TokenRequest.class);
         String token = req == null ? null : req.token;
         Room room = gameService.require(roomId);
@@ -925,7 +880,7 @@ public class ApiRouter {
      * @param body   请求体（token + 会话票）
      * @return 推进后的状态
      */
-    private Result next(String roomId, String body) {
+    private ApiResult next(String roomId, String body) {
         TokenRequest req = parse(body, TokenRequest.class);
         String token = req == null ? null : req.token;
         Room room = gameService.require(roomId);
@@ -944,7 +899,7 @@ public class ApiRouter {
      * @param body   请求体（token + 广告票）
      * @return 借完分后的状态
      */
-    private Result loan(String roomId, String body) {
+    private ApiResult loan(String roomId, String body) {
         TokenRequest req = parse(body, TokenRequest.class);
         String token = req == null ? null : req.token;
         Room room = gameService.require(roomId);
@@ -962,7 +917,7 @@ public class ApiRouter {
      * <p>和 {@link #reclaimSeat} 是一对：托管之后玩家点一下「托管中」的胶囊就收回来。
      * 已经转成电脑了也不报错，直接把最新状态给他。
      */
-    private Result manageSeat(String roomId, String body) {
+    private ApiResult manageSeat(String roomId, String body) {
         TokenRequest req = parse(body, TokenRequest.class);
         String token = req == null ? null : req.token;
         Room room = gameService.require(roomId);
@@ -981,7 +936,7 @@ public class ApiRouter {
      * BUG-051：托管中的人主动点「托管中」那个角标，把座位收回来。
      * <p>只认原设备 token（掉线转电脑后座位 token 已是 ai-*）。
      */
-    private Result reclaimSeat(String roomId, String body) {
+    private ApiResult reclaimSeat(String roomId, String body) {
         TokenRequest req = parse(body, TokenRequest.class);
         String token = req == null ? null : req.token;
         Room room = gameService.require(roomId);
@@ -1002,7 +957,7 @@ public class ApiRouter {
      *
      * <p>票记在服务端，看满 30 秒才允许换分；前端切后台、刷新页面都绕不过这张票。
      */
-    private Result startLoanAd(String roomId, String body) {
+    private ApiResult startLoanAd(String roomId, String body) {
         TokenRequest req = parse(body, TokenRequest.class);
         String token = req == null ? null : req.token;
         Room room = gameService.require(roomId);
@@ -1048,7 +1003,7 @@ public class ApiRouter {
      * @param body {playerName}
      * @return {playerName, ticket, minSeconds, minPairs}
      */
-    private Result linkStart(String body) {
+    private ApiResult linkStart(String body) {
         LinkStartRequest req = parse(body, LinkStartRequest.class);
         String name = WalletStore.cleanName(req == null ? null : req.playerName);
         Map<String, Object> data = new LinkedHashMap<>();
@@ -1065,7 +1020,7 @@ public class ApiRouter {
      * @param playerName 玩家昵称
      * @return {remain, reward, playedToday …}
      */
-    private Result linkStatus(String playerName) {
+    private ApiResult linkStatus(String playerName) {
         String name = WalletStore.cleanName(playerName);
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("playerName", name);
@@ -1085,7 +1040,7 @@ public class ApiRouter {
      * @param body {playerName, pairs, cleared, durationMs}
      * @return {playerName, pairs, cleared, awarded, balance, playedToday, remaining, dailyLimit, message}
      */
-    private Result linkReport(String body) {
+    private ApiResult linkReport(String body) {
         LinkReportRequest req = parse(body, LinkReportRequest.class);
         if (req == null) {
             throw new ApiException("请上报本局成绩");
@@ -1147,7 +1102,7 @@ public class ApiRouter {
      *
      * @return {tampered,lastTamperAt,tamperCount,writeFailed,lastWriteFailAt,writeFailNote,highRisk,reasons,message}
      */
-    private Result securityStatus() {
+    private ApiResult securityStatus() {
         return securityStatus(0);
     }
 
@@ -1157,7 +1112,7 @@ public class ApiRouter {
      * @param cleared 刚标成已恢复的条数
      * @return 同 {@link #securityStatus()}
      */
-    private Result securityStatus(int cleared) {
+    private ApiResult securityStatus(int cleared) {
         File dir = context.getFilesDir();
         List<String> logs = TamperLog.read(dir);
         // BUG-058：存档没写进去（Keystore 异常、磁盘满）以前是静默的，玩家只会觉得「分丢了」。
@@ -1211,7 +1166,7 @@ public class ApiRouter {
      *
      * @return 同 {@link #securityStatus()}，前端直接拿去重绘
      */
-    private Result ackWriteErrors() {
+    private ApiResult ackWriteErrors() {
         int cleared = ArchiveHealth.ackAll(context.getFilesDir());
         // 直接回一份新状态，前端拿到就重绘；cleared 顺带回给排查用
         return securityStatus(cleared);
@@ -1239,7 +1194,7 @@ public class ApiRouter {
      * @param token      座位令牌，可为空
      * @return 钱包信息
      */
-    private Result walletInfo(String playerName, String roomId, String token) {
+    private ApiResult walletInfo(String playerName, String roomId, String token) {
         String name = WalletStore.cleanName(playerName);
         int seat = seatBalance(roomId, token);
         // 房间没了（关过 App、散过场）不能退回开局分：先看本机账本记的上一场
@@ -1258,7 +1213,7 @@ public class ApiRouter {
      *
      * @return {enabled, channels, adminConfirm, rate, minYuan, maxYuan}
      */
-    private Result payConfig() {
+    private ApiResult payConfig() {
         List<Map<String, Object>> channels = new ArrayList<>();
         channels.add(channelInfo(PayConfig.CHANNEL_WECHAT, "微信支付"));
         channels.add(channelInfo(PayConfig.CHANNEL_ALIPAY, "支付宝"));
@@ -1314,7 +1269,7 @@ public class ApiRouter {
      * @param body 下单请求体
      * @return {orderNo, yuan, points, channel, status, payReady, message}
      */
-    private Result createPayOrder(String body) {
+    private ApiResult createPayOrder(String body) {
         PayOrderRequest req = parse(body, PayOrderRequest.class);
         if (req == null) {
             throw new ApiException("请填写充值信息");
@@ -1377,7 +1332,7 @@ public class ApiRouter {
      * @param playerName 玩家昵称，必须是下单人自己
      * @return {orderNo, status, points, yuan, balance, paidAt}
      */
-    private Result queryPayOrder(String orderNo, String playerName) {
+    private ApiResult queryPayOrder(String orderNo, String playerName) {
         String name = WalletStore.cleanName(playerName);
         PayOrder order = orderStore.find(orderNo);
         if (order == null || !name.equals(order.playerName)) {
@@ -1433,7 +1388,7 @@ public class ApiRouter {
      * @param body {from, to}
      * @return {playerName, balance}
      */
-    private Result renameWallet(String body) {
+    private ApiResult renameWallet(String body) {
         RenameRequest request = parse(body, RenameRequest.class);
         if (request == null || request.from == null || request.to == null
                 || request.from.trim().isEmpty() || request.to.trim().isEmpty()) {
@@ -1442,7 +1397,7 @@ public class ApiRouter {
         String oldName = WalletStore.cleanName(request.from);
         String newName = WalletStore.cleanName(request.to);
         String profileKey = localLedgerKey();
-        Map<String, Object> allProfiles = readLocalJson(profileFile());
+        Map<String, Object> allProfiles = LocalStore.readJson(profileFile());
         Map<String, Object> myProfile = copyProfileEntry(allProfiles.get(profileKey));
         if (myProfile.isEmpty()) {
             // 老存档按昵称存：改名时顺手搬进 token 键下，别让档案留在旧名字那一格里
@@ -1450,7 +1405,7 @@ public class ApiRouter {
         }
         myProfile.put("name", newName);
         allProfiles.put(profileKey, myProfile);
-        saveLocalJson(profileFile(), gson.toJson(allProfiles), "玩家档案");
+        localArchive.saveDocument(profileFile(), gson.toJson(allProfiles), "玩家档案");
         orderStore.renamePlayer(oldName, newName);
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("playerName", newName);
@@ -1467,7 +1422,7 @@ public class ApiRouter {
      * @param playerName 昵称（只做显示，新机可以改）
      * @return {code, name, score, peak, title, message}
      */
-    private Result exportMigrate(String playerName) {
+    private ApiResult exportMigrate(String playerName) {
         String ledgerKey = localLedgerKey();
         int score = archivedBalance(ledgerKey);
         String name = WalletStore.cleanName(playerName);
@@ -1495,7 +1450,7 @@ public class ApiRouter {
      * @param body {code}
      * @return {name, score, peak, title, balance, message}
      */
-    private Result importMigrate(String body) {
+    private ApiResult importMigrate(String body) {
         Map<?, ?> requestMap = parse(body, Map.class);
         String code = requestMap == null || requestMap.get("code") == null
                 ? null : String.valueOf(requestMap.get("code"));
@@ -1512,7 +1467,7 @@ public class ApiRouter {
             archiveScore(ledgerKey, payload.score);
         }
         // 昵称 / 称号 / 历史最高分跟着进本机档案；档案键是设备 token，昵称只做显示
-        Map<String, Object> allProfiles = readLocalJson(profileFile());
+        Map<String, Object> allProfiles = LocalStore.readJson(profileFile());
         Map<String, Object> myProfile = copyProfileEntry(allProfiles.get(ledgerKey));
         myProfile.put("name", payload.name);
         if (!payload.title.isEmpty()) {
@@ -1520,7 +1475,7 @@ public class ApiRouter {
         }
         myProfile.put("peak", Math.max(payload.peak, payload.score));
         allProfiles.put(ledgerKey, myProfile);
-        saveLocalJson(profileFile(), gson.toJson(allProfiles), "玩家档案");
+        localArchive.saveDocument(profileFile(), gson.toJson(allProfiles), "玩家档案");
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("name", payload.name);
         data.put("score", payload.score);
@@ -1628,7 +1583,7 @@ public class ApiRouter {
      * @param body   请求体（token + 会话票）
      * @return 离开结果
      */
-    private Result leave(String roomId, String body) {
+    private ApiResult leave(String roomId, String body) {
         TokenRequest req = parse(body, TokenRequest.class);
         String token = req == null ? null : req.token;
         Room room = gameService.find(roomId);
@@ -1663,7 +1618,7 @@ public class ApiRouter {
      * @param roomId 房间号
      * @param body   {token: 房主token, targetSeat: 被踢者座位号}（旧的 targetToken 仍兼容）
      */
-    private Result kick(String roomId, String body) {
+    private ApiResult kick(String roomId, String body) {
         Map<?, ?> map = parse(body, Map.class);
         String token = map == null || map.get("token") == null ? null : String.valueOf(map.get("token"));
         String target = map == null || map.get("targetToken") == null ? null : String.valueOf(map.get("targetToken"));
@@ -1733,7 +1688,7 @@ public class ApiRouter {
      * @param body   请求体（token + 会话票 + 动作 + 序号）
      * @return 动作后的状态
      */
-    private Result action(String roomId, String body) {
+    private ApiResult action(String roomId, String body) {
         ActionRequest req = parse(body, ActionRequest.class);
         Room room = gameService.require(roomId);
         if (req == null || req.type == null) {
@@ -1810,7 +1765,7 @@ public class ApiRouter {
      * @param since  客户端手上那一帧的版本号；空 / 解析不了就回全量
      * @return 状态
      */
-    private Result state(String roomId, String token, String ticket, String since) {
+    private ApiResult state(String roomId, String token, String ticket, String since) {
         Room room = gameService.require(roomId);
         // 掉线被转电脑的座位先按原 token 认回来，再验票——不然「人回来了却打不开牌桌」
         room.reclaim(token, false);
@@ -1925,533 +1880,53 @@ public class ApiRouter {
     /* ================================================================== */
 
     /**
-     * 列出 assets/images/skins 目录里能凑成套的图片。
+     * 图片套系清单：扫 assets/images/skins，扫出几套返回几套。
      *
-     * <p>这套做法是从网页版搬过来的：只认文件名，一套四张
-     * {@code 套系名-bg/desk/face/back.扩展名}，扫出几套就返回几套，
-     * 前端拿到清单自己拼样式、自己画卡片 —— 以后加图只放文件，不用改代码。
-     *
-     * <p>同一部位放了好几种格式时按 png &gt; webp &gt; jpg 取一个；
-     * 只放了一部分也算一套，缺的部位前端会保留玩家自己选的那层。
+     * <p>实现见 {@link SkinCatalog}，这里只负责把清单包成响应体。
      *
      * @return {@code {success, data:[{id, name, bg, desk, face, back, layers}]}}
      */
-    private Result skinSets() {
-        Map<String, Map<String, String>> groups = new TreeMap<>();
-        String[] files;
-        try {
-            files = context.getAssets().list(SKIN_DIR);
-        } catch (IOException iOException) {
-            Log.w(TAG, "读取图片套系目录失败，按空处理", iOException);
-            return json(ok(new ArrayList<Map<String, Object>>()));
-        }
-        if (files == null) {
-            return json(ok(new ArrayList<Map<String, Object>>()));
-        }
-
-        for (String file : files) {
-            if (file == null) {
-                continue;
-            }
-            Matcher matcher = SKIN_FILE.matcher(file);
-            if (!matcher.matches()) {
-                continue;
-            }
-            String id = matcher.group(1);
-            String role = matcher.group(2).toLowerCase(Locale.ROOT);
-            String ext = matcher.group(3).toLowerCase(Locale.ROOT);
-            Map<String, String> group = groups.get(id);
-            if (group == null) {
-                group = new LinkedHashMap<>();
-                groups.put(id, group);
-            }
-            String old = group.get(role);
-            if (old == null || skinRank(ext) < skinRank(extOf(old))) {
-                group.put(role, file);
-            }
-        }
-
-        Map<String, String> names = skinSetNames();
-        List<Map<String, Object>> out = new ArrayList<>();
-        for (Map.Entry<String, Map<String, String>> entry : groups.entrySet()) {
-            String id = entry.getKey();
-            Map<String, Object> item = new LinkedHashMap<>();
-            item.put("id", id);
-            String name = names.get(id);
-            item.put("name", name == null || name.trim().isEmpty() ? id : name.trim());
-            int layers = 0;
-            for (String role : SKIN_ROLES) {
-                String file = entry.getValue().get(role);
-                if (file != null) {
-                    // 路径照原样带中文，前端拿去做 CSS 之前会自己 encodeURI
-                    item.put(role, "/" + SKIN_DIR + "/" + file);
-                    // 缩略图走本机缩图接口：几百 KB 的原图缩到 320px 再给卡片用，
-                    // 设置一打开不用解码十几张原图，也不会把内存顶爆
-                    item.put(role + "Thumb", "/thumbs/" + file);
-                    layers++;
-                }
-            }
-            item.put("layers", layers);
-            out.add(item);
-        }
-        return json(ok(out));
+    private ApiResult skinSets() {
+        return json(ok(skinCatalog.list()));
     }
 
     /**
-     * 皮肤缩略图：把 assets 里的原图缩到 320px，缓存在 cacheDir，给设置面板的小卡片用。
-     *
-     * <p>原图动辄几百 KB 到 1MB，十二套拆进三组后一屏要几十张，直接拿原图解码会把
-     * 低端机的内存顶爆。缩略图第一次请求时生成，之后读缓存。
-     *
-     * <p>缓存文件名带上原图字节数：换了图自然生成新文件，不会一直吃旧缓存；
-     * 旧文件留在缓存目录里由系统按空间回收，不值得为它加清理逻辑。
+     * 皮肤缩略图：实现见 {@link SkinCatalog#thumbFile(String)}，
+     * 保留这个方法是因为 LocalServer 按文件名找缩略图，走这里最顺。
      *
      * @param name assets/images/skins 下的纯文件名，不含路径
      * @return 生成好的 JPEG；文件名不合法、图读不出来时返回 null
      */
     public File skinThumbFile(String name) {
-        if (name == null || name.isEmpty()
-                || name.indexOf('/') >= 0 || name.indexOf('\\') >= 0
-                || !SKIN_FILE.matcher(name).matches()) {
-            return null;
-        }
-        File dir = new File(context.getCacheDir(), "skin-thumbs");
-        if (!dir.isDirectory() && !dir.mkdirs()) {
-            return null;
-        }
-
-        byte[] raw;
-        try (InputStream in = context.getAssets().open(SKIN_DIR + "/" + name)) {
-            ByteArrayOutputStream buf = new ByteArrayOutputStream();
-            byte[] chunk = new byte[8192];
-            int readBytes;
-            while ((readBytes = in.read(chunk)) > 0) {
-                buf.write(chunk, 0, readBytes);
-            }
-            raw = buf.toByteArray();
-        } catch (IOException iOException) {
-            Log.w(TAG, "缩略图读原图失败：" + name, iOException);
-            return null;
-        }
-
-        File out = new File(dir, name + "-" + raw.length + ".jpg");
-        if (out.isFile() && out.length() > 0) {
-            return out;
-        }
-
-        Bitmap src = null;
-        Bitmap scaled = null;
-        try {
-            BitmapFactory.Options bounds = new BitmapFactory.Options();
-            bounds.inJustDecodeBounds = true;
-            BitmapFactory.decodeByteArray(raw, 0, raw.length, bounds);
-            int sample = 1;
-            int longest = Math.max(bounds.outWidth, bounds.outHeight);
-            while (longest / (sample * 2) >= SKIN_THUMB_MAX) {
-                sample *= 2;
-            }
-            BitmapFactory.Options opts = new BitmapFactory.Options();
-            opts.inSampleSize = sample;
-            src = BitmapFactory.decodeByteArray(raw, 0, raw.length, opts);
-            if (src == null) {
-                return null;
-            }
-            int sourceWidth = src.getWidth();
-            int sourceHeight = src.getHeight();
-            float scale = Math.min(1f, SKIN_THUMB_MAX / (float) Math.max(sourceWidth, sourceHeight));
-            scaled = scale < 1f
-                    ? Bitmap.createScaledBitmap(src, Math.max(1, Math.round(sourceWidth * scale)),
-                    Math.max(1, Math.round(sourceHeight * scale)), true)
-                    : src;
-            File tmp = new File(dir, out.getName() + ".tmp");
-            try (FileOutputStream fo = new FileOutputStream(tmp)) {
-                if (!scaled.compress(Bitmap.CompressFormat.JPEG, 82, fo)) {
-                    //noinspection ResultOfMethodCallIgnored
-                    tmp.delete();
-                    return null;
-                }
-            }
-            if (!tmp.renameTo(out)) {
-                //noinspection ResultOfMethodCallIgnored
-                tmp.delete();
-                return null;
-            }
-            return out;
-        } catch (Exception exception) {
-            Log.w(TAG, "生成皮肤缩略图失败：" + name, exception);
-            return null;
-        } finally {
-            if (scaled != null && scaled != src) {
-                scaled.recycle();
-            }
-            if (src != null) {
-                src.recycle();
-            }
-        }
+        return skinCatalog.thumbFile(name);
     }
 
-    /**
-     * 读图片套系的中文名对照表。
-     *
-     * <p>同目录放一个 {@code skins.json}，写成 {@code {"stack": "栈桥实拍"}}；
-     * 没写或写坏了都不影响出卡片，只是卡片上显示套系名本身。
-     *
-     * @return 套系名到显示名的映射，读不到就给空表
-     */
-    private Map<String, String> skinSetNames() {
-        Map<String, String> out = new LinkedHashMap<>();
-        String text = readAsset(SKIN_DIR + "/skins.json", null);
-        if (text == null) {
-            return out;
-        }
-        try {
-            Map<?, ?> raw = gson.fromJson(text, Map.class);
-            if (raw == null) {
-                return out;
-            }
-            for (Map.Entry<?, ?> entry : raw.entrySet()) {
-                if (entry.getKey() != null && entry.getValue() instanceof String) {
-                    out.put(String.valueOf(entry.getKey()), (String) entry.getValue());
-                }
-            }
-        } catch (Exception exception) {
-            Log.w(TAG, "图片套系名称表格式不对，改用套系名显示", exception);
-        }
-        return out;
-    }
 
-    /**
-     * 扩展名优先级：数字小的先选中。
-     *
-     * @param ext 小写扩展名
-     * @return png 0、webp 1、jpg 2、其余 3
-     */
-    private static int skinRank(String ext) {
-        if ("png".equals(ext)) {
-            return 0;
-        }
-        if ("webp".equals(ext)) {
-            return 1;
-        }
-        if ("jpg".equals(ext) || "jpeg".equals(ext)) {
-            return 2;
-        }
-        return 3;
-    }
 
-    /**
-     * 取文件名的扩展名。
-     *
-     * @param file 文件名
-     * @return 小写扩展名，没有点号时给空串
-     */
-    private static String extOf(String file) {
-        int dot = file.lastIndexOf('.');
-        return dot < 0 ? "" : file.substring(dot + 1).toLowerCase(Locale.ROOT);
-    }
 
-    /** 从 assets 读文档，读不到时返回兜底文案 */
-    private String readAsset(String name, String fallback) {
-        try (InputStream in = context.getAssets().open(name)) {
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            byte[] buf = new byte[8192];
-            int readBytes;
-            while ((readBytes = in.read(buf)) > 0) {
-                out.write(buf, 0, readBytes);
-            }
-            return out.toString(StandardCharsets.UTF_8.name());
-        } catch (IOException iOException) {
-            return fallback;
-        }
-    }
 
     /* ================================================================== */
     /* 本机设置存档                                                        */
     /* ================================================================== */
 
-    /**
-     * 设置另外存一份文件。
-     * <p>
-     * WebView 里的 localStorage 是按 origin 分的：本机服务首选 8888，
-     * 被占用时会顺延到 8889，origin 一变 localStorage 就读不到了，
-     * 玩家会觉得「设好的 30 秒启动后又变回 15 秒」。存文件跟端口无关。
-     */
-    private File settingsFile() {
-        return new File(context.getFilesDir(), "local-settings.json");
-    }
 
-    /** 皮肤存档：主题、桌面、牌面，一样存文件，跟端口无关 */
-    private File skinsFile() {
-        return new File(context.getFilesDir(), "local-skins.json");
-    }
 
-    /**
-     * 最近战绩存档：打完的牌局记一份文件，跟端口无关。
-     *
-     * <p>按本机设备 token 分文件（OO-22，2026-12-10）：以前全机共用
-     * {@code local-history.json}，换机码迁入别人的战绩、或一台机上先后两个账号，
-     * 战绩会互相覆盖。现在一人一份，老文件在首次访问时搬给本机 token，玩家无感。
-     *
-     * @return 本机玩家的战绩文件
-     */
-    private File historyFile() {
-        return perDeviceFile(LEGACY_HISTORY_FILE);
-    }
 
-    /**
-     * 读本机设置（设置页下拉时用）。
 
-     * @return 设置内容；文件坏了返回兜底值
-     */
-    private Result loadLocalSettings() {
-        return json(ok(readLocalJson(settingsFile())));
-    }
 
-    /**
-     * 存本机设置。
 
-     * @param body 设置 JSON
-     * @return 保存后的设置
-     */
-    private Result saveLocalSettings(String body) {
-        return saveLocalJson(settingsFile(), body, "设置");
-    }
 
-    /**
-     * 读本机皮肤选择。
 
-     * @return 皮肤选择
-     */
-    private Result loadLocalSkins() {
-        return json(ok(readLocalJson(skinsFile())));
-    }
 
-    /**
-     * 存本机皮肤选择。
 
-     * @param body 皮肤 JSON
-     * @return 保存后的选择
-     */
-    private Result saveLocalSkins(String body) {
-        return saveLocalJson(skinsFile(), body, "皮肤");
-    }
 
-    /**
-     * 读本机战绩列表（最近若干局）。
 
-     * @return 战绩列表
-     */
-    private Result loadLocalHistory() {
-        // 战绩是个数组，readLocalJson 按对象读会丢掉顺序，这里直接读原文转数组返回
-        return json(ok(readLocalArray(historyFile())));
-    }
 
-    /**
-     * 累计战绩计数（BUG-080）：总局 / 胜场单独记一份，不受「只留最近 50 条」影响。
-     *
-     * <p>以前玩家卡拿 {@code loadHistory()} 的条数当总局，而它固定只留 50 条，
-     * 打满 50 局以后数字就不动了；胜率其实只是「最近 ≤50 局」。
-     */
-    private File historyTotalsFile() {
-        return perDeviceFile(LEGACY_HISTORY_TOTALS_FILE);
-    }
 
-    /**
-     * 按本机设备 token 拼出一个数据文件，顺手把老版本的全机单文件搬过来一次。
-     *
-     * <p>搬的时候不删老文件：万一回退到老版本，老数据还在原处能读。
-     *
-     * @param legacyFileName 老版本文件名，如 {@code local-history.json}
-     * @return 归本机 token 的那个文件
-     */
-    private File perDeviceFile(String legacyFileName) {
-        String baseName = legacyFileName.endsWith(JSON_SUFFIX)
-                ? legacyFileName.substring(0, legacyFileName.length() - JSON_SUFFIX.length())
-                : legacyFileName;
-        File deviceFile = new File(context.getFilesDir(), baseName + "-" + deviceFileTag() + JSON_SUFFIX);
-        if (!deviceFile.exists()) {
-            String legacyText = readTextFile(new File(context.getFilesDir(), legacyFileName));
-            if (legacyText != null) {
-                try {
-                    writeTextFile(deviceFile, legacyText);
-                } catch (IOException exception) {
-                    Log.w(TAG, "老数据按 token 搬迁失败：" + legacyFileName, exception);
-                }
-            }
-        }
-        return deviceFile;
-    }
 
-    /**
-     * 文件名里能用的设备标识：token 里的分隔符一律去掉，只留字母和数字。
-     *
-     * @return 文件名片段；拿不到 token 时用 {@code nodevice}
-     */
-    private String deviceFileTag() {
-        String token = deviceIdentity.token();
-        String tag = token == null ? "" : token.replaceAll("[^A-Za-z0-9]", "");
-        return tag.isEmpty() ? "nodevice" : tag;
-    }
 
-    /**
-     * 战绩汇总：累计总局 / 累计胜场 + 最近一窗的局数与胜场。
-     *
-     * @return {played, wins, recentPlayed, recentWins}
-     */
-    private Result loadHistorySummary() {
-        Map<String, Object> totals = readLocalJson(historyTotalsFile());
-        List<Object> recent = readLocalArray(historyFile());
-        int recentPlayed = recent.size();
-        int recentWins = countWinRecords(recent);
-        int played = intOf(totals.get("played"));
-        int wins = intOf(totals.get("wins"));
-        if (!totals.containsKey("played")) {
-            // 头一次升级上来：以现有战绩条数为起点，历史更早的局数已经无从得知，
-            // 从这里往后只增不减
-            played = recentPlayed;
-            wins = recentWins;
-            totals.put("played", played);
-            totals.put("wins", wins);
-            totals.put("lastSig", topSig(recent));
-            writeTotals(totals);
-        }
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("played", played);
-        data.put("wins", wins);
-        data.put("recentPlayed", recentPlayed);
-        data.put("recentWins", recentWins);
-        return json(ok(data));
-    }
 
-    /**
-     * 保存战绩时顺带累计（BUG-080）：只在新的一条记录（sig 变了）时加一，
-     * 轮询重画、重复保存都不会重复计数。
-     */
-    private void tallyHistory(List<Object> list) {
-        if (list == null || list.isEmpty()) {
-            return;
-        }
-        Map<String, Object> totals = readLocalJson(historyTotalsFile());
-        String sig = topSig(list);
-        String last = totals.get("lastSig") == null ? "" : String.valueOf(totals.get("lastSig"));
-        if (!totals.containsKey("played")) {
-            // 没有累计文件：这一份列表就是起点，一条都不重复加
-            int recentWins = countWinRecords(list);
-            totals.put("played", list.size());
-            totals.put("wins", recentWins);
-            totals.put("lastSig", sig);
-            writeTotals(totals);
-            return;
-        }
-        if (sig.isEmpty() || sig.equals(last)) {
-            return;
-        }
-        totals.put("played", intOf(totals.get("played")) + 1);
-        totals.put("wins", intOf(totals.get("wins")) + (isWinRecord(list.get(0)) ? 1 : 0));
-        totals.put("lastSig", sig);
-        writeTotals(totals);
-    }
 
-    /**
-     * 把战绩累计写回磁盘，写失败只记日志不打断页面。
-
-     * @param totals 累计数据（played / wins / lastSig）
-     */
-    private void writeTotals(Map<String, Object> totals) {
-        // 汇总坏了不影响打牌，写完就算了；失败只记日志
-        try (Writer writer = new OutputStreamWriter(new FileOutputStream(historyTotalsFile()),
-                StandardCharsets.UTF_8)) {
-            writer.write(gson.toJson(totals));
-        } catch (IOException iOException) {
-            Log.w(TAG, "战绩汇总写盘失败", iOException);
-        }
-    }
-
-    /**
-     * 数一份战绩列表里有几条是赢的。
-     *
-     * @param records 战绩记录列表，可为空
-     * @return 赢的条数
-     */
-    private static int countWinRecords(List<Object> records) {
-        if (records == null || records.isEmpty()) {
-            return 0;
-        }
-        int winCount = 0;
-        for (Object record : records) {
-            if (isWinRecord(record)) {
-                winCount++;
-            }
-        }
-        return winCount;
-    }
-
-    /**
-     * 把 JSON 里读出来的数字转成 int，认不出就当 0。
-     *
-     * @param rawValue 原始值，可能是 Integer / Long / Double 或 null
-     * @return 转出来的整数
-     */
-    private static int intOf(Object rawValue) {
-        return rawValue instanceof Number ? ((Number) rawValue).intValue() : 0;
-    }
-
-    /**
-     * 取战绩列表第一条的指纹，用来判断「有没有新的一局」。
-
-     * @param list 战绩列表
-     * @return 指纹串；空列表返回空串
-     */
-    private static String topSig(List<Object> list) {
-        if (list == null || list.isEmpty()) {
-            return "";
-        }
-        Object top = list.get(0);
-        if (top instanceof Map) {
-            Object sig = ((Map<?, ?>) top).get("sig");
-            return sig == null ? "" : String.valueOf(sig);
-        }
-        return "";
-    }
-
-    /**
-     * 一条战绩算不算「我赢了」：优先看 winners 里有没有我；老记录没有 winners
-     * 就退回「本手进分为正」（BUG-080：以前一律按输，把胜率压低）。
-     */
-    private static boolean isWinRecord(Object record) {
-        if (!(record instanceof Map)) {
-            return false;
-        }
-        Map<?, ?> map = (Map<?, ?>) record;
-        Object mySeat = map.get("mySeat");
-        Object winners = map.get("winners");
-        if (winners instanceof List) {
-            for (Object winner : (List<?>) winners) {
-                if (winner instanceof Map
-                        && Objects.equals(((Map<?, ?>) winner).get("seat"), mySeat)) {
-                    return true;
-                }
-            }
-        }
-        Object delta = map.get("myDelta");
-        return delta instanceof Number && ((Number) delta).intValue() > 0;
-    }
-
-    /**
-     * 存战绩（整份覆盖），顺带累计总局数与胜局数。
-
-     * @param body 战绩列表 JSON
-     * @return 保存后的汇总
-     */
-    private Result saveLocalHistory(String body) {
-        Result saved = saveLocalJson(historyFile(), body, "战绩");
-        try {
-            tallyHistory(readLocalArray(historyFile()));
-        } catch (Exception exception) {
-            Log.w(TAG, "战绩累计更新失败", exception);
-        }
-        return saved;
-    }
 
     /* ================================================================== */
     /* 玩家档案：头像 / 称号 / VIP / 身份                                   */
@@ -2492,7 +1967,7 @@ public class ApiRouter {
      * @return 档案副本，没有就空
      */
     private Map<String, Object> readProfileEntry(String profileKey) {
-        return copyProfileEntry(readLocalJson(profileFile()).get(profileKey));
+        return copyProfileEntry(LocalStore.readJson(profileFile()).get(profileKey));
     }
 
     /**
@@ -2505,10 +1980,10 @@ public class ApiRouter {
      * @param playerName 昵称（只做显示，档案里记着最新那个）
      * @return 档案
      */
-    private Result loadLocalProfile(String playerName) {
+    private ApiResult loadLocalProfile(String playerName) {
         String requestedName = clean(playerName, "玩家");
         String profileKey = localLedgerKey();
-        Map<String, Object> allProfiles = readLocalJson(profileFile());
+        Map<String, Object> allProfiles = LocalStore.readJson(profileFile());
         Map<String, Object> myProfile = copyProfileEntry(allProfiles.get(profileKey));
         if (myProfile.isEmpty()) {
             // 老存档按昵称存：第一次按 token 读时搬过来，之后一律以 token 为准
@@ -2516,7 +1991,7 @@ public class ApiRouter {
             if (!legacyProfile.isEmpty()) {
                 myProfile = legacyProfile;
                 allProfiles.put(profileKey, myProfile);
-                saveLocalJson(profileFile(), gson.toJson(allProfiles), "玩家档案");
+                localArchive.saveDocument(profileFile(), gson.toJson(allProfiles), "玩家档案");
             }
         }
         int points = archivedBalance(profileKey);
@@ -2528,7 +2003,7 @@ public class ApiRouter {
         if (points > (storedPeak instanceof Number ? ((Number) storedPeak).intValue() : 0)) {
             myProfile.put("peak", points);
             allProfiles.put(profileKey, myProfile);
-            saveLocalJson(profileFile(), gson.toJson(allProfiles), "玩家档案");
+            localArchive.saveDocument(profileFile(), gson.toJson(allProfiles), "玩家档案");
         }
         // 名次（昵称）也从档案里取：改过名就以档案里那个为准
         String shownName = myProfile.get("name") == null
@@ -2555,14 +2030,14 @@ public class ApiRouter {
      * @param body {@code {playerName, avatar, title}}
      * @return 保存后的完整档案
      */
-    private Result saveLocalProfile(String body) {
+    private ApiResult saveLocalProfile(String body) {
         ProfileRequest request = parse(body, ProfileRequest.class);
         if (request == null) {
             throw new ApiException("参数错误");
         }
         String displayName = clean(request.playerName, "玩家");
         String profileKey = localLedgerKey();
-        Map<String, Object> allProfiles = readLocalJson(profileFile());
+        Map<String, Object> allProfiles = LocalStore.readJson(profileFile());
         Map<String, Object> myProfile = copyProfileEntry(allProfiles.get(profileKey));
         if (myProfile.isEmpty()) {
             myProfile = copyProfileEntry(allProfiles.get(displayName));
@@ -2577,7 +2052,7 @@ public class ApiRouter {
                     ? trimmedTitle.substring(0, MigrateCode.TITLE_LIMIT) : trimmedTitle);
         }
         allProfiles.put(profileKey, myProfile);
-        saveLocalJson(profileFile(), gson.toJson(allProfiles), "玩家档案");
+        localArchive.saveDocument(profileFile(), gson.toJson(allProfiles), "玩家档案");
         return loadLocalProfile(displayName);
     }
 
@@ -2598,22 +2073,13 @@ public class ApiRouter {
     }
 
     /**
-     * 累计实付金额（元）对应的 VIP 等级：0 ~ 10。
-     *
-     * <p>门槛先按常见的充值档位定，后面要做 VIP 专属功能直接读这个等级即可。
-     *
-     * @param yuan 累计实付金额（元）
-     * @return VIP 等级
-     */
-
-    /**
      * 发一条牌桌聊天。
      *
      * @param roomId 房间号
      * @param body   {@code {token, text}}
      * @return 发送后的新消息
      */
-    private Result postChat(String roomId, String body) {
+    private ApiResult postChat(String roomId, String body) {
         ChatRequest req = parse(body, ChatRequest.class);
         if (req == null) {
             throw new ApiException("参数错误");
@@ -2630,7 +2096,7 @@ public class ApiRouter {
         List<Map<String, Object>> list = room.chatSince(0);
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("messages", list);
-        Result result = json(ok(data));
+        ApiResult result = json(ok(data));
         // 聊天不推进 turnToken，不主动广播的话对手要等下一次出牌才看到这句话。
         // 标记房间后由 LocalServer 立刻推一帧，前端收到就顺带把聊天拉走。
         result.broadcastRoomId = roomId;
@@ -2712,7 +2178,7 @@ public class ApiRouter {
      * @param since  已经收到的最大 seq
      * @return 新消息
      */
-    private Result getChat(String roomId, String token, String ticket, String since) {
+    private ApiResult getChat(String roomId, String token, String ticket, String since) {
         Room room = gameService.require(roomId);
         // O-06：看聊天也要验票，光有 token 不算数
         checkSeat(room, token, ticket);
@@ -2727,324 +2193,10 @@ public class ApiRouter {
         return json(ok(data));
     }
 
-    /** 本机存档的备份后缀：设置 / 皮肤 / 战绩都是裸 JSON，写坏了没处回滚（O-22） */
-    private static final String BAK_SUFFIX = ".bak";
 
-    /** 自动恢复过的提示：前端拉一次 /api/local/backup 就取走，只说一遍 */
-    private static final AtomicReference<String> RESTORE_NOTE =
-            new AtomicReference<>();
 
-    /**
-     * 读一份数组形式的本机存档（战绩列表）。
-     *
-     * @param f 存档文件
-     * @return 内容数组；文件不在或者读坏了就给空表
-     */
-    private List<Object> readLocalArray(File file) {
-        List<Object> data = new ArrayList<>();
-        String text = readOrRestore(file);
-        if (text == null) {
-            return data;
-        }
-        try {
-            Object saved = gson.fromJson(text, Object.class);
-            if (saved instanceof List) {
-                data.addAll((List<?>) saved);
-            }
-        } catch (Exception exception) {
-            Log.w(TAG, "本机战绩存档解析失败：" + file.getName(), exception);
-        }
-        return data;
-    }
 
-    /**
-     * 读一份本机存档。
-     *
-     * @param f 存档文件
-     * @return 内容；文件不在或者读坏了就给空表，不能让首页因为一个坏文件打不开
-     */
-    private Map<String, Object> readLocalJson(File file) {
-        Map<String, Object> data = new LinkedHashMap<>();
-        String text = readOrRestore(file);
-        if (text == null) {
-            return data;
-        }
-        try {
-            Map<?, ?> saved = gson.fromJson(text, Map.class);
-            if (saved != null) {
-                for (Map.Entry<?, ?> exception : saved.entrySet()) {
-                    data.put(String.valueOf(exception.getKey()), exception.getValue());
-                }
-            }
-        } catch (Exception exception) {
-            Log.w(TAG, "本机存档解析失败：" + file.getName(), exception);
-        }
-        return data;
-    }
 
-    /** 备份文件名：主文件后面加 .bak，跟 SecureJsonFile 一个叫法 */
-    private File bakFile(File file) {
-        return file == null ? null : new File(file.getParentFile(), file.getName() + BAK_SUFFIX);
-    }
-
-    /**
-     * 读主存档；主文件不在或被写坏了，自动退回 .bak 并把它写回主文件（O-22）。
-     *
-     * <p>「自动」的意思是玩家什么都不用点：清缓存、写一半断电、升级迁移写坏，
-     * 下次启动读到的就是备份里那份好的，同时在前端设置页留一句「已从自动备份恢复」。
-     *
-     * @param f 主存档
-     * @return 可用的 JSON 原文；主备都读不出来返回 null
-     */
-    private String readOrRestore(File file) {
-        if (file == null) {
-            return null;
-        }
-        String text = readTextFile(file);
-        if (parsesJson(text)) {
-            return text;
-        }
-        File bak = bakFile(file);
-        String bakText = readTextFile(bak);
-        if (!parsesJson(bakText)) {
-            return null;
-        }
-        try {
-            writeTextFile(file, bakText);
-            RESTORE_NOTE.set(localLabel(file) + "已从自动备份恢复（" + fmtTime(bak.lastModified()) + "）");
-            RunLog.warn("backup", "主存档不可用，已从备份恢复 " + file.getName());
-        } catch (Exception exception) {
-            RunLog.warn("backup", "从备份恢复失败 " + file.getName(), exception);
-        }
-        return bakText;
-    }
-
-    /** 写之前把「上一版好的」挪进 .bak：坏内容不能顶掉备份里真正能用的那份 */
-    private void backupBeforeWrite(File file) {
-        if (file == null || !file.isFile() || file.length() == 0) {
-            return;
-        }
-        String old = readTextFile(file);
-        if (!parsesJson(old)) {
-            return;
-        }
-        try {
-            writeTextFile(bakFile(file), old);
-        } catch (Exception exception) {
-            RunLog.warn("backup", "自动备份失败 " + file.getName(), exception);
-        }
-    }
-
-    /**
-     * 读一个文本文件（UTF-8）。
-
-     * @param f 文件
-     * @return 内容；读不到返回 null
-     */
-    private String readTextFile(File file) {
-        if (file == null || !file.isFile() || file.length() == 0) {
-            return null;
-        }
-        try (InputStream in = new FileInputStream(file)) {
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            byte[] buf = new byte[4096];
-            int readBytes;
-            while ((readBytes = in.read(buf)) > 0) {
-                out.write(buf, 0, readBytes);
-            }
-            return out.toString(StandardCharsets.UTF_8.name());
-        } catch (Exception exception) {
-            return null;
-        }
-    }
-
-    /**
-     * 写文本文件（UTF-8，覆盖）。
-
-     * @param f    目标文件
-     * @param text 内容
-     * @throws IOException 写失败
-     */
-    private void writeTextFile(File file, String text) throws IOException {
-        File parent = file.getParentFile();
-        if (parent != null && !parent.exists()) {
-            //noinspection ResultOfMethodCallIgnored
-            parent.mkdirs();
-        }
-        try (Writer writer = new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8)) {
-            writer.write(text);
-        }
-    }
-
-    /**
-     * 判断一段文本是不是完整的 JSON 对象 / 数组，用来识别写了一半的存档。
-
-     * @param text 文本
-     * @return 是完整 JSON 返回 true
-     */
-    private boolean parsesJson(String text) {
-        if (text == null || text.trim().isEmpty()) {
-            return false;
-        }
-        try {
-            Object parsed = gson.fromJson(text, Object.class);
-            // Gson 在宽松模式下连裸字符串 / 数字都认（写了一半的 {"turnSeconds": 会读成 ""），
-            // 存档只可能是对象或数组；别的一律当半截文件，交给 .bak 顶上
-            return parsed instanceof Map || parsed instanceof List;
-        } catch (Exception exception) {
-            return false;
-        }
-    }
-
-    /**
-     * 把本地文件名翻成人话（设置 / 皮肤 / 战绩 …），备份列表里给用户看。
-
-     * @param f 文件
-     * @return 中文标签；认不出返回文件名
-     */
-    private String localLabel(File file) {
-        String fileName = file == null ? "" : file.getName();
-        if (fileName.startsWith("local-settings")) {
-            return "设置";
-        }
-        if (fileName.startsWith("local-skins")) {
-            return "皮肤";
-        }
-        if (fileName.startsWith("local-history-totals")) {
-            return "战绩总计";
-        }
-        if (fileName.startsWith("local-history")) {
-            return "战绩";
-        }
-        if (fileName.startsWith("local-profile")) {
-            return "档案";
-        }
-        return fileName;
-    }
-
-    /**
-     * 时间戳格式化成「月-日 时:分」。
-
-     * @param ms 毫秒时间戳
-     * @return 展示用时间串
-     */
-    private String fmtTime(long ms) {
-        return new SimpleDateFormat("MM-dd HH:mm", Locale.US).format(new Date(ms));
-    }
-
-    /**
-     * 自动备份状态（O-22）：设置页那一行小字照这个显示，顺带把「刚恢复过」的话带出去。
-     */
-    private Result backupStatus() {
-        Map<String, Object> map = new LinkedHashMap<>();
-        map.put("settings", backupInfo(settingsFile()));
-        map.put("skins", backupInfo(skinsFile()));
-        map.put("history", backupInfo(historyFile()));
-        String note = RESTORE_NOTE.getAndSet(null);
-        if (note != null) {
-            map.put("restored", note);
-        }
-        return json(ok(map));
-    }
-
-    /**
-     * 一份文件的自动备份状态（主文件 / .bak 各自的最后修改时间）。
-
-     * @param f 主文件
-     * @return {main, bak, …}
-     */
-    private Map<String, Object> backupInfo(File file) {
-        Map<String, Object> map = new LinkedHashMap<>();
-        File bak = bakFile(file);
-        map.put("main", file != null && file.isFile() ? fmtTime(file.lastModified()) : "");
-        map.put("bak", bak != null && bak.isFile() ? fmtTime(bak.lastModified()) : "");
-        map.put("bytes", file != null && file.isFile() ? file.length() : 0L);
-        return map;
-    }
-
-    /**
-     * 导出运行日志（O-29，爸爸要「文件」）：优先落到系统的「下载/麻将App」，
-     * 落不进去（个别 ROM 关了 MediaStore 写入）退回应用私有目录，把路径一起返回。
-     */
-    private Result exportRunLog() {
-        String version = "";
-        try {
-            version = context.getPackageManager()
-                    .getPackageInfo(context.getPackageName(), 0).versionName;
-        } catch (Exception ignored) {
-            version = "";
-        }
-        String text = RunLog.dump(version,
-                Build.MANUFACTURER + " " + Build.MODEL + " / Android " + Build.VERSION.RELEASE);
-        String name = "麻将App日志-"
-                + new SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(new Date()) + ".txt";
-        String where = "";
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                ContentValues contentvalues = new ContentValues();
-                contentvalues.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
-                contentvalues.put(MediaStore.MediaColumns.MIME_TYPE, "text/plain");
-                contentvalues.put(MediaStore.MediaColumns.RELATIVE_PATH,
-                        Environment.DIRECTORY_DOWNLOADS + "/麻将App");
-                Uri uri = context.getContentResolver()
-                        .insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, contentvalues);
-                if (uri != null) {
-                    try (OutputStream os = context.getContentResolver().openOutputStream(uri)) {
-                        if (os != null) {
-                            os.write(text.getBytes(StandardCharsets.UTF_8));
-                        }
-                    }
-                    where = "下载/麻将App/" + name;
-                }
-            }
-        } catch (Exception exception) {
-            RunLog.warn("log", "导出到下载目录失败，改存应用私有目录", exception);
-        }
-        if (where.isEmpty()) {
-            try {
-                File file = new File(context.getFilesDir(), "logs/" + name);
-                writeTextFile(file, text);
-                where = file.getAbsolutePath();
-            } catch (Exception exception) {
-                return json(fail("日志导出失败：" + exception.getMessage()));
-            }
-        }
-        RunLog.info("log", "日志已导出 " + where);
-        Map<String, Object> map = new LinkedHashMap<>();
-        map.put("name", name);
-        map.put("where", where);
-        map.put("lines", text.split("\n").length);
-        return json(ok(map));
-    }
-
-    /**
-     * 覆盖写一份本机存档。
-     *
-     * @param f      存档文件
-     * @param body   前端提交的 JSON 原文
-     * @param label  报错时用的名字，比如「设置」
-     * @return 接口结果
-     */
-    private Result saveLocalJson(File file, String body, String label) {
-        if (body == null || body.trim().isEmpty()) {
-            return json(fail("没有收到" + label + "内容"));
-        }
-        if (!parsesJson(body)) {
-            // 半截 JSON 写进去，下次启动读不出来，等于把玩家的设置清空
-            return json(fail(label + "内容格式不对，这次没保存"));
-        }
-        try {
-            backupBeforeWrite(file);
-            writeTextFile(file, body);
-        } catch (Exception exception) {
-            Log.w(TAG, "本机存档写入失败：" + file.getName(), exception);
-            RunLog.exception("archive", label + "写入失败 " + file.getName(), exception);
-            return json(fail(label + "保存失败：" + exception.getMessage()));
-        }
-        Map<String, Object> otherMap = new LinkedHashMap<>();
-        otherMap.put("success", true);
-        return json(otherMap);
-    }
 
     /**
      * 把业务结果包成 HTTP 响应（页面 / 接口都走它）。
@@ -3052,20 +2204,19 @@ public class ApiRouter {
      * @param obj 结果对象
      * @return HTTP 响应
      */
-    private Result json(Object obj) {
-        return new Result(gson.toJson(obj), "application/json; charset=utf-8");
+    private ApiResult json(Object obj) {
+        return ApiResponses.json(gson, obj);
     }
 
     /**
-     * 把 Result 标记为需要 LAN 广播。
+     * 把 ApiResult 标记为需要 LAN 广播。
      *
      * <p>写操作（建房/加入/开局/准备/摇骰/打牌/离开/聊天）成功后，
      * 房主手机会把新房间状态推给所有 WebSocket 连接上的加入者。
      * 单机模式下这个字段被 LocalServer 忽略，不会广播。
      */
-    private Result broadcast(Result result, String roomId) {
-        result.broadcastRoomId = roomId;
-        return result;
+    private ApiResult broadcast(ApiResult result, String roomId) {
+        return result.broadcastTo(roomId);
     }
 
     /**
