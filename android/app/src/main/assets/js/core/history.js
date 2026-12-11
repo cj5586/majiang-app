@@ -64,13 +64,13 @@ async function loadHistorySummary() {
         list = [];
     }
     var itemCount = list.length;
-    var count = 0;
+    var winCount = 0;
     for (var index = 0; index < itemCount; index++) {
-        if (histWin(list[index])) { count++; }
+        if (histWin(list[index])) { winCount++; }
     }
     return {
-        played: itemCount, wins: count, winRate: itemCount ? count / n : 0,
-        recentPlayed: itemCount, recentWins: count, cumulative: false
+        played: itemCount, wins: winCount, winRate: itemCount ? winCount / itemCount : 0,
+        recentPlayed: itemCount, recentWins: winCount, cumulative: false
     };
 }
 
@@ -98,7 +98,7 @@ function saveHistory(list) {
             var slim = trimmed.map(function (h) {
                 var copy = {};
                 for (var propertyName in h) {
-                    if (h.hasOwnProperty(propertyName) && propertyName !== 'steps' && propertyName !== 'logs') {
+                    if (Object.prototype.hasOwnProperty.call(h, propertyName) && propertyName !== 'steps' && propertyName !== 'logs') {
                         copy[propertyName] = h[propertyName];
                     }
                 }
@@ -327,12 +327,12 @@ function selectHistRow(list, idx) {
                 lowestPoint = pointScore;
             }
         });
-        var chartPath = cumulativePoints.map(function (pointScore, pointIndex) {
+        var chartPath = cumulativePoints.map(function (pointScore, segmentIndex) {
             var axisX = cumulativePoints.length > 1
-                ? (pointIndex * 240 / (cumulativePoints.length - 1))
+                ? (segmentIndex * 240 / (cumulativePoints.length - 1))
                 : 0;
             var axisY = 78 - ((pointScore - lowestPoint) / (highestPoint - lowestPoint)) * 72;
-            return (pointIndex ? 'L' : 'M') + axisX.toFixed(1) + ' ' + axisY.toFixed(1);
+            return (segmentIndex ? 'L' : 'M') + axisX.toFixed(1) + ' ' + axisY.toFixed(1);
         }).join(' ');
         bar.setAttribute('d', chartPath);
     }
@@ -599,11 +599,13 @@ function replayStartIndex(steps) {
     if (!structured) {
         return 0;
     }
-    for (var index = 0; index < steps.length; index++) {
-        if (steps[index] && steps[index].k === 'DISCARD') {
-            return index;
+    // 先按结构化记录的 k 字段找第一张打出的牌
+    for (var discardIndex = 0; discardIndex < steps.length; discardIndex++) {
+        if (steps[discardIndex] && steps[discardIndex].k === 'DISCARD') {
+            return discardIndex;
         }
     }
+    // 再兜底：没有 k、只有文案「打出」的步骤也算
     for (var index = 0; index < steps.length; index++) {
         if (steps[index] && !steps[index].k && /打出/.test(steps[index].t || '')) {
             return index;
@@ -987,58 +989,58 @@ function buildShareCard(list) {
     ctx.stroke();
 
     for (index = 0; index < rows.length; index++) {
-        var value = rows[index];
-        var value2 = headH + index * rowH;
+        var rowRecord = rows[index];
+        var rowY = headH + index * rowH;
         var who;
         var fans;
-        if (value.draw || value.huang) {
+        if (rowRecord.draw || rowRecord.huang) {
             who = '荒庄';
             fans = '本局流局';
-        } else if (value.winners && value.winners.length) {
-            who = value.winners.map(function (w) {
+        } else if (rowRecord.winners && rowRecord.winners.length) {
+            who = rowRecord.winners.map(function (w) {
                 return w.name + (w.selfDraw ? ' 自摸' : ' 胡');
             }).join('、');
-            fans = value.winners.map(function (w) {
+            fans = rowRecord.winners.map(function (w) {
                 return (w.types || []).join('+') || '平胡';
             }).join('、');
         } else {
             who = '本局结束';
             fans = '';
         }
-        var delta = value.myDelta || 0;
+        var delta = rowRecord.myDelta || 0;
 
         if (index % 2 === 1) {
-            shareRoundRect(ctx, PAD - 4, value2 + 3, canvasWidth - PAD * 2 + 8, rowH - 6, 10);
+            shareRoundRect(ctx, PAD - 4, rowY + 3, canvasWidth - PAD * 2 + 8, rowH - 6, 10);
             ctx.fillStyle = 'rgba(255,255,255,.03)';
             ctx.fill();
         }
         ctx.textAlign = 'left';
         ctx.font = '15px sans-serif';
         ctx.fillStyle = 'rgba(240,220,168,.85)';
-        ctx.fillText(value.handNo ? '第 ' + value.handNo + ' 手' : '—', PAD + 8, value2 + 28);
+        ctx.fillText(rowRecord.handNo ? '第 ' + rowRecord.handNo + ' 手' : '—', PAD + 8, rowY + 28);
         ctx.font = '12px sans-serif';
         ctx.fillStyle = 'rgba(255,255,255,.38)';
-        ctx.fillText(historyTime(value.t), PAD + 8, value2 + 49);
+        ctx.fillText(historyTime(rowRecord.t), PAD + 8, rowY + 49);
 
         ctx.font = 'bold 18px sans-serif';
         ctx.fillStyle = '#f2e8d2';
-        ctx.fillText(shareClipText(ctx, who, 300), PAD + 130, value2 + 28);
+        ctx.fillText(shareClipText(ctx, who, 300), PAD + 130, rowY + 28);
         ctx.font = '13px sans-serif';
         ctx.fillStyle = 'rgba(212,175,55,.8)';
-        ctx.fillText(shareClipText(ctx, fans, 300), PAD + 130, value2 + 49);
+        ctx.fillText(shareClipText(ctx, fans, 300), PAD + 130, rowY + 49);
 
         ctx.textAlign = 'right';
         ctx.font = 'bold 27px sans-serif';
         ctx.fillStyle = delta < 0 ? '#e0917c' : (delta > 0 ? '#7fc8a0' : 'rgba(255,255,255,.55)');
-        ctx.fillText(fmtScore(delta), canvasWidth - PAD - 10, value2 + 36);
+        ctx.fillText(fmtScore(delta), canvasWidth - PAD - 10, rowY + 36);
         ctx.font = '12px sans-serif';
         ctx.fillStyle = 'rgba(255,255,255,.36)';
-        ctx.fillText('总 ' + (value.myScore || 0), canvasWidth - PAD - 10, value2 + 55);
+        ctx.fillText('总 ' + (rowRecord.myScore || 0), canvasWidth - PAD - 10, rowY + 55);
 
         ctx.strokeStyle = 'rgba(255,255,255,.07)';
         ctx.beginPath();
-        ctx.moveTo(PAD, value2 + rowH - 1);
-        ctx.lineTo(canvasWidth - PAD, value2 + rowH - 1);
+        ctx.moveTo(PAD, rowY + rowH - 1);
+        ctx.lineTo(canvasWidth - PAD, rowY + rowH - 1);
         ctx.stroke();
     }
 

@@ -638,11 +638,6 @@ function homeRulesText() {
 function refreshHomeRules() {
     var rules = $('homeRules');
     if (rules) {
-        var items = homeRulesText().split('·').map(function (settings) {
-            return settings.trim();
-        }).filter(function (settings) {
-            return !!settings;
-        });
         // 原型：开着的是金色 chip、关着的是灰色 chip，一眼看出这桌怎么打
         var settings = loadSettings();
         var defs = [

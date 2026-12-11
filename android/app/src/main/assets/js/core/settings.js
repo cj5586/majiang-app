@@ -513,8 +513,9 @@ function knownSkin(list, kind, value) {
         if (!SKIN_SETS_LOADED) {
             return true;
         }
-        for (var index = 0; index < SKIN_SETS.length; index++) {
-            if (skinSetValue(SKIN_SETS[index].id) === value) {
+        // 图片套系清单里查一遍：卡片上的 data-skin-set 对上才算有这套图
+        for (var skinSetIndex = 0; skinSetIndex < SKIN_SETS.length; skinSetIndex++) {
+            if (skinSetValue(SKIN_SETS[skinSetIndex].id) === value) {
                 return true;
             }
         }
@@ -523,8 +524,8 @@ function knownSkin(list, kind, value) {
     if (!list || list.length === 0) {
         return true;
     }
-    for (var index = 0; index < list.length; index++) {
-        if (list[index].getAttribute('data-' + kind) === value) {
+    for (var cardIndex = 0; cardIndex < list.length; cardIndex++) {
+        if (list[cardIndex].getAttribute('data-' + kind) === value) {
             return true;
         }
     }
@@ -601,17 +602,17 @@ function switchSettingsTab(name) {
     settingsTab = name;
     // 旧 .set-tab（隐藏的）
     var tabs = document.querySelectorAll('#setTabs .set-tab');
-    for (var index = 0; index < tabs.length; index++) {
-        tabs[index].classList.toggle('active', tabs[index].getAttribute('data-tab') === name);
+    for (var legacyTabIndex = 0; legacyTabIndex < tabs.length; legacyTabIndex++) {
+        tabs[legacyTabIndex].classList.toggle('active', tabs[legacyTabIndex].getAttribute('data-tab') === name);
     }
     // 原型 .st-tabs button
     var stTabs = document.querySelectorAll('#settingsModal .st-tabs button');
-    for (var index = 0; index < stTabs.length; index++) {
-        stTabs[index].classList.toggle('on', stTabs[index].getAttribute('data-tab') === name);
+    for (var tabIndex = 0; tabIndex < stTabs.length; tabIndex++) {
+        stTabs[tabIndex].classList.toggle('on', stTabs[tabIndex].getAttribute('data-tab') === name);
     }
     var panels = document.querySelectorAll('#settingsModal .set-panel');
-    for (var index = 0; index < panels.length; index++) {
-        panels[index].classList.toggle('hidden', panels[index].getAttribute('data-tab') !== name);
+    for (var panelIndex = 0; panelIndex < panels.length; panelIndex++) {
+        panels[panelIndex].classList.toggle('hidden', panels[panelIndex].getAttribute('data-tab') !== name);
     }
 }
 
@@ -620,12 +621,12 @@ function bindSettingsTabs() {
     var allTabs = [];
     // 旧 .set-tab
     var tabs = document.querySelectorAll('#setTabs .set-tab');
-    for (var index = 0; index < tabs.length; index++) allTabs.push(tabs[index]);
+    for (var legacyTabIndex = 0; legacyTabIndex < tabs.length; legacyTabIndex++) allTabs.push(tabs[legacyTabIndex]);
     // 原型 .st-tabs button
     var stTabs = document.querySelectorAll('#settingsModal .st-tabs button');
-    for (var index = 0; index < stTabs.length; index++) allTabs.push(stTabs[index]);
-    for (var index = 0; index < allTabs.length; index++) {
-        allTabs[index].addEventListener('click', function () {
+    for (var tabIndex = 0; tabIndex < stTabs.length; tabIndex++) allTabs.push(stTabs[tabIndex]);
+    for (var allTabIndex = 0; allTabIndex < allTabs.length; allTabIndex++) {
+        allTabs[allTabIndex].addEventListener('click', function () {
             switchSettingsTab(this.getAttribute('data-tab'));
         });
     }

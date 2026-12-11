@@ -177,9 +177,9 @@ function renderLobby(view) {
     });
     // 自己还剩多少分：见底了就把借分入口顶出来，别等点了「准备」才被服务端打回来
     var me = null;
-    for (var index = 0; index < seats.length; index++) {
-        if (seats[index] && !seats[index].empty && seats[index].isMe) {
-            me = seats[index];
+    for (var seatIndex = 0; seatIndex < seats.length; seatIndex++) {
+        if (seats[seatIndex] && !seats[seatIndex].empty && seats[seatIndex].isMe) {
+            me = seats[seatIndex];
             break;
         }
     }

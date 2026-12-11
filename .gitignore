@@ -5,6 +5,9 @@ captures/
 .externalNativeBuild/
 .cxx/
 
+# 前端开发依赖（ESLint 等，按 package.json 用 npm install 重装，不入库）
+node_modules/
+
 # 本地环境配置（含本机 SDK 路径，不应入库）
 local.properties
 

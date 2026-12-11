@@ -13,8 +13,8 @@ android {
         targetSdk = 34
         // 版本号规则：1.<小版本>.<构建号>，构建号 0-999，满 1000 进小版本；大改版才升 2.x
         // versionCode = 主*1000000 + 次*1000 + 构建号，保证单调递增且随进位自然增长
-        versionCode = 2000188
-        versionName = "2.0.188"
+        versionCode = 2000189
+        versionName = "2.0.189"
     }
 
     buildTypes {
@@ -101,16 +101,17 @@ tasks.register('checkAssets') {
 }
 tasks.named('preBuild').configure { dependsOn 'checkAssets' }
 
-// OO-16：前端门禁 —— 单测、语法、约定三条一起跑，提测前必过。
+// OO-16：前端门禁 —— 单测、语法、约定、ESLint 四条一起跑，提测前必过。
 // 这一轮之前，npm test 5 条红的用例（link.test.mjs）能一路躺在主干上，就是门禁里没有前端测试。
+// 2.0.189 起把 ESLint 也接进来：2.0.188 的「战绩点不开」就是漏声明变量，语法检查查不出来。
 // 逃生开关：gradle ... -PskipFrontendTest（机器上没装 node 时用，正常提测别用）。
 tasks.register('frontendCheck', Exec) {
     group = 'verification'
-    description = 'OO-16：node --check 语法 + 前端约定检查 + node --test 单测'
+    description = 'OO-16：node --check 语法 + 前端约定检查 + ESLint + node --test 单测'
     onlyIf { !project.hasProperty('skipFrontendTest') }
     workingDir project.rootProject.projectDir.parentFile
     commandLine 'cmd', '/c',
-            'node scripts/check_js_syntax.mjs && node scripts/check_js_conventions.mjs && node --test test/*.test.mjs'
+            'node scripts/check_js_syntax.mjs && node scripts/check_js_conventions.mjs && node scripts/check_js_eslint.mjs && node --test test/*.test.mjs'
 }
 
 // O-42 发版门禁：版本号三处必须一致，缓存串也必须跟版本号对得上。

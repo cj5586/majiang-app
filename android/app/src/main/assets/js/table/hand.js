@@ -166,8 +166,8 @@ function renderHand(view) {
     }
     var tingMap = {};
     var hints = hintOn ? (view.tingHints || []) : [];
-    for (var index = 0; index < hints.length; index++) {
-        tingMap[hints[index].tileId] = hints[index];
+    for (var hintIndex = 0; hintIndex < hints.length; hintIndex++) {
+        tingMap[hints[hintIndex].tileId] = hints[hintIndex];
     }
     // 只有轮到自己、服务端也把出牌权交出来了，手牌才画成可点：
     // 定庄、摇骰、定混、等别人出牌这些时候牌是「死」的，不留手型光标，
@@ -175,8 +175,8 @@ function renderHand(view) {
     var touchCls = (view.phase === 'TURN' && view.currentSeat === view.mySeat)
         ? ' clickable' : '';
     var html = '';
-    for (var index = 0; index < list.length; index++) {
-        var value = list[index];
+    for (var handIndex = 0; handIndex < list.length; handIndex++) {
+        var value = list[handIndex];
         if (handDown) {
             // 扣倒的牌只画个牌背，连自己都看不出是什么
             html += '<i class="back in-hand-back"></i>';
@@ -260,23 +260,23 @@ function renderActions(view) {
     }
     if (has('CHI')) {
         var chis = view.chiOptions || [];
-        for (var index = 0; index < chis.length; index++) {
-            html += '<button class="act chi" data-act="CHI" data-idx="' + index + '">吃 '
-                + escapeHtml(chis[index].names) + '</button>';
+        for (var chiIndex = 0; chiIndex < chis.length; chiIndex++) {
+            html += '<button class="act chi" data-act="CHI" data-idx="' + chiIndex + '">吃 '
+                + escapeHtml(chis[chiIndex].names) + '</button>';
         }
     }
     if (has('AN_GANG')) {
         var list = view.anGangCodes || [];
-        for (var index = 0; index < list.length; index++) {
-            html += '<button class="act gang" data-act="AN_GANG" data-code="' + list[index] + '">暗杠 '
-                + tileName(list[index]) + '</button>';
+        for (var gangIndex = 0; gangIndex < list.length; gangIndex++) {
+            html += '<button class="act gang" data-act="AN_GANG" data-code="' + list[gangIndex] + '">暗杠 '
+                + tileName(list[gangIndex]) + '</button>';
         }
     }
     if (has('BU_GANG')) {
         var bl = view.buGangCodes || [];
-        for (var index = 0; index < bl.length; index++) {
-            html += '<button class="act gang" data-act="BU_GANG" data-code="' + bl[index] + '">补杠 '
-                + tileName(bl[index]) + '</button>';
+        for (var buGangIndex = 0; buGangIndex < bl.length; buGangIndex++) {
+            html += '<button class="act gang" data-act="BU_GANG" data-code="' + bl[buGangIndex] + '">补杠 '
+                + tileName(bl[buGangIndex]) + '</button>';
         }
     }
     // 扭花得自己点。按钮上只写「扭花」两个字：后面跟的「×几」「明花/暗花、每家几分」
@@ -291,8 +291,8 @@ function renderActions(view) {
     });
     if (has('NIU_MORE')) {
         var more = view.niuMoreCodes || [];
-        for (var index = 0; index < more.length; index++) {
-            html += '<button class="act niu" data-act="NIU_MORE" data-code="' + more[index] + '">'
+        for (var niuMoreIndex = 0; niuMoreIndex < more.length; niuMoreIndex++) {
+            html += '<button class="act niu" data-act="NIU_MORE" data-code="' + more[niuMoreIndex] + '">'
                 + ACT_LABEL.NIU_MORE + '</button>';
         }
     }

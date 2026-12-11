@@ -522,15 +522,15 @@ function fillProfileStats() {
  */
 function pointsLine(points, rechargeYuan) {
     var text = '身份分 ' + points;
-    for (var index = 0; index < IDENTITY_STEPS.length; index++) {
-        if (points < IDENTITY_STEPS[index].need) {
-            text += ' · 再 ' + (IDENTITY_STEPS[index].need - points) + ' 分升' + IDENTITY_STEPS[index].name;
+    for (var identityIndex = 0; identityIndex < IDENTITY_STEPS.length; identityIndex++) {
+        if (points < IDENTITY_STEPS[identityIndex].need) {
+            text += ' · 再 ' + (IDENTITY_STEPS[identityIndex].need - points) + ' 分升' + IDENTITY_STEPS[identityIndex].name;
             break;
         }
     }
-    for (var index = 0; index < VIP_STEPS.length; index++) {
-        if (rechargeYuan < VIP_STEPS[index]) {
-            text += ' · 再充 ' + (VIP_STEPS[index] - rechargeYuan) + ' 元升 VIP' + (index + 1);
+    for (var vipIndex = 0; vipIndex < VIP_STEPS.length; vipIndex++) {
+        if (rechargeYuan < VIP_STEPS[vipIndex]) {
+            text += ' · 再充 ' + (VIP_STEPS[vipIndex] - rechargeYuan) + ' 元升 VIP' + (vipIndex + 1);
             break;
         }
     }

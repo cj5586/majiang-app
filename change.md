@@ -11778,3 +11778,131 @@ bar.setAttribute('d', d);
 
 - 这次是「按症状定位到单个函数」修的。同类的「变量名随手起、拼错或漏声明」还剩没有全量扫过——
   严检要用 ESLint 之类把 `no-undef` 打开跑一遍，属于 OO-26（大类拆分）之后的工程化项，本轮不做。
+
+## 一百二十二、2.0.189 · 把 ESLint 接进门禁：一个 `n`、一个 `diceShownKey`、36 处重复声明
+
+### 一、为什么要做
+
+2.0.188 的「战绩点不开」是 `bar.setAttribute('d', d)` 里那个 `d` 从来没声明过——
+`node --check` 只查语法，`no-undef` 不在它的能力范围里；单测又刚好没铺到那段，
+结果一路躺到真机才炸。同类问题不止一处，这回索性把 ESLint 接进来全量扫一遍。
+
+爸爸的要求还有一条：**不许单字母变量、重复逻辑要提取、private 方法要有注释、让普通程序员能读懂、没用的代码和参数清掉**。
+仓库里原有的 `scripts/check_js_conventions.mjs` 已经卡了「单字母变量」「嵌套循环同名」两条，
+这次补的是它管不到的那一大类：**漏声明、重复声明、遮蔽外层变量、没用的变量、`hasOwnProperty` 直接调**。
+
+### 二、配置怎么落地（三处坑都踩过）
+
+新增 `eslint.config.mjs`（flat config，ESLint 9），只查 `android/app/src/main/assets/js/**/*.js` 那 42 个文件。
+iOS 那份 `apple/www/js` 是同一套代码的拷贝，等 iOS 线也改造时再接入，免得两边规则不同步。
+
+这套前端不是 ES module：`index.html` 里一个接一个的 `<script>`，顶层 `var` / `function` 天然是 window 属性，
+文件之间互相调用（各页面都在调 `core/net.js` 的 `api()`）。因此配置上踩了三个坑：
+
+1. **不把项目全局灌进 `globals`，`no-undef` 会误报上千条**（跨文件调用全被当成未定义）。
+   灌进去之后又撞上第二个坑。
+2. **一把全灌 → `no-redeclare` 报 701 条假错**（「已定义为全局变量」），因为文件里自己 `var` 一次就撞。
+   改成 **按文件分别生成 globals**：每个文件只拿到「别的文件声明的名字」，自己声明过的不进自己的 globals。
+   同时把 `window.foo = ...` 归到「对外暴露」而不是「本文件声明」，
+   否则 `tutorial.js` 里 `window.showScreen = ...` 会把它自己那份 `showScreen` 全局遮掉，又变成未定义。
+3. **源码是 CRLF，按 `\n` 切行后 `$` 永远匹配不上**（`.` 不匹配 `\r`），顶层 `var` 一个都没收集到，
+   `no-undef` 反而涨到 375 条（`S` 一个符号就 309 条）。改成 `split(/\r?\n/)` 才对。
+
+另外 `no-unused-vars` 用 `vars: 'local'`：顶层的 `var` / `function` 在这套老式 script 里就是「导出」，
+在声明文件里当然没人用，按默认口径会把 90 多个正常函数全报成垃圾。局部变量照查。
+
+### 三、扫出来的真问题
+
+**① `core/history.js:72`：胜率除数是 `n`，一个从来没声明过的变量**
+
+```js
+winRate: itemCount ? count / n : 0
+```
+
+这段是「服务端没有 summary 接口时，用本机战绩自己算摘要」的兜底路径。
+`n` 谁也没声明过，`'use strict'` 下会直接 `ReferenceError`；而它外面包着 `try` 吗——没有，
+所以一旦走到这条兜底（服务端旧版本 / 断网），整个「最近战绩摘要」就是空白。
+`page numpy` 的记录里胜率常年显示 16%、和胜 8 负 38 对不上，也有它一份。
+改：`count` → `winCount`（语义是赢的局数）、`n` → `itemCount`，顺手把三个使用点一起改名。
+
+**② `screens/nav.js:203`：`diceShownKey` 是一段死代码**
+
+```js
+if (typeof diceShownKey === 'string') {
+    diceShownKey = null;
+}
+```
+
+`diceShownKey` 全库只有这两行，从来没有声明、也没有第二处使用（`typeof` 对未声明变量不报错，
+所以它一直安静地待着，`if` 永远为假）。这是早期「骰子弹窗只显示一次」那版留下的残渣。
+按爸爸「没用的代码删掉」的口径，整段删除。
+
+**③ 36 处重复声明（`var index` 在同一个函数里声明两遍以上）**
+
+`var` 是函数级作用域，同一个函数里写两次 `var index`，语法合法、跑起来也常常没事，
+但这正是 2.0.170 那轮 BUG-122~125（嵌套循环同名、外层计数被内层吃掉）的温床。
+全部按「每个循环用能读懂的语义名」处理，例如：
+
+| 文件 | 原来 | 现在 |
+| --- | --- | --- |
+| `core/audio.js` `dealSpeakParts` | 三个 `index` | `diceIndex` / `scanIndex` / `partIndex` |
+| `core/audio.js` `personaOf` | 两个 `value` | `value` / `personaIndex` |
+| `core/settings.js` `switchSettingsTab` | 三个 `index` | `legacyTabIndex` / `tabIndex` / `panelIndex` |
+| `core/video.js` `detach` | 两个 `index` | `listenerIndex` / `recordIndex` |
+| `screens/link.js` `linkFindPair` | `index` / `index2` 各两遍 | `scanRow` / `scanCol` / `firstIndex` / `secondIndex` |
+| `screens/link.js` `useLinkShuffle` | 两个 `index` | `shuffleRow` / `shuffleCol` / `cellIndex` |
+| `table/hand.js` `renderActions` | 四个 `index` | `chiIndex` / `gangIndex` / `buGangIndex` / `niuMoreIndex` |
+| `table/dice.js` 骰子特效 | 两个 `index`、两个 `value` | `diceVideoIndex` / `fallbackIndex`、`anchorRect` |
+| `core/history.js` 战绩长图 | `value` / `value2` | `rowRecord` / `rowY` |
+
+其余 `result.js`、`effects.js`、`wall.js`、`win-fx.js`、`profile.js`、`markdown.js`、`wallet.js`、`chat.js`、`bt.js`、`lobby.js`、`bind.js`
+同样是「同一个函数里第 2、3 个循环改成语义名」，逐处改完没有一处靠删 `var` 糊过去。
+
+**④ 8 处 `obj.hasOwnProperty(k)` 直接调**
+
+改成 `Object.prototype.hasOwnProperty.call(obj, k)`。
+`audio.js` 4 处（`SOUND_DEFAULTS` / `patch` / `clips` / `SOUND_SLIDERS` ×2）、`history.js` 1 处、
+`link.js` 2 处。对象如果自带 `hasOwnProperty` 字段（牌谱、配置都可能有），直接调会炸。
+
+**⑤ 4 处变量遮蔽（`no-shadow`），其中一处是名字起错了**
+
+`table/win-fx.js` 里胡牌音乐淡入：
+
+```js
+var playPromise = Math.min(1, (Date.now() - t0) / 260);   // 这压根不是 Promise
+animation.volume = target * playPromise;
+```
+
+上面 120 行刚有一个真正的 `playPromise = animation.play()`，这个「音量进度」抄了名字。
+改成 `volumeProgress`，并补一句注释说明它是 0→1 的进度。
+其余三处（`history.js` 的 `pointIndex`、`qrcode.js` 的 `row`、`dice.js` 的 `index`）都是内层同名，改名了事。
+
+**⑥ `screens/home.js:641`：`items` 算了一半就没人用**
+
+`homeRulesText().split('·').map(...).filter(...)` 的结果赋给 `items` 后再没出现过
+（首页规则 chip 是下面 `defs` 硬编码的）。整段删除，少一次 split + map + filter。
+
+### 四、门禁怎么接的
+
+- 新增 `scripts/check_js_eslint.mjs`：用 ESLint 的 Node API 跑，**没装依赖时打印「跳过」而不是抛 MODULE_NOT_FOUND**，
+  让人一眼看出「这次没查」，不会误以为查过了。
+- `package.json`：加 `lint:eslint`，`check` 变成「语法 → 约定 → ESLint → 单测」四条串联；版本号跟到 2.0.189。
+- `android/app/build.gradle` 的 `frontendCheck` 把 ESLint 加进命令链，
+  现在 `assembleDebug` 之前这四道全跑。
+- `.gitignore` 加 `node_modules/`；`package-lock.json` 入库，换机器 `npm install` 就能复现同一版 ESLint（9.39.4）。
+
+### 五、验证
+
+- `frontendCheck`：语法 42 文件 ✅、约定 42 文件 ✅、**ESLint 42 文件无错误无警告** ✅、单测 24 条全过 ✅。
+- 真机（adb 40a77941，2.0.189）：首页（v2.0.189、昵称「玩家」37 分）→ 战绩弹层（50 局、胜 8 负 38 荒庄 4、走势线正常）
+  → 连连看（138 张，点「提示」给出「这两张能连上」、点「洗牌」重排且提示「牌面重新洗过了」）
+  → 单机局（定庄弹窗未投骰不写庄家 → 投骰 → 牌桌 138 张 → 出牌 → 托管提示与收回 → 一路打到点炮结算）
+  → 结算页（花牌单列、四家手牌、胡-2 总 33 都对）→「继续」进南一局（摇骰开门过渡「数到第 4 家」正常）。
+  全程 logcat 无 `Uncaught` / `ReferenceError` / `TypeError`。
+
+### 六、遗留
+
+- 顶层 `var` / `function` 的「有没有人用」查不出来（在这套 script 写法里等于导出，ESLint 无从判断）。
+  真要清死代码得靠「全库引用计数 + HTML 内联调用 + Java 注入」三方比对，属于 OO-26 之后的活儿。
+- `eqeqeq`、`no-var`、`prefer-const` 这类风格规则**故意没开**：全库 `==` 有几百处，改了是纯风险不带来收益，
+  而且和现有 `var` 风格冲突。等哪天真要上打包器再说。

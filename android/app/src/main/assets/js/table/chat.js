@@ -210,8 +210,8 @@ async function pollChat(force) {
         return;
     }
     var latest = null;
-    for (var index = 0; index < list.length; index++) {
-        var item = list[index];
+    for (var messageIndex = 0; messageIndex < list.length; messageIndex++) {
+        var item = list[messageIndex];
         if (typeof item.seq === 'number' && item.seq > CHAT.seq) {
             CHAT.seq = item.seq;
         }
@@ -223,13 +223,13 @@ async function pollChat(force) {
         CHAT.messages.shift();
     }
     if (CHAT.open) {
-        for (var index = 0; index < list.length; index++) {
-            var mine = S.view && list[index].seat === S.view.mySeat;
+        for (var bubbleIndex = 0; bubbleIndex < list.length; bubbleIndex++) {
+            var mine = S.view && list[bubbleIndex].seat === S.view.mySeat;
             if (!mine) {
-                appendChatMessage(list[index], true);
+                appendChatMessage(list[bubbleIndex], true);
             }
             // 抽屉开着也飘气泡，这样不用打开抽屉也知道谁在说
-            showChatBubble(list[index].seat, list[index].name, list[index].text);
+            showChatBubble(list[bubbleIndex].seat, list[bubbleIndex].name, list[bubbleIndex].text);
         }
     } else if (latest && !(S.view && latest.seat === S.view.mySeat)) {
         // 抽屉关着也让人知道有人说话：飘气泡 + 红点，不再只弹 toast

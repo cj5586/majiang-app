@@ -110,7 +110,7 @@ function playDiceFx(pair, a, b, done) {
         if (gen === diceFxGen) later(finish, DICE_FX_MS);
     }
 
-    for (var index = 0; index < 2; index++) {
+    for (var diceVideoIndex = 0; diceVideoIndex < 2; diceVideoIndex++) {
         (function (idx) {
             var video = document.createElement('video');
             video.className = 'dice-fx-img';
@@ -178,13 +178,13 @@ function playDiceFx(pair, a, b, done) {
 
             // 立即尝试第一次 play
             tryPlayDice(video, 0);
-        })(index);
+        })(diceVideoIndex);
     }
     // 兜底：如果播放一直没成功，2.5 秒后强制降级到 img
     setTimeout(function () {
-        for (var index = 0; index < items.length; index++) {
-            if (gen === diceFxGen && !items[index].failed) {
-                items[index].fallback();
+        for (var fallbackIndex = 0; fallbackIndex < items.length; fallbackIndex++) {
+            if (gen === diceFxGen && !items[fallbackIndex].failed) {
+                items[fallbackIndex].fallback();
             }
         }
     }, 2500);
@@ -440,11 +440,11 @@ function placeDealerSay(view) {
     var top = vh - value2 - 24;
     var below = false;
     if (anchor) {
-        var value = anchor.getBoundingClientRect();
-        if (value.width > 0) {
-            cx = value.left + value.width / 2;
-            below = (value.top + value.height / 2) < vh * 0.55;
-            top = below ? value.bottom + 16 : value.top - value2 - 16;
+        var anchorRect = anchor.getBoundingClientRect();
+        if (anchorRect.width > 0) {
+            cx = anchorRect.left + anchorRect.width / 2;
+            below = (anchorRect.top + anchorRect.height / 2) < vh * 0.55;
+            top = below ? anchorRect.bottom + 16 : anchorRect.top - value2 - 16;
         }
     }
     top = Math.min(Math.max(10, top), vh - value2 - 12);

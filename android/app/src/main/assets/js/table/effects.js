@@ -289,15 +289,15 @@ function flashEvents(view) {
     // 刚进桌/刚重连那一帧只补声音，不补动作大字：不然一进门就砸一个「碰」出来
     var firstFrame = !logCursor.last;
     if (logCursor.last) {
-        for (var index = logs.length - 1; index >= 0; index--) {
-            if (logs[index] === logCursor.last) {
-                from = index + 1;
+        for (var backIndex = logs.length - 1; backIndex >= 0; backIndex--) {
+            if (logs[backIndex] === logCursor.last) {
+                from = backIndex + 1;
                 break;
             }
         }
     }
-    for (var index = Math.max(0, from); index < logs.length; index++) {
-        var line = logs[index] || '';
+    for (var logIndex = Math.max(0, from); logIndex < logs.length; logIndex++) {
+        var line = logs[logIndex] || '';
         // 对手和电脑的动作没有按钮可点，声音只能跟着日志走；
         // 牌海不再飘字，牌名照样念、桌子照样响
         sfxForLog(line);

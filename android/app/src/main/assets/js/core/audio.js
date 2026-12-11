@@ -179,7 +179,7 @@ function soundSettings() {
     var legacy = typeof saved.volume === 'number' ? Math.round(saved.volume * 100) : -1;
     var out = {};
     for (var key in SOUND_DEFAULTS) {
-        if (SOUND_DEFAULTS.hasOwnProperty(key)) {
+        if (Object.prototype.hasOwnProperty.call(SOUND_DEFAULTS, key)) {
             out[key] = trackVolumeOf(saved[key], SOUND_DEFAULTS[key], legacy);
         }
     }
@@ -216,7 +216,7 @@ function trackVolumeOf(raw, dft, legacy) {
 function saveSoundSettings(patch) {
     var next = soundSettings();
     for (var key in patch) {
-        if (patch.hasOwnProperty(key)) {
+        if (Object.prototype.hasOwnProperty.call(patch, key)) {
             next[key] = trackVolumeOf(patch[key], SOUND_DEFAULTS[key], -1);
         }
     }
@@ -910,8 +910,8 @@ function personaOf(name) {
     // 这一家从头到尾一声不吭。按名字末尾的数字稳定地借一副，至少还是一桌四个人在说话
     var matched = /^电脑(\d+)$/.exec(want);
     if (matched) {
-        var value = (parseInt(matched[1], 10) || 1) - 1;
-        return AI_PERSONAS[value % AI_PERSONAS.length];
+        var personaIndex = (parseInt(matched[1], 10) || 1) - 1;
+        return AI_PERSONAS[personaIndex % AI_PERSONAS.length];
     }
     return null;
 }
@@ -1183,7 +1183,7 @@ function dealClipUrl(dv, text) {
 function tailClip(clips, text) {
     var best = '';
     for (var key in clips) {
-        if (!clips.hasOwnProperty(key) || key.length <= best.length) {
+        if (!Object.prototype.hasOwnProperty.call(clips, key) || key.length <= best.length) {
             continue;
         }
         if (text.length >= key.length && text.slice(text.length - key.length) === key) {
@@ -1785,28 +1785,28 @@ var DEAL_PAUSE = '、';
 function dealSpeakParts(dice, text) {
     var nums = [];
     if (dice && dice.length) {
-        for (var index = 0; index < dice.length; index++) {
-            if (dice[index]) {
-                nums.push(dice[index]);
+        for (var diceIndex = 0; diceIndex < dice.length; diceIndex++) {
+            if (dice[diceIndex]) {
+                nums.push(dice[diceIndex]);
             }
         }
     }
     // 两把都是单位数（「六五」）就紧挨着念；有一把是两位数（「十、七」）得垫一下，
     // 否则「十」+「七」听起来是「十七」，后面还接着「十五，抱着一头哭」，整句就串了
     var gap = false;
-    for (var index = 0; index < nums.length; index++) {
+    for (var scanIndex = 0; scanIndex < nums.length; scanIndex++) {
         // 「十」「十一」「十二」都是两位数：单看字数是 1、2、2，「十」会被当成单位数，
         // 跟后面的 7 连读成「十七」，后面还接着「十五，抱着一头哭」，整句就串了
-        if (nums[index].length > 1 || nums[index].charAt(0) === '十') {
+        if (nums[scanIndex].length > 1 || nums[scanIndex].charAt(0) === '十') {
             gap = true;
         }
     }
     var parts = [];
-    for (var index = 0; index < nums.length; index++) {
-        if (gap && index > 0) {
+    for (var partIndex = 0; partIndex < nums.length; partIndex++) {
+        if (gap && partIndex > 0) {
             parts.push(DEAL_PAUSE);
         }
-        parts.push(nums[index]);
+        parts.push(nums[partIndex]);
     }
     // 数字和口诀之间也留一小段空，念的节奏才跟纸上那句「十、七，十五…」对得上
     if (gap && nums.length) {
@@ -2149,7 +2149,7 @@ var REPORT_LABELS = {key: '关键牌', all: '每张都念', off: '不念'};
 function syncSoundControls() {
     var value = soundSettings();
     for (var id in SOUND_SLIDERS) {
-        if (!SOUND_SLIDERS.hasOwnProperty(id)) {
+        if (!Object.prototype.hasOwnProperty.call(SOUND_SLIDERS, id)) {
             continue;
         }
         var kind = SOUND_SLIDERS[id];
@@ -2208,10 +2208,10 @@ function syncVoiceControls() {
         var html = list.length
             ? '<option value="">跟随系统</option>'
             : '<option value="">没找到语音包</option>';
-        for (var index = 0; index < list.length; index++) {
-            var tag = list[index].sex ? langLabel(list[index].lang) + '·' + list[index].sex : langLabel(list[index].lang);
-            html += '<option value="' + escapeHtml(list[index].name) + '">'
-                + escapeHtml(list[index].name) + '（' + escapeHtml(tag) + '）</option>';
+        for (var voiceIndex = 0; voiceIndex < list.length; voiceIndex++) {
+            var tag = list[voiceIndex].sex ? langLabel(list[voiceIndex].lang) + '·' + list[voiceIndex].sex : langLabel(list[voiceIndex].lang);
+            html += '<option value="' + escapeHtml(list[voiceIndex].name) + '">'
+                + escapeHtml(list[voiceIndex].name) + '（' + escapeHtml(tag) + '）</option>';
         }
         sel.innerHTML = html;
         sel.value = SoundBox.voiceName || '';
@@ -2361,7 +2361,7 @@ function previewTick(percent) {
 function bindSoundControls() {
     syncSoundControls();
     for (var id in SOUND_SLIDERS) {
-        if (!SOUND_SLIDERS.hasOwnProperty(id)) {
+        if (!Object.prototype.hasOwnProperty.call(SOUND_SLIDERS, id)) {
             continue;
         }
         var el = $(id);

@@ -376,15 +376,15 @@ function bindWallet() {
     $('btnWalletCancel').addEventListener('click', closeWallet);
     $('btnWalletPay').addEventListener('click', submitRecharge);
     var picks = document.querySelectorAll('#walletPicks button');
-    for (var index = 0; index < picks.length; index++) {
-        picks[index].addEventListener('click', function () {
+    for (var pickIndex = 0; pickIndex < picks.length; pickIndex++) {
+        picks[pickIndex].addEventListener('click', function () {
             walletYuanVal = parseInt(this.getAttribute('data-yuan'), 10) || 1;
             syncWalletPreview();
         });
     }
     var channels = document.querySelectorAll('#walletModal .wl-ch .wl-cht');
-    for (var index = 0; index < channels.length; index++) {
-        channels[index].addEventListener('click', function () {
+    for (var channelIndex = 0; channelIndex < channels.length; channelIndex++) {
+        channels[channelIndex].addEventListener('click', function () {
             walletChannel = this.getAttribute('data-channel');
             for (var resetIndex = 0; resetIndex < channels.length; resetIndex++) {
                 channels[resetIndex].classList.toggle('active', channels[resetIndex] === this);

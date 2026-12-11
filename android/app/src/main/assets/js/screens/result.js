@@ -149,8 +149,8 @@ function renderResult(view) {
         var flowerRow = '';
         if (fl.length) {
             var ftiles = '';
-            for (var index = 0; index < fl.length; index++) {
-                ftiles += tileHTML(fl[index].code, {size: 'small'});
+            for (var flowerIndex = 0; flowerIndex < fl.length; flowerIndex++) {
+                ftiles += tileHTML(fl[flowerIndex].code, {size: 'small'});
             }
             flowerRow = '<div class="rv-flowers" title="扭出去的花牌，分在扭的那一下就结清了">'
                 + '<span class="rv-tag">花</span>'
@@ -393,13 +393,13 @@ function startResultFx(key) {
             return;
         }
         // 上一轮的三绘早跑完了，先把记下的定时器清掉，别让数组一直长
-        for (var index = 0; index < R_FX.steps.length; index++) {
-            clearTimeout(R_FX.steps[index]);
+        for (var timerIndex = 0; timerIndex < R_FX.steps.length; timerIndex++) {
+            clearTimeout(R_FX.steps[timerIndex]);
         }
         R_FX.steps.length = 0;
         R_FX.plan = makePlan(innerWidth, innerHeight);
         var steps = [.45, .8, 1];
-        for (var index = 0; index < steps.length; index++) {
+        for (var stepIndex = 0; stepIndex < steps.length; stepIndex++) {
             R_FX.steps.push(setTimeout((function (t) {
                 return function () {
                     if (!R_FX.on || !R_FX.host) {
@@ -407,7 +407,7 @@ function startResultFx(key) {
                     }
                     fxPaint(t);
                 };
-            })(steps[index]), index * 260));
+            })(steps[stepIndex]), stepIndex * 260));
         }
         R_FX.next = setTimeout(round, 1200);
     }

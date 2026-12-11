@@ -132,9 +132,10 @@ function startHuMusic() {
                 clearInterval(ramp);
                 return;
             }
-            var playPromise = Math.min(1, (Date.now() - t0) / 260);
-            animation.volume = target * playPromise;
-            if (playPromise >= 1) {
+            // 这 260 毫秒里把音量从 0 推到目标值，名字叫音量进度，别再跟上面那个播放 Promise 混
+            var volumeProgress = Math.min(1, (Date.now() - t0) / 260);
+            animation.volume = target * volumeProgress;
+            if (volumeProgress >= 1) {
                 clearInterval(ramp);
             }
         }, 24);
@@ -187,16 +188,16 @@ function pickTopWin(winners) {
         return null;
     }
     var top = winners[0];
-    for (var index = 1; index < winners.length; index++) {
-        if ((winners[index].score || 0) > (top.score || 0)) {
-            top = winners[index];
+    for (var winnerIndex = 1; winnerIndex < winners.length; winnerIndex++) {
+        if ((winners[winnerIndex].score || 0) > (top.score || 0)) {
+            top = winners[winnerIndex];
         }
     }
     var typeText = (top.types || []).join(' ');
     var src = WIN_FX_DEFAULT;
-    for (var index = 0; index < WIN_FX_BY_TYPE.length; index++) {
-        if (WIN_FX_BY_TYPE[index].re.test(typeText)) {
-            src = WIN_FX_BY_TYPE[index].src;
+    for (var effectIndex = 0; effectIndex < WIN_FX_BY_TYPE.length; effectIndex++) {
+        if (WIN_FX_BY_TYPE[effectIndex].re.test(typeText)) {
+            src = WIN_FX_BY_TYPE[effectIndex].src;
             break;
         }
     }

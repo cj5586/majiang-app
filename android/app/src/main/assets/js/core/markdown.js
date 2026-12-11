@@ -27,14 +27,14 @@ function splitTableRow(row) {
 
 function tableHtml(head, rows) {
     var out = ['<table><thead><tr>'];
-    for (var index = 0; index < head.length; index++) {
-        out.push('<th>' + inlineMarkdown(head[index]) + '</th>');
+    for (var headerIndex = 0; headerIndex < head.length; headerIndex++) {
+        out.push('<th>' + inlineMarkdown(head[headerIndex]) + '</th>');
     }
     out.push('</tr></thead><tbody>');
-    for (var index = 0; index < rows.length; index++) {
+    for (var rowIndex = 0; rowIndex < rows.length; rowIndex++) {
         out.push('<tr>');
-        for (var index2 = 0; index2 < rows[index].length; index2++) {
-            out.push('<td>' + inlineMarkdown(rows[index][index2]) + '</td>');
+        for (var cellIndex = 0; cellIndex < rows[rowIndex].length; cellIndex++) {
+            out.push('<td>' + inlineMarkdown(rows[rowIndex][cellIndex]) + '</td>');
         }
         out.push('</tr>');
     }
