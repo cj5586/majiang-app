@@ -5,18 +5,11 @@ import android.util.Log;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import com.majiang.app.majiang.engine.Action;
-import com.majiang.app.majiang.engine.GamePlayer;
 import com.majiang.app.majiang.room.ApiException;
-import com.majiang.app.majiang.room.GameView;
 import com.majiang.app.majiang.room.Room;
-import com.majiang.app.majiang.room.ScoreArchive;
-import com.majiang.app.majiang.room.ViewDigest;
-import com.majiang.app.majiang.rule.GameSettings;
 import com.majiang.app.majiang.wallet.OrderStore;
 import com.majiang.app.majiang.wallet.WalletStore;
 import com.majiang.app.security.ArchiveHealth;
-import com.majiang.app.security.JoinThrottle;
 import com.majiang.app.security.RunLog;
 import com.majiang.app.security.TamperLog;
 import com.majiang.app.server.api.ApiResponses;
@@ -29,7 +22,8 @@ import com.majiang.app.server.api.LinkService;
 import com.majiang.app.server.api.LocalArchive;
 import com.majiang.app.server.api.PayService;
 import com.majiang.app.server.api.ProfileService;
-import com.majiang.app.server.api.SeatGuard;
+import com.majiang.app.server.api.RoomApi;
+import com.majiang.app.server.api.ApiService;
 import com.majiang.app.server.api.SkinCatalog;
 import com.majiang.app.server.api.WalletService;
 
@@ -37,7 +31,6 @@ import java.io.File;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * API 路由：把原来 Spring 的 GameController / RulesController 手写实现一遍。
@@ -45,42 +38,17 @@ import java.util.concurrent.ConcurrentHashMap;
  * 前端调用方式与网页版完全一致，返回体同样是 {success, data, message} 三段式，
  * 所以 assets 里的前端代码一行都不用改。
  *
+ * <p>本类只做两件事：认路径、把活派给 api 包里的业务域。
+ * 房间与对局的那一大块在 {@link RoomApi}，钱包在 {@link WalletService}，档案在 {@link ProfileService}。
+ *
  * @author PC
  */
-public class ApiRouter {
+public class ApiRouter extends ApiService {
 
     private static final String TAG = "ApiRouter";
-    /** O-06 限流窗口：10 秒 */
-    private static final long ACTION_WINDOW_MS = 10000L;
-    /** O-06 限流额度：一个座位 10 秒最多 60 个动作 */
-    private static final int ACTION_LIMIT = 60;
-    /** 座位 token → {窗口起点, 窗口内动作数}，只在内存里，重启即清 */
-    private final Map<String, long[]> actionWindow = new ConcurrentHashMap<>();
-    /**
-     * OO-13：撞号限频的窗口长度。房间号只有 6 位，一万个号挨个试是可行的，
-     * 但同一个人一分钟撞 10 次就不像「记错房号」了。
-     */
-    private static final long JOIN_WINDOW_MS = 60 * 1000L;
-    /** OO-13：同一来源一分钟内允许撞空几次，超过就一分钟内一律拒 */
-    private static final int JOIN_FAIL_LIMIT = 10;
-    /** OO-13：撞号的窗口计数，逻辑在 {@link JoinThrottle} 里（单独一个类好单测） */
-    private final JoinThrottle joinThrottle = new JoinThrottle(JOIN_WINDOW_MS, JOIN_FAIL_LIMIT);
-    /**
-     * 当前请求的来源 IP。由 {@code LocalServer} 在 handle 时放进来，线程内有效。
-     * <p>用 ThreadLocal 不用成员变量：NanoHTTPD 一个线程一个请求，共用成员会串到别人身上。
-     * 单测直接调 handle 时没有来源，限频自动跳过。
-     */
-    private static final ThreadLocal<String> REMOTE_IP = new ThreadLocal<>();
 
-    /** VIP 等级门槛（累计充值元），从低到高；等级 = 命中档位序号 */
-    /** 身份名门槛（积分），从低到高；和 {@code 白丁…状元} 那张名字表一一对应 */
     private final GameService gameService;
     private final Context context;
-    private final Gson gson;
-    /** 本机钱包：不在牌局里充的分先存这儿，坐进牌桌时再上分 */
-    private final WalletStore walletStore;
-    /** 充值订单账：钱没到账之前，谁也不能凭订单加分 */
-    private final OrderStore orderStore;
     /**
      * 本机设备身份：一台机器一个不可变 token，入座时当玩家身份用
      */
@@ -101,33 +69,48 @@ public class ApiRouter {
     /** 牌桌聊天 */
     private final ChatService chatService;
 
-    /** 设备账本：积分读写的唯一出口（按 token 认，昵称只做显示名） */
-    private final DeviceLedger ledger;
-
     /** 钱包：余额、改名、换机码 */
     private final WalletService walletService;
 
     /** 玩家档案：本机档案文件与座位上的头像 / 称号 / VIP */
     private final ProfileService profileService;
 
+    /** 房间与对局：建房、入座、准备、摇骰、出牌、托管、退出、踢人（2.0.195 从本类拆出） */
+    private final RoomApi roomApi;
+
     public ApiRouter(Context context, GameService gameService) {
+        this(context, gameService, new GsonBuilder().serializeNulls().create());
+    }
+
+    /**
+     * 带序列化器的构造：Java 要求 {@code super()} 只能是第一句，所以拆成两层。
+     *
+     * <p>为什么要共用同一个 {@link Gson}：路由与各个业务域如果各建一个，
+     * 同一份数据在不同接口里可能序列化成两种形状，前端得写两套解析。
+     *
+     * @param context     上下文
+     * @param gameService 房间表
+     * @param gson        序列化器
+     */
+    private ApiRouter(Context context, GameService gameService, Gson gson) {
+        super(gson);
         this.context = context.getApplicationContext();
         this.gameService = gameService;
-        this.walletStore = new WalletStore(this.context);
-        this.orderStore = new OrderStore(this.context);
         this.deviceIdentity = DeviceIdentity.get(this.context);
-        this.ledger = new DeviceLedger(this.gameService, this.walletStore, this.deviceIdentity);
+        WalletStore walletStore = new WalletStore(this.context);
+        OrderStore orderStore = new OrderStore(this.context);
+        // 设备账本：积分读写的唯一出口（按 token 认，昵称只做显示名）
+        DeviceLedger ledger = new DeviceLedger(this.gameService, walletStore, this.deviceIdentity);
         this.skinCatalog = new SkinCatalog(this.context);
         this.localArchive = new LocalArchive(this.context, this.deviceIdentity);
-        // 不要序列化 null，和 Spring 的 Jackson 默认行为保持一致，省流量也更干净
-        this.gson = new GsonBuilder().serializeNulls().create();
-        this.payService = new PayService(this.gson, this.orderStore, this.ledger);
-        this.linkService = new LinkService(this.context, this.gson, this.walletStore, this.ledger);
-        this.chatService = new ChatService(this.gson, this.gameService);
-        this.profileService = new ProfileService(this.context, this.gson, this.ledger, this.orderStore,
+        this.payService = new PayService(gson, orderStore, ledger);
+        this.linkService = new LinkService(this.context, gson, walletStore, ledger);
+        this.chatService = new ChatService(gson, this.gameService);
+        this.profileService = new ProfileService(this.context, gson, ledger, orderStore,
                 this.localArchive, this.deviceIdentity);
-        this.walletService = new WalletService(this.gson, this.gameService, this.ledger, this.orderStore,
-                this.walletStore, this.profileService);
+        this.walletService = new WalletService(gson, this.gameService, ledger, orderStore,
+                walletStore, this.profileService);
+        this.roomApi = new RoomApi(gson, this.gameService, this.profileService, ledger, this.deviceIdentity);
         this.walletService.dedupeWalletAgainstArchive();
     }
 
@@ -159,133 +142,19 @@ public class ApiRouter {
      */
     public ApiResult handle(String method, String path, Map<String, List<String>> query, String body,
                          String remote) {
-        REMOTE_IP.set(remote);
+        RoomApi.bindRemote(remote);
         try {
             return dispatch(method, path, query, body);
         } catch (ApiException apiException) {
-            return json(fail(apiException.getMessage()));
+            return json(ApiResponses.fail(apiException.getMessage()));
         } catch (Exception exception) {
             Log.e(TAG, "接口处理异常: " + method + " " + path, exception);
             // O-29：光在 logcat 里没用，玩家导出时得能看到这一条
             RunLog.exception("api", "接口处理异常 " + method + " " + path, exception);
-            return json(fail("服务器异常：" + exception.getMessage()));
+            return json(ApiResponses.fail("服务器异常：" + exception.getMessage()));
         } finally {
-            REMOTE_IP.remove();
+            RoomApi.clearRemote();
         }
-    }
-
-    /* ================================================================== */
-    /* 请求体                                                              */
-    /* ================================================================== */
-
-    public static class CreateRequest {
-        public String playerName;
-        public String roomName;
-        public String mode;
-        public GameSettings settings;
-        /** 建房间这位的头像 / 称号 / VIP：同房其他人要看得见（BUG-073） */
-        public String avatar;
-        public String title;
-        public Integer vip;
-    }
-
-    /**
-     * OO-13：这个来源还能不能再试一次入座。计数逻辑全在 {@link JoinThrottle}。
-     *
-     * @param ip 来源地址，null / 空表示不限制
-     * @return 还能试返回 true
-     */
-    private boolean joinAllowed(String ip) {
-        return joinThrottle.allowed(ip, System.currentTimeMillis());
-    }
-
-    /**
-     * OO-13：记一次「房号撞空」，到达阈值时往运行日志里留一条（设置页导出能看到来源）。
-     *
-     * @param ip     来源地址，null / 空不记
-     * @param roomId 试过的房号
-     */
-    private void noteJoinMiss(String ip, String roomId) {
-        if (ip == null || ip.isEmpty()) {
-            return;
-        }
-        long now = System.currentTimeMillis();
-        if (joinThrottle.miss(ip, now)) {
-            // 同一窗口只报一次：撞够阈值那一下记一条，导出运行日志时能看出是谁在扫
-            RunLog.warn("JOIN", "来源 " + ip + " 一分钟内撞了 " + joinThrottle.count(ip, now)
-                    + " 次房号（最后一次 " + roomId + "），后面的请求先拒掉");
-        }
-    }
-
-    /**
-     * 处理 `POST /api/rooms/join`：按房号入座，顺手发 token 与这张会话票。
-
-     * @param body 请求体（房号、昵称、设备 token、头像档案）
-     * @return 座位信息 + 这一座的初始状态
-     */
-    private ApiResult joinRoom(String body) {
-        JoinRequest req = parse(body, JoinRequest.class);
-        if (req == null) {
-            throw new ApiException("参数错误");
-        }
-        String playerName = clean(req.playerName, "玩家");
-        // 加入者带了设备 token 就用他的：LAN 模式下服务端在本机（房主），
-        // 直接用 deviceIdentity 会把所有加入者都识别成房主本人，永远占不到新座位
-        String joinToken = req.deviceToken == null ? "" : req.deviceToken.trim();
-        // 空 token 绝不能退回房主自己的 deviceIdentity：LAN 模式下服务端就跑在房主这台机器上，
-        // 退回去等于把每个加入者都当成房主本人（同一个 token 命中「已在座」，座位、分数、
-        // 房主身份一起被接管）。空 token 交给 addHuman 用随机 UUID 新开一座。
-        // 扫码进房（浏览器，没有原生桥）以前就踩在这里，见 change.md 第一百零七节。
-        // OO-13：先看这个来源这一分钟撞空几次，撞够了直接拒，不再往下遍历房间表
-        String ip = REMOTE_IP.get();
-        if (!joinAllowed(ip)) {
-            throw new ApiException("试得太频繁了，等一分钟再试");
-        }
-        GamePlayer me;
-        try {
-            me = gameService.joinRoom(req.roomId, playerName,
-                    joinToken.isEmpty() ? null : joinToken);
-        } catch (ApiException apiException) {
-            // 只有「房间不存在」算撞号；房间满了、已经开局这些是正常失败，不计
-            if (apiException.getMessage() != null && apiException.getMessage().contains("房间不存在")) {
-                noteJoinMiss(ip, req.roomId);
-            }
-            throw apiException;
-        }
-        Room room = gameService.require(req.roomId);
-        // BUG-073：把加入者的头像 / 称号 / VIP 记到座位上，别人才看得见
-        profileService.applyProfile(room, me, req.avatar, req.title, req.vip);
-        // 之前充的分还在钱包里，坐下就上桌
-        ledger.mergeWallet(room, playerName, me.getToken());
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("roomId", room.getId());
-        data.put("token", me.getToken());
-        // O-06：会话票据，跟着入座一起发；之后动这一座都要带上它
-        data.put("ticket", me.getTicket());
-        data.put("seat", me.getSeat());
-        data.put("state", GameView.build(room, me));
-        return broadcast(json(ok(data)), room.getId());
-    }
-
-    public static class TokenRequest {
-        public String token;
-        /** 借分用：看完广告后服务端发的票 */
-        public String ticket;
-    }
-
-    public static class ActionRequest {
-        public String token;
-        public String type;
-        public Integer tileId;
-        public Integer tileCode;
-        public Integer chiIndex;
-        /** O-06：入座时发的那张会话票据，光有 token 不动这一座 */
-        public String ticket;
-        /**
-         * O-07：这一手的序号，前端按座位只增不减。
-         * 弱网重发时带同一个号，服务端认出来就不再执行第二遍；老客户端不带（null）照旧。
-         */
-        public Integer seq;
     }
 
     /**
@@ -302,7 +171,7 @@ public class ApiRouter {
         // p[0] 是空串，p[1] = "api"
 
         if (arguments.length < 3) {
-            return json(fail("接口不存在"));
+            return json(ApiResponses.fail("接口不存在"));
         }
 
         /* ---------------------------- 文档 ---------------------------- */
@@ -410,7 +279,7 @@ public class ApiRouter {
             }
             if (arguments.length == 4 && "orders".equals(arguments[3])) {
                 if (!"POST".equals(method)) {
-                    return json(fail("请用 POST 下单"));
+                    return json(ApiResponses.fail("请用 POST 下单"));
                 }
                 return payService.createPayOrder(body);
             }
@@ -426,11 +295,11 @@ public class ApiRouter {
             }
             if (arguments.length == 4 && "recharge".equals(arguments[3])) {
                 // 直充入口下线：钱没到就加分等于白送，改走 /api/pay/orders 下单
-                return json(fail("充值已改为支付到账后自动加分，请用微信或支付宝完成支付"));
+                return json(ApiResponses.fail("充值已改为支付到账后自动加分，请用微信或支付宝完成支付"));
             }
             if (arguments.length == 4 && "rename".equals(arguments[3])) {
                 if (!"POST".equals(method)) {
-                    return json(fail("请用 POST 提交改名"));
+                    return json(ApiResponses.fail("请用 POST 提交改名"));
                 }
                 return walletService.renameWallet(body);
             }
@@ -441,7 +310,7 @@ public class ApiRouter {
                 }
                 return walletService.exportMigrate(first(query, "playerName"));
             }
-            return json(fail("接口不存在"));
+            return json(ApiResponses.fail("接口不存在"));
         }
 
         /* ------------------------ 连连看休息局 ------------------------ */
@@ -454,105 +323,105 @@ public class ApiRouter {
             }
             if (arguments.length == 4 && "start".equals(arguments[3])) {
                 if (!"POST".equals(method)) {
-                    return json(fail("请用 POST 领开局票据"));
+                    return json(ApiResponses.fail("请用 POST 领开局票据"));
                 }
                 return linkService.linkStart(body);
             }
             if (arguments.length == 4 && "report".equals(arguments[3])) {
                 if (!"POST".equals(method)) {
-                    return json(fail("请用 POST 上报本局成绩"));
+                    return json(ApiResponses.fail("请用 POST 上报本局成绩"));
                 }
                 return linkService.linkReport(body);
             }
-            return json(fail("接口不存在"));
+            return json(ApiResponses.fail("接口不存在"));
         }
 
         if (!"rooms".equals(arguments[2])) {
-            return json(fail("接口不存在"));
+            return json(ApiResponses.fail("接口不存在"));
         }
 
         /* ------------------------- /api/rooms ------------------------- */
         if (arguments.length == 3) {
             if ("POST".equals(method)) {
-                return createRoom(body);
+                return roomApi.createRoom(body);
             }
             // OO-02：房间列表下线。以前 GET /api/rooms 把这一网段所有开着的房间
             // （房号 + 人数 + 状态）一次吐出来，谁都能扫一遍就知道有哪几桌。
             // 加入只认房号：房主念号，或者扫二维码里带地址的那串，不再靠「第一间」瞎蒙。
-            return json(fail("房间列表已下线，请用房号加入"));
+            return json(ApiResponses.fail("房间列表已下线，请用房号加入"));
         }
         if (arguments.length == 4 && !"join".equals(arguments[3])) {
             // BUG-121：前端「带房号直连」一直在调 GET /api/rooms/{id}，服务端以前
             // 没有这条路由，回的是「接口不存在」，于是房号填对了也报
             // 「房主这台机器上没有房间 XXX」。这里补上，只回存在与否。
-            return exists(arguments[3]);
+            return roomApi.exists(arguments[3]);
         }
 
         /* ---------------------- /api/rooms/join ----------------------- */
         if (arguments.length == 4 && "join".equals(arguments[3])) {
-            return joinRoom(body);
+            return roomApi.joinRoom(body);
         }
         // 兜底：有人把 roomId 也塞进路径了（/api/rooms/{id}/join），照样能进
         if (arguments.length == 5 && "join".equals(arguments[4])) {
-            return joinRoom(body);
+            return roomApi.joinRoom(body);
         }
 
         if (arguments.length < 4) {
-            return json(fail("接口不存在"));
+            return json(ApiResponses.fail("接口不存在"));
         }
 
         String roomId = arguments[3];
 
         /* ------------------- /api/rooms/{id}/exists ------------------- */
         if (arguments.length == 5 && "exists".equals(arguments[4])) {
-            return exists(roomId);
+            return roomApi.exists(roomId);
         }
 
         /* ------------------- /api/rooms/{id}/{op} -------------------- */
         if (arguments.length == 5) {
             String op = arguments[4];
             if ("state".equals(op)) {
-                return state(roomId, first(query, "token"), first(query, "ticket"),
+                return roomApi.state(roomId, first(query, "token"), first(query, "ticket"),
                     first(query, "since"));
             }
             if ("start".equals(op)) {
-                return start(roomId, body);
+                return roomApi.start(roomId, body);
             }
             if ("ready".equals(op)) {
-                return ready(roomId, body);
+                return roomApi.ready(roomId, body);
             }
             if ("addAi".equals(op)) {
-                return addAi(roomId, body);
+                return roomApi.addAi(roomId, body);
             }
             if ("roll".equals(op)) {
-                return roll(roomId, body);
+                return roomApi.roll(roomId, body);
             }
             if ("next".equals(op)) {
-                return next(roomId, body);
+                return roomApi.next(roomId, body);
             }
             if ("loan".equals(op)) {
-                return loan(roomId, body);
+                return roomApi.loan(roomId, body);
             }
             if ("adStart".equals(op)) {
-                return startLoanAd(roomId, body);
+                return roomApi.startLoanAd(roomId, body);
             }
             // BUG-051：托管中的人点一下就把座位收回去（前端点「托管中」那个角标走这里）
             if ("reclaim".equals(op)) {
-                return reclaimSeat(roomId, body);
+                return roomApi.reclaimSeat(roomId, body);
             }
             // 吃 / 碰 / 杠 / 扭 的按钮摆着没人点，前端到点直接把这一座交给电脑
             if ("manage".equals(op)) {
-                return manageSeat(roomId, body);
+                return roomApi.manageSeat(roomId, body);
             }
             if ("leave".equals(op)) {
-                return leave(roomId, body);
+                return roomApi.leave(roomId, body);
             }
             // 房主踢人：房主踢掉任意玩家（包括 AI），被踢者牌局中转 AI 托管、等待中直接移除
             if ("kick".equals(op)) {
-                return kick(roomId, body);
+                return roomApi.kick(roomId, body);
             }
             if ("action".equals(op)) {
-                return action(roomId, body);
+                return roomApi.action(roomId, body);
             }
             if ("chat".equals(op)) {
                 if ("POST".equals(method)) {
@@ -562,284 +431,7 @@ public class ApiRouter {
             }
         }
 
-        return json(fail("接口不存在"));
-    }
-
-    /**
-     * 把请求体 JSON 解析成指定类型。
-
-     * @param body 请求体原文
-     * @param type 目标类型
-     * @param <T>  目标类型
-     * @return 解析结果；body 为空时返回 null
-     * @throws ApiException 格式不对时抛「参数格式错误」
-     */
-    private <T> T parse(String body, Class<T> type) {
-        if (body == null || body.trim().isEmpty()) {
-            return null;
-        }
-        try {
-            return gson.fromJson(body, type);
-        } catch (Exception exception) {
-            throw new ApiException("参数格式错误");
-        }
-    }
-
-    /* ================================================================== */
-    /* 业务                                                                */
-    /* ================================================================== */
-
-    /**
-     * 建房：按请求体里的房间名 / 昵称 / 规则建一个房间，并把建房人坐上第一个空座。
-     *
-     * @param body JSON 请求体（roomName、playerName、mode、settings）
-     * @return 房间号、房主 token 与首帧状态
-     */
-    private ApiResult createRoom(String body) {
-        CreateRequest req = parse(body, CreateRequest.class);
-        if (req == null) {
-            req = new CreateRequest();
-        }
-        String playerName = clean(req.playerName, "玩家");
-        boolean single = "single".equalsIgnoreCase(req.mode);
-        Room room = gameService.createRoom(req.roomName, playerName, req.settings, single, deviceIdentity.token());
-        GamePlayer host = room.getSeats()[0] == null ? room.getSeats()[1] : room.getSeats()[0];
-        if (host == null) {
-            throw new ApiException("房间创建失败");
-        }
-        // BUG-073：房主自己的头像 / 称号 / VIP 也记上，加入者才看得见
-        profileService.applyProfile(room, host, req.avatar, req.title, req.vip);
-        // 之前充的分还在钱包里，坐下就上桌
-        ledger.mergeWallet(room, playerName, host.getToken());
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("roomId", room.getId());
-        data.put("token", host.getToken());
-        // O-06：房主也拿一张票，自己那一座的动作同样要验
-        data.put("ticket", host.getTicket());
-        data.put("seat", host.getSeat());
-        data.put("single", room.isSinglePlayer());
-        data.put("state", GameView.build(room, host));
-        return broadcast(json(ok(data)), room.getId());
-    }
-
-    /**
-     * 取某座位的房间状态视图，带增量判断（`since` 没变就回 unchanged）。
-
-     * @param room  房间
-     * @param token 座位令牌
-     * @return 状态视图
-     */
-    private Map<String, Object> state(Room room, String token) {
-        // O-03：结账、认回座位、找座、标记在线、巡检托管合并成一次锁，
-        // 后面的视图拼装（GameView.build）不在临界区里，别让出牌排在快照后面
-        GamePlayer me = room.prepareState(token);
-        if (me == null) {
-            throw new ApiException("你已不在该房间中");
-        }
-        return GameView.build(room, me);
-    }
-
-    /**
-     * 房号存不存在。只回一个布尔，房名 / 人数 / 开局状态一律不给。
-
-     * @param roomId 房号
-     * @return {exists: true|false}
-     */
-    private ApiResult exists(String roomId) {
-        // OO-02：只回「有没有」。房名、人数、开没开局都是别人局里的信息，
-        // 不能让局域网里随便一台设备靠枚举房号看出来（BUG-040 那次只砍了列表，这里漏着）。
-        String ip = REMOTE_IP.get();
-        Room room = gameService.find(roomId);
-        if (room == null) {
-            // 查一间不存在的房 = 撞号，和 join 共用同一个窗口计数，扫房号的照样被拦
-            if (!joinAllowed(ip)) {
-                throw new ApiException("试得太频繁了，等一分钟再试");
-            }
-            noteJoinMiss(ip, roomId);
-        }
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("exists", room != null);
-        return json(ok(data));
-    }
-
-    /**
-     * 开局（发牌定庄）。前端现在不直接调，改由「四家都准备」自动触发。
-
-     * @param roomId 房号
-     * @param body   请求体（token + 会话票）
-     * @return 开局后的状态
-     */
-    private ApiResult start(String roomId, String body) {
-        TokenRequest req = parse(body, TokenRequest.class);
-        String token = req == null ? null : req.token;
-        Room room = gameService.require(roomId);
-        // BUG-108：开局会改房间状态（发牌、定庄、所有人进 PLAYING），光有 token 不够。
-        // 前端已经不再直接调 /start（改由 ready 四家齐自动开局），这里加验票不影响现有流程。
-        SeatGuard.check(room, token, req == null ? null : req.ticket);
-        String err = room.start(token);
-        if (err != null) {
-            throw new ApiException(err);
-        }
-        return broadcast(json(ok(state(room, token))), roomId);
-    }
-
-    /** 等待房间里点「准备」：四家都准备好就自动开局 */
-    private ApiResult ready(String roomId, String body) {
-        TokenRequest req = parse(body, TokenRequest.class);
-        String token = req == null ? null : req.token;
-        Room room = gameService.require(roomId);
-        // BUG-108：会改房间状态的接口统一验票。以前这块只认 token，同网段抓到 token
-        // 就能替别人准备 / 加电脑 / 开下一局。
-        SeatGuard.check(room, token, req == null ? null : req.ticket);
-        String err = room.ready(token);
-        if (err != null) {
-            throw new ApiException(err);
-        }
-        return broadcast(json(ok(state(room, token))), roomId);
-    }
-
-    /**
-     * 往空位补一个电脑玩家。
-
-     * @param roomId 房号
-     * @param body   请求体（token + 会话票）
-     * @return 补位后的状态
-     */
-    private ApiResult addAi(String roomId, String body) {
-        TokenRequest req = parse(body, TokenRequest.class);
-        String token = req == null ? null : req.token;
-        Room room = gameService.require(roomId);
-        SeatGuard.check(room, token, req == null ? null : req.ticket);
-        if (!room.isOwner(token)) {
-            throw new ApiException("只有房主可以添加电脑");
-        }
-        if (room.getStatus() == Room.Status.PLAYING) {
-            throw new ApiException("游戏已开始");
-        }
-        if (room.freeSeat() < 0) {
-            throw new ApiException("房间已满");
-        }
-        room.addAi();
-        room.touch();
-        return broadcast(json(ok(state(room, token))), roomId);
-    }
-
-    /** 玩家点「投骰子」：开局摇骰这一步等真人点了才滚骰子 */
-    private ApiResult roll(String roomId, String body) {
-        TokenRequest req = parse(body, TokenRequest.class);
-        String token = req == null ? null : req.token;
-        Room room = gameService.require(roomId);
-        // BUG-108：托管中座位 token 已是 ai-*，这里用宽松验票（认 reclaimToken 上的票）
-        if (!room.checkTicketLoose(token, req == null ? null : req.ticket)) {
-            throw new ApiException("会话已过期，请重新进房");
-        }
-        // BUG-051：托管中被摇醒了，点一下骰子就把座位收回
-        room.reclaim(token, true);
-        String err = room.rollDice(token);
-        if (err != null) {
-            throw new ApiException(err);
-        }
-        return broadcast(json(ok(state(room, token))), roomId);
-    }
-
-    /**
-     * 本局结束后的「再来一局」：清桌面、回到等待，或直接开下一手。
-
-     * @param roomId 房号
-     * @param body   请求体（token + 会话票）
-     * @return 推进后的状态
-     */
-    private ApiResult next(String roomId, String body) {
-        TokenRequest req = parse(body, TokenRequest.class);
-        String token = req == null ? null : req.token;
-        Room room = gameService.require(roomId);
-        SeatGuard.check(room, token, req == null ? null : req.ticket);
-        String err = room.nextHand(token);
-        if (err != null) {
-            throw new ApiException(err);
-        }
-        return broadcast(json(ok(state(room, token))), roomId);
-    }
-
-    /**
-     * 借分：拿看完广告的那张票换分，够开局就把牌局推起来。
-
-     * @param roomId 房号
-     * @param body   请求体（token + 广告票）
-     * @return 借完分后的状态
-     */
-    private ApiResult loan(String roomId, String body) {
-        TokenRequest req = parse(body, TokenRequest.class);
-        String token = req == null ? null : req.token;
-        Room room = gameService.require(roomId);
-        String err = room.loan(token, req == null ? null : req.ticket);
-        if (err != null) {
-            throw new ApiException(err);
-        }
-        return broadcast(json(ok(state(room, token))), roomId);
-    }
-
-    /**
-     * 吃 / 碰 / 杠 / 扭 这些按钮摆出来以后一直没人点 —— 客户端到点调这里，
-     * 把这一座交给电脑接着打，另外三家不用干等。
-     *
-     * <p>和 {@link #reclaimSeat} 是一对：托管之后玩家点一下「托管中」的胶囊就收回来。
-     * 已经转成电脑了也不报错，直接把最新状态给他。
-     */
-    private ApiResult manageSeat(String roomId, String body) {
-        TokenRequest req = parse(body, TokenRequest.class);
-        String token = req == null ? null : req.token;
-        Room room = gameService.require(roomId);
-        if (token == null || token.trim().isEmpty()) {
-            throw new ApiException("缺少令牌");
-        }
-        // BUG-108：托管之后 token 变成 ai-*，宽松验票认 reclaimToken 那张票
-        if (!room.checkTicketLoose(token, req == null ? null : req.ticket)) {
-            throw new ApiException("会话已过期，请重新进房");
-        }
-        room.manageByToken(token, "按钮摆着没点");
-        return broadcast(json(ok(state(room, token))), roomId);
-    }
-
-    /**
-     * BUG-051：托管中的人主动点「托管中」那个角标，把座位收回来。
-     * <p>只认原设备 token（掉线转电脑后座位 token 已是 ai-*）。
-     */
-    private ApiResult reclaimSeat(String roomId, String body) {
-        TokenRequest req = parse(body, TokenRequest.class);
-        String token = req == null ? null : req.token;
-        Room room = gameService.require(roomId);
-        if (token == null || token.trim().isEmpty()) {
-            throw new ApiException("缺少令牌");
-        }
-        // BUG-108：同上，托管座位用宽松验票
-        if (!room.checkTicketLoose(token, req == null ? null : req.ticket)) {
-            throw new ApiException("会话已过期，请重新进房");
-        }
-        // 收不回来（本来就不是托管）也不报错：直接把最新状态给他
-        room.reclaim(token, true);
-        return broadcast(json(ok(state(room, token))), roomId);
-    }
-
-    /**
-     * 开始看借分广告：领一张票。
-     *
-     * <p>票记在服务端，看满 30 秒才允许换分；前端切后台、刷新页面都绕不过这张票。
-     */
-    private ApiResult startLoanAd(String roomId, String body) {
-        TokenRequest req = parse(body, TokenRequest.class);
-        String token = req == null ? null : req.token;
-        Room room = gameService.require(roomId);
-        // BUG-108：借分票据等同于「凭票可以换分」，比开局还敏感，必须验票
-        SeatGuard.check(room, token, req == null ? null : req.ticket);
-        Room.LoanAdTicket ticket = room.startLoanAd(token);
-        if (ticket.error != null) {
-            throw new ApiException(ticket.error);
-        }
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("ticket", ticket.ticket);
-        data.put("seconds", ticket.seconds);
-        return json(ok(data));
+        return json(ApiResponses.fail("接口不存在"));
     }
 
     /* ================================================================== */
@@ -923,273 +515,9 @@ public class ApiRouter {
         return securityStatus(cleared);
     }
 
-    /**
-     * 本人离开房间：等待中直接清座，牌局中按中途退出扣分。
-
-     * @param roomId 房号
-     * @param body   请求体（token + 会话票）
-     * @return 离开结果
-     */
-    private ApiResult leave(String roomId, String body) {
-        TokenRequest req = parse(body, TokenRequest.class);
-        String token = req == null ? null : req.token;
-        Room room = gameService.find(roomId);
-        // O-06：退出也要验票——不然拿别人 token 就能把人从牌桌上踹下来（未打完还要扣分）
-        if (room != null && room.findByToken(token) != null) {
-            SeatGuard.check(room, token, req == null ? null : req.ticket);
-        }
-        if (room != null) {
-            // 退房这一刻的分先记账：quit 之后这个座位就没人了，分数再也找不回来
-            room.persistScores();
-            // 牌局中也要能真退：这一家转电脑托管，别家不用干等（removeByToken 在牌局中会直接拒绝）
-            room.quitByToken(token);
-            if (!room.hasHuman()) {
-                // 一个真人都不剩（单机退出就是这种）：整间散掉，别让电脑自己打给自己看
-                room.close();
-                gameService.remove(roomId);
-            }
-        }
-        return broadcast(json(ok(null)), roomId);
-    }
-
-    /**
-     * 房主踢人：房主（ownerToken 对得上）可以踢掉任意玩家，包括电脑。
-     * <p>
-     * 规则（BUG-046 按产品口径收紧）：
-     * - 只在**摇骰子开局之前**能踢：等待房间里、或上一局已结算还没开下一局；
-     * - 牌局一旦开打就不能踢人，被踢者牌都在手上了，一踢就转电脑、桌面分跟账本对不上；
-     * - 想走只能本人点退出，未打完的退出按 {@link Room#QUIT_PENALTY} 扣分；
-     * - 房主踢自己 = leave；
-     * - 最后一个真人自行退出 → 整间散场，散场前按荒庄结一次（{@link Room#close()}）。
-     *
-     * @param roomId 房间号
-     * @param body   {token: 房主token, targetSeat: 被踢者座位号}（旧的 targetToken 仍兼容）
-     */
-    private ApiResult kick(String roomId, String body) {
-        Map<?, ?> map = parse(body, Map.class);
-        String token = map == null || map.get("token") == null ? null : String.valueOf(map.get("token"));
-        String target = map == null || map.get("targetToken") == null ? null : String.valueOf(map.get("targetToken"));
-        // BUG-071：token 只发给本人（BUG-001），房主那一份里别人座位没有 token，
-        // 所以踢人改按座位号寻址；targetToken 只留给老前端兜底。
-        int targetSeat = -1;
-        if (map != null && map.get("targetSeat") != null) {
-            // BUG-119：gson 把 body 解析成 Map 时，JSON 里的数字是 Double（1 → 1.0），
-            // 原来直接 Integer.parseInt("1.0") 必抛 —— 前端「叉出去」按座位号传的正是不带引号的数字，
-            // 所以这个按钮一直是「按一下就报座位号不对」。这里按 double 解析再取整，字符串 "1" 照样能过。
-            try {
-                targetSeat = (int) Math.round(Double.parseDouble(String.valueOf(map.get("targetSeat")).trim()));
-            } catch (NumberFormatException numberFormatException) {
-                throw new ApiException("座位号不对");
-            }
-        }
-        Room room = gameService.find(roomId);
-        if (room == null) {
-            throw new ApiException("房间不存在或已关闭");
-        }
-        // BUG-108：踢人是最该验票的一个（能踢任何人、还是即时生效），光靠 isOwner(token) 不够 ——
-        // 同网段抓到房主 token 就能把人踹下桌。body 是裸 Map，票从 m 里取。
-        SeatGuard.check(room, token, map == null || map.get("ticket") == null ? null : String.valueOf(map.get("ticket")));
-        if (!room.isOwner(token)) {
-            throw new ApiException("只有房主才能踢人");
-        }
-        GamePlayer me = room.findByToken(token);
-        if (targetSeat >= 0) {
-            if (me != null && me.getSeat() == targetSeat) {
-                throw new ApiException("不能踢自己");
-            }
-            if (targetSeat > 3) {
-                throw new ApiException("座位号不对");
-            }
-            target = room.getSeats()[targetSeat] == null ? null : room.getSeats()[targetSeat].getToken();
-            if (target == null) {
-                throw new ApiException("这个座位已经没人了");
-            }
-        } else if (target == null || target.equals(token)) {
-            throw new ApiException("不能踢自己");
-        }
-        if (room.isPlaying()) {
-            throw new ApiException("牌局已开始，不能踢人；要离开只能本人点退出，未打完会扣分");
-        }
-        GamePlayer victim = room.findByToken(target);
-        if (victim == null) {
-            throw new ApiException("这个玩家已经不在房间里了");
-        }
-        room.persistScores();
-        // 等待中（WAITING）→ 直接移除；牌局中（PLAYING）→ 转 AI 托管
-        boolean removed = room.removeByToken(target);
-        if (!removed) {
-            room.quitByToken(target);
-        }
-        if (!room.hasHuman()) {
-            room.close();
-            gameService.remove(roomId);
-        }
-        Log.i(TAG, "kick: room=" + roomId + " 房主踢 " + victim.getName() + "(" + target + ") removed=" + removed);
-        return broadcast(json(ok(null)), roomId);
-    }
-
-    /**
-     * 打牌动作：出牌 / 吃 / 碰 / 杠 / 胡 / 摇混，统一从这里进。
-
-     * @param roomId 房号
-     * @param body   请求体（token + 会话票 + 动作 + 序号）
-     * @return 动作后的状态
-     */
-    private ApiResult action(String roomId, String body) {
-        ActionRequest req = parse(body, ActionRequest.class);
-        Room room = gameService.require(roomId);
-        if (req == null || req.type == null) {
-            throw new ApiException("参数错误");
-        }
-        Action action = new Action(parseType(req.type));
-        if (req.tileId != null) {
-            action.setTileId(req.tileId);
-        }
-        if (req.tileCode != null) {
-            action.setTileCode(req.tileCode);
-        }
-        if (req.chiIndex != null) {
-            action.setChiIndex(req.chiIndex);
-        }
-        // BUG-051 / BUG-070：人一动手，托管的座位立刻还给他（这一手算他自己的）
-        room.reclaim(req.token, true);
-        // O-06：光有 token 不动这一座，还得带上入座时发的那张票
-        SeatGuard.check(room, req.token, req.ticket);
-        int seq = req.seq == null ? 0 : req.seq;
-        if (room.isReplayAction(req.token, seq)) {
-            // O-07：同一个 seq 又来了一遍（上一次其实已经执行，只是回包丢了）。
-            // 不再执行，直接把当前快照回给他，前端看到的就是「打出去了」。
-            Log.i(TAG, "重复动作，直接回快照：room=" + roomId + " seq=" + seq);
-            return broadcast(json(ok(state(room, req.token))), roomId);
-        }
-        if (tooManyActions(req.token)) {
-            throw new ApiException("操作太频繁，缓一下再点");
-        }
-        String err = room.act(req.token, action);
-        if (err != null) {
-            throw new ApiException(err);
-        }
-        room.markActionSeq(req.token, seq);
-        return broadcast(json(ok(state(room, req.token))), roomId);
-    }
-
-    /**
-     * O-06 粗限流：同一个座位 10 秒内最多 60 个动作。
-     *
-     * <p>正常打牌一秒最多两三手，60 是给「碰完立刻打」这种连招留的余量；
-     * 超过这个数不是脚本就是有东西在死循环重发。
-     *
-     * @param token 座位凭据
-     * @return 超了给 true
-     */
-    private boolean tooManyActions(String token) {
-        if (token == null || token.isEmpty()) {
-            return false;
-        }
-        long now = System.currentTimeMillis();
-        long[] slot = actionWindow.get(token);
-        if (slot == null || now - slot[0] > ACTION_WINDOW_MS) {
-            actionWindow.put(token, new long[]{now, 1});
-            return false;
-        }
-        slot[1]++;
-        return slot[1] > ACTION_LIMIT;
-    }
-
-    /**
-     * 拉一次房间快照（O-06 起要验票，O-01 起带版本号）。
-     *
-     * <p>以前光凭 token 就能拿到自己那一手牌——同一个局域网里知道别人 token 的人就能「看牌」。
-     * 现在入座时发的那张票据对不上就不给。
-     *
-     * <p>O-01：客户端把上一帧的 {@code seq} 当 {@code since} 带回来，内容一模一样就只回
-     * {@code {unchanged:true, seq}} 这一小段（几十字节），前端直接跳过重绘。
-     * 380ms 一帧的轮询里绝大多数帧都是没变化的，省下的是带宽和发热，界面一个像素都不用改。
-     *
-     * @param roomId 房间号
-     * @param token  座位凭据
-     * @param ticket 会话票据
-     * @param since  客户端手上那一帧的版本号；空 / 解析不了就回全量
-     * @return 状态
-     */
-    private ApiResult state(String roomId, String token, String ticket, String since) {
-        Room room = gameService.require(roomId);
-        // 掉线被转电脑的座位先按原 token 认回来，再验票——不然「人回来了却打不开牌桌」
-        room.reclaim(token, false);
-        SeatGuard.check(room, token, ticket);
-        Map<String, Object> view = state(room, token);
-        // P1：这一座的动作序号起点。前端 seq 只活在页面内存里，刷新 / 重进房间会从 1 重数，
-        // 而服务端已经记到十几，会被当重复请求丢掉（点了没反应），所以把起点一起带下去
-        view.put("actSeq", room.lastActionSeqOf(token));
-        int seq = ViewDigest.of(view);
-        view.put("seq", seq);
-        view.put("unchanged", false);
-        Integer was = null;
-        if (since != null && !since.isEmpty()) {
-            try {
-                was = Integer.valueOf(since.trim());
-            } catch (NumberFormatException ignore) {
-                // 老前端 / 脏参数：当没带，回全量
-            }
-        }
-        if (was != null && was == seq) {
-            Map<String, Object> light = new LinkedHashMap<>();
-            light.put("unchanged", true);
-            light.put("seq", seq);
-            // 读秒不计入摘要（见 ViewDigest），所以单独带回去：前端拿它校准本地倒计时
-            light.put("remainingSeconds", view.get("remainingSeconds"));
-            light.put("rollWaitSeconds", view.get("rollWaitSeconds"));
-            return json(ok(light));
-        }
-        return json(ok(view));
-    }
-
-    public static class JoinRequest {
-        public String roomId;
-        public String playerName;
-        /**
-         * 加入者自己的设备 token。LAN 联机时 API 跑在房主手机上，
-         * 服务端的 deviceIdentity 是房主身份；不带上加入者的 token 会被当成房主本人。
-         */
-        public String deviceToken;
-        /** 加入者的头像 / 称号 / VIP：同房其他人要看得见（BUG-073） */
-        public String avatar;
-        public String title;
-        public Integer vip;
-    }
-
     /* ================================================================== */
     /* 工具                                                                */
     /* ================================================================== */
-
-    /**
-     * 把前端传来的动作字符串转成动作枚举，大小写不敏感。
-     *
-     * @param type 动作名，如 discard / gang
-     * @return 对应的 {@link Action.Type}
-     */
-    private Action.Type parseType(String type) {
-        try {
-            return Action.Type.valueOf(type.trim().toUpperCase());
-        } catch (Exception exception) {
-            throw new ApiException("未知操作：" + type);
-        }
-    }
-
-    /**
-     * 昵称兜底：去空白、截 8 个字，空的就用默认名。
-
-     * @param name     原始昵称
-     * @param fallback 兜底名字
-     * @return 能上桌的名字
-     */
-    private String clean(String name, String fallback) {
-        if (name == null || name.trim().isEmpty()) {
-            return fallback;
-        }
-        // 跟钱包、账本同一套规则（最多 8 个字符，BUG-052 从 5 字放宽）；三处各写一份就会把同一个人记成两本账
-        return WalletStore.cleanName(name);
-    }
 
     /**
      * 取查询串里某个键的第一个值。
@@ -1232,50 +560,4 @@ public class ApiRouter {
         return skinCatalog.thumbFile(name);
     }
 
-    /**
-     * 把业务结果包成 HTTP 响应（页面 / 接口都走它）。
-
-     * @param obj 结果对象
-     * @return HTTP 响应
-     */
-    private ApiResult json(Object obj) {
-        return ApiResponses.json(gson, obj);
-    }
-
-    /**
-     * 把 ApiResult 标记为需要 LAN 广播。
-     *
-     * <p>写操作（建房/加入/开局/准备/摇骰/打牌/离开/聊天）成功后，
-     * 房主手机会把新房间状态推给所有 WebSocket 连接上的加入者。
-     * 单机模式下这个字段被 LocalServer 忽略，不会广播。
-     */
-    private ApiResult broadcast(ApiResult result, String roomId) {
-        return result.broadcastTo(roomId);
-    }
-
-    /**
-     * 成功返回体的壳：{success:true, data:…}。
-
-     * @param data 业务数据
-     * @return 三段式里的前两段
-     */
-    private Map<String, Object> ok(Object data) {
-        Map<String, Object> currentMap = new LinkedHashMap<>();
-        currentMap.put("success", true);
-        currentMap.put("data", data);
-        return currentMap;
-    }
-
-    /**
-     * 失败返回体的壳：{success:false, message:…}。
-
-     * @param message 给用户看的原因
-     * @return 三段式
-     */
-    private Map<String, Object> fail(String message) {
-        Map<String, Object> map = new LinkedHashMap<>();
-        map.put("success", false);
-        map.put("message", message == null ? "操作失败" : message);
-        return map;
-    }
 }

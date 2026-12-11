@@ -64,3 +64,6 @@ apple/build/
 apple/out/
 # 构建产物（iOS 未签名包等，19MB 级别，别进仓库）
 dist/
+
+# 早期取图脚本的中间产物（36 个文件，含 43MB 压缩包），不入库
+screenshot/_get42/

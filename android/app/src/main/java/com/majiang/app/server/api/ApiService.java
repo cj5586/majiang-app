@@ -12,9 +12,12 @@ import java.util.Map;
  * {@code json(ok(data))} 和 {@code parse(body, X.class)}，三个类各抄一遍就是三份重复。
  * 放到基类里，各域只写自己的业务。
  *
+ * <p>公开可见是因为路由 {@code ApiRouter} 也在这一层之上：它同样只需要
+ * 「解析请求体、包响应」这几件事，不该再抄一份。
+ *
  * @author PC
  */
-abstract class ApiService {
+public abstract class ApiService {
 
     /** 序列化器：与 {@code ApiRouter} 共用同一个实例，保证全区序列化规则一致 */
     protected final Gson gson;
