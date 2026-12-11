@@ -864,3 +864,88 @@ iOS 那几条定制就没必要留了，直接整份跟进、不再分叉。
 `ios-sim-smoke.yml` 原来只在 `apple/Majiang/**`（Swift）变动时触发。
 这轮改的全是前端，push 上去一声不响 —— 现在把 `apple/www/**` 和
 `apple/Majiang.xcodeproj/**` 也加进去了：前端改了，同样要重新拍照看版面。
+
+---
+
+## 十九、iPhone 8 这类小屏（667×375）
+
+### 1. 系统版本本来就够
+
+`IPHONEOS_DEPLOYMENT_TARGET = 15.0`，而 iPhone 8 / 8 Plus / X 最高能升到 iOS 16.7.x，
+所以**装得上，不需要改部署目标**。设备族 `TARGETED_DEVICE_FAMILY = 1`（只 iPhone）、
+`UIRequiredDeviceCapabilities = arm64`（iPhone 8 是 A11/arm64）也都对得上。
+Swift 里唯一一条版本判断是 `WebViewController.swift:160` 的 `#available(iOS 16.4, *)`，
+老系统走 else 分支，编译期也一直在被 15.0 这个目标卡着，没有高版本 API 漏网。
+
+真正的问题不是系统，是**版面**：全套按 874×402（iPhone 16 Pro 横屏）调的，
+iPhone 8 横屏只有 **667×375**，窄 207pt、矮 27pt。
+
+### 2. 三个必须改的地方
+
+**① 首页联机卡的三个按钮叠成一坨**
+
+「创建房间 / 搜索加入 / 蓝牙对战」在 874 宽时一行放得下；667 宽卡片只剩 ~186pt，
+三个按钮要 260pt，实测直接叠在一起，「创建房间」被压成「创建房」、第三个溢出卡外。
+
+改法（上了两道坎）：
+
+```css
+/* 第一道：v2.css 用两个 id 写死了 flex —— #home #modeOnline .push .btn { flex: 1 1 0 !important }
+ * 普通 #home .mode .push .btn 是 (1 id + 3 class)，压不住 (2 id + 2 class)，必须带上 #modeOnline */
+#home #modeOnline .push .btn { flex: 0 0 auto !important; min-width: max-content !important; }
+/* 第二道：flex 必须是 0 0 auto。写成 0 1 auto 的话浏览器宁可把按钮压扁也不换行 */
+#home #modeOnline .push { flex-wrap: wrap !important; gap: 6px !important; }
+```
+
+绕过的坑记一下：一开始只写 `#home .mode .push .btn`，样式**不报错但不生效**，
+computed 里 flex 还是 `1 1 0px` —— 特异性不够，被 v2.css 那条两个 id 的顶掉了。
+
+**② 设置页玩家卡「近50局胜率」顶出卡片**
+
+667 宽时玩家卡只剩 150pt，三格按 1:1:1.5 分，第三格 6 个字放不下，最后一个「率」
+直接越过卡片右边界压在右边那段说明文字上。小屏把标签收成 9.5pt、第三格 `flex: 1.75`。
+
+**③ 首页按钮「开始单机对局」被裁成「开始单机对」**
+
+`views/home.js` 里这颗按钮带内联 `style="width:100%"`，而 `.push` 是 flex 行：
+宽度 100% 又参与收缩，实测只剩 40pt（`scrollWidth` 115）。改成按内容定宽、剩余空间再拉伸。
+这条在 874 上也存在，只是大屏卡宽够、看不出来。
+
+### 3. 顺手做的性能降级（A11 + 2GB）
+
+首页那束光是一个 **118vmax 的 conic-gradient 在 64 秒里一直转**，等于每帧都要合成
+一张比屏幕大好几倍的图层。874 宽的机器扛得住，iPhone 8 上推牌时容易拖。
+667 屏上这束光本来也几乎看不出来，小屏直接不画：
+
+- `.fx-ray` 整层 `display: none`
+- 金尘 `.fx-dust` 只留前 6 粒
+- 卡片呼吸光晕、卡片 `::before` 光晕停掉动画
+
+另外补了 `@media (prefers-reduced-motion: reduce)`：系统里开了「减弱动态效果」时，
+首页所有装饰动画全停。这是无障碍该做的，不只为省电。
+
+### 4. CI 能单独拍小屏那一轮了
+
+`ios-sim-smoke.yml` 的 `workflow_dispatch` 加了 `simulator` 输入，填机型名就优先挑那台：
+
+```bash
+gh workflow run ios-sim-smoke.yml --repo cj5586/majiang-app --ref app \
+  -f "simulator=iPhone SE (3rd generation)"
+```
+
+留空还是默认第一台（大屏）。SE2 / SE3 / iPhone 8 都是 667×375，拍一台就够代表。
+
+### 5. 本地怎么先看（不用等 CI）
+
+用 Chrome 无头 + CDP 按真机视口截图，比每次等 macOS runner 快得多：
+
+```bash
+# 起静态服务
+py -3 -m http.server 8899 --directory apple/www --bind 127.0.0.1
+# 无头 Chrome 带调试端口
+chrome --headless=new --remote-debugging-port=9222 --window-size=874,402 about:blank
+# 设视口 + 截图（Emulation.setDeviceMetricsOverride 是会话级的，断开就失效，必须同一次连接里做完）
+```
+
+踩过的坑：**改完 css 必须重打 `index.html` 里的 `?v=` 缓存串**，否则本地和真机都在吃旧样式，
+改了跟没改一样。这轮从 `20261211z196` 重打到 `z197`，版本号 2.0.196 → **2.0.197**。
