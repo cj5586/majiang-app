@@ -18,7 +18,7 @@ var VIEW_HOME = `
         <div class="brand">
             <div class="seal">雀</div>
             <div>
-                <h1>青岛麻将</h1>
+                <h1><span class="brand-title">青岛麻将</span></h1>
                 <div class="sub" id="homeSub">栈桥夜色 · 一桌四人 · 混牌翻番</div>
             </div>
         </div>
@@ -57,9 +57,8 @@ var VIEW_HOME = `
             </div>
             <div class="hero-call" aria-hidden="true">
                 <i class="hc-glow"></i>
-                <!-- 身体与手分两层：只有手绕手腕转，人才不会整幅乱晃 -->
+                <!-- 整身一张图：2026-12-11 与 PC 同步，原来的独立手掌层已去掉 -->
                 <img class="hc-body" alt="" src="images/ui/hero-call.png"/>
-                <img class="hc-hand" alt="" src="images/ui/hero-call-hand.png"/>
                 <span class="hc-dot d1"></span><span class="hc-dot d2"></span><span class="hc-dot d3"></span>
             </div>
             <h3>来来，三缺一了</h3>
@@ -73,8 +72,8 @@ var VIEW_HOME = `
             <i class="card-glow"></i>
             <div class="art">
                 <div class="net-art">
-                    <span class="n ok" id="netMe">我<i>北</i></span><span class="link"></span>
-                    <span class="n ok" id="netFriend">张<i>东</i></span><span class="link"></span>
+                    <span class="n ok" id="netMe">我<i><img src="images/tiles/30.png?v=2" alt="北" draggable="false"></i></span><span class="link"></span>
+                    <span class="n ok" id="netFriend">张<i><img src="images/tiles/27.png?v=2" alt="东" draggable="false"></i></span><span class="link"></span>
                     <span class="n">?</span><span class="link"></span>
                     <span class="n">?</span>
                 </div>
