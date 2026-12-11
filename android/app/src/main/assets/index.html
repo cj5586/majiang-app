@@ -9,24 +9,84 @@
     <meta name="viewport" content="width=device-width"/>
     <title>闈掑矝楹诲皢</title>
 
+    <!--
+        字号整体缩放：MainActivity 会把 WebView 整体缩放到「一屏放得下牌桌」，
+        所以页面实际拿到的 CSS 视口高度基本恒定在 580 左右（responsive.css 的断点就是 580）。
+        小屏手机上这一点自动成立，字号写死也没问题；平板、折叠屏这类 CSS 高度超过 580 的机器，
+        setInitialScale 顶到 100% 后不再缩，于是版面（vh 单位）变大、字号却还是原来那几个像素，
+        看起来就是「字变小了、留白变大」。
+
+        这里按「实际视口高度 / 580」算一个系数写到 <html> 的 --k 上，
+        样式里所有字号都写成 calc(14.5px * var(--k, 1))，跟版面一起等比缩放：
+          - 手机（视口≈578）系数落在 1.0，一个像素都不变；
+          - 系数按 2.5% 一档取整，避免零点几像素的差异把文字换行弄乱；
+          - 只在 load 与横竖屏切换时算，不听 resize：键盘弹出会把视口压低，
+            跟着算的话打字时整屏字会突然缩小；
+          - 拿不到视口、或老内核不认 var() 时，var(--k, 1) 里的 1 兜底 = 现在这套数值。
+    -->
+    <script>
+        (function () {
+            // 牌桌设计基准：CSS 视口高 580（responsive.css 的断点、MainActivity 里的 580 都是这个数）
+            var DESIGN_VIEWPORT_HEIGHT = 580;
+            // 缩放系数的上下限：低于 0.75 字会糊，高于 2 字太大，超出的按边界取
+            var MIN_SCALE = 0.75;
+            var MAX_SCALE = 2;
+
+            function clamp(value, min, max) {
+                if (value < min) {
+                    return min;
+                }
+                if (value > max) {
+                    return max;
+                }
+                return value;
+            }
+
+            function syncFontScale() {
+                try {
+                    var viewportHeight = window.innerHeight;
+                    if (!viewportHeight || !isFinite(viewportHeight)) {
+                        return;
+                    }
+                    var scale = viewportHeight / DESIGN_VIEWPORT_HEIGHT;
+                    // 按 2.5% 一档取整：真机视口 577~581 会稳定落在 1.0，
+                    // 不会因为一两像素的差异把文字换行弄乱
+                    scale = Math.round(scale / 0.025) * 0.025;
+                    scale = clamp(scale, MIN_SCALE, MAX_SCALE);
+                    document.documentElement.style.setProperty('--k', String(scale));
+                } catch (error) {
+                    // 算不出来就保持默认：var(--k, 1) 里的 1
+                }
+            }
+
+            // 等 load：这时 setInitialScale 已经生效，innerHeight 才是真正的 CSS 视口高度
+            if (document.readyState === 'complete') {
+                syncFontScale();
+            } else {
+                window.addEventListener('load', syncFontScale);
+            }
+            window.addEventListener('orientationchange', syncFontScale);
+        })();
+    </script>
+
     <!-- 鏍峰紡鎸夎亴璐ｆ媶鍒嗭紝鍔犺浇椤哄簭灏辨槸灞傚彔椤哄簭锛?
          鍝嶅簲寮忔斁鏈€鍚庯紝鎵嶈兘鐩栨帀鍓嶉潰鐨勫熀纭€灏哄锛涙敼鍔ㄥ彧鍔ㄥ搴旈偅涓€涓枃浠?-->
-    <link href="/css/base.css?v=20261211z186" rel="stylesheet"/>
-    <link href="/css/home.css?v=20261211z186" rel="stylesheet"/>
-    <link href="/css/modal.css?v=20261211z186" rel="stylesheet"/>
-    <link href="/css/lobby.css?v=20261211z186" rel="stylesheet"/>
-    <link href="/css/table.css?v=20261211z186" rel="stylesheet"/>
-    <link href="/css/river.css?v=20261211z186" rel="stylesheet"/>
-    <link href="/css/wall.css?v=20261211z186" rel="stylesheet"/>
-    <link href="/css/tile.css?v=20261211z186" rel="stylesheet"/>
-    <link href="/css/me.css?v=20261211z186" rel="stylesheet"/>
-    <link href="/css/panels.css?v=20261211z186" rel="stylesheet"/>
-    <link href="/css/dice.css?v=20261211z186" rel="stylesheet"/>
-    <link href="/css/link.css?v=20261211z186" rel="stylesheet"/>
-    <link href="/css/skins.css?v=20261211z186" rel="stylesheet"/>
-    <link href="/css/responsive.css?v=20261211z186" rel="stylesheet"/>
-    <link href="/css/redesign.css?v=20261211z186" rel="stylesheet"/>
-    <link href="/css/v2.css?v=20261211z186" rel="stylesheet"/>
+    <link href="/css/base.css?v=20261211z187" rel="stylesheet"/>
+    <link href="/css/home.css?v=20261211z187" rel="stylesheet"/>
+    <link href="/css/modal.css?v=20261211z187" rel="stylesheet"/>
+    <link href="/css/lobby.css?v=20261211z187" rel="stylesheet"/>
+    <link href="/css/table.css?v=20261211z187" rel="stylesheet"/>
+    <link href="/css/river.css?v=20261211z187" rel="stylesheet"/>
+    <link href="/css/wall.css?v=20261211z187" rel="stylesheet"/>
+    <link href="/css/tile.css?v=20261211z187" rel="stylesheet"/>
+    <link href="/css/me.css?v=20261211z187" rel="stylesheet"/>
+    <link href="/css/panels.css?v=20261211z187" rel="stylesheet"/>
+    <link href="/css/dice.css?v=20261211z187" rel="stylesheet"/>
+    <link href="/css/link.css?v=20261211z187" rel="stylesheet"/>
+    <link href="/css/skins.css?v=20261211z187" rel="stylesheet"/>
+    <link href="/css/responsive.css?v=20261211z187" rel="stylesheet"/>
+    <link href="/css/redesign.css?v=20261211z187" rel="stylesheet"/>
+    <link href="/css/v2.css?v=20261211z187" rel="stylesheet"/>
 </head>
 <body data-theme="sea">
 <!-- WebView 内核自检：内核低于 Chrome 57 时排版会散架，别给白屏，直接带用户去应用市场更新 -->
@@ -101,59 +161,59 @@
     椤甸潰缁撴瀯涓嶅啓鍦ㄨ繖閲岋細鍚勫潡鏀惧湪 js/views/*.js锛岀敱 mountViews() 鎻掑埌 body 寮€澶淬€?
     鑴氭湰鍏变韩鍚屼竴涓叏灞€浣滅敤鍩燂紝椤哄簭鍗充緷璧栭『搴忥紝鍒湪鏂囦欢閲岄噸澶嶅０鏄庡悓鍚嶅彉閲忋€?
 -->
-<script src="/js/core/util.js?v=20261211z186"></script>
-<script src="/js/core/qrcode.js?v=20261211z186"></script>
-<script src="/js/core/video.js?v=20261211z186"></script>
-<script src="/js/core/net.js?v=20261211z186"></script>
-<script src="/js/core/tiles.js?v=20261211z186"></script>
-<script src="/js/core/settings.js?v=20261211z186"></script>
-<script src="/js/core/audio.js?v=20261211z186"></script>
+<script src="/js/core/util.js?v=20261211z187"></script>
+<script src="/js/core/qrcode.js?v=20261211z187"></script>
+<script src="/js/core/video.js?v=20261211z187"></script>
+<script src="/js/core/net.js?v=20261211z187"></script>
+<script src="/js/core/tiles.js?v=20261211z187"></script>
+<script src="/js/core/settings.js?v=20261211z187"></script>
+<script src="/js/core/audio.js?v=20261211z187"></script>
 <!-- 璇煶鍖呯储寮曪細涓夊壇鍡撳瓙閫愬彞褰曞ソ鐨?ogg 鏂囦欢娓呭崟锛岃剼鏈敓鎴愶紝瑙?D:\tts\gen_voice_pack.py -->
-<script src="/js/core/voice-pack.js?v=20261211z186"></script>
+<script src="/js/core/voice-pack.js?v=20261211z187"></script>
 <!-- 寮€闂ㄥ彛璇€鐨勫綍闊崇储寮曪細楠板瓙鐐规暟鍑戝嚭鏉ョ殑鍙ュ瓙鍗曠嫭褰曪紝瑙?D:\tts\gen_deal_rhymes.py -->
-<script src="/js/core/deal-voice.js?v=20261211z186"></script>
+<script src="/js/core/deal-voice.js?v=20261211z187"></script>
 <!-- 鐗屾鍢存浛锛氬嚭鐗屻€佺鏉犺儭鏃舵彃鐨勯偅鍑犲彞淇忕毊璇濓紝璇枡璺熷０闊冲紩鎿庡垎寮€鏀?-->
-<script src="/js/core/banter.js?v=20261211z186"></script>
-<script src="/js/core/skin-sets.js?v=20261211z186"></script>
-<script src="/js/core/wallet.js?v=20261211z186"></script>
-<script src="/js/core/markdown.js?v=20261211z186"></script>
+<script src="/js/core/banter.js?v=20261211z187"></script>
+<script src="/js/core/skin-sets.js?v=20261211z187"></script>
+<script src="/js/core/wallet.js?v=20261211z187"></script>
+<script src="/js/core/markdown.js?v=20261211z187"></script>
 <!-- 最近战绩：只写本机 localStorage，结算时记一条，首页/设置里查看 -->
-<script src="/js/core/history.js?v=20261211z186"></script>
-<script src="/js/core/profile.js?v=20261211z186"></script>
-<script src="/js/core/lan-ws.js?v=20261211z186"></script>
+<script src="/js/core/history.js?v=20261211z187"></script>
+<script src="/js/core/profile.js?v=20261211z187"></script>
+<script src="/js/core/lan-ws.js?v=20261211z187"></script>
 
-<script src="/js/views/home.js?v=20261211z186"></script>
-<script src="/js/views/modals.js?v=20261211z186"></script>
-<script src="/js/views/lobby.js?v=20261211z186"></script>
-<script src="/js/views/table.js?v=20261211z186"></script>
-<script src="/js/views/dice.js?v=20261211z186"></script>
-<script src="/js/views/result.js?v=20261211z186"></script>
-<script src="/js/views/link.js?v=20261211z186"></script>
-<script src="/js/views/mount.js?v=20261211z186"></script>
+<script src="/js/views/home.js?v=20261211z187"></script>
+<script src="/js/views/modals.js?v=20261211z187"></script>
+<script src="/js/views/lobby.js?v=20261211z187"></script>
+<script src="/js/views/table.js?v=20261211z187"></script>
+<script src="/js/views/dice.js?v=20261211z187"></script>
+<script src="/js/views/result.js?v=20261211z187"></script>
+<script src="/js/views/link.js?v=20261211z187"></script>
+<script src="/js/views/mount.js?v=20261211z187"></script>
 
-<script src="/js/screens/nav.js?v=20261211z186"></script>
-<script src="/js/screens/bt.js?v=20261211z186"></script>
+<script src="/js/screens/nav.js?v=20261211z187"></script>
+<script src="/js/screens/bt.js?v=20261211z187"></script>
 <!-- App 返回键 / 前后台统一入口：安卓壳通过 evaluateJavascript 调用 -->
-<script src="/js/screens/app-back.js?v=20261211z186"></script>
-<script src="/js/screens/home.js?v=20261211z186"></script>
-<script src="/js/screens/link.js?v=20261211z186"></script>
-<script src="/js/screens/lobby.js?v=20261211z186"></script>
+<script src="/js/screens/app-back.js?v=20261211z187"></script>
+<script src="/js/screens/home.js?v=20261211z187"></script>
+<script src="/js/screens/link.js?v=20261211z187"></script>
+<script src="/js/screens/lobby.js?v=20261211z187"></script>
 <!-- 新手引导：第一次进牌桌讲三步；main.js 的 initTutorial 依赖这里的函数 -->
-<script src="/js/screens/tutorial.js?v=20261211z186"></script>
-<script src="/js/table/table.js?v=20261211z186"></script>
-<script src="/js/table/hand.js?v=20261211z186"></script>
-<script src="/js/table/wall.js?v=20261211z186"></script>
-<script src="/js/table/effects.js?v=20261211z186"></script>
+<script src="/js/screens/tutorial.js?v=20261211z187"></script>
+<script src="/js/table/table.js?v=20261211z187"></script>
+<script src="/js/table/hand.js?v=20261211z187"></script>
+<script src="/js/table/wall.js?v=20261211z187"></script>
+<script src="/js/table/effects.js?v=20261211z187"></script>
 <!-- 胡牌 AI 大片：按牌型分档播视频，播完/跳过再弹结算 -->
-<script src="/js/table/win-fx.js?v=20261211z186"></script>
-<script src="/js/table/dice.js?v=20261211z186"></script>
-<script src="/js/screens/result.js?v=20261211z186"></script>
-<script src="/js/table/bind.js?v=20261211z186"></script>
-<script src="/js/table/chat.js?v=20261211z186"></script>
+<script src="/js/table/win-fx.js?v=20261211z187"></script>
+<script src="/js/table/dice.js?v=20261211z187"></script>
+<script src="/js/screens/result.js?v=20261211z187"></script>
+<script src="/js/table/bind.js?v=20261211z187"></script>
+<script src="/js/table/chat.js?v=20261211z187"></script>
 
-<script src="/js/main.js?v=20261211z186"></script>
+<script src="/js/main.js?v=20261211z187"></script>
 <!-- 免费版：小程序 web-view 带 ?free=1 时隐藏充值、借分与广告；App/网页版不带参数，行为不变 -->
-<script src="/js/core/free-mode.js?v=20261211z186"></script>
+<script src="/js/core/free-mode.js?v=20261211z187"></script>
 </body>
 </html>
 

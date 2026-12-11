@@ -544,7 +544,7 @@
     flex: none;
     min-width: 18px;
     height: 18px;
-    line-height: 18px;
+    line-height: calc(18px * var(--k, 1));
     text-align: center;
     border-radius: 5px;
     color: #e2d6bd;
@@ -576,14 +576,14 @@
 .side-head .side-score {
     flex: none;
     margin-left: auto;
-    line-height: 16px;
+    line-height: calc(16px * var(--k, 1));
     letter-spacing: -.2px;
 }
 
 /* 庄 一个小标记，扫一眼就能找到庄家 */
 .side-mark {
     flex: none;
-    line-height: 16px;
+    line-height: calc(16px * var(--k, 1));
     padding: 0 4px;
     border-radius: 5px;
 }
@@ -637,7 +637,7 @@
 .meld-side .meld .tag {
     flex: none;
     align-self: center;
-    line-height: 12px;
+    line-height: calc(12px * var(--k, 1));
     padding: 0 1px;
     margin: 0 1px 0 0;
 }
@@ -883,7 +883,7 @@
     z-index: 2;
     padding: 0 3px;
     border-radius: 4px;
-    line-height: 12px;
+    line-height: calc(12px * var(--k, 1));
     color: #4a2c00;
     background: linear-gradient(180deg, #ffe9a8, #e8b84b);
     box-shadow: 0 1px 3px rgba(0, 0, 0, .35);
@@ -975,7 +975,7 @@
     min-width: 22px;
     text-align: right;
     font-weight: 800;
-    line-height: 18px;
+    line-height: calc(18px * var(--k, 1));
     font-variant-numeric: tabular-nums;
     color: rgba(255, 226, 156, .95);
     text-shadow: 0 1px 0 rgba(0, 0, 0, .5), 0 0 10px rgba(255, 200, 90, .35);

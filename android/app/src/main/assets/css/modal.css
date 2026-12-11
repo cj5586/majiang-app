@@ -740,7 +740,7 @@
 }
 
 .rules-body h3 {
-    font-size: 16.5px;
+    font-size: calc(16.5px * var(--k, 1));
     margin: 20px 0 8px;
     color: #f3e0b4;
 }
@@ -1026,7 +1026,7 @@
 .wallet-channel-ico {
     width: 22px;
     height: 22px;
-    line-height: 22px;
+    line-height: calc(22px * var(--k, 1));
     text-align: center;
     border-radius: 7px;
     font-weight: 700;
@@ -1277,7 +1277,7 @@
     width: 21px;
     height: 30px;
     text-align: center;
-    line-height: 28px;
+    line-height: calc(28px * var(--k, 1));
     color: rgba(255, 255, 255, .6);
     background: rgba(255, 255, 255, .06);
     border-color: rgba(255, 255, 255, .14);
@@ -1525,7 +1525,7 @@
 .name-row .avatar-face {
     width: 36px;
     height: 36px;
-    line-height: 36px;
+    line-height: calc(36px * var(--k, 1));
     text-align: center;
     border-radius: 50%;
     background: rgba(0, 0, 0, .25);
@@ -1578,7 +1578,7 @@
     border: 1px solid rgba(227, 195, 123, .45);
     background: rgba(227, 195, 123, .1);
     color: var(--gold);
-    line-height: 20px;
+    line-height: calc(20px * var(--k, 1));
     text-align: center;
     cursor: pointer;
     padding: 0;
