@@ -482,6 +482,20 @@ extension WebViewController: WKNavigationDelegate {
         'myArea ' + one('#meBox'),
         'handRow ' + one('.t2-handrow'),
         'river ' + one('#pool'),
+        // 皮肤卡缩略图：iOS 上曾经塌成 2px 宽的一条竖线，查它是宽还是高出的问题
+        'skin ' + one('#settingsModal .skin-card')
+          + ' | thumb ' + one('#settingsModal .skin-card .theme-thumb')
+          + ' | pair ' + one('#settingsModal .skin-card .thumb-pair')
+          + ' | slot ' + one('#settingsModal .skin-card .thumb-slot'),
+        // 战绩：空态下右边详情板收没收掉，统计卡有没有被挤到卡片外
+        'hsCard ' + one('#historyModal .hs-card')
+          + ' | hsStats ' + one('#historyModal .hs-stats')
+          + ' | hsList ' + one('#historyModal .hs-list')
+          + ' | hsDetail ' + one('#historyModal .hs-detail'),
+        // 座位卡：叉出去那颗小按钮现在压在哪儿
+        'seat ' + one('#lobbySeats .seat')
+          + ' | kick ' + one('#lobbySeats .seat .kick-btn')
+          + ' | score ' + one('#lobbySeats .seat .seat-score'),
         // 底部那条黑带到底是谁画的：在几个高度上问一句「这个点上是谁」
         'probe=' + [[375, 300], [375, 330], [375, 345], [375, 360], [375, 378]].map(function (p) {
           var el = document.elementFromPoint(p[0], p[1]);

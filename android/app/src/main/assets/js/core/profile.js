@@ -454,7 +454,9 @@ function renderProfileCard() {
     var points = data.points || 0;
     var vip = data.vip || 0;
     el.innerHTML = avatarHTML(data.avatar);
-    var nameEl = $('profileName');
+    // 昵称：DOM 里那个 id 是 stProfName（profileName 是牌桌右上角那颗小胶囊），
+    // 以前只找 profileName，档案卡上就一直钉着模板里的「玩家」，后面还挂着个占位的「-」
+    var nameEl = $('profileName') || $('stProfName');
     if (nameEl) {
         nameEl.textContent = profileName();
     }

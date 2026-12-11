@@ -2142,6 +2142,9 @@ function soundOnTimer(view, active, sec) {
 /** 三路滑杆：控件 id → 存档键 */
 var SOUND_SLIDERS = {setMusic: 'music', setSfx: 'sfx', setVoice: 'voice'};
 
+/** 存档键 → 控件 id（上面那张表反过来） */
+var SLIDER_OF_KIND = {music: 'setMusic', sfx: 'setSfx', voice: 'setVoice'};
+
 /** 报牌档位的中文名，给面板上那个小标签用 */
 var REPORT_LABELS = {key: '关键牌', all: '每张都念', off: '不念'};
 
@@ -2299,14 +2302,21 @@ function previewAiVoice(name) {
  */
 function showVolumePercent(kind, percent) {
     var label = $(kind + 'Now');
-    if (!label) {
-        return;
-    }
     var numberValue = Number(percent);
     if (isNaN(numberValue)) {
         numberValue = SOUND_DEFAULTS[kind];
     }
-    label.textContent = Math.round(Math.max(0, Math.min(100, numberValue))) + '%';
+    var clamped = Math.round(Math.max(0, Math.min(100, numberValue)));
+    // 滑杆轨道按「已选 / 未选」两段画：原生 range 只有一条轨道，
+    // 以前整条都是金色渐变，60% 和 100% 看着一模一样，玩家以为拉满了
+    var slider = $(SLIDER_OF_KIND[kind] || '');
+    if (slider) {
+        slider.style.setProperty('--vol', clamped + '%');
+    }
+    if (!label) {
+        return;
+    }
+    label.textContent = clamped + '%';
 }
 
 /**

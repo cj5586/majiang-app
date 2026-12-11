@@ -344,6 +344,16 @@ function renderHistoryPanel(selectIdx) {
     put('hsStatAvg', (sum.avg >= 0 ? '+' : '') + sum.avg);
     put('hsStatMax', sum.maxFan || 0);
 
+    // 一条记录都没有时右侧详情板整块收掉：横屏只有 381pt 高，
+    // 左边一片空、右边竖着一块「这一手没有记录」，看着像排版散了。
+    var shell = document.querySelector('#historyModal .hs');
+    if (shell) {
+        if (list.length) {
+            shell.classList.remove('hs-empty');
+        } else {
+            shell.classList.add('hs-empty');
+        }
+    }
     var body = $('historyBody');
     if (!list.length) {
         body.innerHTML = '<p class="history-empty">' + (all.length

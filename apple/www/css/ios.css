@@ -214,3 +214,113 @@ textarea:focus {
     }
 }
 
+
+/* ------------------------------ 14. 皮肤卡缩略图不许被压扁 ------------------------------ */
+
+/* 配色 / 桌面 / 牌面 三组卡片是「缩略图 + 名字」的竖排 flex。
+ * 模拟器实测：卡片本身有 90x99，但里面的 .theme-thumb 只剩 2px 宽的一条竖线，
+ * 六个主题看着全是一模一样的空框。这里把容器方向、拉伸方式和缩略图宽度一次性钉死，
+ * 不管别处的 flex/grid 规则怎么叠，缩略图都铺满卡片可用宽度。 */
+#settingsModal .skin-card {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    min-width: 0 !important;
+}
+
+#settingsModal .skin-card .theme-thumb,
+#settingsModal .skin-card .thumb-img,
+#settingsModal .skin-card .thumb-slot,
+#settingsModal .skin-card .thumb-slot .theme-thumb,
+#settingsModal .skin-card .thumb-slot .thumb-img {
+    width: 100% !important;
+    min-width: 0 !important;
+    flex: 0 0 auto !important;
+    box-sizing: border-box !important;
+}
+
+#settingsModal .skin-card .thumb-pair {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    gap: 4px !important;
+}
+
+/* ------------------------------ 15. 座位卡上的「叉出去」别压住分数 ------------------------------ */
+
+/* 横屏 iPhone 只有 381pt 高，一张座位卡剩 50pt 上下，
+ * 「20 分」和叉出去都在卡片底部同一行，字叠字，那个「分」永远看不见。
+ * 矮屏把它挪到卡片右上角的小号红字按钮：不占内容高度，也不挡头像。 */
+@media (max-height: 430px) {
+    #lobby .seat {
+        padding-bottom: 0 !important;
+    }
+
+    #lobby .seat .kick-btn {
+        position: absolute !important;
+        top: 2px !important;
+        right: 2px !important;
+        bottom: auto !important;
+        min-width: 0 !important;
+        padding: 1px 5px !important;
+        border-radius: 999px !important;
+        font-size: 9px !important;
+        line-height: 1.5 !important;
+    }
+}
+
+/* ------------------------------ 16. 战绩空态：右边别杵一块空详情板 ------------------------------ */
+
+/* 一条记录都没有时，列表区只有一句「还没有打完的牌局」，
+ * 右边却还占着 25vw 放「这一手没有记录 / 生成战绩图 / 看结算」，
+ * 横屏看着就是左空右挤。空态整块收掉，让列表铺满整行。 */
+#historyModal .hs.hs-empty .hs-detail {
+    display: none !important;
+}
+
+#historyModal .hs.hs-empty .hs-list {
+    flex: 1 1 auto !important;
+    width: 100% !important;
+    padding-right: 0 !important;
+}
+
+/* ------------------------------ 17. 音量滑杆：已选段金色、未选段留暗 ------------------------------ */
+
+/* 原生 range 只有一条轨道，之前整条刷了金色渐变，
+ * 60% 和 100% 在屏幕上长得一模一样，玩家以为已经拉满。
+ * audio.js 的 showVolumePercent 会把当前值写成 --vol，这里照它切两段。 */
+#settingsModal .vol-slider::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 99px;
+    background: linear-gradient(90deg,
+        rgba(227, 195, 123, .92) 0 var(--vol, 60%),
+        rgba(255, 255, 255, .14) var(--vol, 60%) 100%);
+}
+
+#settingsModal .vol-slider::-moz-range-track {
+    height: 6px;
+    border-radius: 99px;
+    background: linear-gradient(90deg,
+        rgba(227, 195, 123, .92) 0 var(--vol, 60%),
+        rgba(255, 255, 255, .14) var(--vol, 60%) 100%);
+}
+
+#settingsModal .vol-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px;
+    height: 16px;
+    margin-top: -5px;
+    border-radius: 50%;
+    background: #fff;
+    border: 2px solid #c79a4e;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .35);
+}
+
+#settingsModal .vol-slider::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #fff;
+    border: 2px solid #c79a4e;
+}
