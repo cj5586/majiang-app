@@ -9,11 +9,21 @@ import Foundation
 /// 混牌可以替代组合中缺少的那一张（只能替代，不能整组用混牌凑）。
 enum NiuRules {
 
-    /// 明花（单张）每家付 1 分
-    static let flowerPer = 1
+    /// 每张花牌每家付的基础分（还没算庄家翻倍）
+    static let flowerPerTile = 1
 
-    /// 暗花（两张及以上一起扭）每家付 2 分——不是每张 2 分，不按张数翻倍
-    static let darkFlowerPer = 2
+    /// 一手花牌值多少分（这是**每家**付的基础分，还没算庄家翻倍）。
+    ///
+    /// 2026-12-11 爸爸口径（对齐 android/.../rule/NiuRules.java#flowerPer）：
+    /// 扭一个花每家 1 分；两个花一起扭就是每家 2 分，不是「暗花封顶 2 分」——
+    /// 按张数算，以后加秋、冬两张花也不用改这里。
+    ///
+    /// 牵扯庄家的那一笔要 ×2，判断在 `ScoreBook.dealerDouble`，扭花和局末清花都走它：
+    /// 闲家扭 1 张 → 庄付 2、两个闲家各付 1（共收 4）；庄家扭 1 张 → 三家各付 2（共收 6）；
+    /// 闲家扭 2 张 → 庄付 4、两个闲家各付 2（共收 8）；庄家扭 2 张 → 三家各付 4（共收 12）。
+    static func flowerPer(_ flowerCount: Int) -> Int {
+        return flowerCount * flowerPerTile
+    }
 
     /// 东 南 西 北
     static let wind4 = [27, 28, 29, 30]

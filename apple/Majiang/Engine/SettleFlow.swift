@@ -28,16 +28,15 @@ final class SettleFlow {
         g.aiFlow.maybeTriggerAi()
     }
 
-    /// 局末还没扭的花牌：自动按明花结算，分不能漏（口径跟手动扭花一致：gain 是每家付多少）
+    /// 局末还没扭的花牌：自动结算，**每张花每家 1 分、牵扯庄家的那一笔翻倍**（口径同手动扭花）
     func settleLeftFlowers() {
         for p in g.players {
             let flowerCount = p.flowers.count
             if flowerCount <= 0 {
                 continue
             }
-            // 一张算明花、两张及以上一起算暗花；per 是「每家」付的分，不是单价
-            let per = flowerCount >= 2 ? NiuRules.darkFlowerPer : NiuRules.flowerPer
-            let gain = per
+            // gain 是「每家」付的基础分，按张数算；庄家翻倍在 ScoreBook.dealerDouble 里只判一次
+            let gain = NiuRules.flowerPer(flowerCount)
             for other in g.players where other.seat != p.seat {
                 let pay = ScoreBook.dealerDouble(gain, payer: other.seat, receiver: p.seat, dealer: g.dealerSeat)
                 other.addScore(-pay)
@@ -46,7 +45,7 @@ final class SettleFlow {
                 p.flowerScore += pay
             }
             g.log(p.name + " 局末清花 " + String(flowerCount) + " 张，"
-                  + (per >= NiuRules.darkFlowerPer ? "暗花，" : "明花，")
+                  + (flowerCount >= 2 ? "暗花，" : "明花，")
                   + (p.seat == g.dealerSeat
                      ? "庄家收，三家各付 " + String(gain * 2) + " 分"
                      : "每家 " + String(gain) + " 分，庄家付 " + String(gain * 2) + " 分"))

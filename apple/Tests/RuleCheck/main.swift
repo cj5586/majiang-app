@@ -203,6 +203,23 @@ for s in (root["shapes"] as? [[String: Any]] ?? []) {
     expect("\(tag)听牌", winning == wantWinning, "Swift \(winning) vs Java \(wantWinning)")
 }
 
+// MARK: - 扭花花分（2026-12-11 爸爸口径，对齐 Android 2.0.194）
+
+// 口径：手上**每张**花，每家付 1 分；牵扯庄家的那一笔再 ×2（ScoreBook.dealerDouble 只判一次）。
+// 春夏一共两张花，所以实际只出现「1 张 = 每家 1 分」「2 张 = 每家 2 分」两种；
+// 以前是「暗花封顶 2 分」，两张一起扭也才 2 分，跟规矩对不上。
+// 这里只验 Rule 层的单价算式 —— ScoreBook 在 Engine 层，不在本程序的编译范围，
+// 四桌的实际结算由 ios-sim-smoke 的牌桌截图与真机回归验。
+//
+// 四个口径样例（闲/庄 × 1 张/2 张）的总收：
+//   闲家扭 1 张 → 庄 2 + 闲 1 + 闲 1 = 4；庄家扭 1 张 → 2 + 2 + 2 = 6
+//   闲家扭 2 张 → 庄 4 + 闲 2 + 闲 2 = 8；庄家扭 2 张 → 4 + 4 + 4 = 12
+expect("花分 空手", NiuRules.flowerPer(0) == 0, "Swift \(NiuRules.flowerPer(0)) vs 0")
+expect("花分 1 张 = 每家 1 分", NiuRules.flowerPer(1) == 1, "Swift \(NiuRules.flowerPer(1)) vs 1")
+expect("花分 2 张 = 每家 2 分", NiuRules.flowerPer(2) == 2, "Swift \(NiuRules.flowerPer(2)) vs 2")
+expect("花分 3 张（以后加秋/冬也按张数）", NiuRules.flowerPer(3) == 3,
+       "Swift \(NiuRules.flowerPer(3)) vs 3")
+
 // MARK: - 汇总
 
 if failures.isEmpty {

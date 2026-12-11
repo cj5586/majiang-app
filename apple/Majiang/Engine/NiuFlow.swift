@@ -19,19 +19,21 @@ final class NiuFlow {
         self.g = game
     }
 
-    /// 扭花：手里的花牌亮出门前，明花每家 1 分、暗花（同时扭两张）每家 2 分，当场结清，再从牌尾补牌。
+    /// 扭花：手里的花牌亮出门前，每张花每家付 1 分（牵扯庄家的那一笔翻倍），当场结清，再从牌尾补牌。
     ///
     /// 只有玩家点「扭花」才走到这里，摸牌、发牌都不替人扭：手里攥着一张花可以先不扭，
     /// 等第二张凑成暗花一起亮，这个账让玩家自己算。
     ///
-    /// `gain` 是**每家**要付的分，不是总数：扭一张收三家共 3 分，同时扭两张收三家共 6 分。
+    /// `gain` 是**每家**要付的基础分，不是总数：扭一张收三家共 4 分（庄付 2、两闲各 1），
+    /// 庄家扭一张收三家共 6 分；扭两张闲家收 8 分（庄付 4、两闲各 2），庄家扭两张收 12 分。
+    /// 庄家翻倍在 `ScoreBook.dealerDouble` 里，只判一次，不叠乘。
     func doNiuHua(_ p: GamePlayer) {
         let flowerCount = p.flowers.count
         if flowerCount == 0 {
             return
         }
-        let per = flowerCount >= 2 ? NiuRules.darkFlowerPer : NiuRules.flowerPer
-        let gain = per
+        // gain 是「每家」付的基础分，按张数算；庄家翻倍在 ScoreBook.dealerDouble 里只判一次
+        let gain = NiuRules.flowerPer(flowerCount)
         var names = ""
         // 扭出去的花牌：从手牌里拿出来亮在门前，一直留到本局结束，亮几张就从牌墙补回几张
         for t in p.flowers {
@@ -54,7 +56,7 @@ final class NiuFlow {
             ? "庄家收，三家各付 " + String(gain * 2) + " 分"
             : "每家 " + String(gain) + " 分，庄家付 " + String(gain * 2) + " 分"
         g.log(p.name + " 扭花「" + names + "」，"
-              + (per >= NiuRules.darkFlowerPer ? "暗花，" : "明花，") + perText)
+              + (flowerCount >= 2 ? "暗花，" : "明花，") + perText)
         // 扭花补牌一律从**牌尾**摸（跟杠、扭牌一个规矩）
         for _ in 0..<flowerCount {
             guard var t = g.wall?.drawFromTail() else {
