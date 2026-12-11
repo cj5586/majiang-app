@@ -70,7 +70,7 @@ jobs:
           if want and want not in pick['name'].lower():
               sys.stderr.write('warning: 没找到 ' + want + '，退回 ' + pick['name'] + '\n')
           print(pick['udid'])
-          " '${{ inputs.simulator }}'")
+          " '${{ inputs.simulator }}')
           NAME=$(xcrun simctl list devices -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(dd['name']+' ('+dd.get('state','')+')' for rt in d for dd in d[rt] if dd['udid']=='$UDID'))")
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
           echo "模拟器：$NAME"

@@ -618,3 +618,30 @@ textarea:focus {
         animation: none !important;
     }
 }
+
+/* ------------------------------ 33. 小屏描述别把词拆断 ------------------------------ */
+
+/* 667 宽时每张卡只剩 190pt，中文按字挨着断行，宽度刚好落在词中间就会劈词：
+ *   联机卡「和好友同桌，同一 WiFi 建房 / 间，蓝牙对战」——「建房间」劈成两半；
+ *   单机卡「三位电脑同桌，随时开 / 局」——末尾只剩一个「局」；
+ *   连消卡「138 张牌，相同对连消 / 光，有奖励」——「消光」也劈了。
+ * 中文没有「按词换行」这回事（`word-break: keep-all` 对中日韩是整段不换行，
+ * `text-wrap: balance` 要 Safari 17.5，iOS 16 上都没有），只能按每行几个字
+ * 反推着把宽度卡在坏断点之前。三张卡文案长度差得远，得分开给：
+ *   联机卡 128px：第一行到「WiFi」为止（拉丁词整体下移），「建房间」完整落到第二行；
+ *   单机卡  92px：「三位电脑同桌，」/「随时开局」，两行都不孤；
+ *   连消卡 110px：「138 张牌，相同对连」/「消光，有奖励」。
+ * 这几个数是按 11.5px 字号量的，字号一改要重量。 */
+@media (orientation: landscape) and (max-width: 700px) {
+    #home .mode p:not(.mode-title) {
+        max-width: 110px !important;
+    }
+
+    #home #modeOnline p:not(.mode-title) {
+        max-width: 128px !important;
+    }
+
+    #home .mode.hero p:not(.mode-title) {
+        max-width: 92px !important;
+    }
+}
