@@ -13,6 +13,10 @@ on:
   push:
     paths:
       - 'apple/Majiang/**'
+      # 前端资源也是这个 App 的一半：css/js/图片改了同样要重新拍照看版面，
+      # 这一段 2026-12-11 补上（那轮同步安卓前端，改完却没自动跑回归）
+      - 'apple/www/**'
+      - 'apple/Majiang.xcodeproj/**'
       - '.github/workflows/ios-sim-smoke.yml'
 
 jobs:
