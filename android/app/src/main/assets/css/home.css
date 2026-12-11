@@ -44,7 +44,6 @@ body[data-theme="sea"] #home .home-bg {
     align-items: center;
     justify-content: center;
     font-family: "STKaiti", "KaiTi", "Songti SC", serif;
-    font-size: 28px;
     color: #3a1c07;
     background: linear-gradient(160deg, #f6e2b0, var(--gold) 50%, #a87f33);
     box-shadow: 0 8px 20px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .7);
@@ -52,7 +51,6 @@ body[data-theme="sea"] #home .home-bg {
 
 .brand-text h1 {
     font-family: "STKaiti", "KaiTi", "Songti SC", serif;
-    font-size: clamp(26px, 3.4vw, 38px);
     letter-spacing: 6px;
     color: #f7e9c6;
     text-shadow: 0 2px 0 rgba(0, 0, 0, .35), 0 12px 28px rgba(0, 0, 0, .55);
@@ -61,7 +59,6 @@ body[data-theme="sea"] #home .home-bg {
 
 .brand-text p {
     margin-top: 6px;
-    font-size: 12px;
     letter-spacing: 2px;
     color: rgba(226, 240, 232, .7);
 }
@@ -79,7 +76,6 @@ body[data-theme="sea"] #home .home-bg {
     margin: 10px auto 0;
     /* 和牌匾里的「青岛麻将」左对齐：印章 52 + 间距 14 */
     padding-left: 66px;
-    font-size: 12.5px;
     line-height: 1.8;
     letter-spacing: 1.4px;
     color: rgba(226, 240, 232, .82);
@@ -96,7 +92,6 @@ body[data-theme="sea"] #home .home-bg {
     bottom: 30px;
     z-index: 3;
     font-family: ui-monospace, Menlo, Consolas, monospace;
-    font-size: 11px;
     letter-spacing: 1.6px;
     color: rgba(227, 195, 123, .75);
     pointer-events: none;
@@ -187,14 +182,12 @@ body[data-theme="sea"] #home .home-bg {
 }
 
 .mode-title {
-    font-size: 19px;
     font-weight: 700;
     letter-spacing: 2px;
     color: #f8ecd0;
 }
 
 .mode-desc {
-    font-size: 12.5px;
     color: var(--text-dim);
     line-height: 1.6;
 }
@@ -283,7 +276,6 @@ body[data-theme="sea"] #home .home-bg {
     margin-top: 0;
     padding-left: 4px;
     padding-right: 4px;
-    font-size: 12.5px;
     white-space: nowrap;
     /* 图标 + 文字一行居中；不用 flex gap，老内核不支持 */
     display: inline-flex;
@@ -325,14 +317,12 @@ body[data-theme="sea"] #home .home-bg {
     flex: 1;
     min-width: 0;
     padding: 9px 12px;
-    font-size: 13px;
     border-radius: 10px;
 }
 
 .mode-form .btn {
     flex: none;
     padding: 9px 15px;
-    font-size: 13.5px;
     white-space: nowrap;
 }
 
@@ -481,7 +471,6 @@ body[data-theme="sea"] #home .home-bg {
 }
 
 .mode-mask b {
-    font-size: 17px;
     font-weight: 700;
     letter-spacing: 5px;
     text-shadow: 0 0 16px rgba(255, 205, 110, .4);
@@ -489,7 +478,6 @@ body[data-theme="sea"] #home .home-bg {
 
 .mode-mask em {
     font-style: normal;
-    font-size: 12px;
     color: rgba(255, 227, 166, .72);
     letter-spacing: 2px;
 }
@@ -559,14 +547,12 @@ body[data-theme="sea"] #home .home-bg {
 }
 
 .wallet-entry-score {
-    font-size: 14.5px;
     font-variant-numeric: tabular-nums;
     color: var(--gold);
     text-shadow: 0 0 12px rgba(227, 195, 123, .35);
 }
 
 .wallet-entry-unit {
-    font-size: 11.5px;
     color: var(--text-dim);
     margin-left: -2px;
 }
@@ -605,7 +591,6 @@ body[data-theme="sea"] #home .home-bg {
     background: rgba(20, 44, 35, .6);
     color: #e8f1ea;
     font: inherit;
-    font-size: 12.5px;
     cursor: pointer;
 }
 
@@ -621,7 +606,6 @@ body[data-theme="sea"] #home .home-bg {
     align-items: center;
     justify-content: center;
     background: radial-gradient(circle at 30% 25%, #2a5040, #10251c);
-    font-size: 15px;
     overflow: hidden;
 }
 
@@ -651,14 +635,12 @@ body[data-theme="sea"] #home .home-bg {
 }
 
 .chip-score {
-    font-size: 14px;
     font-variant-numeric: tabular-nums;
     color: var(--gold);
     text-shadow: 0 0 10px rgba(227, 195, 123, .35);
 }
 
 .chip-score-unit {
-    font-size: 11px;
     color: var(--text-dim);
 }
 
@@ -804,7 +786,6 @@ body[data-theme="sea"] #home .home-bg {
 /* ------------------------- 老 WebView 兜底 ------------------------- */
 @supports not (width: clamp(1px, 2vw, 3px)) {
     .home-root { padding: 26px 24px 30px; }
-    .home-title { font-size: 30px; }
     /* 版本号位置：clamp 丢了就贴右边缘 */
     .home-ver { right: 16px; }
 }

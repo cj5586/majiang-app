@@ -152,7 +152,6 @@
     transform: translateX(-50%);
     z-index: 3;
     padding: 0 3px;
-    font-size: 9px;
     line-height: 11px;
     border-radius: 2px;
     background: var(--gold);
@@ -183,7 +182,6 @@
     right: 0;
     z-index: 3;
     padding: 1px 3px;
-    font-size: 10px;
     line-height: 1.2;
     color: #3a2400;
     background: linear-gradient(180deg, #ffe9a8, #d9a63c);

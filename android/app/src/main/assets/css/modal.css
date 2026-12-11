@@ -52,7 +52,6 @@
 
 .modal-head h2 {
     font-family: "STKaiti", "KaiTi", serif;
-    font-size: 22px;
     letter-spacing: 4px;
     color: var(--gold);
 }
@@ -143,7 +142,6 @@
     border: 1px solid rgba(255, 255, 255, .12);
     background: rgba(255, 255, 255, .04);
     color: var(--text-dim);
-    font-size: 13px;
     letter-spacing: 1px;
     cursor: pointer;
     transition: border-color .15s, color .15s, background .15s;
@@ -173,7 +171,6 @@
 }
 
 .set-group h3 {
-    font-size: 13px;
     font-weight: 600;
     letter-spacing: 2px;
     color: rgba(227, 195, 123, .85);
@@ -183,13 +180,11 @@
 /* 设置里显示的当前玩家 */
 .player-now {
     margin-bottom: 12px;
-    font-size: 13px;
     color: var(--text-dim);
 }
 
 .player-now b {
     color: #ffe9b8;
-    font-size: 15px;
     letter-spacing: 1px;
     margin-left: 4px;
 }
@@ -214,7 +209,6 @@
 }
 
 .set-inline-label {
-    font-size: 13px;
     color: var(--text-dim);
     letter-spacing: .5px;
     flex: none;
@@ -231,7 +225,6 @@
 }
 
 .set-inline-unit {
-    font-size: 13px;
     color: var(--text-dim);
     flex: none;
 }
@@ -298,7 +291,6 @@
 }
 
 .pill-switch span {
-    font-size: 12.5px;
     color: #ddeae2;
 }
 
@@ -379,13 +371,11 @@
 }
 
 .ai-voice b {
-    font-size: 13px;
     letter-spacing: 1px;
     color: #ffe9b8;
 }
 
 .ai-voice span {
-    font-size: 11px;
     color: var(--text-dim);
 }
 
@@ -406,7 +396,6 @@
     background: rgba(255, 255, 255, .04);
     color: var(--text-dim);
     font-family: inherit;
-    font-size: 12px;
     cursor: pointer;
     transition: .16s;
 }
@@ -437,7 +426,6 @@
     background: transparent;
     color: var(--gold);
     font-family: inherit;
-    font-size: 11px;
     line-height: 1.7;
     vertical-align: baseline;
     cursor: pointer;
@@ -480,7 +468,6 @@
     border-radius: 4px;
     background: rgba(0, 0, 0, .58);
     color: #fdf3e2;
-    font-size: 9px;
     font-style: normal;
     line-height: 1.5;
 }
@@ -714,7 +701,6 @@
 }
 
 .rules-src {
-    font-size: 11.5px;
     letter-spacing: .5px;
     color: rgba(255, 255, 255, .38);
 }
@@ -722,7 +708,6 @@
 .rules-body {
     padding: 20px 26px 28px;
     line-height: 1.75;
-    font-size: 13.5px;
     color: #e7ded0;
     /* 规则与日志允许手指上下滑，但不显示滚动条（全局已隐藏，这里别把它改回来） */
     scrollbar-width: none;
@@ -730,7 +715,6 @@
 
 .rules-loading {
     color: var(--text-dim);
-    font-size: 13px;
 }
 
 .rules-body h1,
@@ -746,12 +730,10 @@
 }
 
 .rules-body h1 {
-    font-size: 24px;
     margin: 0 0 10px;
 }
 
 .rules-body h2 {
-    font-size: 20px;
     margin: 26px 0 10px;
     padding-left: 10px;
     border-left: 3px solid rgba(227, 195, 123, .55);
@@ -766,7 +748,6 @@
 .rules-body h4,
 .rules-body h5,
 .rules-body h6 {
-    font-size: 14px;
     margin: 16px 0 6px;
     color: #e9d8ae;
 }
@@ -802,7 +783,6 @@
     padding: 1px 5px;
     border-radius: 5px;
     background: rgba(255, 255, 255, .09);
-    font-size: 12.5px;
     color: #ffe0a3;
 }
 
@@ -830,7 +810,6 @@
     width: 100%;
     margin: 12px 0;
     border-collapse: collapse;
-    font-size: 12.8px;
 }
 
 .rules-body th,
@@ -917,13 +896,11 @@
 }
 
 .wallet-balance-label {
-    font-size: 12.5px;
     color: var(--text-dim);
     letter-spacing: .5px;
 }
 
 .wallet-balance-value {
-    font-size: 22px;
     line-height: 1;
     color: var(--gold);
     font-variant-numeric: tabular-nums;
@@ -931,13 +908,11 @@
 }
 
 .wallet-balance-unit {
-    font-size: 12.5px;
     color: var(--text-dim);
 }
 
 /* 费率说明紧跟在分数后面，省掉单独一行 */
 .wallet-rate-inline {
-    font-size: 12px;
     color: var(--text-dim);
     margin-left: auto;
 }
@@ -968,12 +943,8 @@
     transition: .16s;
 }
 
-.wallet-pick b {
-    font-size: 14px;
-}
 
 .wallet-pick span {
-    font-size: 11px;
     color: var(--text-dim);
 }
 
@@ -981,7 +952,6 @@
 .wallet-pick em {
     display: none;
     font-style: normal;
-    font-size: 10px;
     line-height: 1;
     padding: 2px 5px;
     border-radius: 999px;
@@ -1017,14 +987,12 @@
 .wallet-preview {
     flex: none;
     padding-bottom: 11px;
-    font-size: 13px;
     color: var(--text-dim);
     white-space: nowrap;
 }
 
 .wallet-preview b {
     color: var(--gold);
-    font-size: 17px;
     font-variant-numeric: tabular-nums;
 }
 
@@ -1052,7 +1020,6 @@
 }
 
 .wallet-channel b {
-    font-size: 14px;
     font-weight: 600;
 }
 
@@ -1062,7 +1029,6 @@
     line-height: 22px;
     text-align: center;
     border-radius: 7px;
-    font-size: 12px;
     font-weight: 700;
     color: #fff;
 }
@@ -1090,9 +1056,6 @@
     gap: 5px;
 }
 
-.wallet-card .field > label {
-    font-size: 12px;
-}
 
 /* AI 难度 inline 单选：强制横排三档并排显示，不换行 */
 .set-radio-row {
@@ -1112,7 +1075,6 @@
     border-radius: 8px;
     border: 1px solid rgba(255, 255, 255, .18);
     background: rgba(255, 255, 255, .04);
-    font-size: 12.5px;
     color: #e8f1ea;
     cursor: pointer;
     white-space: nowrap;
@@ -1183,7 +1145,6 @@
 /* 战绩里点一条就回放：提示行 + 可点的行样式 */
 .history-tip {
     margin: 0 0 6px;
-    font-size: 12px;
     color: rgba(255, 227, 166, .55);
 }
 
@@ -1213,7 +1174,6 @@
     line-height: 1.6;
     margin: 0;
     padding: 2px 18px 8px;
-    font-size: 12.5px;
     color: rgba(255, 227, 166, .72);
     white-space: nowrap;
     overflow: hidden;
@@ -1258,7 +1218,6 @@
     display: flex;
     flex-direction: column;
     line-height: 1.15;
-    font-size: 12px;
     color: rgba(255, 255, 255, .62);
 }
 
@@ -1268,7 +1227,6 @@
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-    font-size: 10.5px;
     color: rgba(255, 255, 255, .38);
 }
 
@@ -1320,7 +1278,6 @@
     height: 30px;
     text-align: center;
     line-height: 28px;
-    font-size: 11.5px;
     color: rgba(255, 255, 255, .6);
     background: rgba(255, 255, 255, .06);
     border-color: rgba(255, 255, 255, .14);
@@ -1330,7 +1287,6 @@
 .rs-split {
     align-self: center;
     padding: 0 2px;
-    font-size: 10.5px;
     color: rgba(255, 255, 255, .35);
 }
 
@@ -1342,7 +1298,6 @@
 
 .rs-act b {
     font-weight: 600;
-    font-size: 11.5px;
     padding: 1px 7px;
     border-radius: 99px;
 }
@@ -1361,7 +1316,6 @@
     padding: 6px 10px;
     margin-bottom: 4px;
     border-radius: 8px;
-    font-size: 13px;
     line-height: 1.5;
     color: rgba(255, 255, 255, .38);
     border-left: 2px solid transparent;
@@ -1392,7 +1346,6 @@
 
 .replay-count {
     margin-left: auto;
-    font-size: 12px;
     color: rgba(255, 255, 255, .5);
     font-variant-numeric: tabular-nums;
 }
@@ -1405,7 +1358,6 @@
     padding: 8px 0;
     border-bottom: 1px dashed rgba(255, 255, 255, .12);
     white-space: nowrap;
-    font-size: 12.5px;
     font-variant-numeric: tabular-nums;
 }
 
@@ -1421,7 +1373,6 @@
     background: rgba(227, 195, 123, .16);
     border: 1px solid rgba(227, 195, 123, .35);
     color: var(--gold);
-    font-size: 11.5px;
     font-weight: 600;
 }
 
@@ -1459,14 +1410,12 @@
 }
 
 .history-empty {
-    font-size: 13px;
     color: var(--text-dim);
 }
 
 /* 战绩面板上的「生成战绩图」按钮：比别的按钮小一点，挤在标题行里 */
 .history-share {
     padding: 4px 12px;
-    font-size: 12.5px;
 }
 
 /* ---------------------------- 战绩图预览 ---------------------------- */
@@ -1514,7 +1463,6 @@
     border: 1px solid rgba(255, 255, 255, .25);
     background: rgba(0, 0, 0, .35);
     color: #fff;
-    font-size: 14px;
     outline: none;
 }
 
@@ -1523,7 +1471,6 @@
 }
 
 .confirm-text {
-    font-size: 13.5px;
     line-height: 1.75;
     color: #e7ded0;
     white-space: pre-line;
@@ -1576,7 +1523,6 @@
 }
 
 .name-row .avatar-face {
-    font-size: 18px;
     width: 36px;
     height: 36px;
     line-height: 36px;
@@ -1588,7 +1534,6 @@
 
 /* 提示文字："点头像换" */
 .name-row .avatar-caption {
-    font-size: 10.5px;
     color: var(--text-dim);
     line-height: 1;
 }
@@ -1606,7 +1551,6 @@
 }
 
 .name-field-label {
-    font-size: 11px;
     color: var(--text-dim);
     flex: none;
 }
@@ -1619,7 +1563,6 @@
     border: none;
     padding: 0;
     color: #e8f1ea;
-    font-size: 12.5px;
 }
 
 .name-row .name-input:disabled {
@@ -1635,7 +1578,6 @@
     border: 1px solid rgba(227, 195, 123, .45);
     background: rgba(227, 195, 123, .1);
     color: var(--gold);
-    font-size: 11px;
     line-height: 20px;
     text-align: center;
     cursor: pointer;
@@ -1666,7 +1608,6 @@
     border: 1px solid rgba(255, 255, 255, .18);
     background: rgba(255, 255, 255, .05);
     color: #e8f1ea;
-    font-size: 12.5px;
     cursor: pointer;
     white-space: nowrap;
     overflow: hidden;
@@ -1681,7 +1622,6 @@
 
 .title-pick-label {
     color: var(--text-dim);
-    font-size: 11px;
     flex: none;
 }
 
@@ -1695,7 +1635,6 @@
 
 .title-pick-caret {
     color: var(--text-dim);
-    font-size: 10px;
     flex: none;
 }
 
@@ -1717,7 +1656,6 @@
 }
 
 .avatar-face {
-    font-size: 32px;
     line-height: 1;
 }
 
@@ -1739,7 +1677,6 @@
     border-radius: 50%;
     background: var(--gold, #e3c37b);
     color: #20180c;
-    font-size: 11px;
     font-weight: 600;
     display: flex;
     align-items: center;
@@ -1759,18 +1696,13 @@
     align-items: center;
     gap: 6px;
     flex-wrap: wrap;
-    font-size: 13px;
     color: #e8f1ea;
 }
 
-.profile-line b {
-    font-size: 14px;
-}
 
 .tag-vip {
     padding: 1px 6px;
     border-radius: 6px;
-    font-size: 10.5px;
     border: 1px solid rgba(255, 255, 255, .16);
     color: var(--text-dim);
 }
@@ -1784,14 +1716,12 @@
 .tag-identity {
     padding: 1px 6px;
     border-radius: 6px;
-    font-size: 10.5px;
     color: #bfe3cc;
     border: 1px solid rgba(120, 200, 150, .3);
     background: rgba(60, 140, 90, .16);
 }
 
 .profile-points {
-    font-size: 11.5px;
     color: var(--text-dim);
     line-height: 1.5;
 }
@@ -1806,7 +1736,6 @@
 
 .btn.small {
     padding: 4px 10px;
-    font-size: 11.5px;
 }
 
 .avatar-grid {
@@ -1821,7 +1750,6 @@
     border-radius: 12px;
     border: 1px solid rgba(255, 255, 255, .12);
     background: rgba(255, 255, 255, .05);
-    font-size: 22px;
     cursor: pointer;
 }
 
@@ -1841,12 +1769,10 @@
 }
 
 .avatar-upload-ico {
-    font-size: 16px;
     line-height: 1;
 }
 
 .avatar-upload-txt {
-    font-size: 10px;
     letter-spacing: .5px;
 }
 
@@ -1883,7 +1809,6 @@
 
 .avatar-crop-head {
     text-align: center;
-    font-size: 14px;
     letter-spacing: 2px;
     color: var(--gold, #e3c37b);
 }
@@ -1921,7 +1846,6 @@
 .avatar-crop-hint {
     margin: 0;
     text-align: center;
-    font-size: 11px;
     color: var(--text-dim, #9db3a8);
 }
 
@@ -1964,17 +1888,14 @@
 }
 
 .title-info b {
-    font-size: 12.5px;
     color: #ffe9b8;
 }
 
 .title-info span {
-    font-size: 11px;
     color: var(--text-dim);
 }
 
 .title-lock {
-    font-size: 11px;
     color: var(--text-dim);
 }
 
@@ -1996,7 +1917,6 @@
 .bt-device-tip,
 .bt-empty {
     margin: 0;
-    font-size: 12px;
     line-height: 1.7;
     color: var(--text-dim, #9db3a8);
 }
@@ -2017,12 +1937,10 @@
 }
 
 .bt-device b {
-    font-size: 13px;
     font-weight: 600;
 }
 
 .bt-device span {
-    font-size: 11px;
     color: var(--text-dim, #9db3a8);
     letter-spacing: .5px;
 }
@@ -2077,7 +1995,6 @@
 }
 
 .tutorial-step {
-    font-size: 11.5px;
     letter-spacing: 1px;
     color: var(--gold, #e3c37b);
     opacity: .8;
@@ -2085,14 +2002,12 @@
 
 .tutorial-title {
     margin: 6px 0 8px;
-    font-size: 17px;
     font-weight: 600;
     color: #ffe9b8;
 }
 
 .tutorial-text {
     margin: 0;
-    font-size: 13px;
     line-height: 1.65;
     color: var(--text-dim, #9db3a8);
 }

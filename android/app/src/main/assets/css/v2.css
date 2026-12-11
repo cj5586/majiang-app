@@ -1,4 +1,7 @@
-/* ===== v2.0 · 首页三卡美术：真牌扇 / 座位节点 / 牌对（对齐改版原型） ===== */
+/* ===== v2.0 · 首页三卡美术：真牌扇 / 座位节点 / 牌对（对齐改版原型） =====
+   字号说明（2.0.186 起）：本文件是 index.html 里最后加载的样式表，字体大小一律由这里说了算。
+   其它 15 个样式表里凡是被这里同选择器盖住的 font-size 声明，都已按 OO-27 清掉，
+   想改字号只改这里；在别处写 font-size 不会生效，写了也白写。 */
 #home .mode .art { height: 100px; }
 #home .mode .fan {
   position: absolute; top: 50%; left: 50%; width: auto; height: auto; margin: 0;
