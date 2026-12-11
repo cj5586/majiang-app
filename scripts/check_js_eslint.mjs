@@ -15,7 +15,12 @@ import path from 'node:path';
 const PROJECT_ROOT = path.resolve(import.meta.dirname, '..');
 
 /** 要检查的源码范围：Android 前端那 42 个 js。 */
-const LINT_TARGETS = ['android/app/src/main/assets/js/**/*.js'];
+const LINT_TARGETS = [
+    'android/app/src/main/assets/js/**/*.js',
+    // iOS 那份是同一套代码的买断版副本，2026-12-11 起一并纳入门禁：
+    // 那边删掉了充值/广告，全局符号池比安卓小，漏一个声明同样会真机才炸
+    'apple/www/js/**/*.js',
+];
 
 let eslintModule;
 try {

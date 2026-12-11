@@ -23,7 +23,7 @@
     /* 定庄、翻混、开门都用这张圆角面板：底图铺在面板里，照片隐约透出来 */
     background:
         linear-gradient(178deg, rgba(21, 46, 37, .7), rgba(8, 21, 17, .86)),
-        url('../images/ui/yaotouzi.jpg') center / cover no-repeat;
+        url('../images/ui/yaotouzi.webp') center / cover no-repeat;
     border: 1px solid rgba(227, 195, 123, .35);
     box-shadow: 0 30px 70px rgba(0, 0, 0, .6);
     display: flex;
@@ -40,7 +40,6 @@
 
 .dice-block h3 {
     font-family: "STKaiti", "KaiTi", serif;
-    font-size: 18px;
     letter-spacing: 4px;
     color: var(--gold);
     margin-bottom: 12px;
@@ -78,7 +77,6 @@
 
 .dice-row .dice-who {
     text-align: left;
-    font-size: 13px;
     color: #dfeae3;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -109,7 +107,6 @@
 
 .dice-row .dice-total {
     text-align: right;
-    font-size: 13px;
     color: var(--text-dim);
     font-variant-numeric: tabular-nums;
 }
@@ -133,7 +130,6 @@
     margin-left: 8px;
     padding: 1px 6px;
     border-radius: 6px;
-    font-size: 11px;
     background: var(--gold);
     color: #231a05;
 }
@@ -178,7 +174,6 @@
 
 .dice-note {
     margin-top: 12px;
-    font-size: 13px;
     color: #dfeae3;
     line-height: 1.9;
 }
@@ -196,14 +191,12 @@
 .dice-rhyme em {
     display: block;
     font-style: normal;
-    font-size: 11.5px;
     letter-spacing: .5px;
     color: var(--text-dim);
 }
 
 .dice-rhyme b {
     display: block;
-    font-size: 20px;
     letter-spacing: 2px;
     line-height: 1.5;
     color: var(--gold);
@@ -213,14 +206,12 @@
 .dice-rhyme span {
     display: block;
     margin-top: 4px;
-    font-size: 12.5px;
     line-height: 1.7;
     color: #cfdcd4;
 }
 
 .dice-rhyme span.plain {
     margin-top: 0;
-    font-size: 13px;
     color: var(--text-dim);
 }
 

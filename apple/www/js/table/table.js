@@ -544,49 +544,7 @@ function renderSigOf(view) {
     return JSON.stringify(copy);
 }
 
-/* 轮到我这手牌是从什么时候开始不动的（O-16：兜底前给个预警，别让牌自己飞了） */
-var idleWarnKey = '';
-var idleWarnAt = 0;
-var idleWarned = false;
-/** 兜底前多久提醒：服务端 3 分钟整座托管，这里提前 30 秒说一句 */
-var IDLE_WARN_MS = 150000;
-
-/**
- * O-16：轮到自己却一直不动，快到兜底时间时提前说一声。
- *
- * <p>服务端兜底是 3 分钟（`AiFlow.IDLE_FALLBACK_MS`），而且是静默的：
- * 玩家接个电话回来只看到牌少了一张，以为「牌自己飞了」。这里在 2 分 30 秒时提一句，
- * 让「替你走一步」变成一件他知道的事。
- *
- * @param {Object} view 房间视图
- */
-function watchIdleFallback(view) {
-    if (!view || view.phase !== 'TURN' || view.currentSeat !== view.mySeat) {
-        idleWarnKey = '';
-        idleWarnAt = 0;
-        idleWarned = false;
-        return;
-    }
-    // turnNo 服务端从不下发（恒 0），同一手牌里第二次轮到自己时键不变，发呆计时不会重置，
-    // 会被误判成「发呆」直接弹警告。改用真实下发的 handNo + 摸到的牌。
-    var key = 'h' + (view.roomHandNo || 0) + '-' + (view.handNo || 0)
-        + '-' + (view.drawnTileId == null ? '' : view.drawnTileId) + '-' + view.currentSeat;
-    var now = Date.now();
-    if (key !== idleWarnKey) {
-        idleWarnKey = key;
-        idleWarnAt = now;
-        idleWarned = false;
-        return;
-    }
-    if (idleWarned || now - idleWarnAt < IDLE_WARN_MS) {
-        return;
-    }
-    idleWarned = true;
-    toast('再不动 30 秒，电脑就替你打这一张了', true);
-}
-
 function renderGame(view) {
-    watchIdleFallback(view);
     // 轮询每 380ms 来一次，但绝大多数时候牌局根本没动过（等别人出牌、等响应）。
     // 以前每一轮都把整桌的 HTML 重拼一遍再逐块比对，老机器上主线程被占满，
     // 表现就是「一卡一卡的」。签名没变就只刷倒计时和骰子层，其它 DOM 一概不碰。
@@ -754,11 +712,11 @@ function renderGame(view) {
  * 动作按钮摆出来之后，没人点就自己走。
  *
  * <p>吃 / 碰 / 杠 / 扭 / 不胡 这些按钮以前会一直挂在牌桌上，另外三家干等着。
- * 现在按规则里选的「出牌时限」：到点先把这一手「过」掉（能过就过），牌局接着往下走。
+ * 现在按规则里选的「出牌时限」：到点先把这一手「过」掉（能过就过），再把整座交给电脑托管。
  * 单机与联机都读同一个口径 —— 房主设成 30 秒，加入者拿到的视图里也是 30 秒。
- * <p>整座交给电脑是另一档：连续 3 分钟一次都没动手，服务端 {@code Room.checkIdleManaged} 才托管，
- * 那时按中途退出扣 2 分；想接回来点胶囊上的「托管中」，走的就是 BUG-051 那一套 reclaim。
- * 15 秒就扣 2 分太狠（手慢、接个电话就中招，清单 S-02 也是这个意见），所以这里不再直接托管。
+ * <p>2026-12-10 爸爸口径：托管不再等 3 分钟，也不再因为「手慢」扣分 ——
+ * 人还连着（WebSocket 正常）就只是让电脑接着打，点胶囊上的「托管中」随时收回；
+ * 只有掉线才算「跑了」，由服务端扣 2 分，人回来再退回。
  */
 /** 规则里没写就按老口径 15 秒 */
 var CLAIM_IDLE_DEFAULT_SECONDS = 15;
@@ -882,8 +840,17 @@ async function onClaimIdle() {
             S.busyAt = 0;
         }
     }
-    // 这里只把这一手过掉，不把整座交出去：真托管要按「中途退出」扣 2 分，
-    // 手慢一次就被扣太狠。连续 3 分钟一次都没动手时，服务端 Room.checkIdleManaged 才会托管。
+    // 2026-12-10 爸爸口径：到时限还没出牌，整座交给电脑托管，后面几手也由它接着打；
+    // 人点一下胶囊上的「托管中」就收回座位，接着自己打。
+    // 扣分只看「是否掉线」：人还连着（发着状态请求、WebSocket 正常）就不扣，
+    // 只有 WebSocket 断了才按中途退出扣 2 分 —— 判活由服务端做，这里不猜。
+    try {
+        await api('/api/rooms/' + S.roomId + '/manage', {
+            body: {token: S.token, ticket: S.ticket}
+        });
+    } catch (err) {
+        // 这一座已经是电脑、或者牌局刚换人：服务端会把最新状态推回来，这里不用额外处理
+    }
     pollOnce();
 }
 

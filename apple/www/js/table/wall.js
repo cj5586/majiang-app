@@ -193,17 +193,18 @@ function renderWalls(view) {
     }
 
     var slots = {};
-    for (var index = 0; index < WALL_SIDES.length; index++) {
-        slots[WALL_SIDES[index]] = [];
+    for (var sideIndex = 0; sideIndex < WALL_SIDES.length; sideIndex++) {
+        slots[WALL_SIDES[sideIndex]] = [];
     }
-    for (var index = 0; index < total; index++) {
-        slots[wallSideOf(index, view)].push(index);
+    // 按顺时针把牌墙上的每一张分到四边
+    for (var tileIndex = 0; tileIndex < total; tileIndex++) {
+        slots[wallSideOf(tileIndex, view)].push(tileIndex);
     }
 
     // 这一帧牌墙有没有真的变：没变就别重算尺寸（见函数末尾）
     var wallChanged = false;
-    for (var sideIndex = 0; sideIndex < WALL_SIDES.length; sideIndex++) {
-        var side = WALL_SIDES[sideIndex];
+    for (var renderSideIndex = 0; renderSideIndex < WALL_SIDES.length; renderSideIndex++) {
+        var side = WALL_SIDES[renderSideIndex];
         var list = slots[side];
         // 摸牌顺时针推进：底从右到左、左从下到上、顶从左到右、右从上到下，
         // 底和左两边的 DOM 顺序与摸牌顺序相反，这里反过来摆

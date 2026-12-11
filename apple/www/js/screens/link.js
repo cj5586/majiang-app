@@ -200,12 +200,12 @@ function linkForcePair(board) {
             pos[key].push([rowValue, colValue]);
         }
     }
-    for (var key in pos) {
-        if (!pos.hasOwnProperty(key) || pos[key].length < 2) {
+    for (var partnerKey in pos) {
+        if (!Object.prototype.hasOwnProperty.call(pos, partnerKey) || pos[partnerKey].length < 2) {
             continue;
         }
-        var value = pos[key][0];
-        var value2 = pos[key][1];
+        var value = pos[partnerKey][0];
+        var value2 = pos[partnerKey][1];
         // 把 b 那张换到 a 的右边（贴着），两张就能直连
         var qr = value[0];
         var qc = value[1] + 1 < LINK_COLS ? value[1] + 1 : value[1] - 1;
@@ -680,29 +680,32 @@ function linkFindPath(tiles, r1, c1, r2, c2) {
  */
 function linkFindPair(tiles) {
     var byCode = {};
-    for (var index = 0; index < LINK_ROWS; index++) {
-        for (var index2 = 0; index2 < LINK_COLS; index2++) {
-            var code = tiles[index][index2];
+    // 第一遍：按牌码分组，顺便记下每张牌的行列
+    for (var scanRow = 0; scanRow < LINK_ROWS; scanRow++) {
+        for (var scanCol = 0; scanCol < LINK_COLS; scanCol++) {
+            var code = tiles[scanRow][scanCol];
             if (code == null) {
                 continue;
             }
             // 春夏两张花牌互为一对，归到同一组
-            var key = code >= LINK_FLOWER_MIN ? 'flower' : String(code);
-            if (!byCode[key]) {
-                byCode[key] = [];
+            var groupKey = code >= LINK_FLOWER_MIN ? 'flower' : String(code);
+            if (!byCode[groupKey]) {
+                byCode[groupKey] = [];
             }
-            byCode[key].push([index, index2]);
+            byCode[groupKey].push([scanRow, scanCol]);
         }
     }
-    for (var key in byCode) {
-        if (!byCode.hasOwnProperty(key)) {
+    // 第二遍：同一组里两两试寻路，先试出来的那对就是提示
+    for (var codeGroup in byCode) {
+        if (!Object.prototype.hasOwnProperty.call(byCode, codeGroup)) {
             continue;
         }
-        var list = byCode[key];
-        for (var index = 0; index < list.length; index++) {
-            for (var index2 = index + 1; index2 < list.length; index2++) {
-                if (linkFindPath(tiles, list[index][0], list[index][1], list[index2][0], list[index2][1])) {
-                    return [list[index], list[index2]];
+        var groupTiles = byCode[codeGroup];
+        for (var firstIndex = 0; firstIndex < groupTiles.length; firstIndex++) {
+            for (var secondIndex = firstIndex + 1; secondIndex < groupTiles.length; secondIndex++) {
+                if (linkFindPath(tiles, groupTiles[firstIndex][0], groupTiles[firstIndex][1],
+                        groupTiles[secondIndex][0], groupTiles[secondIndex][1])) {
+                    return [groupTiles[firstIndex], groupTiles[secondIndex]];
                 }
             }
         }
@@ -757,11 +760,12 @@ function useLinkShuffle() {
     LINK.sel = null;
     var codes = [];
     var cells = [];
-    for (var index = 0; index < LINK_ROWS; index++) {
-        for (var index2 = 0; index2 < LINK_COLS; index2++) {
-            if (LINK.tiles[index][index2] != null) {
-                codes.push(LINK.tiles[index][index2]);
-                cells.push([index, index2]);
+    // 先把还在盘面上的牌码和位置收起来
+    for (var shuffleRow = 0; shuffleRow < LINK_ROWS; shuffleRow++) {
+        for (var shuffleCol = 0; shuffleCol < LINK_COLS; shuffleCol++) {
+            if (LINK.tiles[shuffleRow][shuffleCol] != null) {
+                codes.push(LINK.tiles[shuffleRow][shuffleCol]);
+                cells.push([shuffleRow, shuffleCol]);
             }
         }
     }
@@ -769,8 +773,8 @@ function useLinkShuffle() {
     var tries = 0;
     do {
         linkShuffleArray(codes);
-        for (var index = 0; index < cells.length; index++) {
-            LINK.tiles[cells[index][0]][cells[index][1]] = codes[index];
+        for (var cellIndex = 0; cellIndex < cells.length; cellIndex++) {
+            LINK.tiles[cells[cellIndex][0]][cells[cellIndex][1]] = codes[cellIndex];
         }
         tries += 1;
     } while (!linkFindPair(LINK.tiles) && tries < 40);

@@ -234,14 +234,14 @@
         clearRetry(state);
         clearPauseRetry(state);
         clearGiveUp(state);
-        for (var index = 0; index < state.listeners.length; index++) {
-            state.video.removeEventListener(state.listeners[index][0], state.listeners[index][1]);
+        for (var listenerIndex = 0; listenerIndex < state.listeners.length; listenerIndex++) {
+            state.video.removeEventListener(state.listeners[listenerIndex][0], state.listeners[listenerIndex][1]);
         }
         state.listeners = [];
         state.bound = false;
-        for (var index = records.length - 1; index >= 0; index--) {
-            if (records[index] === state) {
-                records.splice(index, 1);
+        for (var recordIndex = records.length - 1; recordIndex >= 0; recordIndex--) {
+            if (records[recordIndex] === state) {
+                records.splice(recordIndex, 1);
                 break;
             }
         }

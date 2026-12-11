@@ -1,12 +1,12 @@
-/* �ൺ�齫 �� ��������ǡ��ļ���λ�������ť�������� */
+/* 青岛麻将 · 牌桌：外壳、四家座位、大胡按钮、对手区 */
 
-/* ------------------------------ ���� ------------------------------ */
+/* ------------------------------ 牌桌 ------------------------------ */
 
 #game {
     max-width: 1180px;
     margin: 0 auto;
     padding: 12px 14px 18px;
-    /* ����ռ��һ���������仯������������ų��� */
+    /* 牌桌占满一屏，牌数变化不再让桌面跟着长高 */
     height: 100vh;
     min-height: 660px;
     display: flex;
@@ -19,11 +19,10 @@
     display: flex;
     gap: 8px;
     align-items: center;
-    /* ������Զֻռһ�У�һ�������������Ͱ�һ�أ��ƺ������������ */
+    /* 顶栏永远只占一行：一折行整块牌桌就矮一截，牌海会跟着往下跳 */
     flex-wrap: nowrap;
     overflow: hidden;
     padding: 4px 4px 12px;
-    font-size: 12.5px;
     color: var(--text-dim);
 }
 
@@ -32,13 +31,13 @@
     border: 1px solid rgba(255, 255, 255, .12);
     border-radius: 999px;
     padding: 5px 13px;
-    /* Android WebView��С��/��Ϊ���ںˣ��� backdrop-filter �����ض�ģ��������
-       �����ø���͸���Ĵ�ɫ�������ף��Ӿ��Ͻӽ�ë�����ֲ��� GPU */
+    /* Android WebView（小米/华为老内核）上 backdrop-filter 整屏回读模糊极卡，
+       这里用更不透明的纯色背景兜底，视觉上接近毛玻璃又不烧 GPU */
     white-space: nowrap;
     flex: none;
 }
 
-/* �¼�������������¾�ʡ�ԣ���������һ�� */
+/* 事件那条最长，挤不下就省略，不撑破这一行 */
 .topbar .pill.event {
     min-width: 0;
     max-width: 34vw;
@@ -62,12 +61,12 @@
 
 .table {
     display: grid;
-    /* ͳһ�����ȣ��������ƺ���ͬһ���������κζϵ㶼����һ�ߴ�һ��С */
+    /* 统一牌面宽度：侧栏和牌海吃同一个变量，任何断点都不会一边大一边小 */
     --game-tile-w: 26px;
-    /* ������ 4 �ݷ֣����� 1 / �ƺ� 2 / ���� 1������һ���խ����һ����ű䡣
-       ����һ������¶�������ܣ�������������»��У���������Ѱ����ű��� */
+    /* 整桌按 4 份分：左栏 1 / 牌海 2 / 右栏 1，窗口一变宽窄三边一起跟着变。
+       侧栏一行两副露（吃碰杠），多出来的往下换行，避免纵向把半栏撑爆。 */
     grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
-    /* ���У������ƺ��Ե�ȫ��ʣ��߶ȣ�����һ�������� */
+    /* 两行：上面牌海吃掉全部剩余高度，底下一行是手牌 */
     grid-template-rows: minmax(0, 1fr) auto;
     gap: 10px;
     padding: 16px;
@@ -75,8 +74,8 @@
     height: 100%;
     border-radius: 26px;
     background-color: #062318;
-    /* ��Ϸ���ﲻ�û������������Ǵ�չʾ������������ָ����
-       ��ֻ������/�ĵ�/��־ҳ��������� */
+    /* 游戏区里不让滑：所有区域都是纯展示，绝不拦截手指滑动
+       （只有设置/文档/日志页才允许滚） */
     touch-action: none;
     overscroll-behavior: none;
     -webkit-user-select: none;
@@ -90,7 +89,7 @@
     0 26px 60px rgba(0, 0, 0, .6), inset 0 0 90px rgba(0, 0, 0, .5);
 }
 
-/* ������ǳԵ���������ȫ���߶ȣ������߶���˲��������仯 */
+/* 牌桌外壳吃掉顶栏以外的全部高度，牌桌高度因此不随牌数变化 */
 .table-shell {
     position: relative;
     flex: 1;
@@ -98,8 +97,8 @@
     display: flex;
 }
 
-/* ------------------------------ ����ư�ť ------------------------------ */
-/* �ܺ���ʱ��ֱ�Ӱ����������У���������⣬��һ��͵�õ� */
+/* ------------------------------ 大胡牌按钮 ------------------------------ */
+/* 能胡的时候直接摆在牌桌正中，整块闪金光，手一伸就点得到 */
 .hu-big {
     position: relative;
     width: 152px;
@@ -122,7 +121,6 @@
 }
 
 .hu-big .hu-char {
-    font-size: 70px;
     font-weight: 900;
     line-height: 1;
     color: #8a2b00;
@@ -139,7 +137,7 @@
     }
 }
 
-/* ��ť��Ȧת��һȦ��â�������Ǽ������£����������������ڡ����⡹ */
+/* 按钮外圈转着一圈光芒：胡牌是件高兴事，得让它看起来就在「发光」 */
 .hu-big::before {
     content: '';
     position: absolute;
@@ -167,7 +165,7 @@
     }
 }
 
-/* �Ŀ�һ��һ�����ǻ����ڰ�ť��Ե�� */
+/* 四颗一闪一闪的星火，落在按钮边缘外 */
 .hu-big::after {
     content: '';
     position: absolute;
@@ -194,7 +192,6 @@
 }
 
 .hu-big .hu-sub {
-    font-size: 12.5px;
     font-weight: 700;
     letter-spacing: 1px;
     color: #7a3c00;
@@ -218,9 +215,9 @@
     }
 }
 
-/* ------------------------------ �������̨ ------------------------------ */
-/* ���ƴ�ť�ͳ�����Ť��������������һ�飺��ť���ֽ������ü���
-   �����Լ���������¼���ֻ������İ�ť�ԣ���õ�ס�ƺ� */
+/* ------------------------------ 中央操作台 ------------------------------ */
+/* 胡牌大按钮和吃碰杠扭共用牌桌正中这一块：按钮离手近、看得见，
+   容器自己不吃鼠标事件，只有里面的按钮吃，免得挡住牌河 */
 .center-dock {
     position: absolute;
     left: 50%;
@@ -240,7 +237,7 @@
     pointer-events: auto;
 }
 
-/* ������Ť����ͨ��ʽ������ԭ�����ڽ������Ŵ�һȦ����һ�� */
+/* 吃碰杠扭：普通样式，但比原来缩在角落那排大一圈、亮一档 */
 .center-dock .actions {
     position: static;
     display: flex;
@@ -251,10 +248,9 @@
 }
 
 .center-dock .act {
-    /* �ֺͰ�ť���Ȳ���ʱ����һȦ���ϻ���Ҳ�����塢��ָҲ���׼ */
+    /* 字和按钮都比侧栏时代大一圈：老花眼也看得清、手指也点得准 */
     padding: 12px 20px;
     min-height: 46px;
-    font-size: 16px;
     border: 2px solid rgba(255, 220, 140, .45);
     border-radius: 14px;
     color: #fff8e6;
@@ -275,7 +271,7 @@
     border-color: rgba(235, 200, 255, .65);
 }
 
-/* ��Ȧͬ�Ĺ⻷�����Ű�ť��Ե������һȦ�����Զ����ذ������������������Ƶ����� */
+/* 四圈同心光环：贴着按钮边缘到最外一圈，各自独立地暗—明—暗，像往外推的脉冲 */
 .hu-big .hu-ring {
     position: absolute;
     left: 50%;
@@ -326,8 +322,8 @@
     }
 }
 
-/* ------------------------------ �����̻� ------------------------------ */
-/* �����һ˲��ȫ��ů��һ�������Ų�������ը�� */
+/* ------------------------------ 胡牌烟花 ------------------------------ */
+/* 点胡的一瞬间全屏暖光一闪，接着才是粒子炸开 */
 .firework::before {
     content: '';
     position: fixed;
@@ -419,13 +415,9 @@
         height: 126px;
     }
 
-    .hu-big .hu-char {
-        font-size: 56px;
-    }
 
     .center-dock .act {
         padding: 9px 14px;
-        font-size: 14px;
     }
 }
 
@@ -452,15 +444,15 @@
 }
 
 /* ------------------------------------------------------------------
- * ����������ֻ���Լ������� + �ļҵ����ƣ������
+ * 精简牌桌：只留自己的手牌 + 四家的弃牌（海里）。
  *
- * �Լҵ�ͷ��/��������/�������Լ�Χ��һȦ����ǽש�飬ȫ�����ء�
- * DOM �ڵ���Ᵽ�� ���� renderOpp / renderWall ��������д���ݣ�
- * ɾ��ڵ������Щ��Ⱦ�����Ҳ���Ԫ�ض������
+ * 对家的头像/手牌张数/分数，以及围成一圈的牌墙砖块，全部隐藏。
+ * DOM 节点刻意保留 —— renderOpp / renderWall 还在往里写内容，
+ * 删掉节点会让这些渲染函数找不到元素而报错。
  *
- * ��ǽʣ��������û�ж�������ʾ�� pool-head �ġ���ǽ N��С��ǩ�
- * ������ .table ǰ׺��������ԣ���ñ� wall.css / river.css ���
- * display:flex ���尴����˳��ǻ�ȥ��
+ * 牌墙剩余张数并没有丢，它显示在 pool-head 的「牌墙 N」小标签里。
+ * 这里用 .table 前缀提高特异性，免得被 wall.css / river.css 里的
+ * display:flex 定义按加载顺序盖回去。
  * ------------------------------------------------------------------ */
 .table .seat-top,
 .table .seat-left,
@@ -470,23 +462,23 @@
     display: none;
 }
 
-/* �ƺ������м�һ�У������ø���¶�� */
+/* 牌海待在中间一列，两侧让给副露栏 */
 .table .pool {
     grid-column: 2;
     grid-row: 1;
 }
 
 /* ------------------------------------------------------------------
- * ���ั¶��
+ * 两侧副露栏
  *
- * �ԡ������ܡ�Ť��̯����������խ�������Һ��ϼң��ұ߶ԼҺ��¼ҡ�
- * �м�ֻ���ƺ�������Ų����Ľ��ҷ��ƣ��Լ��ĸ�¶Ҳѹ�����ƺӡ�
+ * 吃、碰、杠、扭都摊在左右两条窄栏里：左边我和上家，右边对家和下家。
+ * 中间只留牌海，桌面才不在四角乱飞牌，自己的副露也压不到牌河。
  * ------------------------------------------------------------------ */
 
 .meld-side {
     grid-row: 1;
     display: grid;
-    /* �������������ң���һ���������ڶ��������������м䣬������ȫ�Գ� */
+    /* 左右两栏各两家：第一家贴顶，第二家落在整栏的中间，左右完全对称 */
     grid-template-rows: 1fr 1fr;
     align-content: stretch;
     gap: 6px;
@@ -498,11 +490,11 @@
     border-radius: 14px;
     background: rgba(2, 18, 12, .26);
     border: 1px solid rgba(255, 255, 255, .06);
-    /* ��¶�ͻ��ƿ��������У���ѳ����Ĳõ� */
+    /* 副露和花牌可以排两行，别把超出的裁掉 */
     overflow: visible;
 }
 
-/* ���Ҷ�û�и�¶ʱ���������ƺ����������߸���ռ 176px */
+/* 两家都没有副露时整栏收起，牌海就能往两边各多占 176px */
 .meld-side.hidden {
     display: none;
 }
@@ -515,7 +507,7 @@
     grid-column: 3;
 }
 
-/* һ��һ���飺���� + ��¶ + Ť��ȥ�Ļ� */
+/* 一家一个块：名字 + 副露 + 扭出去的花 */
 .side-block {
     display: flex;
     flex-direction: column;
@@ -523,21 +515,21 @@
     padding: 4px;
     border-radius: 10px;
     background: rgba(0, 0, 0, .2);
-    /* ÿ�Ұ����ݸ߶��ţ����г����� + һ��Ť����������Ҳ���ụ�༷ѹ���� */
+    /* 每家按内容高度排：两行吃碰杠 + 一行扭花，两个块也不会互相挤压裁切 */
     flex: 0 0 auto;
-    /* ���Ӹ����ǰ�����ߣ��鱾������������ݣ�������һ��Ƭ */
+    /* 格子给的是半个栏高，块本身还是贴合内容，别被拉成一大片 */
     align-self: start;
     min-height: 0;
     overflow: visible;
 }
 
-/* ����ֻʣ�ϼ�һ�ң����������棬��Ѱ�����߳��� */
+/* 左栏只剩上家一家：留在最上面，别把半个栏高撑满 */
 .side-block:only-child {
     flex: 0 0 auto;
     max-height: 100%;
 }
 
-/* ��ͷ����λ���� + ��λ��ϵ + ���� + ׯ��� + ���֣�������ʱ�����۵��ڶ��У� */
+/* 块头：风位徽章 + 座位关系 + 名字 + 庄标记 + 积分（挤不下时积分折到第二行） */
 .side-head {
     display: flex;
     align-items: center;
@@ -547,15 +539,14 @@
     padding: 0 1px 2px;
 }
 
-/* �� / �� / �� / ����ׯ���Ǽһ��ɽ�ף�һ���ҵõ�ׯ */
+/* 东 / 南 / 西 / 北：庄家那家换成金底，一眼找得到庄 */
 .side-wind {
     flex: none;
     min-width: 18px;
     height: 18px;
-    line-height: 18px;
+    line-height: calc(18px * var(--k, 1));
     text-align: center;
     border-radius: 5px;
-    font-size: 11px;
     color: #e2d6bd;
     background: rgba(255, 255, 255, .1);
 }
@@ -565,10 +556,9 @@
     background: linear-gradient(180deg, #f2d78f, #d3aa50);
 }
 
-/* �ϼ� / �Լ� / �¼ң���λ��ϵ�ȷ�λ���ϣ�����ڷ�λ���� */
+/* 上家 / 对家 / 下家：座位关系比风位好认，紧跟在风位后面 */
 .side-rel {
     flex: none;
-    font-size: 10px;
     letter-spacing: .5px;
     color: rgba(255, 255, 255, .34);
 }
@@ -576,27 +566,24 @@
 .side-name {
     flex: 1 1 40px;
     min-width: 0;
-    font-size: 11.5px;
     color: var(--text-dim);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
-/* ���֣����ֺ������ң���ɫ���������ϵ��ĸ�����һ�£���ɫ����򸺷�ת�죩 */
+/* 积分：名字后面贴右，配色跟牌桌边上的四个分数一致（金色，零或负分转红） */
 .side-head .side-score {
     flex: none;
     margin-left: auto;
-    font-size: 10.5px;
-    line-height: 16px;
+    line-height: calc(16px * var(--k, 1));
     letter-spacing: -.2px;
 }
 
-/* ׯ һ��С��ǣ�ɨһ�۾����ҵ�ׯ�� */
+/* 庄 一个小标记，扫一眼就能找到庄家 */
 .side-mark {
     flex: none;
-    font-size: 10px;
-    line-height: 16px;
+    line-height: calc(16px * var(--k, 1));
     padding: 0 4px;
     border-radius: 5px;
 }
@@ -606,7 +593,7 @@
     background: linear-gradient(180deg, #f2d78f, #d3aa50);
 }
 
-/* ������ѹ��һ����ʮ������ʱ����λ��ϵ����λ����λ�����ֺͱ�� */
+/* 侧栏被压到一百三十来像素时，座位关系先让位给风位、名字和标记 */
 @media (max-width: 860px) {
     .side-rel {
         display: none;
@@ -614,8 +601,8 @@
 }
 
 /*
- * ������¶��һ��**����**¶���������׻��У����ŵĳ�/�������ŵĸܶ��ڸ������Լ���խ��
- * ԭ��һ��һ������¶���������������Ѱ�����߳ű���ѹ����һ�����ϡ�
+ * 侧栏副露：一行**两副**露，正好两套换行；三张的吃/碰和四张的杠都在格子里自己缩窄。
+ * 原来一行一副，副露多了纵向叠起来会把半个栏高撑爆、压到下一家身上。
  */
 .meld-side .melds {
     display: grid;
@@ -630,7 +617,7 @@
     align-content: start;
 }
 
-/* ÿ��������Լ�һ�У����治����ʱ������խ�������ѵ����Ų����� */
+/* 每组吃碰杠自己一行：牌面不够宽时让牌缩窄，绝不把第四张藏起来 */
 .meld-side .meld {
     display: flex;
     flex-wrap: nowrap;
@@ -641,23 +628,22 @@
     min-width: 0;
     max-width: 100%;
     flex: 0 1 auto;
-    /* �������š��ƶѡ���ɫ������խ��Ų���¶��һ���յ��� */
+    /* 侧栏不放「牌堆」底色：牌缩窄后才不会露出一大块空底座 */
     background: none;
     border-radius: 0;
 }
 
-/* ��Ť����������ǩ������ǰ�棬Сһ��ʡ��� */
+/* 「扭」「暗」标签跟在牌前面，小一号省宽度 */
 .meld-side .meld .tag {
     flex: none;
     align-self: center;
-    font-size: 9px;
-    line-height: 12px;
+    line-height: calc(12px * var(--k, 1));
     padding: 0 1px;
     margin: 0 1px 0 0;
 }
 
-/* ����������ƺ�ͬ�ߴ磨26px ���1.42 ���ߣ������ŲŲ��Ѿ���
-   �� `--game-tile-w` �������� river-all �����ƿ�Ȱ���һ���κζϵ㶼���᲻һ�� */
+/* 侧栏牌面和牌海同尺寸（26px 宽、1.42 倍高），看着才不费劲。
+   吃 `--game-tile-w` 变量，和 river-all 的弃牌宽度绑在一起，任何断点都不会不一致 */
 .meld-side .tile.tiny,
 .meld-side .tile.small {
     --w: var(--game-tile-w);
@@ -665,7 +651,7 @@
     min-width: 10px;
 }
 
-/* Ť�� + Ť��ֻռһ�У�������һ�������ͬ������խ���涵ס */
+/* 扭牌 + 扭花只占一行：都在这一条里，超宽同样靠缩窄牌面兜住 */
 .meld-side .flower-row {
     display: flex;
     flex-wrap: nowrap;
@@ -708,12 +694,12 @@
     overflow: hidden;
 }
 
-/* ���ҵ��Ʊ� / ��¶�߶�д�������ƴ���ֻ�������������ı�����߶� */
+/* 顶家的牌背 / 副露高度写死，摸牌打牌只增减张数，不改变桌面高度 */
 .seat-top .opp {
     height: 126px;
 }
 
-/* ���ָ�¶ͳһСһ�ţ���֤һ�и�¶���������ڹ̶��߶��� */
+/* 对手副露统一小一号，保证一行副露能稳稳落在固定高度里 */
 .opp .melds .tile {
     --w: 26px;
 }
@@ -723,9 +709,9 @@
     max-height: 100%;
 }
 
-/* �������ҵ������������һ�У���һ��ֻ�� 124~172px ������� 14 ��Ҫ�۳����У�
-   ������һ̯���飻������˳�������ıߣ�һ�������廹ʣ���ţ�Ҳ������¶���ط���
-   �ֻ��������խ���м����и������Ծ��ߺ��ţ��� responsive.css �� .back-row�� */
+/* 左右两家的手牌竖着码成一列：这一列只有 124~172px 宽，横排 14 张要折成两行，
+   看着像一摊方块；竖起来顺着牌桌的边，一眼数得清还剩几张，也不跟副露抢地方。
+   手机屏两侧更窄、中间那行更矮，仍旧走横排（见 responsive.css 的 .back-row） */
 @media (min-width: 861px) {
     .seat-left .back-row,
     .seat-right .back-row {
@@ -736,8 +722,8 @@
         padding-left: 0;
     }
 
-    /* �Ʊ���������һ�š����ý�һ�㣺14 ��һ�� 230px���м���һ�зŵ��£�
-       �����м�����ֻʣ 300 ��ͷ��responsive.css ������һ�� */
+    /* 牌背按竖排缩一号、叠得紧一点：14 张一共 230px，中间那一行放得下；
+       矮屏中间那行只剩 300 出头，responsive.css 里再缩一号 */
     .seat-left .back,
     .seat-right .back {
         width: 16px;
@@ -746,7 +732,7 @@
         margin-top: -6px;
     }
 
-    /* ��һ�Ų����ϵ������н��Ÿ�¶�ţ���Ʈ */
+    /* 第一张不往上叠，整列紧着副露排，不飘 */
     .seat-left .back:first-child,
     .seat-right .back:first-child {
         margin-top: 0;
@@ -773,26 +759,24 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 12px;
     font-family: "STKaiti", "KaiTi", serif;
     background: rgba(255, 255, 255, .14);
     color: #eaf6ee;
 }
 
-/* �Լ���ׯ��ʱ��λ���»���ף��������Եġ�ׯ����Ƕ��� */
+/* 自己是庄家时风位徽章换金底，跟名字旁的「庄」标记对上 */
 .wind.dealer {
     background: linear-gradient(180deg, #f2d78f, #d3aa50);
     color: #20180a;
 }
 
-/* �����Ա��Ǹ���ׯ��С�� */
+/* 名字旁边那个「庄」小标 */
 .tag.dealer {
     color: #20180a;
     background: linear-gradient(180deg, #f2d78f, #d3aa50);
 }
 
 .opp-name {
-    font-size: 12.5px;
     max-width: 84px;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -800,7 +784,6 @@
 }
 
 .score {
-    font-size: 12px;
     color: var(--gold);
     font-variant-numeric: tabular-nums;
 }
@@ -812,7 +795,7 @@
     justify-content: center;
     align-content: center;
     padding-left: 4px;
-    /* �Ʊ��и߶ȹ̶���13 �Ż��� 14 �Ŷ����ı�������߶� */
+    /* 牌背行高度固定：13 张还是 14 张都不改变对手区高度 */
     height: 44px;
     overflow: hidden;
 }
@@ -839,7 +822,7 @@
     opacity: .85;
 }
 
-/* ���ָ������������ţ���һ�����䵽�Ʊ����� */
+/* 对手刚摸进来的那张：闪一下再落到牌背行里 */
 .back.drawn {
     animation: back-in .26s cubic-bezier(.22, 1.4, .5, 1) both;
 }
@@ -861,7 +844,7 @@
     justify-content: center;
 }
 
-/* ��ǰ�Ļ��ƣ���Ť�����š���Ť�ĸ�һ�㣬�ļҶ���ʾ������Ť��Ҳ���ü� */
+/* 门前的花牌：已扭的亮着、待扭的浮一点，四家都显示，别人扭花也看得见 */
 .flower-row {
     display: flex;
     align-items: center;
@@ -881,7 +864,7 @@
     border-radius: 4px;
 }
 
-/* ��ûŤ�Ļ��ƾͰ�������������һ�£��������ǡ�Ť���� */
+/* 还没扭的花牌就摆在手牌里：金边闪一下，点它就是「扭花」 */
 .my-hand .tile.in-hand-flower {
     box-shadow: 0 0 0 2px rgba(240, 197, 92, .9), 0 0 14px rgba(240, 190, 60, .55);
     animation: flower-wait 1.3s ease-in-out infinite;
@@ -890,9 +873,9 @@
 .my-hand .tile.in-hand-flower::before {
     content: '\626d';
     position: absolute;
-    /* .tile::before �� top:0;right:0;bottom:0;left:0;�����Ʋ㣬�������� left/bottom �ջ�����
-       ���򡸻����Ǳ�ᱻ�ų����������ƵĽ�ɫ����飨z-index:2 ֱ�Ӹ�ס���棩��
-       �������￴�ž���һ���壻�������Ʋ�������࣬�����Ǳ����� */
+    /* .tile::before 用 inset:0 画花纹层，这里必须把 left/bottom 收回来：
+       否则「花」角标会被撑成铺满整张牌的金色渐变块（z-index:2 直接盖住牌面），
+       牌在手里看着就是一块金板；结算亮牌不带这个类，所以那边正常 */
     left: auto;
     bottom: auto;
     right: 1px;
@@ -900,8 +883,7 @@
     z-index: 2;
     padding: 0 3px;
     border-radius: 4px;
-    font-size: 9px;
-    line-height: 12px;
+    line-height: calc(12px * var(--k, 1));
     color: #4a2c00;
     background: linear-gradient(180deg, #ffe9a8, #e8b84b);
     box-shadow: 0 1px 3px rgba(0, 0, 0, .35);
@@ -916,7 +898,7 @@
     }
 }
 
-/* ׯ����ھ���˵����Ͷ������������ð��������ͷ����ׯ�ң�˵�� 3 ���Լ��� */
+/* 庄家念口诀的说话框：投完骰在牌桌上冒出来，箭头冲着庄家，说满 3 秒自己收 */
 .dealer-say {
     position: fixed;
     z-index: 98;
@@ -937,7 +919,6 @@
 .dealer-say em {
     display: block;
     font-style: normal;
-    font-size: 11.5px;
     letter-spacing: .5px;
     color: var(--text-dim);
 }
@@ -945,7 +926,6 @@
 .dealer-say b {
     display: block;
     margin-top: 2px;
-    font-size: 21px;
     line-height: 1.45;
     letter-spacing: 2px;
     color: var(--gold);
@@ -955,12 +935,11 @@
 .dealer-say span {
     display: block;
     margin-top: 4px;
-    font-size: 12.5px;
     line-height: 1.7;
     color: #cfdcd4;
 }
 
-/* β�ͣ�������ׯ���Ϸ�ʱ���£�.below��������ׯ���·���ʱ���ϡ��������� JS ��׼ׯ�� */
+/* 尾巴：气泡在庄家上方时朝下；.below（气泡在庄家下方）时朝上。横坐标由 JS 对准庄家 */
 .dealer-say-tail {
     position: absolute;
     bottom: -7px;
@@ -989,15 +968,14 @@
     }
 }
 
-/* ------------------------------ ���� ------------------------------ */
-/* ��һ�����֣������ƺ��������е����ұߣ�������������Ҳ����ռ�������� */
+/* ------------------------------ 读秒 ------------------------------ */
+/* 就一个数字，挂在牌海上面那行的最右边；不画进度条，也不再占牌桌正中 */
 .turn-clock {
     flex: none;
     min-width: 22px;
     text-align: right;
-    font-size: 15px;
     font-weight: 800;
-    line-height: 18px;
+    line-height: calc(18px * var(--k, 1));
     font-variant-numeric: tabular-nums;
     color: rgba(255, 226, 156, .95);
     text-shadow: 0 1px 0 rgba(0, 0, 0, .5), 0 0 10px rgba(255, 200, 90, .35);
@@ -1015,9 +993,9 @@
     }
 }
 
-/* ------------------------------ ������Ť ------------------------------ */
-/* ���ƺ������ɫľ�� + ��ߣ������ֺ��������ţ�����תһȦ��â������ɨһ���߹⣬
-   ���֮ǰ�Ǹ�������Ĵ��֡���ͬʱ��һ�����档 */
+/* ------------------------------ 吃碰杠扭 ------------------------------ */
+/* 喊牌横幅：深色木牌 + 金边，动作字和牌名并排，背后转一圈光芒、表面扫一道高光，
+   替掉之前那个孤零零的大字。杠同时震一下桌面。 */
 .act-fx {
     position: absolute;
     left: 50%;
@@ -1061,7 +1039,7 @@
     overflow: hidden;
 }
 
-/* ����ɨ����һ���� */
+/* 表面扫过的一道光 */
 .act-band::after {
     content: '';
     position: absolute;
@@ -1075,7 +1053,6 @@
 }
 
 .act-fx b {
-    font-size: clamp(30px, 4.6vw, 50px);
     font-weight: 900;
     line-height: 1;
     letter-spacing: 4px;
@@ -1085,7 +1062,6 @@
 
 .act-fx em {
     font-style: normal;
-    font-size: clamp(17px, 2.4vw, 25px);
     font-weight: 700;
     letter-spacing: 1px;
     color: #ffe3a6;
@@ -1095,10 +1071,9 @@
     text-overflow: ellipsis;
 }
 
-/* ˭�������������������С�����ڶ�����ǰ�棬�ϵ����ֲ���������Ϸ */
+/* 谁做的这个动作：名字用小字排在动作字前面，认得人又不抢动作的戏 */
 .act-who {
     font-style: normal;
-    font-size: 13px;
     font-weight: 600;
     letter-spacing: 0;
     color: rgba(255, 227, 166, .72);
@@ -1123,7 +1098,7 @@
     background: linear-gradient(180deg, rgba(52, 26, 82, .93), rgba(20, 9, 34, .96));
 }
 
-/* ����������ײ�Ķ�����Ƶ���ı��þ��������ڽ����棬���¹����� */
+/* 碰：两牌相撞的动作视频，四边用径向遮罩融进桌面，底下挂牌名 */
 .act-video {
     position: absolute;
     left: 50%;
@@ -1143,7 +1118,7 @@
     display: block;
     width: 100%;
     height: auto;
-    /* �ز��� 16:9����ռ��λ�ã���Ȼ��Ƶ������һ�¸߶ȴ� 0 ��ʵ�����Ż������� */
+    /* 素材是 16:9，先占好位置：不然视频加载那一下高度从 0 变实，看着会上下跳 */
     aspect-ratio: 16 / 9;
     object-fit: contain;
     background: transparent;
@@ -1197,14 +1172,12 @@
 }
 
 .act-video-cap b {
-    font-size: 21px;
     letter-spacing: 2px;
     color: #ffefc2;
 }
 
 .act-video-cap em {
     font-style: normal;
-    font-size: 15px;
     font-weight: 700;
     color: #ffe3a6;
 }
@@ -1266,7 +1239,7 @@
     }
 }
 
-/* �ܣ���������һ�𣬷����оͳ����� */
+/* 杠：桌面轻轻一震，分量感就出来了 */
 .table-shell.shake {
     animation: desk-shake .42s ease-in-out;
 }
@@ -1289,7 +1262,7 @@
     }
 }
 
-/* ������ť����ʱ���һ��ð��������/��/��ͬʱ����Ҳ������һƬ */
+/* 操作按钮出现时错开一点冒出来：碰/吃/杠同时亮起也不糊成一片 */
 .center-dock .act {
     animation: act-btn-in .26s cubic-bezier(.2, .9, .3, 1) both;
 }
@@ -1310,15 +1283,14 @@
     }
 }
 
-/* ------------------------------ ����Сͼ�갴ť����ͣ / ����� ------------------------------ */
+/* ------------------------------ 顶栏小图标按钮（暂停 / 静音） ------------------------------ */
 .topbar .btn.icon-only {
     padding: 5px 9px;
-    font-size: 15px;
     line-height: 1;
     min-width: 34px;
 }
 
-/* ------------------------------ ��ͣ���� ------------------------------ */
+/* ------------------------------ 暂停遮罩 ------------------------------ */
 .pause-mask {
     position: fixed;
     top:0;right:0;bottom:0;left:0;
@@ -1348,20 +1320,17 @@
 }
 
 .pause-box .pause-icon {
-    font-size: 48px;
     line-height: 1;
     color: var(--gold);
 }
 
 .pause-box h2 {
     margin: 4px 0 0;
-    font-size: 22px;
     color: #fff;
 }
 
 .pause-box p {
     margin: 0;
-    font-size: 13px;
     color: var(--text-dim);
     max-width: 220px;
 }
@@ -1369,7 +1338,6 @@
 .pause-box .btn {
     margin-top: 8px;
     padding: 10px 32px;
-    font-size: 16px;
 }
 
 
@@ -1382,8 +1350,6 @@
 /* clamp() 从 Chrome 79 才支持；aspect-ratio 从 Chrome 88 才支持 */
 /* OPPO A35 Android 10 自带 Chrome 76，这俩全不认 → 吃碰杠扭动画字没字号，视频层没高度 */
 @supports not (width: clamp(1px, 2vw, 3px)) {
-    .act-fx b { font-size: 42px; }
-    .act-fx em { font-size: 22px; }
 }
 @supports not (aspect-ratio: 1/1) {
     .act-video-mp4 { height: 169px; }

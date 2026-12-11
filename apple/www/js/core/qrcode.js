@@ -217,9 +217,9 @@ function qrPlaceFunctionPatterns(versionEntry) {
         matrix.push(new Array(size).fill(false));
         reserved.push(new Array(size).fill(false));
     }
-    var setModule = function (row, col, dark) {
-        matrix[row][col] = dark;
-        reserved[row][col] = true;
+    var setModule = function (moduleRow, moduleCol, dark) {
+        matrix[moduleRow][moduleCol] = dark;
+        reserved[moduleRow][moduleCol] = true;
     };
     // 三个角的定位图形：7×7 黑框 + 3×3 黑心
     var finderOrigins = [[0, 0], [0, size - 7], [size - 7, 0]];

@@ -193,9 +193,6 @@ function leaveToHome(notice, byUser) {
     if (typeof toggleChat === 'function') {
         toggleChat(false);
     }
-    if (typeof diceShownKey === 'string') {
-        diceShownKey = null;
-    }
     showScreen('home');
     $('homeMsg').textContent = notice || '';
     // 首页角标要跟着这一局的结果走：退房请求是异步的，等它把座位分落进账本

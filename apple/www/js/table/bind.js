@@ -198,7 +198,6 @@ function tapTile(tile) {
         return;
     }
     var id = parseInt(tile.getAttribute('data-id'), 10);
-    var code = parseInt(tile.getAttribute('data-code'), 10);
     var isTingTile = (view.tingDiscardIds || []).indexOf(id) >= 0;
     markTilePending(tile);
     if (isTingTile && typeof openConfirm === 'function') {

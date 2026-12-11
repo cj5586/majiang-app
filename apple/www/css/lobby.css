@@ -13,7 +13,7 @@
 #lobby > .card {
     background:
         linear-gradient(180deg, rgba(6, 18, 14, .74), rgba(4, 12, 10, .88)),
-        url('../images/lobby-bg.jpg') center / cover no-repeat;
+        url('../images/lobby-bg.webp') center / cover no-repeat;
 }
 
 .code-row {
@@ -24,13 +24,11 @@
 }
 
 .code-label {
-    font-size: 12px;
     letter-spacing: 2px;
     color: var(--text-dim);
 }
 
 .room-code {
-    font-size: 34px;
     letter-spacing: 10px;
     color: var(--gold);
     font-weight: 700;
@@ -82,7 +80,6 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 15px;
     color: #eaffe0;
     background: linear-gradient(160deg, #2f8d5d, #14523a);
 }
@@ -96,9 +93,6 @@
     color: rgba(255, 255, 255, .3);
 }
 
-.seat .who {
-    font-size: 14px;
-}
 
 /* 准备状态：没准备是灰的，点了准备变绿，房主一眼扫过去就知道还差谁 */
 .seat .tag.state {
@@ -114,7 +108,6 @@
 /* 房主踢人按钮：小一号的 danger，贴在座位卡片右?*/
 .seat .kick-btn {
     padding: 2px 8px;
-    font-size: 11px;
     line-height: 1.3;
     border-radius: 8px;
     border: 1px solid rgba(224, 87, 74, .55);
@@ -155,7 +148,6 @@
 /* 房间等待页的规则行：开房时把这一桌的实际规则列在房号下面 */
 .lobby-rules {
     margin-top: 10px;
-    font-size: 11.5px;
     line-height: 1.55;
     color: rgba(227, 195, 123, .92);
     word-break: break-word;

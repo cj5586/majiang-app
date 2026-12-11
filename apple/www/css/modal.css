@@ -1,11 +1,11 @@
-/* �ൺ�齫 �� ���������á�����˵�� */
+/* 青岛麻将 · 弹窗：设置、规则说明 */
 
-/* ------------------------------ ���õ��� ------------------------------ */
+/* ------------------------------ 设置弹窗 ------------------------------ */
 
 .modal {
     position: fixed;
     top:0;right:0;bottom:0;left:0;
-    /* ̧������ҳ���֮�ϣ���ҳ/�����ڲ��� 0~3����嵽 130 �� z-index */
+    /* 抬到所有页面层之上：首页/牌桌内部有 0~3、面板到 130 的 z-index */
     z-index: 900;
     display: flex;
     align-items: center;
@@ -17,7 +17,7 @@
     position: absolute;
     top:0;right:0;bottom:0;left:0;
     background: rgba(3, 10, 8, .82);
-    /* Android WebView �� backdrop-filter ģ���Ῠ���ø���͸���Ĵ�ɫ���ִ��� */
+    /* Android WebView 上 backdrop-filter 模糊会卡，用更不透明的纯色遮罩代替 */
 }
 
 .modal-card {
@@ -52,14 +52,13 @@
 
 .modal-head h2 {
     font-family: "STKaiti", "KaiTi", serif;
-    font-size: 22px;
     letter-spacing: 4px;
     color: var(--gold);
 }
 
 .modal-body {
     padding: 18px 20px;
-    /* ��Ƭ����������С��װ���¾��Լ��ڿ������»���������ݲõ� */
+    /* 卡片保持正常大小，装不下就自己在框里上下滑，别把内容裁掉 */
     flex: 1 1 auto;
     min-height: 0;
     overflow: auto;
@@ -67,11 +66,11 @@
     overscroll-behavior: contain;
 }
 
-/* ���÷ֳ� 6 �飺������� tab���ұ�ֻ��ʾ��ǰ��һ�飬ʡ������ռ������ */
+/* 设置分成 6 组：左边竖排 tab，右边只显示当前这一组，省出横向空间给内容 */
 .settings-card {
     /* 设置页背景：与充值页同一套做法，底图 + 深色渐变遮罩 */
     background-image: linear-gradient(178deg, rgba(10, 24, 19, .7), rgba(6, 15, 12, .86)),
-    url('../images/ui/shezhi.jpg');
+    url('../images/ui/shezhi.webp');
     background-size: auto, cover;
     background-position: center, center;
     background-repeat: no-repeat, no-repeat;
@@ -89,7 +88,7 @@
     grid-area: head;
 }
 
-/* ���õ��������/����/���������һ���ڲ���������ɫ/����/������ϵ�࣬�������»� */
+/* 设置弹窗：玩家/规则/声音控制在一屏内不滚动；配色/桌面/牌面套系多，允许上下滑 */
 .settings-card .modal-body {
     grid-area: body;
     min-height: 0;
@@ -97,7 +96,7 @@
     padding: 14px 18px 18px;
 }
 
-/* �������ָ�Ĭ���������þ��С�������� */
+/* 顶部：恢复默认在左、设置居中、完成在右 */
 .settings-head {
     display: grid;
     grid-template-columns: 1fr auto 1fr;
@@ -143,7 +142,6 @@
     border: 1px solid rgba(255, 255, 255, .12);
     background: rgba(255, 255, 255, .04);
     color: var(--text-dim);
-    font-size: 13px;
     letter-spacing: 1px;
     cursor: pointer;
     transition: border-color .15s, color .15s, background .15s;
@@ -161,7 +159,7 @@
     font-weight: 600;
 }
 
-/* ֻ���ǰ��һ�飻������֮������߷ָ��������վ���Ч */
+/* 只留当前这一组；组与组之间的虚线分隔在组内照旧生效 */
 .set-panel.hidden {
     display: none;
 }
@@ -173,23 +171,20 @@
 }
 
 .set-group h3 {
-    font-size: 13px;
     font-weight: 600;
     letter-spacing: 2px;
     color: rgba(227, 195, 123, .85);
     margin-bottom: 8px;
 }
 
-/* ��������ʾ�ĵ�ǰ��� */
+/* 设置里显示的当前玩家 */
 .player-now {
     margin-bottom: 12px;
-    font-size: 13px;
     color: var(--text-dim);
 }
 
 .player-now b {
     color: #ffe9b8;
-    font-size: 15px;
     letter-spacing: 1px;
     margin-left: 4px;
 }
@@ -200,12 +195,12 @@
     gap: 9px;
 }
 
-/* ���򿪹����� 4 �У�7 ���������оͰ��꣬ʡ����ռ� */
+/* 规则开关拉成 4 列，7 个开关两行就摆完，省竖向空间 */
 .set-grid-rules {
     grid-template-columns: repeat(4, 1fr);
 }
 
-/* ����ʱ�ޣ���ǩ������򡢵�λ��˵������ͬһ�� */
+/* 出牌时限：标签、输入框、单位、说明挤在同一行 */
 .set-row-inline {
     display: flex;
     align-items: center;
@@ -214,7 +209,6 @@
 }
 
 .set-inline-label {
-    font-size: 13px;
     color: var(--text-dim);
     letter-spacing: .5px;
     flex: none;
@@ -231,7 +225,6 @@
 }
 
 .set-inline-unit {
-    font-size: 13px;
     color: var(--text-dim);
     flex: none;
 }
@@ -298,11 +291,10 @@
 }
 
 .pill-switch span {
-    font-size: 12.5px;
     color: #ddeae2;
 }
 
-/* �������飺ԭ�� range ̫�أ���һ����ɫ�������ť�����������һ������ */
+/* 音量滑块：原生 range 太素，铺一条金色轨道、白钮，跟设置面板一个调子 */
 .vol-slider {
     -webkit-appearance: none;
     appearance: none;
@@ -343,14 +335,14 @@
     border: 2px solid #c79a4e;
 }
 
-/* �������֣����Ż����ߣ��ȿ���������϶�ʱ������ */
+/* 音量数字：跟着滑块走，等宽数字免得拖动时左右跳 */
 .vol-now {
     color: var(--gold);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
 }
 
-/* �ƴ�������������С�˲��ţ���һ�¾����Լ���ɤ����һ�� */
+/* 牌搭子试听：三个小人并排，点一下就用自己的嗓子念一句 */
 .ai-voices {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -379,17 +371,15 @@
 }
 
 .ai-voice b {
-    font-size: 13px;
     letter-spacing: 1px;
     color: #ffe9b8;
 }
 
 .ai-voice span {
-    font-size: 11px;
     color: var(--text-dim);
 }
 
-/* ������ɫ / ���� / ���� ���鹲��һ�׿�Ƭ��һ�ŷ� 5 ����10 ����ɫ�������� */
+/* 主题配色 / 桌面 / 牌面 三组共用一套卡片：一排放 5 个，10 套配色正好两排 */
 .skin-grid {
     display: grid;
     grid-template-columns: repeat(5, 1fr);
@@ -406,7 +396,6 @@
     background: rgba(255, 255, 255, .04);
     color: var(--text-dim);
     font-family: inherit;
-    font-size: 12px;
     cursor: pointer;
     transition: .16s;
 }
@@ -428,7 +417,7 @@
     border: 1px solid rgba(0, 0, 0, .35);
 }
 
-/* ÿ��Ƥ������Ե�С��ť��ֻ������һ�㣬���ײ��Ǹ����������ֿ� */
+/* 每组皮肤标题旁的小按钮：只重置这一层，跟底部那个总重置区分开 */
 .skin-reset {
     margin-left: 6px;
     padding: 0 6px;
@@ -437,13 +426,12 @@
     background: transparent;
     color: var(--gold);
     font-family: inherit;
-    font-size: 11px;
     line-height: 1.7;
     vertical-align: baseline;
     cursor: pointer;
 }
 
-/* ͼƬ��ϵ������ͼ�������ص� img���� .theme-thumb һ���ߣ�ͼû��֮ǰ���Ÿ� */
+/* 图片套系的缩略图：懒加载的 img，跟 .theme-thumb 一样高，图没到之前不撑高 */
 .thumb-img {
     display: block;
     width: 100%;
@@ -454,7 +442,7 @@
     background: rgba(0, 0, 0, .28);
 }
 
-/* ���濨������ + ���沢�ţ����Ͻ�д���� / ���� */
+/* 牌面卡：正面 + 反面并排，左上角写「正 / 反」 */
 .thumb-pair {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -480,12 +468,11 @@
     border-radius: 4px;
     background: rgba(0, 0, 0, .58);
     color: #fdf3e2;
-    font-size: 9px;
     font-style: normal;
     line-height: 1.5;
 }
 
-/* ---------------------------- ��ɫ����ͼ ---------------------------- */
+/* ---------------------------- 配色缩略图 ---------------------------- */
 
 .thumb-sea {
     background: radial-gradient(ellipse at 50% 28%, rgba(241, 209, 147, .22), transparent 55%),
@@ -530,7 +517,7 @@
     background: radial-gradient(circle at 50% 35%, #8a5a1e, #4a2c0c 62%, #221304);
 }
 
-/* ---------------------------- ��������ͼ ---------------------------- */
+/* ---------------------------- 桌面缩略图 ---------------------------- */
 
 .thumb-desk {
     box-shadow: inset 0 0 0 4px rgba(70, 44, 24, .85), inset 0 0 18px rgba(0, 0, 0, .45);
@@ -577,7 +564,7 @@
     background: radial-gradient(circle at 50% 46%, #a8763a, #6b451d 62%, #3a220b);
 }
 
-/* ---------------------------- ��������ͼ������ ---------------------------- */
+/* ---------------------------- 牌面缩略图（正） ---------------------------- */
 
 .thumb-face-ivory {
     background: linear-gradient(180deg, #fffef9, #fdf9ec 58%, #eae1c6);
@@ -630,7 +617,7 @@
         linear-gradient(180deg, #fff6ee, #ffe6d4 58%, #f3c9ad);
 }
 
-/* ---------------------------- ��������ͼ������ ---------------------------- */
+/* ---------------------------- 牌面缩略图（反） ---------------------------- */
 
 .thumb-back-ivory {
     background: repeating-linear-gradient(90deg, rgba(150, 120, 70, .28) 0 1px, transparent 1px 5px),
@@ -701,7 +688,7 @@
     background: rgba(0, 0, 0, .2);
 }
 
-/* ---------------------------- ����˵������ ---------------------------- */
+/* ---------------------------- 规则说明弹窗 ---------------------------- */
 
 .rules-card {
     max-width: 880px;
@@ -714,7 +701,6 @@
 }
 
 .rules-src {
-    font-size: 11.5px;
     letter-spacing: .5px;
     color: rgba(255, 255, 255, .38);
 }
@@ -722,15 +708,13 @@
 .rules-body {
     padding: 20px 26px 28px;
     line-height: 1.75;
-    font-size: 13.5px;
     color: #e7ded0;
-    /* ��������־������ָ���»���������ʾ��������ȫ�������أ����������Ļ����� */
+    /* 规则与日志允许手指上下滑，但不显示滚动条（全局已隐藏，这里别把它改回来） */
     scrollbar-width: none;
 }
 
 .rules-loading {
     color: var(--text-dim);
-    font-size: 13px;
 }
 
 .rules-body h1,
@@ -746,19 +730,17 @@
 }
 
 .rules-body h1 {
-    font-size: 24px;
     margin: 0 0 10px;
 }
 
 .rules-body h2 {
-    font-size: 20px;
     margin: 26px 0 10px;
     padding-left: 10px;
     border-left: 3px solid rgba(227, 195, 123, .55);
 }
 
 .rules-body h3 {
-    font-size: 16.5px;
+    font-size: calc(16.5px * var(--k, 1));
     margin: 20px 0 8px;
     color: #f3e0b4;
 }
@@ -766,7 +748,6 @@
 .rules-body h4,
 .rules-body h5,
 .rules-body h6 {
-    font-size: 14px;
     margin: 16px 0 6px;
     color: #e9d8ae;
 }
@@ -802,7 +783,6 @@
     padding: 1px 5px;
     border-radius: 5px;
     background: rgba(255, 255, 255, .09);
-    font-size: 12.5px;
     color: #ffe0a3;
 }
 
@@ -830,7 +810,6 @@
     width: 100%;
     margin: 12px 0;
     border-collapse: collapse;
-    font-size: 12.8px;
 }
 
 .rules-body th,
@@ -858,22 +837,22 @@
     border-top: 1px dashed rgba(255, 255, 255, .16);
 }
 
-/* ---------------------------- ��ֵ���� ---------------------------- */
+/* ---------------------------- 充值弹窗 ---------------------------- */
 
 .wallet-card {
     max-width: 600px;
     /* 充值页背景：底图铺满圆角卡片，上面压一层深色渐变保证文字可读。
        老内核不认 inset/clamp，这里只用 background-image/size/position 这些 Chrome 76 认识的属性 */
     background-image: linear-gradient(178deg, rgba(10, 24, 19, .68), rgba(6, 15, 12, .84)),
-    url('../images/ui/chongzhi.jpg');
+    url('../images/ui/chongzhi.webp');
     background-size: auto, cover;
     background-position: center, center;
     background-repeat: no-repeat, no-repeat;
-    /* һҳչʾȫ�����õ����ڲ����� */
+    /* 一页展示全，不让弹窗内部滚动 */
     max-height: 92vh;
 }
 
-/* ������ȡ�����󡢳�ֵ���С�ȥ֧�����ң�����������ť���Ͻǣ����ٷŵײ� */
+/* 顶部：取消在左、充值居中、去支付在右，两个操作按钮放上角，不再放底部 */
 .wallet-head {
     display: grid;
     grid-template-columns: 1fr auto 1fr;
@@ -897,7 +876,7 @@
     justify-self: end;
 }
 
-/* ��ֵ��������Ҫ�����������ݿ�����һ���� */
+/* 充值弹窗不需要滚动条：内容控制在一屏内 */
 .wallet-card .modal-body {
     overflow: visible;
     padding: 14px 18px;
@@ -917,13 +896,11 @@
 }
 
 .wallet-balance-label {
-    font-size: 12.5px;
     color: var(--text-dim);
     letter-spacing: .5px;
 }
 
 .wallet-balance-value {
-    font-size: 22px;
     line-height: 1;
     color: var(--gold);
     font-variant-numeric: tabular-nums;
@@ -931,13 +908,11 @@
 }
 
 .wallet-balance-unit {
-    font-size: 12.5px;
     color: var(--text-dim);
 }
 
-/* ����˵������ڷ������棬ʡ�����һ�� */
+/* 费率说明紧跟在分数后面，省掉单独一行 */
 .wallet-rate-inline {
-    font-size: 12px;
     color: var(--text-dim);
     margin-left: auto;
 }
@@ -968,12 +943,8 @@
     transition: .16s;
 }
 
-.wallet-pick b {
-    font-size: 14px;
-}
 
 .wallet-pick span {
-    font-size: 11px;
     color: var(--text-dim);
 }
 
@@ -981,7 +952,6 @@
 .wallet-pick em {
     display: none;
     font-style: normal;
-    font-size: 10px;
     line-height: 1;
     padding: 2px 5px;
     border-radius: 999px;
@@ -1017,18 +987,16 @@
 .wallet-preview {
     flex: none;
     padding-bottom: 11px;
-    font-size: 13px;
     color: var(--text-dim);
     white-space: nowrap;
 }
 
 .wallet-preview b {
     color: var(--gold);
-    font-size: 17px;
     font-variant-numeric: tabular-nums;
 }
 
-/* ֧����ʽ��΢�� / ֧�������Ų��ţ�ѡ�е��ǿ����� ���� ��������Ҫ�����һ�ۿ��� */
+/* 支付方式：微信 / 支付宝两颗并排，选中的那颗描金边 —— 付款渠道要让玩家一眼看清 */
 .wallet-channels {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -1052,17 +1020,15 @@
 }
 
 .wallet-channel b {
-    font-size: 14px;
     font-weight: 600;
 }
 
 .wallet-channel-ico {
     width: 22px;
     height: 22px;
-    line-height: 22px;
+    line-height: calc(22px * var(--k, 1));
     text-align: center;
     border-radius: 7px;
-    font-size: 12px;
     font-weight: 700;
     color: #fff;
 }
@@ -1085,16 +1051,13 @@
     box-shadow: 0 0 0 1px var(--gold) inset;
 }
 
-/* ��ֵ����һ��չʾ���������ʾ����Ϣ��ѹ��һ�� */
+/* 充值弹窗一屏展示：输入框、提示、消息都压缩一点 */
 .wallet-card .field {
     gap: 5px;
 }
 
-.wallet-card .field > label {
-    font-size: 12px;
-}
 
-/* AI �Ѷ� inline ��ѡ��ǿ�ƺ�������������ʾ�������� */
+/* AI 难度 inline 单选：强制横排三档并排显示，不换行 */
 .set-radio-row {
     display: flex;
     flex-direction: row;
@@ -1112,7 +1075,6 @@
     border-radius: 8px;
     border: 1px solid rgba(255, 255, 255, .18);
     background: rgba(255, 255, 255, .04);
-    font-size: 12.5px;
     color: #e8f1ea;
     cursor: pointer;
     white-space: nowrap;
@@ -1133,7 +1095,7 @@
     min-height: 16px;
 }
 
-/* С���������Ų��£�Ƥ���������С���ֵ��λҲ�������У��������͵�����ʾ�ĳ������� */
+/* 小屏：五列排不下，皮肤缩到三列、充值档位也缩成三列，金额输入和到账提示改成上下排 */
 @media (max-width: 720px) {
     .skin-grid {
         grid-template-columns: repeat(3, 1fr);
@@ -1155,9 +1117,9 @@
 }
 
 
-/* ---------------------------- ������İ������ ---------------------------- */
+/* ---------------------------- 设置里的帮助入口 ---------------------------- */
 
-/* ���򡢸�����־ԭ��������ҳ���������������¾��ս������������ť���ţ�խ���Զ����� */
+/* 规则、更新日志原来挂在首页顶栏，顶栏塞不下就收进设置里；两个按钮并排，窄屏自动折行 */
 .set-help {
     display: flex;
     flex-wrap: wrap;
@@ -1169,21 +1131,20 @@
     min-width: 130px;
 }
 
-/* ---------------------------- ���ս�� ---------------------------- */
+/* ---------------------------- 最近战绩 ---------------------------- */
 
-/* һ��һ��ѹ��һ�У��ڼ��� / ��� / ���� / �ܷ� / ʱ�䣬�а����ܶ��м��� */
+/* 一条一局压成一行：第几手 / 结果 / 进出 / 总分 / 时间，行矮了能多列几次 */
 .history-card {
     max-width: 620px;
-    /* �ͽ������ͬһ�ŵ�ͼ������Բ�ǲ��� */
+    /* 和结算面板同一张底图，铺在圆角层里 */
     background:
         radial-gradient(120% 85% at 50% 6%, rgba(8, 20, 16, .3), rgba(5, 14, 11, .5)),
-        url('../images/result-bg.jpg') center / cover no-repeat;
+        url('../images/result-bg.webp') center / cover no-repeat;
 }
 
 /* 战绩里点一条就回放：提示行 + 可点的行样式 */
 .history-tip {
     margin: 0 0 6px;
-    font-size: 12px;
     color: rgba(255, 227, 166, .55);
 }
 
@@ -1204,7 +1165,7 @@
     flex-direction: column;
     background:
         radial-gradient(120% 85% at 50% 6%, rgba(8, 20, 16, .3), rgba(5, 14, 11, .5)),
-        url('../images/result-bg.jpg') center / cover no-repeat;
+        url('../images/result-bg.webp') center / cover no-repeat;
 }
 
 .replay-meta {
@@ -1213,7 +1174,6 @@
     line-height: 1.6;
     margin: 0;
     padding: 2px 18px 8px;
-    font-size: 12.5px;
     color: rgba(255, 227, 166, .72);
     white-space: nowrap;
     overflow: hidden;
@@ -1258,7 +1218,6 @@
     display: flex;
     flex-direction: column;
     line-height: 1.15;
-    font-size: 12px;
     color: rgba(255, 255, 255, .62);
 }
 
@@ -1268,7 +1227,6 @@
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-    font-size: 10.5px;
     color: rgba(255, 255, 255, .38);
 }
 
@@ -1319,8 +1277,7 @@
     width: 21px;
     height: 30px;
     text-align: center;
-    line-height: 28px;
-    font-size: 11.5px;
+    line-height: calc(28px * var(--k, 1));
     color: rgba(255, 255, 255, .6);
     background: rgba(255, 255, 255, .06);
     border-color: rgba(255, 255, 255, .14);
@@ -1330,7 +1287,6 @@
 .rs-split {
     align-self: center;
     padding: 0 2px;
-    font-size: 10.5px;
     color: rgba(255, 255, 255, .35);
 }
 
@@ -1342,7 +1298,6 @@
 
 .rs-act b {
     font-weight: 600;
-    font-size: 11.5px;
     padding: 1px 7px;
     border-radius: 99px;
 }
@@ -1361,7 +1316,6 @@
     padding: 6px 10px;
     margin-bottom: 4px;
     border-radius: 8px;
-    font-size: 13px;
     line-height: 1.5;
     color: rgba(255, 255, 255, .38);
     border-left: 2px solid transparent;
@@ -1392,7 +1346,6 @@
 
 .replay-count {
     margin-left: auto;
-    font-size: 12px;
     color: rgba(255, 255, 255, .5);
     font-variant-numeric: tabular-nums;
 }
@@ -1405,7 +1358,6 @@
     padding: 8px 0;
     border-bottom: 1px dashed rgba(255, 255, 255, .12);
     white-space: nowrap;
-    font-size: 12.5px;
     font-variant-numeric: tabular-nums;
 }
 
@@ -1413,7 +1365,7 @@
     border-bottom: 0;
 }
 
-/* �ڼ��ַ�����ǰ�棬����С����һ�ۿ����ǵڼ��� */
+/* 第几手放在最前面，做成小徽章一眼看清是第几手 */
 .history-hand {
     flex: none;
     padding: 2px 7px;
@@ -1421,7 +1373,6 @@
     background: rgba(227, 195, 123, .16);
     border: 1px solid rgba(227, 195, 123, .35);
     color: var(--gold);
-    font-size: 11.5px;
     font-weight: 600;
 }
 
@@ -1459,23 +1410,21 @@
 }
 
 .history-empty {
-    font-size: 13px;
     color: var(--text-dim);
 }
 
-/* ���ս���ϵġ����ɳɼ�ͼ�����ȱȱ����Сһ�㣬�����������ڱ��� */
+/* 战绩面板上的「生成战绩图」按钮：比别的按钮小一点，挤在标题行里 */
 .history-share {
     padding: 4px 12px;
-    font-size: 12.5px;
 }
 
-/* ---------------------------- �ɼ�ͼԤ�� ---------------------------- */
+/* ---------------------------- 战绩图预览 ---------------------------- */
 
 .share-card {
     max-width: 420px;
 }
 
-/* Ԥ��ͼ�������������̫��ʱ���ڹ����Լ��� */
+/* 预览图容器：图比卡片宽时在框里自己滚，不裁掉 */
 .share-body {
     display: flex;
     align-items: center;
@@ -1493,9 +1442,9 @@
     box-shadow: 0 12px 30px rgba(0, 0, 0, .45);
 }
 
-/* ---------------------------- ����ȷ�� ---------------------------- */
+/* ---------------------------- 二次确认 ---------------------------- */
 
-/* ������� 95������ 96��ȷ�Ͽ�Ҫѹ�������� */
+/* 结算面板 95、骰子 96：确认框要压在最上面 */
 #confirmModal {
     z-index: 97;
 }
@@ -1504,7 +1453,7 @@
     max-width: 420px;
 }
 
-/* ���뵯������ı��� */
+/* 输入弹窗里的文本框 */
 .prompt-input {
     width: 100%;
     box-sizing: border-box;
@@ -1514,7 +1463,6 @@
     border: 1px solid rgba(255, 255, 255, .25);
     background: rgba(0, 0, 0, .35);
     color: #fff;
-    font-size: 14px;
     outline: none;
 }
 
@@ -1523,22 +1471,21 @@
 }
 
 .confirm-text {
-    font-size: 13.5px;
     line-height: 1.75;
     color: #e7ded0;
     white-space: pre-line;
 }
 
-/* ---------------------------- �ҵĵ��� ---------------------------- */
+/* ---------------------------- 我的档案 ---------------------------- */
 
-/* ͷ��VIP����ݡ��ƺż���һ�ſ�����ͷ��ť���ұ�������Ϣ */
+/* 头像、VIP、身份、称号挤在一张卡里：左边头像按钮，右边三行信息 */
 .profile-head {
     display: flex;
     gap: 6px;
     align-items: center;
 }
 
-/* ��ղ����� */
+/* 紧凑不换行 */
 .name-row {
     display: flex;
     gap: 4px;
@@ -1554,7 +1501,7 @@
     max-width: 80px;
 }
 
-/* ͷ��飺СԲ��ͷ�� + ������ʾ���֣�������� */
+/* 头像块：小圆形头像 + 下面提示文字，整块居中 */
 .name-row .avatar-pick {
     display: flex;
     flex-direction: column;
@@ -1576,24 +1523,22 @@
 }
 
 .name-row .avatar-face {
-    font-size: 18px;
     width: 36px;
     height: 36px;
-    line-height: 36px;
+    line-height: calc(36px * var(--k, 1));
     text-align: center;
     border-radius: 50%;
     background: rgba(0, 0, 0, .25);
     border: 1px solid rgba(227, 195, 123, .35);
 }
 
-/* ��ʾ���֣�"��ͷ��" */
+/* 提示文字："点头像换" */
 .name-row .avatar-caption {
-    font-size: 10.5px;
     color: var(--text-dim);
     line-height: 1;
 }
 
-/* �ǳ������飺��ǩ + ����� + Ǧ�ʰ�ť */
+/* 昵称输入组：标签 + 输入框 + 铅笔按钮 */
 .name-field {
     display: flex;
     align-items: center;
@@ -1606,7 +1551,6 @@
 }
 
 .name-field-label {
-    font-size: 11px;
     color: var(--text-dim);
     flex: none;
 }
@@ -1619,7 +1563,6 @@
     border: none;
     padding: 0;
     color: #e8f1ea;
-    font-size: 12.5px;
 }
 
 .name-row .name-input:disabled {
@@ -1635,8 +1578,7 @@
     border: 1px solid rgba(227, 195, 123, .45);
     background: rgba(227, 195, 123, .1);
     color: var(--gold);
-    font-size: 11px;
-    line-height: 20px;
+    line-height: calc(20px * var(--k, 1));
     text-align: center;
     cursor: pointer;
     padding: 0;
@@ -1646,7 +1588,7 @@
     background: rgba(227, 195, 123, .25);
 }
 
-/* �ǳƱ༭�У�Ǧ�ʻ��ɹ��������ſ� */
+/* 昵称编辑中：铅笔换成勾，输入框放开 */
 .name-field.editing .name-input {
     color: #e8f1ea;
 }
@@ -1656,7 +1598,7 @@
     color: #4a3510;
 }
 
-/* �ƺ�ѡ��ť����С��ͷ�����˵����ƺ��б� */
+/* 称号选择按钮：带小箭头，点了弹出称号列表 */
 .title-pick {
     display: inline-flex;
     align-items: center;
@@ -1666,7 +1608,6 @@
     border: 1px solid rgba(255, 255, 255, .18);
     background: rgba(255, 255, 255, .05);
     color: #e8f1ea;
-    font-size: 12.5px;
     cursor: pointer;
     white-space: nowrap;
     overflow: hidden;
@@ -1681,7 +1622,6 @@
 
 .title-pick-label {
     color: var(--text-dim);
-    font-size: 11px;
     flex: none;
 }
 
@@ -1695,7 +1635,6 @@
 
 .title-pick-caret {
     color: var(--text-dim);
-    font-size: 10px;
     flex: none;
 }
 
@@ -1717,11 +1656,10 @@
 }
 
 .avatar-face {
-    font-size: 32px;
     line-height: 1;
 }
 
-/* �Զ���ͷ�񣺲úõ� 48��48 ͼƬ����Բ��ͷ��򣬸� emoji һ���� */
+/* 自定义头像：裁好的 48×48 图片铺满圆形头像框，跟 emoji 一样大 */
 .avatar-pick .avatar-img {
     display: block;
     width: 100%;
@@ -1739,7 +1677,6 @@
     border-radius: 50%;
     background: var(--gold, #e3c37b);
     color: #20180c;
-    font-size: 11px;
     font-weight: 600;
     display: flex;
     align-items: center;
@@ -1759,18 +1696,13 @@
     align-items: center;
     gap: 6px;
     flex-wrap: wrap;
-    font-size: 13px;
     color: #e8f1ea;
 }
 
-.profile-line b {
-    font-size: 14px;
-}
 
 .tag-vip {
     padding: 1px 6px;
     border-radius: 6px;
-    font-size: 10.5px;
     border: 1px solid rgba(255, 255, 255, .16);
     color: var(--text-dim);
 }
@@ -1784,14 +1716,12 @@
 .tag-identity {
     padding: 1px 6px;
     border-radius: 6px;
-    font-size: 10.5px;
     color: #bfe3cc;
     border: 1px solid rgba(120, 200, 150, .3);
     background: rgba(60, 140, 90, .16);
 }
 
 .profile-points {
-    font-size: 11.5px;
     color: var(--text-dim);
     line-height: 1.5;
 }
@@ -1806,7 +1736,6 @@
 
 .btn.small {
     padding: 4px 10px;
-    font-size: 11.5px;
 }
 
 .avatar-grid {
@@ -1821,7 +1750,6 @@
     border-radius: 12px;
     border: 1px solid rgba(255, 255, 255, .12);
     background: rgba(255, 255, 255, .05);
-    font-size: 22px;
     cursor: pointer;
 }
 
@@ -1830,7 +1758,7 @@
     background: rgba(227, 195, 123, .16);
 }
 
-/* �������ѡͼ����һ�񣺸�����ͷ�����һ����ֻ�����ݻ��ɼӺź������� */
+/* 「从相册选图」那一格：跟其他头像格子一样大，只是内容换成加号和两个字 */
 .avatar-cell.upload {
     display: flex;
     flex-direction: column;
@@ -1841,16 +1769,14 @@
 }
 
 .avatar-upload-ico {
-    font-size: 16px;
     line-height: 1;
 }
 
 .avatar-upload-txt {
-    font-size: 10px;
     letter-spacing: .5px;
 }
 
-/* ͷ��ü���㣺ѡ��ͼ���������϶� / ���ţ�ȷ�Ϻ�Ŵ�� 48��48 */
+/* 头像裁剪浮层：选完图先在这里拖动 / 缩放，确认后才存成 48×48 */
 .avatar-crop {
     position: fixed;
     top:0;right:0;bottom:0;left:0;
@@ -1883,7 +1809,6 @@
 
 .avatar-crop-head {
     text-align: center;
-    font-size: 14px;
     letter-spacing: 2px;
     color: var(--gold, #e3c37b);
 }
@@ -1921,7 +1846,6 @@
 .avatar-crop-hint {
     margin: 0;
     text-align: center;
-    font-size: 11px;
     color: var(--text-dim, #9db3a8);
 }
 
@@ -1964,21 +1888,18 @@
 }
 
 .title-info b {
-    font-size: 12.5px;
     color: #ffe9b8;
 }
 
 .title-info span {
-    font-size: 11px;
     color: var(--text-dim);
 }
 
 .title-lock {
-    font-size: 11px;
     color: var(--text-dim);
 }
 
-/* ---------------------------- ������ս ---------------------------- */
+/* ---------------------------- 蓝牙对战 ---------------------------- */
 
 #btDevices {
     margin-top: 12px;
@@ -1996,7 +1917,6 @@
 .bt-device-tip,
 .bt-empty {
     margin: 0;
-    font-size: 12px;
     line-height: 1.7;
     color: var(--text-dim, #9db3a8);
 }
@@ -2017,12 +1937,10 @@
 }
 
 .bt-device b {
-    font-size: 13px;
     font-weight: 600;
 }
 
 .bt-device span {
-    font-size: 11px;
     color: var(--text-dim, #9db3a8);
     letter-spacing: .5px;
 }
@@ -2077,7 +1995,6 @@
 }
 
 .tutorial-step {
-    font-size: 11.5px;
     letter-spacing: 1px;
     color: var(--gold, #e3c37b);
     opacity: .8;
@@ -2085,14 +2002,12 @@
 
 .tutorial-title {
     margin: 6px 0 8px;
-    font-size: 17px;
     font-weight: 600;
     color: #ffe9b8;
 }
 
 .tutorial-text {
     margin: 0;
-    font-size: 13px;
     line-height: 1.65;
     color: var(--text-dim, #9db3a8);
 }

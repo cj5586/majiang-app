@@ -69,7 +69,7 @@ async function loadHistorySummary() {
         if (histWin(list[index])) { count++; }
     }
     return {
-        played: itemCount, wins: count, winRate: itemCount ? count / n : 0,
+        played: itemCount, wins: count, winRate: itemCount ? count / itemCount : 0,
         recentPlayed: itemCount, recentWins: count, cumulative: false
     };
 }
@@ -98,7 +98,7 @@ function saveHistory(list) {
             var slim = trimmed.map(function (h) {
                 var copy = {};
                 for (var propertyName in h) {
-                    if (h.hasOwnProperty(propertyName) && propertyName !== 'steps' && propertyName !== 'logs') {
+                    if (Object.prototype.hasOwnProperty.call(h, propertyName) && propertyName !== 'steps' && propertyName !== 'logs') {
                         copy[propertyName] = h[propertyName];
                     }
                 }
@@ -309,17 +309,32 @@ function selectHistRow(list, idx) {
         fans.innerHTML = tags.map(function (t) { return '<span class="hf-chip">' + escapeHtml(t) + '</span>'; }).join('');
     }
     // 走势线：把筛选后的净积分累计画出来，看一眼就知道最近输赢
+    // 横轴固定铺满 240 宽，纵轴 72 高，把累计分压到 [78, 6] 这段可画区域里
     if (bar) {
-        var list2 = list, acc = 0, pts = [];
-        for (var index = 0; index < list2.length; index++) { acc += (list2[index].myDelta || 0); pts.push(acc); }
-        var maxV = 1, minV = -1;
-        pts.forEach(function (v) { if (v > maxV) { maxV = v; } if (v < minV) { minV = v; } });
-        var value = pts.map(function (v, k) {
-            var value2 = pts.length > 1 ? (k * 240 / (pts.length - 1)) : 0;
-            var value3 = 78 - ((v - minV) / (maxV - minV)) * 72;
-            return (k ? 'L' : 'M') + value2.toFixed(1) + ' ' + value3.toFixed(1);
+        var runningTotal = 0;
+        var cumulativePoints = [];
+        for (var pointIndex = 0; pointIndex < list.length; pointIndex++) {
+            runningTotal += (list[pointIndex].myDelta || 0);
+            cumulativePoints.push(runningTotal);
+        }
+        var highestPoint = 1;
+        var lowestPoint = -1;
+        cumulativePoints.forEach(function (pointScore) {
+            if (pointScore > highestPoint) {
+                highestPoint = pointScore;
+            }
+            if (pointScore < lowestPoint) {
+                lowestPoint = pointScore;
+            }
+        });
+        var chartPath = cumulativePoints.map(function (pointScore, segmentIndex) {
+            var axisX = cumulativePoints.length > 1
+                ? (segmentIndex * 240 / (cumulativePoints.length - 1))
+                : 0;
+            var axisY = 78 - ((pointScore - lowestPoint) / (highestPoint - lowestPoint)) * 72;
+            return (segmentIndex ? 'L' : 'M') + axisX.toFixed(1) + ' ' + axisY.toFixed(1);
         }).join(' ');
-        bar.setAttribute('d', d);
+        bar.setAttribute('d', chartPath);
     }
 }
 
@@ -599,7 +614,7 @@ function replayStartIndex(steps) {
             return index;
         }
     }
-    for (var index = 0; index < steps.length; index++) {
+    for (index = 0; index < steps.length; index++) {
         if (steps[index] && !steps[index].k && /打出/.test(steps[index].t || '')) {
             return index;
         }
@@ -982,25 +997,25 @@ function buildShareCard(list) {
     ctx.stroke();
 
     for (index = 0; index < rows.length; index++) {
-        var value = rows[index];
+        var rowRecord = rows[index];
         var value2 = headH + index * rowH;
         var who;
         var fans;
-        if (value.draw || value.huang) {
+        if (rowRecord.draw || rowRecord.huang) {
             who = '荒庄';
             fans = '本局流局';
-        } else if (value.winners && value.winners.length) {
-            who = value.winners.map(function (w) {
+        } else if (rowRecord.winners && rowRecord.winners.length) {
+            who = rowRecord.winners.map(function (w) {
                 return w.name + (w.selfDraw ? ' 自摸' : ' 胡');
             }).join('、');
-            fans = value.winners.map(function (w) {
+            fans = rowRecord.winners.map(function (w) {
                 return (w.types || []).join('+') || '平胡';
             }).join('、');
         } else {
             who = '本局结束';
             fans = '';
         }
-        var delta = value.myDelta || 0;
+        var delta = rowRecord.myDelta || 0;
 
         if (index % 2 === 1) {
             shareRoundRect(ctx, PAD - 4, value2 + 3, canvasWidth - PAD * 2 + 8, rowH - 6, 10);
@@ -1010,10 +1025,10 @@ function buildShareCard(list) {
         ctx.textAlign = 'left';
         ctx.font = '15px sans-serif';
         ctx.fillStyle = 'rgba(240,220,168,.85)';
-        ctx.fillText(value.handNo ? '第 ' + value.handNo + ' 手' : '—', PAD + 8, value2 + 28);
+        ctx.fillText(rowRecord.handNo ? '第 ' + rowRecord.handNo + ' 手' : '—', PAD + 8, value2 + 28);
         ctx.font = '12px sans-serif';
         ctx.fillStyle = 'rgba(255,255,255,.38)';
-        ctx.fillText(historyTime(value.t), PAD + 8, value2 + 49);
+        ctx.fillText(historyTime(rowRecord.t), PAD + 8, value2 + 49);
 
         ctx.font = 'bold 18px sans-serif';
         ctx.fillStyle = '#f2e8d2';
@@ -1028,7 +1043,7 @@ function buildShareCard(list) {
         ctx.fillText(fmtScore(delta), canvasWidth - PAD - 10, value2 + 36);
         ctx.font = '12px sans-serif';
         ctx.fillStyle = 'rgba(255,255,255,.36)';
-        ctx.fillText('总 ' + (value.myScore || 0), canvasWidth - PAD - 10, value2 + 55);
+        ctx.fillText('总 ' + (rowRecord.myScore || 0), canvasWidth - PAD - 10, value2 + 55);
 
         ctx.strokeStyle = 'rgba(255,255,255,.07)';
         ctx.beginPath();

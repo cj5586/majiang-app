@@ -1,6 +1,6 @@
-/* �ൺ�齫 �� ��־������������ */
+/* 青岛麻将 · 日志抽屉与结算面板 */
 
-/* ------------------------------ ��־ / ���� ------------------------------ */
+/* ------------------------------ 日志 / 结算 ------------------------------ */
 
 .log-drawer {
     position: fixed;
@@ -33,7 +33,6 @@
 
 .log-head h3 {
     margin: 0;
-    font-size: 13px;
     letter-spacing: 3px;
     font-weight: 500;
     color: rgba(227, 195, 123, .85);
@@ -53,7 +52,6 @@
     padding: 10px 16px 22px;
     overflow: auto;
     flex: 1;
-    font-size: 12px;
     line-height: 1.85;
     color: #c7dbcf;
 }
@@ -74,14 +72,14 @@
     align-items: center;
     justify-content: center;
     background: rgba(2, 10, 8, .82);
-    /* Android WebView �� backdrop-filter ģ�������ض����ý��㵯����һ֡��
-       ���ø���͸���Ĵ�ɫ���֣����ȹ��˾Ͳ���Ҫģ�� */
+    /* Android WebView 上 backdrop-filter 模糊整屏回读会让结算弹出卡一帧，
+       改用更不透明的纯色遮罩，暗度够了就不需要模糊 */
     padding: 18px;
 }
 
 .result {
     width: 100%;
-    /* ����Ҫ���ļҵ��ƺ��ļҵķַ���ͬһ�����һ�㡢���һ�㣬�����ֹ����� */
+    /* 结算要把四家的牌和四家的分放在同一屏里：宽一点、紧凑一点，不出现滚动条 */
     max-width: min(960px, 96vw);
     max-height: calc(100vh - 24px);
     overflow: hidden;
@@ -90,16 +88,16 @@
     gap: 8px;
     border-radius: 22px;
     padding: 12px 16px;
-    /* ��������ͼ��Ӯ��������ͼ����Բ������ֻѹһ�㱡�������������� */
+    /* 结算面板底图：赢麻了那张图铺在圆角面板里，只压一层薄暗，尽量亮出来 */
     background:
         radial-gradient(120% 85% at 50% 6%, rgba(8, 20, 16, .3), rgba(5, 14, 11, .5)),
-        url('../images/result-bg.jpg') center / cover no-repeat;
+        url('../images/result-bg.webp') center / cover no-repeat;
     border: 1px solid rgba(227, 195, 123, .35);
     box-shadow: 0 30px 70px rgba(0, 0, 0, .6);
     text-align: center;
 }
 
-/* ���˺�̯���ų�һ�У����ٷ������������Թ��� */
+/* 算账和摊牌排成一列，不再分左右两栏各自滚动 */
 .result-body {
     display: flex;
     flex-direction: column;
@@ -107,7 +105,7 @@
     min-height: 0;
 }
 
-/* ����һ�У����� / ����+ժҪ / ������һ���߷��� */
+/* 顶上一行：返回 / 标题+摘要 / 继续，一条线放完 */
 .result-top {
     display: flex;
     align-items: center;
@@ -127,12 +125,10 @@
 .result-top .btn {
     min-height: 32px;
     padding: 6px 12px;
-    font-size: 12px;
 }
 
 .result h2 {
     font-family: "STKaiti", "KaiTi", serif;
-    font-size: 18px;
     letter-spacing: 2px;
     color: var(--gold);
     margin: 0;
@@ -141,11 +137,10 @@
 }
 
 .result .summary {
-    font-size: 12.5px;
     color: var(--text-dim);
     line-height: 1.4;
     margin: 0;
-    /* �ͱ���ͬһ�У�������ʾ������ʡ�ԣ��������ݹ��� title �� */
+    /* 和标题同一行：单行显示，超了省略，完整内容挂在 title 上 */
     display: block;
     min-width: 0;
     overflow: hidden;
@@ -154,13 +149,12 @@
     text-align: left;
 }
 
-/* �ļҵ÷��ų� 2��2��������������ʡһ��߶� */
+/* 四家得分排成 2×2：比竖着排四行省一半高度 */
 .result .deltas {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 5px 8px;
     margin: 0;
-    font-size: 12px;
 }
 
 .delta {
@@ -190,7 +184,6 @@
 
 .delta .left {
     text-align: right;
-    font-size: 12px;
     color: var(--text-dim);
     font-variant-numeric: tabular-nums;
 }
@@ -213,7 +206,6 @@
 
 .broke-tag {
     font-style: normal;
-    font-size: 10.5px;
     padding: 1px 6px;
     border-radius: 6px;
     background: rgba(255, 110, 90, .22);
@@ -221,14 +213,14 @@
     flex: none;
 }
 
-/* ������һ�ң����ɫ�� + ��ߣ��ļ���һ���ϳ�Ӯ��
-   ���ٵ����ӡ������ֱ�ǩ���⿿��ɫ�͹��� */
+/* 胡牌那一家：金黄色底 + 金边，四家里一眼认出赢家
+   不再单独加「胡」字标签，光靠颜色就够了 */
 .delta.winner {
     background: linear-gradient(90deg, rgba(255, 199, 68, .3), rgba(255, 199, 68, .08));
     box-shadow: inset 0 0 0 1px rgba(255, 208, 96, .55);
 }
 
-/* ����ׯ�ң����� / ����Ⱦ��� + ���֣����ٵ����ӡ�ׯ���ֱ�ǩ */
+/* 本局庄家：整行 / 整块染青边 + 青字，不再单独加「庄」字标签 */
 .delta.dealer {
     box-shadow: inset 0 0 0 1.5px rgba(120, 226, 210, .75), 0 0 12px rgba(60, 220, 200, .22);
     background: rgba(60, 220, 200, .08);
@@ -247,7 +239,7 @@
     background: rgba(255, 110, 90, .12);
 }
 
-/* ���˲��������У��������ָܷ���������棬���Ҷ��� */
+/* 算账并进亮牌行：进出和总分跟在牌面后面，靠右对齐 */
 .reveal-row .rv-delta {
     margin-left: auto;
     flex: none;
@@ -255,7 +247,6 @@
     align-items: baseline;
     gap: 7px;
     padding-left: 6px;
-    font-size: 12.5px;
     font-variant-numeric: tabular-nums;
 }
 
@@ -268,11 +259,10 @@
 }
 
 .reveal-row .rv-delta .left {
-    font-size: 11.5px;
     color: var(--text-dim);
 }
 
-/* ���ƣ������������ļҵ���̯�������й̶��߶ȣ������ӿڸ߶����ƣ�һ������ */
+/* 亮牌：结算面板里把四家的牌摊开。四行固定高度，跟着视口高度缩牌，一屏放完 */
 .reveal-hands {
     display: flex;
     flex-direction: column;
@@ -298,8 +288,8 @@
     background: rgba(255, 255, 255, .04);
     border: 1px solid rgba(255, 255, 255, .05);
     min-width: 0;
-    /* �����߶Ȳ���ʱ��������ѹ������һ���������ƻ���ԭ�߻����͵�����һ���ˡ�
-       �����и߲��䡢����������������Ҳ��Ҫ���� */
+    /* 容器高度不够时不许纵向压缩：行一缩，里面牌还按原高画，就叠到下一行了。
+       宁可行高不变、整个亮牌区滚动，也不要叠牌 */
     flex: 0 0 auto;
 }
 
@@ -308,7 +298,7 @@
     border-color: rgba(227, 195, 123, .24);
 }
 
-/* ������һ��ѹ�����ҡ��ĵ���ף�˭���˱�˭���Լ�����һ�ۿ��� */
+/* 胡牌那一家压过「我」的淡金底：谁胡了比谁是自己更该一眼看见 */
 .reveal-row.winner {
     background: linear-gradient(90deg, rgba(255, 199, 68, .32), rgba(255, 199, 68, .1));
     border-color: rgba(255, 208, 96, .7);
@@ -323,7 +313,6 @@
 
 .reveal-row .rv-who {
     flex: none;
-    font-size: 11px;
     line-height: 1.2;
     padding: 3px 6px;
     border-radius: 5px;
@@ -344,7 +333,7 @@
     min-width: 0;
 }
 
-/* �������ƣ��ƿ�����ӿڸ߶��ߣ��ļ�����һ�����ý�һ�� */
+/* 结算亮牌：牌宽跟着视口高度走，四家四行一定塞得进一屏 */
 .reveal-row .rv-hand .tile {
     --w: clamp(28px, 9vh, 44px);
 }
@@ -355,8 +344,7 @@
 
 .reveal-row .rv-hand .tile .num,
 .reveal-row .rv-melds .tile .num {
-    /* ���ְ��ƿ��ߣ�18px ����Լ 9px��26px ����Լ 10px */
-    font-size: max(9px, calc(var(--w) * .38));
+    /* 数字按牌宽走：18px 的牌约 9px，26px 的牌约 10px */
 }
 
 .reveal-row .rv-melds {
@@ -367,7 +355,7 @@
     margin-left: 3px;
 }
 
-/* ������Ļ��ƣ�����һ����ֻ���Ʋ�д�֣�����Ť��ȥʱ�ͽ����ˣ� */
+/* 亮牌里的花牌：单独一栏，只亮牌不写分（花分扭出去时就结清了） */
 .reveal-row .rv-flowers {
     display: flex;
     flex-wrap: wrap;
@@ -380,7 +368,6 @@
 
 .reveal-row .rv-flowers .rv-tag {
     flex: none;
-    font-size: 10px;
     line-height: 1.2;
     padding: 2px 5px;
     margin-right: 3px;
@@ -393,21 +380,16 @@
     --w: clamp(23px, 7.8vh, 38px);
 }
 
-.reveal-row .rv-flowers .tile .num {
-    font-size: max(9px, calc(var(--w) * .38));
-}
 
 
 
 .result-hint {
     margin: 0;
-    font-size: 11.5px;
     line-height: 1.5;
     color: #ffc9a3;
 }
 
 .score-delta {
-    font-size: 11.5px;
     color: var(--text-dim);
     margin-left: 4px;
     font-variant-numeric: tabular-nums;
@@ -426,15 +408,15 @@
 }
 
 .pool {
-    /* ��ǽҪװ�� 18 �� + �������ν���Ƴ�Խ����Խ��
-       ԭ������д�� 440����������ֻ�� 362 ʱ��������������ѵײ���ǽѹ�����±ߣ�
-       ���ڸ߶���ȫ���������ڶ����ߣ�min-height �� river.css ���� 0����
-       �Ƴ����ö�߾��ö�ߣ�1600 ���ϱ� 440 ���߳�һ��� */
+    /* 牌墙要装下 18 叠 + 上下两段进深，牌池越高牌越大。
+       原来这里写死 440，牌桌那行只有 362 时它就往下溢出、把底部牌墙压到手下边；
+       现在高度完全跟着牌桌第二行走（min-height 在 river.css 里是 0），
+       牌池能拿多高就拿多高，1600 屏上比 440 还高出一大截 */
     min-height: 320px;
 }
 
-/* ------------------------------ ���� AI ��Ƭ ------------------------------ */
-/* ���������Ϸ��������·�����Ƶ���꣨����������ŵ�������� */
+/* ------------------------------ 胡牌 AI 大片 ------------------------------ */
+/* 盖在牌桌上方、结算下方：视频播完（或点跳过）才弹结算面板 */
 .win-fx {
     position: fixed;
     top:0;right:0;bottom:0;left:0;
@@ -443,7 +425,7 @@
     align-items: center;
     justify-content: center;
     padding: 18px;
-    /* ����ѹ�����м�������480p ��Ƶ���� 20:9 ����Ҳ�е�Ӱ�� */
+    /* 四周压暗、中间留亮：480p 视频放在 20:9 屏上也有电影感 */
     background: radial-gradient(circle at 50% 46%, rgba(24, 10, 4, .3), rgba(2, 10, 8, .86) 72%);
     animation: win-fx-in .2s ease-out;
 }
@@ -458,7 +440,7 @@
     box-shadow: 0 0 0 1px rgba(255, 214, 120, .18),
     0 26px 70px rgba(0, 0, 0, .65),
     0 0 60px rgba(255, 160, 60, .22);
-    /* ��֡����֮ǰ�Ȳ�ס����Ȼ����һ���ں�Ĭ�ϵĲ���ͼ�� */
+    /* 首帧出来之前先藏住：不然会闪一下内核默认的播放图标 */
     opacity: 0;
     transition: opacity .14s ease;
     animation: win-fx-pop .34s cubic-bezier(.2, .8, .3, 1) both;
@@ -468,7 +450,7 @@
     opacity: 1;
 }
 
-/* �ص� WebView �Դ���ý��ؼ��롸��ʼ���š���ť��������Զ���ĺ��ƴ�Ƭ */
+/* 关掉 WebView 自带的媒体控件与「开始播放」大按钮：这层是自定义的胡牌大片 */
 .win-fx-video::-webkit-media-controls,
 .win-fx-video::-webkit-media-controls-enclosure,
 .win-fx-video::-webkit-media-controls-panel,
@@ -488,7 +470,6 @@
     right: 0;
     bottom: max(20px, 4vh);
     text-align: center;
-    font-size: 12.5px;
     letter-spacing: 3px;
     color: var(--gold);
     text-shadow: 0 2px 10px rgba(0, 0, 0, .85);
@@ -504,7 +485,6 @@
     border: 1px solid rgba(255, 214, 120, .5);
     background: rgba(10, 24, 19, .72);
     color: var(--gold);
-    font-size: 12.5px;
     font-family: inherit;
     letter-spacing: 1px;
     cursor: pointer;
@@ -525,14 +505,14 @@
     }
 }
 
-/* ------------------------------ ��������볡 ------------------------------ */
-/* ֻ������һ�ε���ʱ�� .show��screens/result.js��700ms ��ժ�����
-   ��ѯ�ػ����ᷴ����������һ�����̿����������д�壬������ѯ�ؽ��ڵ���ز�һ�顣 */
+/* ------------------------------ 结算面板入场 ------------------------------ */
+/* 只在面板第一次弹出时挂 .show（screens/result.js，700ms 后摘掉），
+   轮询重画不会反复播。数据一次性铺开：不做逐行错峰，否则轮询重建节点会重播一遍。 */
 #overlay.show .result {
     animation: rs-pop .34s cubic-bezier(.2, .8, .3, 1) both;
 }
 
-/* �Լ����ƣ�����Ӵ�Ž���ѹ�����������һö�� */
+/* 自己胡牌：标题从大号金字压下来，像盖了一枚章 */
 #resultTitle.win-stamp {
     animation: rs-stamp .5s cubic-bezier(.2, 1.4, .4, 1) both;
 }
@@ -574,9 +554,9 @@
     }
 }
 
-/* ---------------------------- �������� ---------------------------- */
+/* ---------------------------- 牌桌聊天 ---------------------------- */
 
-/* �������ֱ�Ӹ�����־�������ǣ�ֻ�ѿ�Ⱥ�����Ĳ��ֻ��� */
+/* 聊天抽屉直接复用日志抽屉的外壳，只把宽度和里面的布局换掉 */
 .chat-drawer {
     width: 320px;
 }
@@ -596,7 +576,6 @@
     padding: 6px 10px;
     border-radius: 10px;
     background: rgba(255, 255, 255, .07);
-    font-size: 12.5px;
     line-height: 1.5;
     color: #e8f1ea;
     word-break: break-word;
@@ -610,7 +589,6 @@
 
 .chat-msg b {
     display: block;
-    font-size: 10.5px;
     color: rgba(227, 195, 123, .85);
     font-weight: 500;
     margin-bottom: 2px;
@@ -618,7 +596,6 @@
 
 .chat-empty {
     margin: auto;
-    font-size: 12px;
     color: var(--text-dim);
     text-align: center;
     line-height: 1.8;
@@ -641,7 +618,6 @@
     background: rgba(255, 255, 255, .05);
     color: #d8e8dd;
     font: inherit;
-    font-size: 11.5px;
     cursor: pointer;
 }
 
@@ -671,7 +647,6 @@
     background: rgba(0, 0, 0, .28);
     color: #e8f1ea;
     font: inherit;
-    font-size: 12.5px;
 }
 
 .chat-dot {
@@ -685,10 +660,10 @@
 }
 
 
-/* ------------------------------ ����Ʈ���� ------------------------------ */
+/* ------------------------------ 聊天飘气泡 ------------------------------ */
 .chat-bubble-float {
     position: fixed;
-    /* Ҫ�ǹ�������루120�������֣�110��������������ʱ������Զ������ */
+    /* 要盖过聊天抽屉（120）和遮罩（110），否则开着聊天时气泡永远看不见 */
     z-index: 130;
     max-width: 280px;
     padding: 8px 12px 10px;
@@ -697,7 +672,6 @@
     border: 1px solid rgba(227, 195, 123, .35);
     box-shadow: 0 10px 24px rgba(0, 0, 0, .45);
     color: #e7efe9;
-    font-size: 13px;
     line-height: 1.55;
     animation: chatBubbleIn .22s ease-out;
     transition: opacity .25s, transform .25s;
@@ -711,7 +685,6 @@
 
 .chat-bubble-float b {
     display: block;
-    font-size: 11.5px;
     color: var(--gold);
     margin-bottom: 2px;
     font-weight: 700;
@@ -736,7 +709,7 @@
     transform: rotate(45deg);
 }
 
-/* ������ê�����棺β�ͳ��·� */
+/* 气泡在锚点上面：尾巴朝下放 */
 .chat-bubble-float.below .chat-bubble-tail {
     top: -8px;
     bottom: auto;
@@ -768,10 +741,6 @@
     .reveal-row .rv-flowers .tile { --w: 25px; }
 }
 @supports not (font-size: max(1px, 2px)) {
-    /* max() 从 Chrome 79 才支持 */
-    .reveal-row .rv-hand .tile .num,
-    .reveal-row .rv-melds .tile .num { font-size: 11px; }
-    .reveal-row .rv-flowers .tile .num { font-size: 10px; }
     /* 胡牌 AI 大片的字幕和跳过按钮：max() 不认就丢定位值，会贴边/跑出屏幕 */
     .win-fx-caption { bottom: 28px; }
     .win-fx-skip { right: 20px; bottom: 20px; }

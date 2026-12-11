@@ -35,7 +35,7 @@ var SKIN_SET_FALLBACK = {
 /**
  * 把图片地址转成能塞进 CSS / img.src 的样子。
  *
- * <p>图名允许中文（images/skins/宫廷麻将-bg.jpg），原样写进 url() 各家浏览器
+ * <p>图名允许中文（images/skins/宫廷麻将-bg.webp），原样写进 url() 各家浏览器
  * 处理不一致，统一先 encode 一次最稳。
  */
 function skinSetUrl(url) {

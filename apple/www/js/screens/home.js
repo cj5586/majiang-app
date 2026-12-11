@@ -327,7 +327,7 @@ function bindHome() {
         if (!text) {
             return null;
         }
-        var withRoom = text.match(/^(?:https?:\/\/)?([^\/?#\s]+)[^\s]*?[?&]room=([0-9A-Za-z]+)/i);
+        var withRoom = text.match(/^(?:https?:\/\/)?([^/?#\s]+)[^\s]*?[?&]room=([0-9A-Za-z]+)/i);
         if (withRoom) {
             var hostPort = withRoom[1];
             if (hostPort.indexOf(':') < 0) {
@@ -335,7 +335,7 @@ function bindHome() {
             }
             return {addr: hostPort, roomId: withRoom[2]};
         }
-        var plain = text.match(/^([0-9A-Za-z.\-]+:[0-9]+)\s*\/?\s*([0-9]{3,})$/);
+        var plain = text.match(/^([0-9A-Za-z.-]+:[0-9]+)\s*\/?\s*([0-9]{3,})$/);
         if (plain) {
             return {addr: plain[1], roomId: plain[2]};
         }
@@ -563,11 +563,6 @@ function homeRulesText() {
 function refreshHomeRules() {
     var rules = $('homeRules');
     if (rules) {
-        var items = homeRulesText().split('·').map(function (s) {
-            return s.trim();
-        }).filter(function (s) {
-            return !!s;
-        });
         // 原型：开着的是金色 chip、关着的是灰色 chip，一眼看出这桌怎么打
         var s = loadSettings();
         var defs = [

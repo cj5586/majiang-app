@@ -151,17 +151,17 @@ function btJoinFlow() {
     // 多台已配对 —— 让用户选
     var box = $('btDevices');
     var html = '<p class="bt-device-tip">选择房主的手机（共 ' + devices.length + ' 台已配对）：</p>';
-    for (var index = 0; index < devices.length; index++) {
-        html += '<button class="bt-device" type="button" data-addr="' + escapeHtml(devices[index].address) + '">'
-            + '<b>' + escapeHtml(devices[index].name || '未知设备') + '</b>'
-            + '<span>' + escapeHtml(devices[index].address || '') + '</span>'
+    for (var deviceIndex = 0; deviceIndex < devices.length; deviceIndex++) {
+        html += '<button class="bt-device" type="button" data-addr="' + escapeHtml(devices[deviceIndex].address) + '">'
+            + '<b>' + escapeHtml(devices[deviceIndex].name || '未知设备') + '</b>'
+            + '<span>' + escapeHtml(devices[deviceIndex].address || '') + '</span>'
             + '</button>';
     }
     box.innerHTML = html;
     show(box);
     var btns = box.querySelectorAll('.bt-device');
-    for (var index = 0; index < btns.length; index++) {
-        btns[index].addEventListener('click', function () {
+    for (var deviceButtonIndex = 0; deviceButtonIndex < btns.length; deviceButtonIndex++) {
+        btns[deviceButtonIndex].addEventListener('click', function () {
             btConnectAndJoin(this.getAttribute('data-addr'), this.querySelector('b').textContent);
         });
     }
@@ -176,8 +176,8 @@ async function btConnectAndJoin(address, name) {
     }
     btBusy = true;
     var btns = document.querySelectorAll('#btDevices .bt-device');
-    for (var index = 0; index < btns.length; index++) {
-        btns[index].disabled = true;
+    for (var disableIndex = 0; disableIndex < btns.length; disableIndex++) {
+        btns[disableIndex].disabled = true;
     }
     $('btHint').textContent = '正在连接 ' + (name || address) + '...';
     try {
@@ -234,8 +234,8 @@ async function btConnectAndJoin(address, name) {
             }
         }
         $('btHint').textContent = (e && e.message) ? e.message : '蓝牙加入失败';
-        for (var index = 0; index < btns.length; index++) {
-            btns[index].disabled = false;
+        for (var restoreIndex = 0; restoreIndex < btns.length; restoreIndex++) {
+            btns[restoreIndex].disabled = false;
         }
     } finally {
         btBusy = false;
@@ -292,7 +292,7 @@ function btTryReconnect() {
         // 按钮还是 disabled，只能强杀 App。改成走已有的回首页入口 —— 它会一并停蓝牙、
         // 清掉座位与轮询，回到首页可以重新连。
         localStorage.removeItem('__bt_session');
-        leaveToHome('蓝牙重连失败，请回首页重新连接', true);
+        leaveToHome('蓝牙重连失败，请回首页重新连接');
         return;
     }
     btReconnectCount++;

@@ -17,8 +17,10 @@
  * no-redeclare（「已定义为全局变量」），实测会多出 700 多条假错。
  * 所以每个文件只拿到「别的文件声明的名字」，自己声明过的名字不进本文件的 globals。
  *
- * <p>只查 Android 前端（assets/js）。iOS 那份 apple/www/js 是同一套代码的拷贝，
- * 等 iOS 线也改造时再接入，避免两边规则不同步。
+ * <p>为什么两份前端要分组查（2026-12-11 起）：
+ * Android 用 `wallet.js`（充值版），iOS 用 `paid-wallet.js`（买断版，充值整段删掉了）。
+ * 两边的全局符号池不能混：混在一起，iOS 侧少一个 `Wallet.recharge()` 也会被
+ * 安卓那份的定义「补齐」，等于把买断版最该守的那条线放空。所以按目录各算一套。
  */
 import js from '@eslint/js';
 import globals from 'globals';
@@ -26,16 +28,28 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const PROJECT_ROOT = import.meta.dirname;
-const ASSET_JS_ROOT = path.join(PROJECT_ROOT, 'android', 'app', 'src', 'main', 'assets', 'js');
+
+/**
+ * 两份前端的源码根：同一套代码的两个副本，全局符号池必须各自独立。
+ * 新增端（比如以后的鸿蒙）往这里加一行就行。
+ */
+const ASSET_JS_ROOTS = [
+    path.join(PROJECT_ROOT, 'android', 'app', 'src', 'main', 'assets', 'js'),
+    path.join(PROJECT_ROOT, 'apple', 'www', 'js'),
+];
 
 /**
  * 原生壳通过 addJavascriptInterface 注入的对象（MainActivity 里叫 "MajiangNative"）。
  * 它不是浏览器标准全局，ESLint 不知道，得显式告诉它。
+ * iOS 侧对应的桥叫 MajiangBridge（ios-bridge.js），同样不是标准全局。
  */
-const NATIVE_BRIDGE_GLOBALS = ['MajiangNative'];
+const NATIVE_BRIDGE_GLOBALS = ['MajiangNative', 'MajiangBridge', 'webkit'];
 
 /** 递归收集 .js 文件。 */
 function collectJsFiles(dir, bucket) {
+    if (!fs.existsSync(dir)) {
+        return bucket;
+    }
     for (const name of fs.readdirSync(dir)) {
         const full = path.join(dir, name);
         if (fs.statSync(full).isDirectory()) {
@@ -105,21 +119,6 @@ function toPosixRelative(file) {
     return path.relative(PROJECT_ROOT, file).split(path.sep).join('/');
 }
 
-const jsFiles = collectJsFiles(ASSET_JS_ROOT, []);
-const declaredByFile = new Map();
-const allKnownNames = new Set();
-
-for (const file of jsFiles) {
-    const names = collectExportedNames(fs.readFileSync(file, 'utf8'));
-    declaredByFile.set(file, names.declared);
-    for (const name of names.declared) {
-        allKnownNames.add(name);
-    }
-    for (const name of names.exposed) {
-        allKnownNames.add(name);
-    }
-}
-
 const baseRules = {
     ...js.configs.recommended.rules,
 
@@ -159,34 +158,55 @@ const baseRules = {
 };
 
 /**
- * 生成每个文件的 globals：浏览器内建 + 原生桥接对象 + 别的文件声明的名字。
- * 本文件自己声明的名字不加进去，否则 no-redeclare 会把每个顶层 var 都报一遍。
- * 但「本文件里 window.foo = ...」不算声明，foo 仍要当成外来全局。
+ * 为一个源码根生成 per-file 配置组。
+ *
+ * <p>globals 只从同一个根里收集：安卓的 `Wallet` 不能被 iOS 侧借去用，
+ * 否则买断版删掉充值代码后仍能「编译通过」，但真机点下去就 undefined。
+ *
+ * @param {string} assetRoot 该端的 js 根目录
+ * @returns {object[]} ESLint flat config 片段
  */
-const perFileConfigs = jsFiles.map((file) => {
-    const ownDeclared = declaredByFile.get(file);
-    const sharedGlobals = {};
-    for (const name of allKnownNames) {
-        if (!ownDeclared.has(name)) {
-            sharedGlobals[name] = 'writable';
+function buildConfigs(assetRoot) {
+    const jsFiles = collectJsFiles(assetRoot, []);
+    const declaredByFile = new Map();
+    const allKnownNames = new Set();
+
+    for (const file of jsFiles) {
+        const names = collectExportedNames(fs.readFileSync(file, 'utf8'));
+        declaredByFile.set(file, names.declared);
+        for (const name of names.declared) {
+            allKnownNames.add(name);
+        }
+        for (const name of names.exposed) {
+            allKnownNames.add(name);
         }
     }
-    for (const name of NATIVE_BRIDGE_GLOBALS) {
-        sharedGlobals[name] = 'readonly';
-    }
-    return {
-        files: [toPosixRelative(file)],
-        languageOptions: {
-            ecmaVersion: 2022,
-            // 传统 script，不是 ES module
-            sourceType: 'script',
-            globals: {
-                ...globals.browser,
-                ...sharedGlobals,
-            },
-        },
-        rules: baseRules,
-    };
-});
 
-export default perFileConfigs;
+    return jsFiles.map((file) => {
+        const ownDeclared = declaredByFile.get(file);
+        const sharedGlobals = {};
+        for (const name of allKnownNames) {
+            if (!ownDeclared.has(name)) {
+                sharedGlobals[name] = 'writable';
+            }
+        }
+        for (const name of NATIVE_BRIDGE_GLOBALS) {
+            sharedGlobals[name] = 'readonly';
+        }
+        return {
+            files: [toPosixRelative(file)],
+            languageOptions: {
+                ecmaVersion: 2022,
+                // 传统 script，不是 ES module
+                sourceType: 'script',
+                globals: {
+                    ...globals.browser,
+                    ...sharedGlobals,
+                },
+            },
+            rules: baseRules,
+        };
+    });
+}
+
+export default ASSET_JS_ROOTS.flatMap((assetRoot) => buildConfigs(assetRoot));
