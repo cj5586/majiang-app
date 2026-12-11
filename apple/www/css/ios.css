@@ -494,3 +494,127 @@ textarea:focus {
 #historyModal .hs-stats {
     margin-top: 2px !important;
 }
+
+/* ==========================================================================
+   小屏横屏（iPhone 8 / SE2 / SE3：667x375，dpr2）
+   iPhone 8 最高能升到 iOS 16.7，deployment target 15.0 本来就装得上，
+   真机上唯一的问题是全套布局按 874 宽调的，667 宽时挤成一团。以下只对小屏生效，
+   大屏一行都不受影响。
+   ========================================================================== */
+
+/* ------------------------------ 28. 首页联机卡：三个按钮别再叠成一坨 ------------------------------ */
+
+/* 「创建房间 / 搜索加入 / 蓝牙对战」在 874 宽时一行放得下；667 宽卡片只剩 ~186pt，
+ * 三个按钮加起来要 260pt，实测直接叠在一起，「创建房间」被压成「创建房」。 */
+@media (orientation: landscape) and (max-width: 700px) {
+    /* v2.css 里写死了 #home #modeOnline .push .btn { flex: 1 1 0 !important }（两个 id），
+     * 普通 #home .mode .push .btn 特异性不够，压不住，所以这里必须带上 #modeOnline。 */
+    #home #modeOnline .push,
+    #home #modeLink .push,
+    #home .mode .push {
+        flex-wrap: wrap !important;
+        gap: 6px !important;
+    }
+
+    /* 必须 0 0 auto：允许收缩（0 1 auto）时浏览器宁可把按钮压扁也不换行，
+     * 「创建房间」照样被裁成三个半字。定死不收缩 + min-width 按内容算，超了才换行。 */
+    #home #modeOnline .push .btn,
+    #home #modeLink .push .btn,
+    #home .mode .push .btn {
+        flex: 0 0 auto !important;
+        min-width: max-content !important;
+        padding: 6px 10px !important;
+        font-size: 12.5px !important;
+        letter-spacing: 0 !important;
+    }
+
+    /* 单机那颗是主按钮，仍然占满一行 */
+    #home .mode.hero .push #btnSingleStart {
+        flex: 1 1 100% !important;
+    }
+
+    /* 小屏卡更窄，标题和描述再收一点，给按钮腾高度 */
+    #home .mode .mode-title,
+    #home .mode h3 {
+        font-size: 16px !important;
+    }
+
+    #home .mode p:not(.mode-title) {
+        font-size: 11.5px !important;
+        line-height: 1.38 !important;
+    }
+}
+
+/* ------------------------------ 29. 小屏设置页：玩家卡三统计别顶出卡片 ------------------------------ */
+
+/* 667 宽时玩家卡只剩 150pt，「近50局胜率」六个字按 1:1:1.5 分格子会溢出到卡片外，
+ * 压在右边那段说明文字上。小屏把标签字号收到 9.5pt、第三格再多分一点。 */
+@media (orientation: landscape) and (max-width: 700px) {
+    #settingsModal .pcard-stats > div:nth-child(3) {
+        flex: 1.75;
+    }
+
+    #settingsModal .pcard-stats span {
+        font-size: 9.5px !important;
+        letter-spacing: -.2px !important;
+    }
+
+    #settingsModal .pcard-stats b {
+        font-size: 22px !important;
+    }
+}
+
+/* ------------------------------ 30. 小屏玩家卡：统计行再收一点、别贴边框 ------------------------------ */
+
+@media (orientation: landscape) and (max-width: 700px) {
+    #settingsModal .pcard-stats {
+        padding-right: 4px !important;
+    }
+
+    #settingsModal .pcard-stats > div {
+        padding-bottom: 2px !important;
+    }
+}
+
+/* ------------------------------ 31. 小屏关掉吃 GPU 的装饰动画 ------------------------------ */
+
+/* iPhone 8 是 A11 + 2GB 内存，首页那束光是一个 118vmax 的 conic-gradient 在 64 秒里
+ * 一直转 —— 等于每帧都要合成一张比屏幕大好几倍的图层，老机子上推牌时会拖。
+ * 667pt 宽的屏上这束光本来也看不太出来，小屏干脆不画：拦腰砍掉最贵的那层，
+ * 金尘只留前 6 粒，卡片呼吸光晕停掉（它只是 opacity 动画，但也在整卡重绘）。 */
+@media (orientation: landscape) and (max-width: 700px) {
+    #home .home-fx .fx-ray {
+        display: none !important;
+    }
+
+    #home .home-fx .fx-dust:nth-child(n + 7) {
+        display: none !important;
+    }
+
+    #home .home-grid .mode .card-glow {
+        animation: none !important;
+        opacity: .5;
+    }
+
+    #home .mode::before {
+        animation: none !important;
+    }
+}
+
+/* ------------------------------ 32. 系统开了「减弱动态效果」就全停 ------------------------------ */
+
+/* iOS 设置里「辅助功能 → 动态效果 → 减弱动态效果」打开时，WebView 会命中这条。
+ * 不只是省电：这类用户对持续移动的装饰通常不适，停掉是对的。 */
+@media (prefers-reduced-motion: reduce) {
+    #home .home-fx,
+    #home .home-fx::after,
+    #home .home-grid .mode .card-glow,
+    #home .mode::before,
+    #home .mode .fan,
+    #home .home-top .brand h1::after,
+    #home .seal::after,
+    #home .home-bg::after,
+    #home #btnSingleStart::after {
+        animation: none !important;
+    }
+}
