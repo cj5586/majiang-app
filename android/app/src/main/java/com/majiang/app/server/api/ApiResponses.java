@@ -1,6 +1,7 @@
 package com.majiang.app.server.api;
 
 import com.google.gson.Gson;
+import com.majiang.app.majiang.room.ApiException;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -54,5 +55,29 @@ public final class ApiResponses {
      */
     public static ApiResult json(Gson gson, Object body) {
         return new ApiResult(gson.toJson(body), "application/json; charset=utf-8");
+    }
+
+    /**
+     * 把请求体 JSON 解析成指定类型。
+     *
+     * <p>所有接口的请求体都从这儿过：空 body 返回 null，让调用方自己决定默认值；
+     * 格式不对统一抛「参数格式错误」，不把 Gson 的异常原文漏给前端。
+     *
+     * @param gson 序列化器
+     * @param body 请求体原文
+     * @param type 目标类型
+     * @param <T>  目标类型
+     * @return 解析结果；body 为空时返回 null
+     * @throws ApiException 格式不对
+     */
+    public static <T> T parse(Gson gson, String body, Class<T> type) {
+        if (body == null || body.trim().isEmpty()) {
+            return null;
+        }
+        try {
+            return gson.fromJson(body, type);
+        } catch (Exception exception) {
+            throw new ApiException("参数格式错误");
+        }
     }
 }

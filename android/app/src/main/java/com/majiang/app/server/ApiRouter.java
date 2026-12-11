@@ -13,34 +13,31 @@ import com.majiang.app.majiang.room.Room;
 import com.majiang.app.majiang.room.ScoreArchive;
 import com.majiang.app.majiang.room.ViewDigest;
 import com.majiang.app.majiang.rule.GameSettings;
-import com.majiang.app.majiang.wallet.LedgerKey;
-import com.majiang.app.majiang.wallet.LinkGameStore;
 import com.majiang.app.majiang.wallet.MigrateCode;
 import com.majiang.app.majiang.wallet.OrderStore;
-import com.majiang.app.majiang.wallet.PayConfig;
-import com.majiang.app.majiang.wallet.PayOrder;
 import com.majiang.app.majiang.wallet.WalletStore;
 import com.majiang.app.security.ArchiveHealth;
-import com.majiang.app.security.EnvGuard;
 import com.majiang.app.security.JoinThrottle;
 import com.majiang.app.security.RunLog;
-import com.majiang.app.security.TamperLog;import com.majiang.app.server.api.ApiResponses;
-import com.majiang.app.server.api.AssetReader;
+import com.majiang.app.security.TamperLog;
+import com.majiang.app.server.api.ApiResponses;
 import com.majiang.app.server.api.ApiResult;
+import com.majiang.app.server.api.AssetReader;
+import com.majiang.app.server.api.ChatService;
+import com.majiang.app.server.api.DeviceLedger;
+import com.majiang.app.server.api.EnvRisk;
+import com.majiang.app.server.api.LinkService;
 import com.majiang.app.server.api.LocalArchive;
 import com.majiang.app.server.api.LocalStore;
+import com.majiang.app.server.api.PayService;
+import com.majiang.app.server.api.SeatGuard;
 import com.majiang.app.server.api.SkinCatalog;
 
 import java.io.File;
-import java.text.SimpleDateFormat;
-import java.util.ArrayList;
-import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * API 路由：把原来 Spring 的 GameController / RulesController 手写实现一遍。
@@ -74,25 +71,6 @@ public class ApiRouter {
      * 单测直接调 handle 时没有来源，限频自动跳过。
      */
     private static final ThreadLocal<String> REMOTE_IP = new ThreadLocal<>();
-    /** 充值比例：1 元 = 20 分，跟网页版 WalletController 保持一致 */
-    private static final int POINTS_PER_YUAN = 20;
-    /**
-     * 充值赠送档位：充得越多送得越多，198 元封顶翻倍。
-     * 和前端 wallet.js 的 WALLET_BONUS_TIERS 一一对应，改一边必须同步改另一边。
-     */
-    private static final int[] BONUS_MIN_YUAN = {198, 68, 30, 6};
-    private static final double[] BONUS_MULT = {2.0, 1.5, 1.2, 1.1};
-
-    /** 订单号里的时间戳格式（SimpleDateFormat 非线程安全，用的时候现 new 一个） */
-    private static final String ORDER_TIME = "yyyyMMddHHmmss";
-    /** 单笔下限（元） */
-    private static final int MIN_YUAN = 1;
-
-    /** 充值只认这四个档（前端 wallet 弹窗就这四颗按钮，BUG-033/034） */
-    private static final int[] PAY_TIERS = {6, 30, 68, 198};
-    /** 单笔上限（元），防手滑 */
-    private static final int MAX_YUAN = 10000;
-
 
     /** VIP 等级门槛（累计充值元），从低到高；等级 = 命中档位序号 */
     private static final long[] VIP_YUAN_THRESHOLDS = {
@@ -104,9 +82,6 @@ public class ApiRouter {
             100, 300, 800, 2000, 5000, 10000, 20000, 50000
     };
 
-
-
-
     private final GameService gameService;
     private final Context context;
     private final Gson gson;
@@ -114,10 +89,6 @@ public class ApiRouter {
     private final WalletStore walletStore;
     /** 充值订单账：钱没到账之前，谁也不能凭订单加分 */
     private final OrderStore orderStore;
-    /**
-     * 局间休息的连连看：每天前 3 局各记 2 分，次数按昵称记在这台机器上
-     */
-    private final LinkGameStore linkStore;
     /**
      * 本机设备身份：一台机器一个不可变 token，入座时当玩家身份用
      */
@@ -129,17 +100,32 @@ public class ApiRouter {
     /** 本机存档：设置 / 皮肤 / 战绩，以及备份状态和日志导出 */
     private final LocalArchive localArchive;
 
+    /** 充值支付：档位表、下单、查单 */
+    private final PayService payService;
+
+    /** 连连看休息局：每天前三局记分，带票据防刷 */
+    private final LinkService linkService;
+
+    /** 牌桌聊天 */
+    private final ChatService chatService;
+
+    /** 设备账本：积分读写的唯一出口（按 token 认，昵称只做显示名） */
+    private final DeviceLedger ledger;
+
     public ApiRouter(Context context, GameService gameService) {
         this.context = context.getApplicationContext();
         this.gameService = gameService;
         this.walletStore = new WalletStore(this.context);
         this.orderStore = new OrderStore(this.context);
-        this.linkStore = new LinkGameStore(this.context);
         this.deviceIdentity = DeviceIdentity.get(this.context);
+        this.ledger = new DeviceLedger(this.gameService, this.walletStore, this.deviceIdentity);
         this.skinCatalog = new SkinCatalog(this.context);
         this.localArchive = new LocalArchive(this.context, this.deviceIdentity);
         // 不要序列化 null，和 Spring 的 Jackson 默认行为保持一致，省流量也更干净
         this.gson = new GsonBuilder().serializeNulls().create();
+        this.payService = new PayService(this.gson, this.orderStore, this.ledger);
+        this.linkService = new LinkService(this.context, this.gson, this.walletStore, this.ledger);
+        this.chatService = new ChatService(this.gson, this.gameService);
         dedupeWalletAgainstArchive();
     }
 
@@ -208,25 +194,6 @@ public class ApiRouter {
         } finally {
             REMOTE_IP.remove();
         }
-    }
-
-    /**
-     * 某笔充值实际到账多少分：基础分 × 档位倍率，向下抹到 10 分。
-     *
-     * <p>和前端 wallet.js 的 walletPointsFor 是同一套算法：页面上写着多少，到账就是多少。
-     *
-     * @param yuan 金额（元）
-     * @return 到账分数
-     */
-    private static int pointsFor(int yuan) {
-        double mult = 1.0;
-        for (int bonusIndex = 0; bonusIndex < BONUS_MIN_YUAN.length; bonusIndex++) {
-            if (yuan >= BONUS_MIN_YUAN[bonusIndex]) {
-                mult = BONUS_MULT[bonusIndex];
-                break;
-            }
-        }
-        return (int) (Math.floor(yuan * POINTS_PER_YUAN * mult / 10.0) * 10);
     }
 
     /* ================================================================== */
@@ -299,7 +266,6 @@ public class ApiRouter {
         return trimmedTitle.length() > 20 ? trimmedTitle.substring(0, 20) : trimmedTitle;
     }
 
-
     /**
      * OO-13：这个来源还能不能再试一次入座。计数逻辑全在 {@link JoinThrottle}。
      *
@@ -367,7 +333,7 @@ public class ApiRouter {
         // BUG-073：把加入者的头像 / 称号 / VIP 记到座位上，别人才看得见
         applyProfile(room, me, req.avatar, req.title, req.vip);
         // 之前充的分还在钱包里，坐下就上桌
-        mergeWallet(room, playerName, me.getToken());
+        ledger.mergeWallet(room, playerName, me.getToken());
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("roomId", room.getId());
         data.put("token", me.getToken());
@@ -409,14 +375,6 @@ public class ApiRouter {
         public String playerName;
         public String avatar;
         public String title;
-    }
-
-    /** 牌桌聊天提交 */
-    public static class ChatRequest {
-        public String token;
-        /** O-06：会话票据 */
-        public String ticket;
-        public String text;
     }
 
     /**
@@ -537,16 +495,16 @@ public class ApiRouter {
         /* ---------------------------- 支付 ---------------------------- */
         if ("pay".equals(arguments[2])) {
             if (arguments.length == 4 && "config".equals(arguments[3])) {
-                return payConfig();
+                return payService.payConfig();
             }
             if (arguments.length == 4 && "orders".equals(arguments[3])) {
                 if (!"POST".equals(method)) {
                     return json(fail("请用 POST 下单"));
                 }
-                return createPayOrder(body);
+                return payService.createPayOrder(body);
             }
             if (arguments.length == 5 && "orders".equals(arguments[3])) {
-                return queryPayOrder(arguments[4], first(query, "playerName"));
+                return payService.queryPayOrder(arguments[4], first(query, "playerName"));
             }
         }
 
@@ -581,19 +539,19 @@ public class ApiRouter {
         // 不参与折算，改前端也刷不出更多分。
         if ("link".equals(arguments[2])) {
             if (arguments.length == 4 && "status".equals(arguments[3])) {
-                return linkStatus(first(query, "playerName"));
+                return linkService.linkStatus(first(query, "playerName"));
             }
             if (arguments.length == 4 && "start".equals(arguments[3])) {
                 if (!"POST".equals(method)) {
                     return json(fail("请用 POST 领开局票据"));
                 }
-                return linkStart(body);
+                return linkService.linkStart(body);
             }
             if (arguments.length == 4 && "report".equals(arguments[3])) {
                 if (!"POST".equals(method)) {
                     return json(fail("请用 POST 上报本局成绩"));
                 }
-                return linkReport(body);
+                return linkService.linkReport(body);
             }
             return json(fail("接口不存在"));
         }
@@ -687,9 +645,9 @@ public class ApiRouter {
             }
             if ("chat".equals(op)) {
                 if ("POST".equals(method)) {
-                    return postChat(roomId, body);
+                    return chatService.postChat(roomId, body);
                 }
-                return getChat(roomId, first(query, "token"), first(query, "ticket"), first(query, "since"));
+                return chatService.getChat(roomId, first(query, "token"), first(query, "ticket"), first(query, "since"));
             }
         }
 
@@ -741,7 +699,7 @@ public class ApiRouter {
         // BUG-073：房主自己的头像 / 称号 / VIP 也记上，加入者才看得见
         applyProfile(room, host, req.avatar, req.title, req.vip);
         // 之前充的分还在钱包里，坐下就上桌
-        mergeWallet(room, playerName, host.getToken());
+        ledger.mergeWallet(room, playerName, host.getToken());
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("roomId", room.getId());
         data.put("token", host.getToken());
@@ -806,7 +764,7 @@ public class ApiRouter {
         Room room = gameService.require(roomId);
         // BUG-108：开局会改房间状态（发牌、定庄、所有人进 PLAYING），光有 token 不够。
         // 前端已经不再直接调 /start（改由 ready 四家齐自动开局），这里加验票不影响现有流程。
-        checkSeat(room, token, req == null ? null : req.ticket);
+        SeatGuard.check(room, token, req == null ? null : req.ticket);
         String err = room.start(token);
         if (err != null) {
             throw new ApiException(err);
@@ -821,7 +779,7 @@ public class ApiRouter {
         Room room = gameService.require(roomId);
         // BUG-108：会改房间状态的接口统一验票。以前这块只认 token，同网段抓到 token
         // 就能替别人准备 / 加电脑 / 开下一局。
-        checkSeat(room, token, req == null ? null : req.ticket);
+        SeatGuard.check(room, token, req == null ? null : req.ticket);
         String err = room.ready(token);
         if (err != null) {
             throw new ApiException(err);
@@ -840,7 +798,7 @@ public class ApiRouter {
         TokenRequest req = parse(body, TokenRequest.class);
         String token = req == null ? null : req.token;
         Room room = gameService.require(roomId);
-        checkSeat(room, token, req == null ? null : req.ticket);
+        SeatGuard.check(room, token, req == null ? null : req.ticket);
         if (!room.isOwner(token)) {
             throw new ApiException("只有房主可以添加电脑");
         }
@@ -884,7 +842,7 @@ public class ApiRouter {
         TokenRequest req = parse(body, TokenRequest.class);
         String token = req == null ? null : req.token;
         Room room = gameService.require(roomId);
-        checkSeat(room, token, req == null ? null : req.ticket);
+        SeatGuard.check(room, token, req == null ? null : req.ticket);
         String err = room.nextHand(token);
         if (err != null) {
             throw new ApiException(err);
@@ -962,7 +920,7 @@ public class ApiRouter {
         String token = req == null ? null : req.token;
         Room room = gameService.require(roomId);
         // BUG-108：借分票据等同于「凭票可以换分」，比开局还敏感，必须验票
-        checkSeat(room, token, req == null ? null : req.ticket);
+        SeatGuard.check(room, token, req == null ? null : req.ticket);
         Room.LoanAdTicket ticket = room.startLoanAd(token);
         if (ticket.error != null) {
             throw new ApiException(ticket.error);
@@ -976,124 +934,6 @@ public class ApiRouter {
     /* ================================================================== */
     /* 钱包                                                                */
     /* ================================================================== */
-
-    /**
-     * 查当前分数。
-     *
-     * <p>在牌局里以座位分为准（充完能当场看见），不在牌局里就报钱包余额。
-     *
-     * @param playerName 昵称，钱包按名字记账
-     * @param roomId     房间号，可为空
-     * @param token      座位凭据，可为空
-     * @return {playerName, balance, rate, minYuan, maxYuan}
-     */
-    /* ---------------------------- 连连看 ---------------------------- */
-
-    /**
-     * 今日连连看计分次数：进小游戏时问一次，用来写「今日计分 x/3」。
-     *
-     * @param playerName 昵称，次数按名字记
-     * @return {playerName, reward, dailyLimit, playedToday, remaining}
-     */
-    /**
-     * 领一张开局票据（BUG-026）：每局开始先来这一下，结算上报时原样带回去。
-     *
-     * <p>票只认最近一张、只核销一次，所以「连点三次上报」拿不到三次奖励。
-     *
-     * @param body {playerName}
-     * @return {playerName, ticket, minSeconds, minPairs}
-     */
-    private ApiResult linkStart(String body) {
-        LinkStartRequest req = parse(body, LinkStartRequest.class);
-        String name = WalletStore.cleanName(req == null ? null : req.playerName);
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("playerName", name);
-        data.put("ticket", linkStore.issueTicket(name));
-        data.put("minSeconds", LinkGameStore.MIN_MS / 1000);
-        data.put("minPairs", 20);
-        return json(ok(data));
-    }
-
-    /**
-     * 连连看休息局的今日状态：还能领几次、每次多少分。
-
-     * @param playerName 玩家昵称
-     * @return {remain, reward, playedToday …}
-     */
-    private ApiResult linkStatus(String playerName) {
-        String name = WalletStore.cleanName(playerName);
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("playerName", name);
-        data.put("reward", LinkGameStore.REWARD);
-        data.put("dailyLimit", LinkGameStore.DAILY_LIMIT);
-        data.put("playedToday", linkStore.played(name));
-        data.put("remaining", linkStore.remaining(name));
-        return json(ok(data));
-    }
-
-    /**
-     * 上报连连看一局：有没有分只看「今天打了第几局」，跟局内消了多少对无关。
-     *
-     * <p>到账的分进钱包（待上桌余额），跟充值同一本账：首页立刻能看到，
-     * 下次坐进牌桌时由 {@code mergeWallet} 带上桌。
-     *
-     * @param body {playerName, pairs, cleared, durationMs}
-     * @return {playerName, pairs, cleared, awarded, balance, playedToday, remaining, dailyLimit, message}
-     */
-    private ApiResult linkReport(String body) {
-        LinkReportRequest req = parse(body, LinkReportRequest.class);
-        if (req == null) {
-            throw new ApiException("请上报本局成绩");
-        }
-        String name = WalletStore.cleanName(req.playerName);
-        // 上报的消对数只作记录：夹到 0~50 之间，别让它把界面撑坏
-        int pairs = req.pairs == null ? 0 : Math.max(0, Math.min(50, req.pairs));
-        // 高风险环境（root / 调试器 / 注入框架）只关加分口子：局照玩，奖励不给，
-        // 当天次数也不扣，免得「环境问题」白白吃掉玩家的三次机会
-        List<String> risk = EnvGuard.get(context).reasons();
-        int awarded = 0;
-        // BUG-026：以前只数「今天第几局」，脚本连调三次 /link/report 就把奖励领完了。
-        // 光加「20 对 + 45 秒」还不行——这两样都是前端自己报的，凑得出来。
-        // 现在再加一道服务端签发的局票据：开局领票、上报核销一次，时长也按签发时刻自己算。
-        long age = linkStore.ticketAgeMs();
-        String reject = null;
-        if (risk.isEmpty()) {
-            if (req.ticket == null || req.ticket.isEmpty()) {
-                reject = "这一局没有开局票据，不计次数（回游戏里重新开一局）";
-            } else if (age < 0) {
-                reject = "开局票据已经用掉了，这局不计次数";
-            } else if (age < LinkGameStore.MIN_MS) {
-                reject = "这局不到 " + (LinkGameStore.MIN_MS / 1000) + " 秒，不算次数";
-            } else if (pairs < 20) {
-                reject = "消对数不足 20 对，这局不算次数";
-            } else if (!linkStore.consumeTicket(name, req.ticket)) {
-                reject = "开局票据对不上，这局不算次数";
-            } else {
-                awarded = linkStore.report(name);
-                if (awarded > 0) {
-                    walletStore.recharge(localLedgerKey(), awarded);
-                }
-            }
-        }
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("playerName", name);
-        data.put("pairs", pairs);
-        data.put("cleared", req.cleared != null && req.cleared);
-        data.put("awarded", awarded);
-        data.put("balance", archivedBalance(localLedgerKey()));
-        data.put("playedToday", linkStore.played(name));
-        data.put("remaining", linkStore.remaining(name));
-        data.put("dailyLimit", LinkGameStore.DAILY_LIMIT);
-        data.put("risk", !risk.isEmpty());
-        data.put("message", !risk.isEmpty()
-                ? "当前设备环境存在风险（" + joinReasons(risk) + "），本局不计分，次数也不扣"
-                : reject != null
-                ? reject
-                : awarded > 0
-                ? "本局 +" + awarded + " 分已到账"
-                : "今天 " + LinkGameStore.DAILY_LIMIT + " 局计分已经打满，这局不加分");
-        return json(ok(data));
-    }
 
     /**
      * 数据安全状态：存档有没有被改过、设备环境有没有风险。
@@ -1119,7 +959,7 @@ public class ApiRouter {
         // 走独立通道读出来，跟「被改过」分开提示——两者处理方式完全不同。
         // BUG-060：只取「还没恢复」的那些，写成功过一次就不再报，否则一次瞬时失败会永久误报
         List<String> writeErrors = ArchiveHealth.outstandingFailures(dir);
-        List<String> reasons = EnvGuard.get(context).reasons();
+        List<String> reasons = EnvRisk.reasons(context);
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("tampered", !logs.isEmpty());
         data.put("lastTamperAt", logs.isEmpty() ? "" : TamperLog.lastTime(dir));
@@ -1147,7 +987,7 @@ public class ApiRouter {
             data.put("message", "存档写入失败：" + ArchiveHealth.lastTime(dir) + " "
                     + ArchiveHealth.lastReason(dir) + "；请检查存储空间，或重启后再打一局确认分数");
         } else if (!reasons.isEmpty()) {
-            data.put("message", "设备环境异常（" + joinReasons(reasons) + "），计分奖励已关闭");
+            data.put("message", "设备环境异常（" + EnvRisk.describe(reasons) + "），计分奖励已关闭");
         } else {
             data.put("message", "数据正常");
         }
@@ -1173,20 +1013,6 @@ public class ApiRouter {
     }
 
     /**
-     * 把命中项拼成一句话，给前端直接展示
-     */
-    private String joinReasons(List<String> reasons) {
-        StringBuilder sb = new StringBuilder();
-        for (String reasonText : reasons) {
-            if (sb.length() > 0) {
-                sb.append("、");
-            }
-            sb.append(reasonText);
-        }
-        return sb.toString();
-    }
-
-    /**
      * 钱包页要的那一份：余额、充值档、身份名、VIP 等级。
 
      * @param playerName 玩家昵称
@@ -1196,186 +1022,16 @@ public class ApiRouter {
      */
     private ApiResult walletInfo(String playerName, String roomId, String token) {
         String name = WalletStore.cleanName(playerName);
-        int seat = seatBalance(roomId, token);
+        int seat = ledger.seatBalance(roomId, token);
         // 房间没了（关过 App、散过场）不能退回开局分：先看本机账本记的上一场
-        int balance = seat >= 0 ? seat : archivedBalance(ledgerKeyOf(token));
+        int balance = seat >= 0 ? seat : ledger.archivedBalance(ledger.keyOf(token));
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("playerName", name);
         data.put("balance", balance);
-        data.put("rate", POINTS_PER_YUAN);
-        data.put("minYuan", MIN_YUAN);
-        data.put("maxYuan", MAX_YUAN);
+        data.put("rate", PayService.POINTS_PER_YUAN);
+        data.put("minYuan", PayService.MIN_YUAN);
+        data.put("maxYuan", PayService.MAX_YUAN);
         return json(ok(data));
-    }
-
-    /**
-     * 支付配置：前端据此决定「去支付」能不能点、要不要提示联系管理员。
-     *
-     * @return {enabled, channels, adminConfirm, rate, minYuan, maxYuan}
-     */
-    private ApiResult payConfig() {
-        List<Map<String, Object>> channels = new ArrayList<>();
-        channels.add(channelInfo(PayConfig.CHANNEL_WECHAT, "微信支付"));
-        channels.add(channelInfo(PayConfig.CHANNEL_ALIPAY, "支付宝"));
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("enabled", PayConfig.ENABLED);
-        data.put("channels", channels);
-        // BUG-004：人工确认到账的入口已下线，口令不可能再编进 APK
-        data.put("adminConfirm", false);
-        data.put("rate", POINTS_PER_YUAN);
-        data.put("minYuan", MIN_YUAN);
-        data.put("maxYuan", MAX_YUAN);
-        // BUG-034：档位表由服务端下发给前端，别两边各写一份
-        data.put("tiers", tiersJson());
-        return json(ok(data));
-    }
-
-    /**
-     * 充值档位表：{yuan, points} 列表，前端照它画按钮（BUG-034）。
-     *
-     * @return 四个固定档
-     */
-    private List<Map<String, Object>> tiersJson() {
-        List<Map<String, Object>> list = new ArrayList<>();
-        for (int tierYuan : PAY_TIERS) {
-            Map<String, Object> tierMap = new LinkedHashMap<>();
-            tierMap.put("yuan", tierYuan);
-            tierMap.put("points", pointsFor(tierYuan));
-            list.add(tierMap);
-        }
-        return list;
-    }
-
-    /**
-     * 渠道信息：带一个 ready，前端据此给按钮加「未开通」提示。
-     *
-     * @param id   渠道标识
-     * @param name 渠道名
-     * @return {id, name, ready}
-     */
-    private Map<String, Object> channelInfo(String id, String name) {
-        Map<String, Object> info = new LinkedHashMap<>();
-        info.put("id", id);
-        info.put("name", name);
-        info.put("ready", PayConfig.channelReady(id));
-        return info;
-    }
-
-    /**
-     * 下单：生成一张待支付订单，钱到之前不加分。
-     *
-     * <p>金额、渠道、折算好的分数都存进订单，确认到账时照单加分，不再信外部参数。
-     *
-     * @param body 下单请求体
-     * @return {orderNo, yuan, points, channel, status, payReady, message}
-     */
-    private ApiResult createPayOrder(String body) {
-        PayOrderRequest req = parse(body, PayOrderRequest.class);
-        if (req == null) {
-            throw new ApiException("请填写充值信息");
-        }
-        String channel = req.channel == null ? "" : req.channel.trim();
-        if (!PayConfig.CHANNEL_WECHAT.equals(channel) && !PayConfig.CHANNEL_ALIPAY.equals(channel)) {
-            throw new ApiException("请选择微信或支付宝");
-        }
-        int yuan = req.yuan == null ? 0 : req.yuan;
-        if (yuan < MIN_YUAN) {
-            throw new ApiException("充值金额至少 " + MIN_YUAN + " 元");
-        }
-        if (yuan > MAX_YUAN) {
-            throw new ApiException("单笔最多 " + MAX_YUAN + " 元");
-        }
-        // BUG-033：金额以前只卡上下限，7 元、13 元这种都能下单，
-        // 赠点按档次算，等于能用零钱凑出高档的赠送比例。只收固定档。
-        boolean tier = false;
-        for (int tierYuan : PAY_TIERS) {
-            if (tierYuan == yuan) {
-                tier = true;
-                break;
-            }
-        }
-        if (!tier) {
-            throw new ApiException("充值档位只有 6 / 30 / 68 / 198 元");
-        }
-        String name = WalletStore.cleanName(req.playerName);
-
-        PayOrder order = new PayOrder();
-        order.orderNo = newOrderNo();
-        order.playerName = name;
-        order.roomId = req.roomId;
-        order.token = req.token;
-        order.channel = channel;
-        order.amountFen = yuan * 100L;
-        order.points = pointsFor(yuan);
-        order.status = PayOrder.STATUS_PENDING;
-        order.createdAt = System.currentTimeMillis();
-        orderStore.create(order);
-
-        boolean ready = PayConfig.channelReady(channel);
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("orderNo", order.orderNo);
-        data.put("yuan", yuan);
-        data.put("points", order.points);
-        data.put("channel", channel);
-        data.put("status", order.status);
-        data.put("payReady", ready);
-        data.put("message", ready
-                ? "请在弹出的收银台完成支付，到账后自动加分"
-                : "支付通道还没开通：请联系管理员转账，并把订单号 " + order.orderNo + " 一起发给他");
-        return json(ok(data));
-    }
-
-    /**
-     * 查订单状态：付完款前台轮询这里，看到 PAID 才刷新分数。
-     *
-     * @param orderNo    订单号
-     * @param playerName 玩家昵称，必须是下单人自己
-     * @return {orderNo, status, points, yuan, balance, paidAt}
-     */
-    private ApiResult queryPayOrder(String orderNo, String playerName) {
-        String name = WalletStore.cleanName(playerName);
-        PayOrder order = orderStore.find(orderNo);
-        if (order == null || !name.equals(order.playerName)) {
-            throw new ApiException("订单不存在");
-        }
-        // 轮询回来的是「总积分」，不是钱包里那一截：在牌局里就报座位分
-        int seat = seatBalance(order.roomId, order.token);
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("orderNo", order.orderNo);
-        data.put("status", order.status);
-        data.put("points", order.points);
-        data.put("yuan", order.yuanText());
-        data.put("paidAt", order.paidAt);
-        data.put("balance", seat >= 0 ? seat : archivedBalance(ledgerKeyOf(order.token)));
-        return json(ok(data));
-    }
-
-    /**
-     * 往本机账本里记一笔分。
-     *
-     * <p>BUG-056：账本按设备 token 记账（{@link LedgerKey}），昵称只是显示名。
-     *
-     * @param ledgerKey 账本键
-     * @param score     要记的分
-     */
-    private void archiveScore(String ledgerKey, int score) {
-        ScoreArchive archive = gameService.scoreArchive();
-        if (archive != null) {
-            archive.put(ledgerKey, score);
-        }
-    }
-
-    /**
-     * 生成订单号：M + 年月日时分秒 + 4 位随机数。
-     *
-     * <p>不用 UUID：玩家打电话报单号时得能念得出来，也看得出是哪天下的单。
-     *
-     * @return 订单号
-     */
-    private String newOrderNo() {
-        String stamp = new SimpleDateFormat(ORDER_TIME, Locale.CHINA).format(new Date());
-        int salt = ThreadLocalRandom.current().nextInt(1000, 10000);
-        return "M" + stamp + salt;
     }
 
     /**
@@ -1396,7 +1052,7 @@ public class ApiRouter {
         }
         String oldName = WalletStore.cleanName(request.from);
         String newName = WalletStore.cleanName(request.to);
-        String profileKey = localLedgerKey();
+        String profileKey = ledger.localKey();
         Map<String, Object> allProfiles = LocalStore.readJson(profileFile());
         Map<String, Object> myProfile = copyProfileEntry(allProfiles.get(profileKey));
         if (myProfile.isEmpty()) {
@@ -1409,7 +1065,7 @@ public class ApiRouter {
         orderStore.renamePlayer(oldName, newName);
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("playerName", newName);
-        data.put("balance", archivedBalance(profileKey));
+        data.put("balance", ledger.archivedBalance(profileKey));
         return json(ok(data));
     }
 
@@ -1423,8 +1079,8 @@ public class ApiRouter {
      * @return {code, name, score, peak, title, message}
      */
     private ApiResult exportMigrate(String playerName) {
-        String ledgerKey = localLedgerKey();
-        int score = archivedBalance(ledgerKey);
+        String ledgerKey = ledger.localKey();
+        int score = ledger.archivedBalance(ledgerKey);
         String name = WalletStore.cleanName(playerName);
         Map<String, Object> myProfile = readProfileEntry(ledgerKey);
         int peak = myProfile.get("peak") instanceof Number
@@ -1458,13 +1114,13 @@ public class ApiRouter {
         if (payload == null) {
             throw new ApiException("移机码不对或已经过期，请让旧手机重新生成一张");
         }
-        String ledgerKey = localLedgerKey();
+        String ledgerKey = ledger.localKey();
         ScoreArchive archive = gameService.scoreArchive();
         int archived = archive == null ? -1 : archive.peek(ledgerKey);
         int base = archived >= 0 ? archived : WalletStore.OPENING_SCORE;
         boolean taken = archive != null && payload.score > base;
         if (taken) {
-            archiveScore(ledgerKey, payload.score);
+            ledger.archiveScore(ledgerKey, payload.score);
         }
         // 昵称 / 称号 / 历史最高分跟着进本机档案；档案键是设备 token，昵称只做显示
         Map<String, Object> allProfiles = LocalStore.readJson(profileFile());
@@ -1481,99 +1137,11 @@ public class ApiRouter {
         data.put("score", payload.score);
         data.put("peak", Math.max(payload.peak, payload.score));
         data.put("title", payload.title);
-        data.put("balance", archivedBalance(ledgerKey));
+        data.put("balance", ledger.archivedBalance(ledgerKey));
         data.put("message", taken
                 ? "已从旧手机迁入 " + payload.score + " 分，昵称和称号也一起带过来了"
                 : "旧手机那笔分不比本机多，保持本机 " + base + " 分不变；昵称和称号已带过来");
         return json(ok(data));
-    }
-
-    /**
-     * 本机玩家的账本键：这台手机的设备 token。
-     *
-     * <p>首页、充值、改名、档案这些接口都是本机 WebView 自己调的，
-     * 服务端和调用方是同一台机器，直接用 {@code DeviceIdentity} 的 token 就对了。
-     *
-     * @return 账本键
-     */
-    private String localLedgerKey() {
-        return LedgerKey.ofDevice(deviceIdentity.token());
-    }
-
-    /**
-     * 请求方（或订单）带来的 token → 账本键；没 token 就按本机算。
-     *
-     * <p>联机时别的手机把状态打到房主这台机上，请求里带的是那台自己的设备 token，
-     * 不能拿房主的身份去查别人的分。
-     *
-     * @param token 设备/座位 token，可为 null；给不出来时按本机身份算
-     * @return 账本键
-     */
-    private String ledgerKeyOf(String token) {
-        String byToken = LedgerKey.ofDevice(token);
-        return byToken != null ? byToken : localLedgerKey();
-    }
-
-    /**
-     * 玩家的总积分 = 账本里的分（下桌时剩的）+ 钱包余额（充了还没上桌的）。
-     *
-     * <p>只有这一处合成，首页、充值弹窗、支付轮询都调它，局内显示的座位分也是同一笔：
-     * 入座时 {@code Room.addHuman} 从账本里读分、{@code mergeWallet} 把钱包余额带上去，
-     * 退房时再把座位分写回账本。三个数始终是同一个数。
-     *
-     * <p>账本没记过（第一次打开 App）才按开局分 {@link WalletStore#OPENING_SCORE} 打底，
-     * 这样首页不会显示 0，也不会像以前那样把开局分和余额重复相加。
-     *
-     * @param ledgerKey 账本键（{@link LedgerKey}）
-     * @return 首页和充值弹窗上显示的分
-     */
-    private int archivedBalance(String ledgerKey) {
-        ScoreArchive archive = gameService.scoreArchive();
-        int archived = archive == null ? -1 : archive.peek(ledgerKey);
-        // 跟 ScoreArchive.restore 一个规矩：只有「压根没记过账」（-1）才按开局分打底。
-        // 记过 0 分就是 0：原来 0 分也回落到 20，玩家一发现「输光退出重进又满血」，
-        // 看广告借分那条路就白搭了
-        int base = archived >= 0 ? archived : WalletStore.OPENING_SCORE;
-        return base + walletStore.balance(ledgerKey);
-    }
-
-    /**
-     * 座位分数：房间还在、凭据也对得上才返回，否则给 -1 表示「不在牌局里」。
-     *
-     * @param roomId 房间号
-     * @param token  座位凭据
-     * @return 座位分，或 -1
-     */
-    private int seatBalance(String roomId, String token) {
-        Room room = gameService.find(roomId);
-        if (room == null) {
-            return -1;
-        }
-        GamePlayer player = room.findByToken(token);
-        return player == null ? -1 : player.getTotalScore();
-    }
-
-    /**
-     * 坐进牌桌时把钱包里的分数带上去：取出来就清零，同一笔钱只上一次桌。
-     *
-     * <p>钱包只认设备 token（用户口径：凡是跟积分挂钩的地方都不许按昵称算）。
-     * 没有 token 的请求取不出钱包——宁可不带分，也不能拿别人的昵称去把分领走。
-     *
-     * @param room       刚创建或刚加入的房间
-     * @param playerName 昵称（只用于日志，不参与记账）
-     * @param token      座位凭据
-     */
-    private void mergeWallet(Room room, String playerName, String token) {
-        String key = LedgerKey.ofDevice(token);
-        if (key == null) {
-            Log.w(TAG, "没有设备 token，跳过带分进房：" + playerName);
-            return;
-        }
-        int bonus = walletStore.take(key);
-        if (bonus <= 0) {
-            return;
-        }
-        room.addScore(token, bonus, "带分进房");
     }
 
     /**
@@ -1589,7 +1157,7 @@ public class ApiRouter {
         Room room = gameService.find(roomId);
         // O-06：退出也要验票——不然拿别人 token 就能把人从牌桌上踹下来（未打完还要扣分）
         if (room != null && room.findByToken(token) != null) {
-            checkSeat(room, token, req == null ? null : req.ticket);
+            SeatGuard.check(room, token, req == null ? null : req.ticket);
         }
         if (room != null) {
             // 退房这一刻的分先记账：quit 之后这个座位就没人了，分数再也找不回来
@@ -1641,7 +1209,7 @@ public class ApiRouter {
         }
         // BUG-108：踢人是最该验票的一个（能踢任何人、还是即时生效），光靠 isOwner(token) 不够 ——
         // 同网段抓到房主 token 就能把人踹下桌。body 是裸 Map，票从 m 里取。
-        checkSeat(room, token, map == null || map.get("ticket") == null ? null : String.valueOf(map.get("ticket")));
+        SeatGuard.check(room, token, map == null || map.get("ticket") == null ? null : String.valueOf(map.get("ticket")));
         if (!room.isOwner(token)) {
             throw new ApiException("只有房主才能踢人");
         }
@@ -1707,7 +1275,7 @@ public class ApiRouter {
         // BUG-051 / BUG-070：人一动手，托管的座位立刻还给他（这一手算他自己的）
         room.reclaim(req.token, true);
         // O-06：光有 token 不动这一座，还得带上入座时发的那张票
-        checkSeat(room, req.token, req.ticket);
+        SeatGuard.check(room, req.token, req.ticket);
         int seq = req.seq == null ? 0 : req.seq;
         if (room.isReplayAction(req.token, seq)) {
             // O-07：同一个 seq 又来了一遍（上一次其实已经执行，只是回包丢了）。
@@ -1769,7 +1337,7 @@ public class ApiRouter {
         Room room = gameService.require(roomId);
         // 掉线被转电脑的座位先按原 token 认回来，再验票——不然「人回来了却打不开牌桌」
         room.reclaim(token, false);
-        checkSeat(room, token, ticket);
+        SeatGuard.check(room, token, ticket);
         Map<String, Object> view = state(room, token);
         // P1：这一座的动作序号起点。前端 seq 只活在页面内存里，刷新 / 重进房间会从 1 重数，
         // 而服务端已经记到十几，会被当重复请求丢掉（点了没反应），所以把起点一起带下去
@@ -1795,22 +1363,6 @@ public class ApiRouter {
             return json(ok(light));
         }
         return json(ok(view));
-    }
-
-    /**
-     * 验座：这一座在不在、票对不对。
-     *
-     * @param room   房间
-     * @param token  座位凭据
-     * @param ticket 会话票据
-     */
-    private void checkSeat(Room room, String token, String ticket) {
-        if (room.findByToken(token) == null) {
-            throw new ApiException("你已不在该房间中");
-        }
-        if (!room.checkTicket(token, ticket)) {
-            throw new ApiException("会话已过期，请重新进房");
-        }
     }
 
     public static class JoinRequest {
@@ -1901,32 +1453,9 @@ public class ApiRouter {
         return skinCatalog.thumbFile(name);
     }
 
-
-
-
-
     /* ================================================================== */
     /* 本机设置存档                                                        */
     /* ================================================================== */
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
     /* ================================================================== */
     /* 玩家档案：头像 / 称号 / VIP / 身份                                   */
@@ -1982,7 +1511,7 @@ public class ApiRouter {
      */
     private ApiResult loadLocalProfile(String playerName) {
         String requestedName = clean(playerName, "玩家");
-        String profileKey = localLedgerKey();
+        String profileKey = ledger.localKey();
         Map<String, Object> allProfiles = LocalStore.readJson(profileFile());
         Map<String, Object> myProfile = copyProfileEntry(allProfiles.get(profileKey));
         if (myProfile.isEmpty()) {
@@ -1994,7 +1523,7 @@ public class ApiRouter {
                 localArchive.saveDocument(profileFile(), gson.toJson(allProfiles), "玩家档案");
             }
         }
-        int points = archivedBalance(profileKey);
+        int points = ledger.archivedBalance(profileKey);
         int peak = points;
         Object storedPeak = myProfile.get("peak");
         if (storedPeak instanceof Number) {
@@ -2036,7 +1565,7 @@ public class ApiRouter {
             throw new ApiException("参数错误");
         }
         String displayName = clean(request.playerName, "玩家");
-        String profileKey = localLedgerKey();
+        String profileKey = ledger.localKey();
         Map<String, Object> allProfiles = LocalStore.readJson(profileFile());
         Map<String, Object> myProfile = copyProfileEntry(allProfiles.get(profileKey));
         if (myProfile.isEmpty()) {
@@ -2070,37 +1599,6 @@ public class ApiRouter {
             return value;
         }
         return "a1";
-    }
-
-    /**
-     * 发一条牌桌聊天。
-     *
-     * @param roomId 房间号
-     * @param body   {@code {token, text}}
-     * @return 发送后的新消息
-     */
-    private ApiResult postChat(String roomId, String body) {
-        ChatRequest req = parse(body, ChatRequest.class);
-        if (req == null) {
-            throw new ApiException("参数错误");
-        }
-        Room room = gameService.require(roomId);
-        // BUG-051：聊一句也算「人回来了」，托管座位照样收回
-        room.reclaim(req.token, true);
-        // O-06：聊天同样验票，省得有人拿别人 token 冒名说话
-        checkSeat(room, req.token, req.ticket);
-        String err = room.chat(req.token, req.text);
-        if (err != null) {
-            throw new ApiException(err);
-        }
-        List<Map<String, Object>> list = room.chatSince(0);
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("messages", list);
-        ApiResult result = json(ok(data));
-        // 聊天不推进 turnToken，不主动广播的话对手要等下一次出牌才看到这句话。
-        // 标记房间后由 LocalServer 立刻推一帧，前端收到就顺带把聊天拉走。
-        result.broadcastRoomId = roomId;
-        return result;
     }
 
     /**
@@ -2150,53 +1648,6 @@ public class ApiRouter {
     /**
      * 连连看成绩上报：奖励固定，pairs / cleared 只作记录
      */
-    /**
-     * 领开局票据的请求体。
-     */
-    public static class LinkStartRequest {
-        /**
-         * 玩家昵称
-         */
-        public String playerName;
-    }
-
-    public static class LinkReportRequest {        public String playerName;
-        public Integer pairs;
-        public Boolean cleared;
-        public Long durationMs;
-        /**
-         * 开局时从 /api/link/start 领到的一次性票据（BUG-026）
-         */
-        public String ticket;
-    }
-
-    /**
-     * 拉取 seq 之后的聊天（增量轮询）。
-     *
-     * @param roomId 房间号
-     * @param token  座位令牌
-     * @param since  已经收到的最大 seq
-     * @return 新消息
-     */
-    private ApiResult getChat(String roomId, String token, String ticket, String since) {
-        Room room = gameService.require(roomId);
-        // O-06：看聊天也要验票，光有 token 不算数
-        checkSeat(room, token, ticket);
-        int from = 0;
-        try {
-            from = since == null ? 0 : Integer.parseInt(since.trim());
-        } catch (NumberFormatException ignored) {
-            from = 0;
-        }
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("messages", room.chatSince(from));
-        return json(ok(data));
-    }
-
-
-
-
-
 
     /**
      * 把业务结果包成 HTTP 响应（页面 / 接口都走它）。
