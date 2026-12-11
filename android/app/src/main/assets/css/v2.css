@@ -14,11 +14,13 @@
   animation: none; z-index: 2;
 }
 #home .mode .fan .tile { --w: 44px; transform-origin: 50% 118%; }
-#home .mode .fan .tile:nth-child(1) { transform: rotate(-15deg) translateY(6px); }
-#home .mode .fan .tile:nth-child(2) { transform: rotate(-7deg) translateY(2px); }
-#home .mode .fan .tile:nth-child(3) { transform: rotate(0deg) translateY(-2px); }
-#home .mode .fan .tile:nth-child(4) { transform: rotate(7deg) translateY(2px); }
-#home .mode .fan .tile:nth-child(5) { transform: rotate(15deg) translateY(6px); }
+/* 扇牌角度写在 --r / --y 上：翻转动画（homeAxisYSpin）要在这组角度之上叠 rotateY，
+   角度写死在 transform 里就会被动画整个替换掉，牌会瞬间立正再翻。 */
+#home .mode .fan .tile:nth-child(1) { --r: -15deg; --y: 6px; transform: rotate(var(--r)) translateY(var(--y)); }
+#home .mode .fan .tile:nth-child(2) { --r: -7deg;  --y: 2px; transform: rotate(var(--r)) translateY(var(--y)); }
+#home .mode .fan .tile:nth-child(3) { --r: 0deg;   --y: -2px; transform: rotate(var(--r)) translateY(var(--y)); }
+#home .mode .fan .tile:nth-child(4) { --r: 7deg;   --y: 2px; transform: rotate(var(--r)) translateY(var(--y)); }
+#home .mode .fan .tile:nth-child(5) { --r: 15deg;  --y: 6px; transform: rotate(var(--r)) translateY(var(--y)); }
 #home .mode .fan .tile + .tile { margin-left: -9px; }
 
 #home .mode .net-art {
@@ -34,11 +36,19 @@
   color: #f6e6c2; font-size: calc(12px * var(--k, 1)); font-weight: 700; letter-spacing: .5px;
   display: flex; align-items: center; justify-content: center;
 }
+/* 角上的风位：从汉字改成真牌图，和单机卡、连看卡的牌是同一套素材。
+   --r 是这颗牌自己的基准倾斜角，翻转动画要在它上面叠 rotateY，不能把角度吃掉。 */
 #home .mode .net-art .n i {
-  position: absolute; right: -4px; bottom: -4px; width: 15px; height: 18px;
-  border-radius: 2px; background: linear-gradient(180deg, #fffef9, #eadfc4);
-  border: 1px solid #d9cfb4; color: #8a2b20; font-size: calc(9px * var(--k, 1)); line-height: calc(16px * var(--k, 1));
-  text-align: center; font-weight: 700; font-style: normal;
+  position: absolute; right: -6px; bottom: -7px; width: 22px; height: 29px;
+  --r: -6deg; --y: 0px;
+  border-radius: 3px; background: linear-gradient(180deg, #fffef9, #eadfc4);
+  border: 1px solid #d9cfb4; box-shadow: 0 3px 6px rgba(0, 0, 0, .5), inset 0 0 0 1px rgba(255, 255, 255, .65);
+  overflow: hidden; transform: rotate(var(--r));
+  line-height: 0; font-size: 0; font-style: normal;
+}
+#home .mode .net-art .n i img {
+  display: block; width: 100%; height: 100%;
+  object-fit: cover; object-position: center;
 }
 #home .mode .net-art .n:not(.ok) { opacity: .5; border-style: dashed; box-shadow: none; }
 #home .mode .net-art .link {
@@ -55,9 +65,9 @@
 #home .mode .quad .tile:nth-child(2) { transform: rotate(6deg); }
 #home .mode .quad .tile:nth-child(3) { transform: rotate(-5deg); }
 
+/* 只留定位重置；尺寸与贴边统一由文件末尾的 v2.74 段说了算 */
 #home .mode.hero .hero-call {
   top: auto; left: auto; right: -6px; bottom: -6px; transform: none;
-  width: 104px; height: 116px;
 }
 #home .mode.hero .hero-call img { width: 100%; height: 100%; object-fit: contain; display: block; }
 #home .mode.hero .hero-call .hc-glow {
@@ -66,7 +76,6 @@
   animation: protoPulse 6s ease-in-out infinite;
 }
 #home .mode.hero h3, #home .mode.hero p { max-width: 148px; }
-#home .mode.hero .push .btn { width: calc(100% - 92px); }
 #home .home-ver { letter-spacing: .18em; }
 #home .brand .sub { white-space: nowrap; }
 
@@ -78,9 +87,6 @@
 /* 人像不吃点击：原来它盖住主按钮上半截，点"开始单机对局"没反应 */
 #home .mode.hero .hero-call { pointer-events: none; }
 #home .mode.hero .hero-call img { pointer-events: none; }
-/* 人像再收一点，主按钮按比例让位（真机卡更宽，固定 92px 会压到按钮） */
-#home .mode.hero .hero-call { width: 84px; height: 96px; right: -2px; bottom: -4px; }
-#home .mode.hero .push .btn { width: 72%; }
 /* 顶栏玩家胶囊压一层实底：右上角是背景里的月亮，字被亮区吞掉 */
 #home .home-actions .user { background: rgba(10, 24, 20, .55); border-color: rgba(240, 214, 162, .3); }
 #home .home-actions .user .nm { color: #f4ecd8; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
@@ -831,10 +837,6 @@
   font-size: 1.9vh; white-space: nowrap;
 }
 
-/* 5) 首页单机按钮收窄，别压住招手的小人 */
-#home .mode.hero .push .btn,
-#home #btnSingleStart { width: auto !important; min-width: 13vw !important; padding-left: 3vw !important; padding-right: 3vw !important; }
-
 /* 6) 结算页：四家 2×2 一屏看完，不滚动；背景图回来；返回/继续分两头 */
 #overlay .res {
   background: #0a1712 url("../images/result-bg.webp") center / cover no-repeat !important;
@@ -1056,29 +1058,22 @@
 }
 #lobby .seal { position: relative; overflow: hidden; }
 
-/* 2) 小男孩挥手：身体定住不动，只有手绕手腕来回摆（2.0.149 重做） */
-#home .mode.hero .hero-call .hc-body,
-#home .mode.hero .hero-call .hc-hand {
+/* 2) 迎客掌柜：整体轻摇 + 光点上浮（2.0.196 与 PC 对齐）
+   旧版是「身体 + 独立手掌」两层、手掌绕手腕挥动（2.0.149）；
+   2026-12-11 PC 端换成写实整身像，挥手动画一并去掉，改整体轻摇。 */
+#home .mode.hero .hero-call .hc-body {
   position: absolute; inset: 0; width: 100%; height: 100%;
   object-fit: contain; display: block;
-}
-#home .hero-call .hc-body { animation: none !important; transform: none !important; }
-#home .mode.hero .hero-call .hc-hand {
-  transform-origin: 21% 71%;
-  animation: mjWaveHand 2.6s cubic-bezier(.36,.07,.19,.97) infinite;
+  transform-origin: 50% 92%;
+  animation: mjHeroSway 3.6s ease-in-out infinite;
   will-change: transform;
   backface-visibility: hidden;
 }
-@keyframes mjWaveHand {
-  0%   { transform: rotate(-3deg); }
-  14%  { transform: rotate(11deg); }
-  30%  { transform: rotate(-1deg); }
-  46%  { transform: rotate(10deg); }
-  62%  { transform: rotate(0deg); }
-  78%  { transform: rotate(8.5deg); }
-  100% { transform: rotate(-3deg); }
+@keyframes mjHeroSway {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50%      { transform: translateY(-2px) rotate(1deg); }
 }
-html.legacy #home .mode.hero .hero-call .hc-hand { animation: none !important; }
+html.legacy #home .mode.hero .hero-call .hc-body { animation: none !important; }
 /* 招手光点跟着手一起飘 */
 #home .hero-call .hc-dot { animation: mjDotFloat 3s ease-in-out infinite; }
 #home .hero-call .hc-dot.d2 { animation-delay: .45s; }
@@ -2599,7 +2594,6 @@ html #game.t2 .t2-river-pool .t2-turn-clock { font-size: calc(12.5px * var(--k, 
 html #game.t2 .t2-river-pool .t2-turn-clock b { font-size: calc(13.5px * var(--k, 1)) }
 html #game.t2 .t2-bottom.me-area .t2-mybar.me-head { font-size: calc(13.5px * var(--k, 1)) }
 html #game.t2 .t2-bottom.me-area .t2-mybar.me-head .t2-wind { font-size: calc(13.5px * var(--k, 1)) }
-html #home .mode .net-art .n i { font-size: calc(12.0px * var(--k, 1)); line-height: calc(21.3px * var(--k, 1)) !important }
 html #home .mode.hero p { font-size: calc(12.5px * var(--k, 1)) }
 html #home .home-msg { font-size: calc(13.5px * var(--k, 1)) }
 html #game.t2 .t2-bottom.me-area .t2-mybar.me-head .t2-myname { font-size: calc(15.0px * var(--k, 1)) }
@@ -3091,7 +3085,6 @@ html .overlay .res .panel .reveal-row .rv-delta { font-size: calc(15.5px * var(-
 html .overlay .res .panel .reveal-row .rv-delta .left { font-size: calc(13.0px * var(--k, 1)) }
 html .overlay .res .panel .reveal-row .broke-tag { font-size: calc(13.0px * var(--k, 1)) }
 html .overlay .res .panel .result-hint { font-size: calc(13.0px * var(--k, 1)) }
-html #home .mode .net-art .n i { font-size: calc(13.0px * var(--k, 1)); line-height: calc(23.1px * var(--k, 1)) !important }
 html #home .mode.hero p { font-size: calc(14.0px * var(--k, 1)) }
 html #home .home-msg { font-size: calc(14.5px * var(--k, 1)) }
 html #overlay .res .panel .reveal-row .rv-who { font-size: calc(15.5px * var(--k, 1)) }
@@ -3291,7 +3284,6 @@ html html .overlay .res .panel .reveal-row .rv-delta { font-size: calc(16.5px * 
 html html .overlay .res .panel .reveal-row .rv-delta .left { font-size: calc(14.5px * var(--k, 1)) }
 html html .overlay .res .panel .reveal-row .broke-tag { font-size: calc(14.5px * var(--k, 1)) }
 html html .overlay .res .panel .result-hint { font-size: calc(14.5px * var(--k, 1)) }
-html html #home .mode .net-art .n i { font-size: calc(14.5px * var(--k, 1)); line-height: calc(25.7px * var(--k, 1)) !important }
 html html #home .mode.hero p { font-size: calc(14.5px * var(--k, 1)) }
 html html #home .home-msg { font-size: calc(15.5px * var(--k, 1)) }
 html html #overlay .res .panel .reveal-row .rv-who { font-size: calc(16.5px * var(--k, 1)) }
@@ -3663,19 +3655,19 @@ html.legacy #game.t2 .t2-act button { font-size: 17px; }
 #home .mode .link-art { overflow: hidden !important; }
 
 #home .link-art .lk-quad {
-    width: 54px !important;
-    height: 69px !important;
-    margin: -34.5px 0 0 -27px !important;
+    width: 63px !important;
+    height: 80px !important;
+    margin: -40px 0 0 -31.5px !important;
     transform: rotate(-5deg) !important;
 }
 #home .link-art .lk-quad .lk-card {
-    width: 25px !important;
-    height: 33px !important;
+    width: 29px !important;
+    height: 38px !important;
 }
 #home .link-art .lk-quad .lk-card:nth-child(1) { left: 0 !important; top: 0 !important; }
-#home .link-art .lk-quad .lk-card:nth-child(2) { left: 29px !important; top: 2px !important; }
-#home .link-art .lk-quad .lk-card:nth-child(3) { left: 1px !important; top: 34px !important; }
-#home .link-art .lk-quad .lk-card:nth-child(4) { left: 29px !important; top: 36px !important; }
+#home .link-art .lk-quad .lk-card:nth-child(2) { left: 34px !important; top: 2px !important; }
+#home .link-art .lk-quad .lk-card:nth-child(3) { left: 1px !important; top: 39px !important; }
+#home .link-art .lk-quad .lk-card:nth-child(4) { left: 34px !important; top: 42px !important; }
 
 /* ==========================================================================
    v2.54 · 2026-12-03 爸爸这轮提的 UI 问题
@@ -4963,10 +4955,11 @@ html[data-font="huge"] #home .home-top .brand .sub {
     position: relative;
     /* 扫光那条走掉之后就不用再裁了；金线画在字框下沿，裁着就看不见 */
     overflow: visible !important;
-    background-image: linear-gradient(180deg, #fffdf6 0%, #f8e6bc 46%, #dcb570 100%);
-    -webkit-background-clip: text; background-clip: text;
-    -webkit-text-fill-color: transparent;
+    /* 金色渐变搬到 .brand-title（翻的是那四个字，金线留在 h1 上不动） */
     filter: drop-shadow(0 3px 10px rgba(0, 0, 0, .55));
+    display: flex;
+    justify-content: center;
+    perspective: 720px;
 }
 #home .home-top .brand h1::after {
     content: '' !important;
@@ -4986,6 +4979,25 @@ html[data-font="huge"] #home .home-top .brand .sub {
     0%, 100% { transform: scaleX(.6); opacity: .6; }
     50%      { transform: scaleX(1);  opacity: 1; }
 }
+
+/* 标题四字：整体绕横轴 3D 翻一圈，金线与副标题不动（对齐 PC 端）。
+   flex 居中 + 负边距抵消尾部字距，四个字才和上面的金线居中对齐。 */
+#home .brand-title {
+    display: inline-block;
+    letter-spacing: .16em;
+    margin-right: -.16em;
+    transform-style: preserve-3d;
+    background-image: linear-gradient(180deg, #fffdf6 0%, #f8e6bc 46%, #dcb570 100%);
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent; color: transparent;
+}
+#home .brand-title.title-x-flip { animation: homeTitleXSpin .9s ease-in-out; }
+@keyframes homeTitleXSpin {
+    0%   { transform: rotateX(0deg); }
+    50%  { transform: rotateX(180deg); }
+    100% { transform: rotateX(360deg); }
+}
+html.legacy #home .brand-title { animation: none !important; transform: none !important; }
 
 /* 2) 「雀」印：扫光撤掉 —— 改成轻轻浮一下，像搁在桌沿上被风托着 */
 #home .brand .seal::after,
@@ -5267,3 +5279,53 @@ html[data-font="huge"] #resultSummary .sum-sub { font-size: calc(15.5px * var(--
     width: min(92vw, 340px) !important;
     max-height: calc(100vh - 12px) !important;
 }
+
+/* ==========================================================================
+   v2.74 · 同步 PC 端 2026-12-11 的首页展示改动（只搬展示，不搬功能）
+   PC 那边这一轮动了这几件纯展示的事，安卓跟着对齐：
+   1) 单机掌柜人像放大：84×96 → 132×150，钉死在卡片右下角，不吃点击；
+   2) 主按钮按人像宽度让位，右侧那条永远留给掌柜；
+   3) 连连看四张牌放大一档：25×33 → 29×38（改在 v2.53 那段里，本段不重复写）；
+   4) 插画牌面偶发绕纵轴 3D 翻一圈：只翻联机角标与连看牌面，扇牌不参与。
+   安卓的三张卡比 PC 单卡宽一截（PC 约 400px，手机横屏约 590px），
+   所以人像没有照抄 PC 的 150×171，按同一视觉比例取 132×150。
+   ========================================================================== */
+
+/* 1) 掌柜人像放大 */
+#home .mode.hero .hero-call {
+    width: 132px;
+    height: 150px;
+    right: 0;
+    bottom: -2px;
+}
+/* 主按钮按人像宽度让位：人像 132px + 16px 气口，右侧那块永远留给掌柜。
+   用 !important 是因为按钮 HTML 上有内联 width:100%。 */
+#home .mode.hero .push .btn,
+#home #btnSingleStart {
+    width: calc(100% - 148px) !important;
+    min-width: 0 !important;
+}
+
+/* 2) 连连看牌的尺寸与偏移见上面 v2.53 那段（25×33 → 29×38、偏移同比重算） */
+
+/* 3) 整牌绕纵轴翻转（对齐 PC 定稿）
+   - 透视挂在牌的父级，牌自己 preserve-3d，翻的是整张牌身 + 牌面；
+   - 只翻联机角标与连看牌：五张扇牌本身一直在呼吸，再翻会显得乱；
+   - 角标牌自带 --r 倾斜，动画里用 var(--r) 叠上去，角度不会被吃掉。 */
+#home .net-art .n,
+#home .link-art .lk-quad { perspective: 720px; }
+#home .net-art .n i,
+#home .link-art .lk-quad .lk-card { transform-style: preserve-3d; }
+
+#home .net-art .n i.axis-spin,
+#home .link-art .lk-quad .lk-card.axis-spin {
+    transform-origin: 50% 50%;
+    animation: homeAxisYSpin 1.05s ease-in-out;
+}
+@keyframes homeAxisYSpin {
+    0%   { transform: rotate(var(--r, 0deg)) translateY(var(--y, 0px)) rotateY(0deg); }
+    50%  { transform: rotate(var(--r, 0deg)) translateY(var(--y, 0px)) rotateY(180deg); }
+    100% { transform: rotate(var(--r, 0deg)) translateY(var(--y, 0px)) rotateY(360deg); }
+}
+/* 老内核（Android 7/8 的旧 WebView）3D 层叠会闪，直接不翻 */
+html.legacy #home .axis-spin { animation: none !important; }
