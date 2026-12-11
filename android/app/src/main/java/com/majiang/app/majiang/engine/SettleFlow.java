@@ -39,16 +39,15 @@ class SettleFlow {
     /* 结算                                                                 */
     /* ------------------------------------------------------------------ */
 
-    /** 局末还没扭的花牌：自动按明花结算，分不能漏（口径跟手动扭花一致：gain 是每家付多少） */
+    /** 局末还没扭的花牌：自动结算，**每张花每家 1 分、牵扯庄家的那一笔翻倍**（口径同手动扭花） */
     void settleLeftFlowers() {
         for (GamePlayer player : game.players) {
             int flowerCount = player.getFlowers().size();
             if (flowerCount <= 0) {
                 continue;
             }
-            // 一张算明花、两张及以上一起算暗花；per 是「每家」付的分，不是单价
-            int per = flowerCount >= 2 ? NiuRules.DARK_FLOWER_PER : NiuRules.FLOWER_PER;
-            int gain = per;
+            // gain 是「每家」付的基础分，按张数算；庄家翻倍在 ScoreBook.dealerDouble 里只判一次
+            int gain = NiuRules.flowerPer(flowerCount);
             for (GamePlayer other : game.players) {
                 if (other.getSeat() != player.getSeat()) {
                     int pay = ScoreBook.dealerDouble(gain, other.getSeat(), player.getSeat(), game.dealerSeat);
@@ -59,7 +58,7 @@ class SettleFlow {
                 }
             }
             game.log(player.getName() + " 局末清花 " + flowerCount + " 张，"
-                    + (per >= NiuRules.DARK_FLOWER_PER ? "暗花，" : "明花，")
+                    + (flowerCount >= 2 ? "暗花，" : "明花，")
                     + (player.getSeat() == game.dealerSeat
                         ? "庄家收，三家各付 " + gain * 2 + " 分"
                         : "每家 " + gain + " 分，庄家付 " + gain * 2 + " 分"));

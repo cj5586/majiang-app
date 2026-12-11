@@ -17,11 +17,28 @@ import java.util.List;
  */
 public final class NiuRules {
 
-    /** 明花（单张）每家付 1 分 */
+    /**
+     * 花分单价：手上**每张**花牌，每家付 1 分。
+     *
+     * <p>2026-12-11 爸爸口径：扭一个花每家 1 分；两个花一起扭就是每股 2 分（不是「暗花封顶 2 分」）。
+     * 春夏一共只有两张花，所以实际只有「1 张 = 1 分」「2 张 = 2 分」两种，但算法按张数算，
+     * 以后加秋、冬两张花也不用改这里。
+     */
     public static final int FLOWER_PER = 1;
 
-    /** 暗花（两张及以上一起扭）每家付 2 分——不是每张 2 分，不按张数翻倍 */
-    public static final int DARK_FLOWER_PER = 2;
+    /**
+     * 一手花牌值多少分（这是**每家**付的基础分，还没算庄家翻倍）。
+     *
+     * <p>牵扯庄家的那一笔要 ×2，判断在 {@code ScoreBook.dealerDouble}，扭花和局末清花都走它：
+     * 闲家扭 1 张 → 庄付 2、两个闲家各付 1（共收 4）；庄家扭 1 张 → 三家各付 2（共收 6）；
+     * 闲家扭 2 张 → 庄付 4、两个闲家各付 2（共收 8）；庄家扭 2 张 → 三家各付 4（共收 12）。
+     *
+     * @param flowerCount 手里要扭的花牌张数
+     * @return 每家应付的基础分
+     */
+    public static int flowerPer(int flowerCount) {
+        return flowerCount * FLOWER_PER;
+    }
 
     /** 东 南 西 北 */
     public static final int[] WIND4 = {27, 28, 29, 30};
