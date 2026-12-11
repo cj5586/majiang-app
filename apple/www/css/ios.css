@@ -373,3 +373,33 @@ textarea:focus {
 #historyModal .hs-stat span {
     line-height: 1.2 !important;
 }
+
+/* ------------------------------ 21. 牌桌中央那颗动作按钮别压住提示文字 ------------------------------ */
+
+/* 「扭花 / 碰 / 杠 / 胡」这排按钮是绝对定位在牌桌正中的（top:50%）。
+ * 横屏 381pt 高的时候，正中那一点正好是「出 9 条」这行提示，
+ * 截图里能看见黄色的「扭花」把「出 9 条」压掉一半。
+ * 往上挪到弃牌区和提示之间的空当（38%），顺手把按钮收小一档。 */
+@media (max-height: 430px) {
+    #game.t2 .t2-actions.center-dock {
+        top: 38% !important;
+        transform: translate(-50%, -50%) !important;
+    }
+
+    #game.t2 .t2-actions.center-dock .act {
+        padding: 5px 14px !important;
+        font-size: 14px !important;
+        line-height: 1.35 !important;
+    }
+}
+
+/* ------------------------------ 22. 首页那圈光晕在矮屏上直接收掉 ------------------------------ */
+
+/* 第 13、19 节一路把它缩小下移，实测仍然有一小块圆片压在
+ * 「玩家 20 分」右边、紧挨着战绩/设置两颗按钮，看着像屏幕脏了一块。
+ * 这圈光在南瓜那么高的横屏里没有任何可取之处，矮屏干脆不画。 */
+@media (orientation: landscape) and (max-height: 430px) {
+    .home-main::before {
+        display: none !important;
+    }
+}
