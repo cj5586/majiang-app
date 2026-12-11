@@ -80,24 +80,29 @@ jobs:
           # 模拟器偶尔会截到一整张空帧（全透明黑，PNG 只有几十 KB）：
           # 这种图不说明 App 白屏，只是那一帧没合成出来。正常一帧 2~4MB，
           # 小于 300KB 就等两秒重拍，最多三次。
+          # 另外 simctl 偶尔会卡住不返回，单枪 20 秒没截完就掐掉重来，别把整步拖死。
           snap () {
             local name="$1"
             local out="../sim-out/$name.png"
             local tries=0
             while [ "$tries" -lt 3 ]; do
               tries=$((tries + 1))
-              xcrun simctl io "$UDID" screenshot "$out" >/dev/null 2>&1 || \
-                xcrun simctl io "$UDID" screenshot --type=png "$out"
+              perl -e 'alarm shift; exec @ARGV' 20 \
+                xcrun simctl io "$UDID" screenshot "$out" >/dev/null 2>&1 \
+                || perl -e 'alarm shift; exec @ARGV' 20 \
+                  xcrun simctl io "$UDID" screenshot --type=png "$out" >/dev/null 2>&1 \
+                || true
               local bytes
               bytes=$(stat -f%z "$out" 2>/dev/null || echo 0)
-              if [ "$bytes" -gt 300000 ]; then
+              if [ "${bytes:-0}" -gt 300000 ]; then
                 echo "已截图 ${name}: $((bytes / 1024))KB"
                 return 0
               fi
               echo "截图 ${name} 只有 ${bytes} 字节, 像空帧, 2 秒后重拍 (第 ${tries} 次)"
               sleep 2
             done
-            echo "截图 ${name} 连拍三次都是空帧, 先按空的留档"
+            echo "截图 ${name} 连拍三次都没拿到好帧, 先按空的留档"
+            return 0
           }
           sleep 3;  snap  shot-01-3s
           sleep 4;  snap  shot-02-7s
@@ -110,25 +115,32 @@ jobs:
         run: |
           set -uo pipefail
           UDID='${{ steps.pick.outputs.udid }}'
-          # 同上：空帧要重拍，否则一张 55KB 的全透明图会被当成白屏 bug 去查
+          # 模拟器偶尔会截到一整张空帧（全透明黑，PNG 只有几十 KB）：
+          # 这种图不说明 App 白屏，只是那一帧没合成出来。正常一帧 2~4MB，
+          # 小于 300KB 就等两秒重拍，最多三次。
+          # 另外 simctl 偶尔会卡住不返回，单枪 20 秒没截完就掐掉重来，别把整步拖死。
           snap () {
             local name="$1"
             local out="../sim-out/$name.png"
             local tries=0
             while [ "$tries" -lt 3 ]; do
               tries=$((tries + 1))
-              xcrun simctl io "$UDID" screenshot "$out" >/dev/null 2>&1 || \
-                xcrun simctl io "$UDID" screenshot --type=png "$out"
+              perl -e 'alarm shift; exec @ARGV' 20 \
+                xcrun simctl io "$UDID" screenshot "$out" >/dev/null 2>&1 \
+                || perl -e 'alarm shift; exec @ARGV' 20 \
+                  xcrun simctl io "$UDID" screenshot --type=png "$out" >/dev/null 2>&1 \
+                || true
               local bytes
               bytes=$(stat -f%z "$out" 2>/dev/null || echo 0)
-              if [ "$bytes" -gt 300000 ]; then
+              if [ "${bytes:-0}" -gt 300000 ]; then
                 echo "已截图 ${name}: $((bytes / 1024))KB"
                 return 0
               fi
               echo "截图 ${name} 只有 ${bytes} 字节, 像空帧, 2 秒后重拍 (第 ${tries} 次)"
               sleep 2
             done
-            echo "截图 ${name} 连拍三次都是空帧, 先按空的留档"
+            echo "截图 ${name} 连拍三次都没拿到好帧, 先按空的留档"
+            return 0
           }
           for STEP in home settings rule sound color desktop tile history lobby table table-play; do
             xcrun simctl terminate "$UDID" com.cj5586.majiang >/dev/null 2>&1 || true
