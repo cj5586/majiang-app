@@ -12165,3 +12165,97 @@ LocalServer 1115 行、HandAnalyzer 899 行、`assets/js/core/audio.js` 2483 行
 下一刀建议就切「钱包档案」——它是现在 ApiRouter 里唯一还有整套业务逻辑的一块，
 切完 ApiRouter 基本就只剩路由和房间了。
 
+---
+
+## 一百二十六、OO-26 第三刀：钱包与玩家档案各自独立（2.0.193）
+
+### 一、这一刀切了什么
+
+`ApiRouter` 从 **1698 行降到 1282 行**（这一刀 −416；从最初的 3096 行算累计 −1814，−58.6%）。
+新建两个类，都在 `server/api/` 下：
+
+| 新文件 | 行数 | 职责 |
+| --- | --- | --- |
+| `WalletService.java` | 228 | 钱包信息、改名、移机码导出、移机码导入、老存档重复记账对账 |
+| `ProfileService.java` | 377 | 本机档案读写、头像 / 称号清洗、VIP 等级、身份名、把档案摘要贴到座位上 |
+
+搬走的东西一共 22 个方法 / 内部类 / 字段：
+
+- 钱包：`walletInfo`、`renameWallet`、`exportMigrate`、`importMigrate`、`dedupeWalletAgainstArchive`
+- 档案：`profileFile`、`copyProfileEntry`、`readProfileEntry`、`loadLocalProfile`、`saveLocalProfile`、
+  `cleanAvatar`、`vipLevel`、`levelByThresholds`、`identityName`
+- 座位档案：`applyProfile`、`avatarRef`、`cleanTitle`，以及 `avatarBlobs` / `avatarBlobSeq` 两个字段
+- 常量：`VIP_YUAN_THRESHOLDS`、`IDENTITY_POINT_THRESHOLDS`（搬进 `ProfileService`，只有它用）
+- 请求体：`RenameRequest` 搬进 `WalletService`、`ProfileRequest` 搬进 `ProfileService`
+
+`ApiRouter` 那边只留路由：`applyProfile(...)` 改成 `profileService.applyProfile(...)`，
+`avatarBlobs.get(...)` 改成 `profileService.avatarBlob(...)`，钱包四个接口加 `walletService.` 前缀，
+构造函数里新建这两个服务。**业务逻辑一行没改**，只是换了住的地方。
+
+### 二、为什么先切这两块
+
+第 125 节点出的「钱包档案」这一块，切之前先看清了它的形状：它其实不是一块，是**三块**。
+
+1. **钱**：余额、改名、移机码。读写全走 `DeviceLedger`，自己没有加减分的口子。
+2. **档案文件**：`local-profile.json` 的读 / 改 / 写，键是设备 token。
+3. **座位摘要**：把头像、称号、VIP 贴到 `Room` 的座位上——这是给「别人看得见的你」用的，
+   和数据落盘没关系，只是借用了同一套清洗规则。
+
+三块共用「头像怎么洗、称号怎么截、名字怎么兜底」这几条规则。以前这些规则散在
+`ApiRouter` 的四个角落，`cleanAvatar` 和 `avatarRef` 各写了一遍同样的正则（一个限 32KB、一个限 16KB），
+`cleanTitle` 和 `saveLocalProfile` 各截了一次称号（一个写死 20、一个引用 `MigrateCode.TITLE_LIMIT`）。
+搬家时必须先合成一份，否则就是「换了个文件继续重复」。
+
+结果：
+
+- 头像规则收成三个常量（`BUILT_IN_AVATAR_PATTERN` / `DATA_URL_PATTERN` / 两个长度上限），
+  `cleanAvatar` 与 `avatarRef` 共用，区别只剩「存本机放宽一倍」这一个数字。
+- 称号统一走 `cleanTitle`，截断长度改成引用 `MigrateCode.TITLE_LIMIT`（值就是 20，行为不变），
+  不再有一个写死的魔数。
+- 昵称兜底 `cleanName(name, fallback)` 上移到 `ApiService`，路由、档案、钱包三处共用一份。
+
+### 三、搬家时顺手清掉的
+
+- **两处挂错地方的注释**：`/** 连连看成绩上报… */` 挂在了 `json()` 上面（连连看早在第二刀就搬走了）；
+  `/** 玩家档案提交… */` 单独一行悬在两个请求体类中间。都删了。
+- **三处无主的分隔注释**：「本机设置存档」「玩家档案：头像 / 称号 / VIP / 身份」「牌桌聊天」——
+  它们下面已经没有方法了，留着只会让人以为代码丢了。dispatch 里那三条分区注释还在，那个是真在用的。
+- **两行无用 import**：`MigrateCode`（只剩 import 行）、`LocalStore`（档案读写搬走后没人用）。
+- **一处过时的注释**：`WalletStore.cleanName` 的说明还写着「截到 5 个字符」，
+  而代码里 `NAME_MAX = 8`（BUG-052 当年从 5 字放宽到 8 字，注释没跟着改）。改成 8。
+
+### 四、怎么保证没搬坏
+
+还是老办法：只按签名定位、只搬不改、每刀一编。
+
+- 搬运脚本先干跑，打印每个待删块的起止行号和合计行数（这一刀 27 个块、401 行），
+  断言签名唯一、断言区间不重叠，再 `--apply`。
+- 有个坑值得记：`本机设置存档` 这个关键词在文件里出现两次——一次是三行分隔注释，
+  一次是 `dispatch` 里的分区注释。第一版脚本直接报「命中 2 次」卡住，这反而是好事；
+  改成「只认上下都是 `====` 横线的那种」再定位，才落到正确的那一处。
+- 编译一次就过（中途抓到一处：`DeviceIdentity` 的包是 `com.majiang.app.server`，不是 `security`，
+  抄 import 时写错了，编译立刻报 3 个「找不到符号」）。
+
+### 五、验证
+
+- `compileDebugJavaWithJavac` 通过；`assembleDebug + testDebugUnitTest` BUILD SUCCESSFUL、`fail 0`。
+- `releaseCheck OK: 2.0.193 (2000193)`，缓存串 `20261211z193`，番型表 30 项对得上。
+- 前端四道门禁：42 文件语法 / 42 约定 / **ESLint 42 文件 0 错 0 警** / 24 单测全过。
+- 真机 40a77941 装 2.0.193：首页 33 分 → 钱包（充值四档、汇率 1 元 = 20 分）→
+  档案（昵称、头像、称号、VIP、身份）→ 单机房打到结算，积分与结算数一致。
+- 接口直测（`adb forward tcp:18888 tcp:8888`）：`/api/wallet` 读 33 分、
+  `/api/local/profile` 读昵称与身份、`/api/local/avatar/av9` 取不到时返回空串而不是报错——
+  这条是搬 `avatarBlobs` 最容易搬坏的地方（blob 表跟着服务类走，路由还在 `ApiRouter`）。
+
+### 六、还剩什么
+
+`ApiRouter` 现在 1282 行，只剩最后一块大的：**房间对局**。
+
+建房 / 进房 / 准备 / 开局 / 摇骰 / 出牌 / 结算 / 托管 / 收回 / 踢人 / 离开 / 状态 / 座位管理 / 借分，
+十几个方法互相依赖 `Room` 与 `Game` 的状态，是这批文件里耦合最紧的一块。切它之前要先定一件事：
+**这些方法到底是「路由层的业务」还是「房间自己的行为」**——如果是后者，应该往 `Room` 上加方法，
+而不是再建一个 `RoomService` 把 `Room` 的字段再拷一遍。这个判断会决定 Room 那 2294 行怎么拆，
+所以要一起想，不能只顾着把 ApiRouter 变小。
+
+名单上另外五个文件还是原样：Room 2294 行、MainActivity 1438 行、Game 1194 行、
+LocalServer 1115 行、HandAnalyzer 899 行、`assets/js/core/audio.js` 2483 行。

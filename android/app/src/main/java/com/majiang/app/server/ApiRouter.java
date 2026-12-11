@@ -13,7 +13,6 @@ import com.majiang.app.majiang.room.Room;
 import com.majiang.app.majiang.room.ScoreArchive;
 import com.majiang.app.majiang.room.ViewDigest;
 import com.majiang.app.majiang.rule.GameSettings;
-import com.majiang.app.majiang.wallet.MigrateCode;
 import com.majiang.app.majiang.wallet.OrderStore;
 import com.majiang.app.majiang.wallet.WalletStore;
 import com.majiang.app.security.ArchiveHealth;
@@ -28,10 +27,11 @@ import com.majiang.app.server.api.DeviceLedger;
 import com.majiang.app.server.api.EnvRisk;
 import com.majiang.app.server.api.LinkService;
 import com.majiang.app.server.api.LocalArchive;
-import com.majiang.app.server.api.LocalStore;
 import com.majiang.app.server.api.PayService;
+import com.majiang.app.server.api.ProfileService;
 import com.majiang.app.server.api.SeatGuard;
 import com.majiang.app.server.api.SkinCatalog;
+import com.majiang.app.server.api.WalletService;
 
 import java.io.File;
 import java.util.LinkedHashMap;
@@ -73,15 +73,7 @@ public class ApiRouter {
     private static final ThreadLocal<String> REMOTE_IP = new ThreadLocal<>();
 
     /** VIP 等级门槛（累计充值元），从低到高；等级 = 命中档位序号 */
-    private static final long[] VIP_YUAN_THRESHOLDS = {
-            100, 300, 600, 1000, 2000, 5000, 10000, 20000, 50000, 100000
-    };
-
     /** 身份名门槛（积分），从低到高；和 {@code 白丁…状元} 那张名字表一一对应 */
-    private static final long[] IDENTITY_POINT_THRESHOLDS = {
-            100, 300, 800, 2000, 5000, 10000, 20000, 50000
-    };
-
     private final GameService gameService;
     private final Context context;
     private final Gson gson;
@@ -112,6 +104,12 @@ public class ApiRouter {
     /** 设备账本：积分读写的唯一出口（按 token 认，昵称只做显示名） */
     private final DeviceLedger ledger;
 
+    /** 钱包：余额、改名、换机码 */
+    private final WalletService walletService;
+
+    /** 玩家档案：本机档案文件与座位上的头像 / 称号 / VIP */
+    private final ProfileService profileService;
+
     public ApiRouter(Context context, GameService gameService) {
         this.context = context.getApplicationContext();
         this.gameService = gameService;
@@ -126,7 +124,11 @@ public class ApiRouter {
         this.payService = new PayService(this.gson, this.orderStore, this.ledger);
         this.linkService = new LinkService(this.context, this.gson, this.walletStore, this.ledger);
         this.chatService = new ChatService(this.gson, this.gameService);
-        dedupeWalletAgainstArchive();
+        this.profileService = new ProfileService(this.context, this.gson, this.ledger, this.orderStore,
+                this.localArchive, this.deviceIdentity);
+        this.walletService = new WalletService(this.gson, this.gameService, this.ledger, this.orderStore,
+                this.walletStore, this.profileService);
+        this.walletService.dedupeWalletAgainstArchive();
     }
 
     /**
@@ -134,30 +136,6 @@ public class ApiRouter {
      */
     public GameService gameService() {
         return gameService;
-    }
-
-    /**
-     * 老存档对账：以前的版本充值时会把同一笔分同时写进钱包和账本，
-     * 下次坐进牌桌再 {@code mergeWallet} 一次，等于加了两遍。
-     *
-     * <p>两个数完全一样，说明钱包那份是当初重复写的，清掉；不一样（比如打完牌
-     * 账本是 35、钱包里另充了 100）就说明是两笔钱，留着不动。
-     */
-    private void dedupeWalletAgainstArchive() {
-        ScoreArchive archive = gameService.scoreArchive();
-        if (archive == null) {
-            return;
-        }
-        for (Map.Entry<String, Integer> entry : walletStore.snapshot().entrySet()) {
-            Integer pending = entry.getValue();
-            if (pending == null || pending <= 0) {
-                continue;
-            }
-            if (archive.peek(entry.getKey()) == pending) {
-                walletStore.clear(entry.getKey());
-                Log.i(TAG, "钱包与账本重复记账，清掉钱包里的 " + entry.getKey() + " " + pending);
-            }
-        }
     }
 
     /* ================================================================== */
@@ -209,61 +187,6 @@ public class ApiRouter {
         public String avatar;
         public String title;
         public Integer vip;
-    }
-
-    /**
-     * 自定义头像（data URL）的短引用表（BUG-073）。
-     *
-     * <p>每 380ms 一帧的状态里塞 data URL 会把包撑大，所以只发 {@code blob:avN}，
-     * 前端第一次见到时来 {@code /api/local/avatar/avN} 取一次，之后自己缓存。
-     */
-    private final Map<String, String> avatarBlobs = new LinkedHashMap<>();
-    private int avatarBlobSeq;
-
-    /**
-     * 把玩家上报的档案摘要记到座位上（BUG-073）。
-     *
-     * @param room   房间
-     * @param p      座位
-     * @param avatar 头像（a1~a12 或 data URL）
-     * @param title  称号
-     * @param vip    VIP 等级
-     */
-    private void applyProfile(Room room, GamePlayer player, String avatar, String title, Integer vip) {
-        int level = vip == null ? 0 : Math.max(0, Math.min(10, vip));
-        room.setSeatProfile(player.getSeat(), avatarRef(avatar), cleanTitle(title), level);
-    }
-
-    /**
-     * 头像在网络上只发引用：内置的 a1~a12 原样发，自定义头像存进内存换一个 blob id。
-     *
-     * @param avatar 头像字段
-     * @return 引用，认不出给 null（前端按姓氏首字兜底）
-     */
-    private String avatarRef(String avatar) {
-        String avatarValue = avatar == null ? "" : avatar.trim();
-        if (avatarValue.matches("a(1[0-2]|[1-9])")) {
-            return avatarValue;
-        }
-        // 16KB 以内：48×48 的 JPEG 一般只有两三 KB，超出的多半是原图，不收
-        if (avatarValue.length() <= 16384
-                && avatarValue.matches("^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$")) {
-            String blobId = "av" + (++avatarBlobSeq);
-            avatarBlobs.put(blobId, avatarValue);
-            return "blob:" + blobId;
-        }
-        return null;
-    }
-
-    /**
-     * 把称号洗干净：去首尾空白，超过 20 个字截断（前端卡片放不下更长的）。
-
-     * @param title 原始称号，可为 null
-     * @return 洗过的称号，null 当空串
-     */
-    private static String cleanTitle(String title) {
-        String trimmedTitle = title == null ? "" : title.trim();
-        return trimmedTitle.length() > 20 ? trimmedTitle.substring(0, 20) : trimmedTitle;
     }
 
     /**
@@ -331,7 +254,7 @@ public class ApiRouter {
         }
         Room room = gameService.require(req.roomId);
         // BUG-073：把加入者的头像 / 称号 / VIP 记到座位上，别人才看得见
-        applyProfile(room, me, req.avatar, req.title, req.vip);
+        profileService.applyProfile(room, me, req.avatar, req.title, req.vip);
         // 之前充的分还在钱包里，坐下就上桌
         ledger.mergeWallet(room, playerName, me.getToken());
         Map<String, Object> data = new LinkedHashMap<>();
@@ -363,18 +286,6 @@ public class ApiRouter {
          * 弱网重发时带同一个号，服务端认出来就不再执行第二遍；老客户端不带（null）照旧。
          */
         public Integer seq;
-    }
-
-    public static class RenameRequest {
-        public String from;
-        public String to;
-    }
-
-    /** 玩家档案提交：头像 / 称号，只改带上来的字段 */
-    public static class ProfileRequest {
-        public String playerName;
-        public String avatar;
-        public String title;
     }
 
     /**
@@ -444,7 +355,7 @@ public class ApiRouter {
         // BUG-073：头像只发 blob 引用（blob:avN），前端第一次见到来这儿取一次 data URL，
         // 之后自己缓存；不把图片塞进每 380ms 一帧的房间状态
         if ("local".equals(arguments[2]) && arguments.length == 5 && "avatar".equals(arguments[3])) {
-            String blob = avatarBlobs.get(arguments[4]);
+            String blob = profileService.avatarBlob(arguments[4]);
             ApiResult result = new ApiResult(blob == null ? "" : blob, "text/plain; charset=utf-8");
             return result;
         }
@@ -452,9 +363,9 @@ public class ApiRouter {
         /* ---------------------- 本机玩家档案 -------------------------- */        // 头像、称号这类东西跟设置一样存文件：端口变了、清了缓存也还在
         if ("local".equals(arguments[2]) && arguments.length == 4 && "profile".equals(arguments[3])) {
             if ("POST".equals(method)) {
-                return saveLocalProfile(body);
+                return profileService.saveLocalProfile(body);
             }
-            return loadLocalProfile(first(query, "playerName"));
+            return profileService.loadLocalProfile(first(query, "playerName"));
         }
 
         /* ---------------------- 本机设备身份 -------------------------- */
@@ -511,7 +422,7 @@ public class ApiRouter {
         /* ---------------------------- 钱包 ---------------------------- */
         if ("wallet".equals(arguments[2])) {
             if (arguments.length == 3) {
-                return walletInfo(first(query, "playerName"), first(query, "roomId"), first(query, "token"));
+                return walletService.walletInfo(first(query, "playerName"), first(query, "roomId"), first(query, "token"));
             }
             if (arguments.length == 4 && "recharge".equals(arguments[3])) {
                 // 直充入口下线：钱没到就加分等于白送，改走 /api/pay/orders 下单
@@ -521,14 +432,14 @@ public class ApiRouter {
                 if (!"POST".equals(method)) {
                     return json(fail("请用 POST 提交改名"));
                 }
-                return renameWallet(body);
+                return walletService.renameWallet(body);
             }
             // 换手机：只把积分带走（爸爸 2026-12-04 口径），战绩头像不迁
             if (arguments.length == 4 && "migrate".equals(arguments[3])) {
                 if ("POST".equals(method)) {
-                    return importMigrate(body);
+                    return walletService.importMigrate(body);
                 }
-                return exportMigrate(first(query, "playerName"));
+                return walletService.exportMigrate(first(query, "playerName"));
             }
             return json(fail("接口不存在"));
         }
@@ -697,7 +608,7 @@ public class ApiRouter {
             throw new ApiException("房间创建失败");
         }
         // BUG-073：房主自己的头像 / 称号 / VIP 也记上，加入者才看得见
-        applyProfile(room, host, req.avatar, req.title, req.vip);
+        profileService.applyProfile(room, host, req.avatar, req.title, req.vip);
         // 之前充的分还在钱包里，坐下就上桌
         ledger.mergeWallet(room, playerName, host.getToken());
         Map<String, Object> data = new LinkedHashMap<>();
@@ -1013,138 +924,6 @@ public class ApiRouter {
     }
 
     /**
-     * 钱包页要的那一份：余额、充值档、身份名、VIP 等级。
-
-     * @param playerName 玩家昵称
-     * @param roomId     所在房号，可为空
-     * @param token      座位令牌，可为空
-     * @return 钱包信息
-     */
-    private ApiResult walletInfo(String playerName, String roomId, String token) {
-        String name = WalletStore.cleanName(playerName);
-        int seat = ledger.seatBalance(roomId, token);
-        // 房间没了（关过 App、散过场）不能退回开局分：先看本机账本记的上一场
-        int balance = seat >= 0 ? seat : ledger.archivedBalance(ledger.keyOf(token));
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("playerName", name);
-        data.put("balance", balance);
-        data.put("rate", PayService.POINTS_PER_YUAN);
-        data.put("minYuan", PayService.MIN_YUAN);
-        data.put("maxYuan", PayService.MAX_YUAN);
-        return json(ok(data));
-    }
-
-    /**
-     * 改名：只换显示名，积分和档案都按设备 token 认，分一个都不用动。
-     *
-     * <p>2026-12-10 爸爸口径：档案、战绩、积分统一按设备 token，昵称只是给人看的。
-     * 所以改名要做三件事：档案里记下新名字、充值订单上的名字一起换（VIP 是充值算的）、
-     * 把老存档（按昵称存的）搬进 token 键下。分本身跟 token 走，碰都不用碰。
-     *
-     * @param body {from, to}
-     * @return {playerName, balance}
-     */
-    private ApiResult renameWallet(String body) {
-        RenameRequest request = parse(body, RenameRequest.class);
-        if (request == null || request.from == null || request.to == null
-                || request.from.trim().isEmpty() || request.to.trim().isEmpty()) {
-            throw new ApiException("改名要把新旧昵称都带上");
-        }
-        String oldName = WalletStore.cleanName(request.from);
-        String newName = WalletStore.cleanName(request.to);
-        String profileKey = ledger.localKey();
-        Map<String, Object> allProfiles = LocalStore.readJson(profileFile());
-        Map<String, Object> myProfile = copyProfileEntry(allProfiles.get(profileKey));
-        if (myProfile.isEmpty()) {
-            // 老存档按昵称存：改名时顺手搬进 token 键下，别让档案留在旧名字那一格里
-            myProfile = copyProfileEntry(allProfiles.get(oldName));
-        }
-        myProfile.put("name", newName);
-        allProfiles.put(profileKey, myProfile);
-        localArchive.saveDocument(profileFile(), gson.toJson(allProfiles), "玩家档案");
-        orderStore.renamePlayer(oldName, newName);
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("playerName", newName);
-        data.put("balance", ledger.archivedBalance(profileKey));
-        return json(ok(data));
-    }
-
-    /**
-     * 换手机第一步：旧手机生成一张移机码，把「昵称 + 积分 + 称号 + 历史最高分」签名压成短码。
-     *
-     * <p>2026-12-10 爸爸口径：换机用二维码，扫一下就过去；只带积分、昵称、称号这些要紧的，
-     * 战绩留在旧手机。码里带 HMAC 签名，手改一个字就解不出来。
-     *
-     * @param playerName 昵称（只做显示，新机可以改）
-     * @return {code, name, score, peak, title, message}
-     */
-    private ApiResult exportMigrate(String playerName) {
-        String ledgerKey = ledger.localKey();
-        int score = ledger.archivedBalance(ledgerKey);
-        String name = WalletStore.cleanName(playerName);
-        Map<String, Object> myProfile = readProfileEntry(ledgerKey);
-        int peak = myProfile.get("peak") instanceof Number
-                ? ((Number) myProfile.get("peak")).intValue() : score;
-        String title = myProfile.get("title") == null ? "" : String.valueOf(myProfile.get("title"));
-        String code = MigrateCode.encode(name, score, System.currentTimeMillis(), peak, title);
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("code", code);
-        data.put("name", name);
-        data.put("score", score);
-        data.put("peak", peak);
-        data.put("title", title);
-        data.put("message", "把这张二维码给新手机扫一下（" + (MigrateCode.TTL_MS / 86400000) + " 天内有效）");
-        return json(ok(data));
-    }
-
-    /**
-     * 换手机第二步：新手机扫到旧机那张码，把积分、昵称、称号、历史最高分写进本机。
-     *
-     * <p>积分只往高里取（{@code max(本机, 码里)}）：迁入是来救分的，不该把新机上已有的分改小。
-     * 钱包里「充了还没上桌」的余额不参与——那是另一笔账，跟着本机走。
-     *
-     * @param body {code}
-     * @return {name, score, peak, title, balance, message}
-     */
-    private ApiResult importMigrate(String body) {
-        Map<?, ?> requestMap = parse(body, Map.class);
-        String code = requestMap == null || requestMap.get("code") == null
-                ? null : String.valueOf(requestMap.get("code"));
-        MigrateCode.Payload payload = MigrateCode.decode(code, System.currentTimeMillis());
-        if (payload == null) {
-            throw new ApiException("移机码不对或已经过期，请让旧手机重新生成一张");
-        }
-        String ledgerKey = ledger.localKey();
-        ScoreArchive archive = gameService.scoreArchive();
-        int archived = archive == null ? -1 : archive.peek(ledgerKey);
-        int base = archived >= 0 ? archived : WalletStore.OPENING_SCORE;
-        boolean taken = archive != null && payload.score > base;
-        if (taken) {
-            ledger.archiveScore(ledgerKey, payload.score);
-        }
-        // 昵称 / 称号 / 历史最高分跟着进本机档案；档案键是设备 token，昵称只做显示
-        Map<String, Object> allProfiles = LocalStore.readJson(profileFile());
-        Map<String, Object> myProfile = copyProfileEntry(allProfiles.get(ledgerKey));
-        myProfile.put("name", payload.name);
-        if (!payload.title.isEmpty()) {
-            myProfile.put("title", payload.title);
-        }
-        myProfile.put("peak", Math.max(payload.peak, payload.score));
-        allProfiles.put(ledgerKey, myProfile);
-        localArchive.saveDocument(profileFile(), gson.toJson(allProfiles), "玩家档案");
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("name", payload.name);
-        data.put("score", payload.score);
-        data.put("peak", Math.max(payload.peak, payload.score));
-        data.put("title", payload.title);
-        data.put("balance", ledger.archivedBalance(ledgerKey));
-        data.put("message", taken
-                ? "已从旧手机迁入 " + payload.score + " 分，昵称和称号也一起带过来了"
-                : "旧手机那笔分不比本机多，保持本机 " + base + " 分不变；昵称和称号已带过来");
-        return json(ok(data));
-    }
-
-    /**
      * 本人离开房间：等待中直接清座，牌局中按中途退出扣分。
 
      * @param roomId 房号
@@ -1452,202 +1231,6 @@ public class ApiRouter {
     public File skinThumbFile(String name) {
         return skinCatalog.thumbFile(name);
     }
-
-    /* ================================================================== */
-    /* 本机设置存档                                                        */
-    /* ================================================================== */
-
-    /* ================================================================== */
-    /* 玩家档案：头像 / 称号 / VIP / 身份                                   */
-    /* ================================================================== */
-
-    /**
-     * 玩家档案存档：按设备 token 分别记。
-     *
-     * <p>2026-12-10 爸爸口径：档案、战绩、积分统一按设备 token 认，昵称只是显示名。
-     * 同名不同机不会串档案，同一台手机改名也不会另起一份。
-     *
-     * @return 档案文件
-     */
-    private File profileFile() {
-        return new File(context.getFilesDir(), "local-profile.json");
-    }
-
-    /**
-     * 把存档里的一节拷成可写的副本。
-     *
-     * @param rawEntry 存档里读到的那一节，可能是 null / 不是 Map
-     * @return 可写的档案副本，永不为 null
-     */
-    private Map<String, Object> copyProfileEntry(Object rawEntry) {
-        Map<String, Object> entry = new LinkedHashMap<>();
-        if (rawEntry instanceof Map) {
-            for (Map.Entry<?, ?> field : ((Map<?, ?>) rawEntry).entrySet()) {
-                entry.put(String.valueOf(field.getKey()), field.getValue());
-            }
-        }
-        return entry;
-    }
-
-    /**
-     * 按设备 token 读本机档案（只读，不落盘）。
-     *
-     * @param profileKey 档案键 = 本机设备 token
-     * @return 档案副本，没有就空
-     */
-    private Map<String, Object> readProfileEntry(String profileKey) {
-        return copyProfileEntry(LocalStore.readJson(profileFile()).get(profileKey));
-    }
-
-    /**
-     * 读本机档案，并顺带算出 VIP、积分与身份。
-     *
-     * <p>VIP 只跟「累计实付金额」有关，充值越多等级越高，后续做专属功能也认这个口子；
-     * 身份按当前积分分档，积分涨上去自动升，是纯派生值不用存。
-     * <p>键一律用设备 token（2026-12-10）：老存档是按昵称存的，第一次按 token 读时搬过来。
-     *
-     * @param playerName 昵称（只做显示，档案里记着最新那个）
-     * @return 档案
-     */
-    private ApiResult loadLocalProfile(String playerName) {
-        String requestedName = clean(playerName, "玩家");
-        String profileKey = ledger.localKey();
-        Map<String, Object> allProfiles = LocalStore.readJson(profileFile());
-        Map<String, Object> myProfile = copyProfileEntry(allProfiles.get(profileKey));
-        if (myProfile.isEmpty()) {
-            // 老存档按昵称存：第一次按 token 读时搬过来，之后一律以 token 为准
-            Map<String, Object> legacyProfile = copyProfileEntry(allProfiles.get(requestedName));
-            if (!legacyProfile.isEmpty()) {
-                myProfile = legacyProfile;
-                allProfiles.put(profileKey, myProfile);
-                localArchive.saveDocument(profileFile(), gson.toJson(allProfiles), "玩家档案");
-            }
-        }
-        int points = ledger.archivedBalance(profileKey);
-        int peak = points;
-        Object storedPeak = myProfile.get("peak");
-        if (storedPeak instanceof Number) {
-            peak = Math.max(points, ((Number) storedPeak).intValue());
-        }
-        if (points > (storedPeak instanceof Number ? ((Number) storedPeak).intValue() : 0)) {
-            myProfile.put("peak", points);
-            allProfiles.put(profileKey, myProfile);
-            localArchive.saveDocument(profileFile(), gson.toJson(allProfiles), "玩家档案");
-        }
-        // 名次（昵称）也从档案里取：改过名就以档案里那个为准
-        String shownName = myProfile.get("name") == null
-                ? requestedName : String.valueOf(myProfile.get("name"));
-        long rechargeYuan = orderStore.paidYuan(shownName);
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("playerName", shownName);
-        data.put("avatar", myProfile.get("avatar") == null ? "a1" : myProfile.get("avatar"));
-        data.put("title", myProfile.get("title") == null ? "" : myProfile.get("title"));
-        data.put("points", points);
-        data.put("rechargeYuan", rechargeYuan);
-        data.put("vip", vipLevel(rechargeYuan));
-        data.put("identity", identityName(peak));
-        // 设备 token 跟着档案一起返回：前端可以存一份，但服务端这份才是准的，且不可修改
-        data.put("deviceToken", deviceIdentity.token());
-        return json(ok(data));
-    }
-
-    /**
-     * 保存档案：只覆盖带上来的字段，头像和称号可以分开改。
-     *
-     * <p>2026-12-10：键是设备 token，昵称另存在档案里当显示名 —— 改名不会另起一份档案。
-     *
-     * @param body {@code {playerName, avatar, title}}
-     * @return 保存后的完整档案
-     */
-    private ApiResult saveLocalProfile(String body) {
-        ProfileRequest request = parse(body, ProfileRequest.class);
-        if (request == null) {
-            throw new ApiException("参数错误");
-        }
-        String displayName = clean(request.playerName, "玩家");
-        String profileKey = ledger.localKey();
-        Map<String, Object> allProfiles = LocalStore.readJson(profileFile());
-        Map<String, Object> myProfile = copyProfileEntry(allProfiles.get(profileKey));
-        if (myProfile.isEmpty()) {
-            myProfile = copyProfileEntry(allProfiles.get(displayName));
-        }
-        myProfile.put("name", displayName);
-        if (request.avatar != null) {
-            myProfile.put("avatar", cleanAvatar(request.avatar));
-        }
-        if (request.title != null) {
-            String trimmedTitle = request.title.trim();
-            myProfile.put("title", trimmedTitle.length() > MigrateCode.TITLE_LIMIT
-                    ? trimmedTitle.substring(0, MigrateCode.TITLE_LIMIT) : trimmedTitle);
-        }
-        allProfiles.put(profileKey, myProfile);
-        localArchive.saveDocument(profileFile(), gson.toJson(allProfiles), "玩家档案");
-        return loadLocalProfile(displayName);
-    }
-
-    /**
-     * 头像：内置只认 a1 ~ a12；自定义头像则是前端裁成 48×48 后转出的图片 data URL，
-     * 限制在 32KB 以内（48×48 的 JPEG 正常只有两三 KB），别的一律退回默认的 a1（麻将牌）。
-     */
-    private String cleanAvatar(String avatar) {
-        String value = avatar == null ? "" : avatar.trim();
-        if (value.matches("a(1[0-2]|[1-9])")) {
-            return value;
-        }
-        if (value.length() <= 32768
-                && value.matches("^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$")) {
-            return value;
-        }
-        return "a1";
-    }
-
-    /**
-     * 按累计充值金额算 VIP 等级。
-     *
-     * @param yuan 累计充值金额（元）
-     * @return 等级，0 表示还没到第一档
-     */
-    private int vipLevel(long yuan) {
-        return levelByThresholds(yuan, VIP_YUAN_THRESHOLDS);
-    }
-
-    /**
-     * 按阈值表算档位：从低到高扫一遍，落在哪一档就返回档序号（从 1 起）。
-     * <p>VIP 等级和身份名两处原来各写了一遍同样的循环，这里收成一份。
-     *
-     * @param value      用来比大小的值
-     * @param thresholds 阈值数组，必须从小到大排列
-     * @return 命中的档位序号；一档都没到返回 0
-     */
-    private int levelByThresholds(long value, long[] thresholds) {
-        int level = 0;
-        for (int thresholdIndex = 0; thresholdIndex < thresholds.length; thresholdIndex++) {
-            if (value >= thresholds[thresholdIndex]) {
-                level = thresholdIndex + 1;
-            }
-        }
-        return level;
-    }
-
-    /**
-     * 积分对应的身份，从最低的「白丁」往上排。
-     *
-     * @param points 当前积分
-     * @return 身份名
-     */
-    private String identityName(int points) {
-        String[] names = {"白丁", "童生", "秀才", "举人", "贡士", "进士", "探花", "榜眼", "状元"};
-        int level = levelByThresholds(points, IDENTITY_POINT_THRESHOLDS);
-        return names[level];
-    }
-
-    /* ================================================================== */
-    /* 牌桌聊天                                                            */
-    /* ================================================================== */
-
-    /**
-     * 连连看成绩上报：奖励固定，pairs / cleared 只作记录
-     */
 
     /**
      * 把业务结果包成 HTTP 响应（页面 / 接口都走它）。

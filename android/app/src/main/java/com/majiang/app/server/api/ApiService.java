@@ -1,6 +1,7 @@
 package com.majiang.app.server.api;
 
 import com.google.gson.Gson;
+import com.majiang.app.majiang.wallet.WalletStore;
 
 import java.util.Map;
 
@@ -55,5 +56,22 @@ abstract class ApiService {
      */
     protected Map<String, Object> ok(Object data) {
         return ApiResponses.ok(data);
+    }
+
+    /**
+     * 昵称清洗：空名字换成兜底名，其余走钱包那套截断规则。
+     *
+     * <p>路由、档案、钱包三处都要做同一件事，各写一份就会把同一个人记成两本账，
+     * 所以规则只留这一份。
+     *
+     * @param name     原始昵称
+     * @param fallback 空名字时的兜底名
+     * @return 能上桌的名字
+     */
+    protected static String cleanName(String name, String fallback) {
+        if (name == null || name.trim().isEmpty()) {
+            return fallback;
+        }
+        return WalletStore.cleanName(name);
     }
 }
