@@ -405,3 +405,92 @@ textarea:focus {
         display: none !important;
     }
 }
+
+/* ------------------------------ 23. 首页单机卡：人像别把描述压掉 ------------------------------ */
+
+/* hero 卡在 iPhone 横屏只有 210pt 宽，人像固定 132x150 贴在右下，
+ * v2.74 段又给 h3/p 写了 max-width:100%（安卓竖屏卡宽 590，人像碰不到文字）。
+ * 结果「三位电脑同桌，随时开局」的「开局」直接钻到袖子底下。
+ * 矮屏把人像收小一档、更贴右下角，文字给够两行，底边刚好落在「开始」按钮上方。 */
+@media (orientation: landscape) and (max-height: 430px) {
+    /* 收的是外面那层 .hero-call：它是 absolute 的定宽盒子（132x150），
+     * 只缩里面的 img 没用——img 是 static，right:-14 不生效，会缩在父盒左上角照样压字。 */
+    #home .mode.hero .hero-call {
+        width: 86px !important;
+        height: 100px !important;
+        right: -12px !important;
+        bottom: 0 !important;
+    }
+
+    #home .mode.hero .hc-body {
+        width: 100% !important;
+        height: 100% !important;
+        right: auto !important;
+        bottom: auto !important;
+    }
+
+    #home .mode.hero h3 {
+        max-width: 126px !important;
+    }
+
+    #home .mode.hero p:not(.mode-title) {
+        max-width: 126px !important;
+        font-size: 11.5px !important;
+        line-height: 1.4 !important;
+    }
+}
+
+/* ------------------------------ 24. 设置滚动区：底边别硬切半行 ------------------------------ */
+
+/* 六组内容在 381pt 高的横屏里放不完，面板本来就能滚；但切口正好落在行中间，
+ * 「牌面上的字、结算那一行……」这种两行说明会被切掉一半，看着像坏了。
+ * 底部留出整段留白，再把渐隐拉长到 26pt：滚到底能看全，没滚到时是淡出不是刀切。 */
+#settingsModal .st-panels .modal-body {
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), rgba(0, 0, 0, .12) 100%);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), rgba(0, 0, 0, .12) 100%);
+    padding-bottom: 28px !important;
+}
+
+/* ------------------------------ 25. 玩家卡：「近50局胜率」别断成两行 ------------------------------ */
+
+/* 玩家卡三格在横屏各只有 56pt 宽，11.5pt 的「近50局胜率」六个字放不下，
+ * 断成「近50局胜 / 率」，右边那一列看着像排版坏了。第三格多分一点宽度，标签不许换行。 */
+#settingsModal .pcard-stats > div {
+    min-width: 0;
+}
+
+#settingsModal .pcard-stats > div:nth-child(3) {
+    flex: 1.5;
+}
+
+#settingsModal .pcard-stats span {
+    white-space: nowrap !important;
+    font-size: 10.5px !important;
+    letter-spacing: 0 !important;
+}
+
+/* ------------------------------ 26. 首页「开始单机对局」别被挤成三个字 ------------------------------ */
+
+/* 这颗按钮在 views/home.js 里带内联 style="width:100%"，而 .push 是 flex 行：
+ * 宽度 100% 又参与收缩，实测只剩 40pt，scrollWidth 115 —— 「开始单机对局」被裁成
+ * 「开始单机对」，右边半个字挂在外面。改成按内容定宽、剩余空间再拉伸。 */
+#home .mode.hero .push #btnSingleStart {
+    width: auto !important;
+    flex: 1 1 auto !important;
+    min-width: max-content !important;
+    max-width: 100% !important;
+}
+
+/* ------------------------------ 27. 战绩副标题别被统计卡压住 ------------------------------ */
+
+/* 「纯本机数据 · 打完自动记一手 · 不调服务端」这行原本 margin-bottom 只有 8pt，
+ * 空态下统计卡紧贴上去，副标题下半截被卡片上沿切掉，只剩上半截字头。
+ * 给足间距，顺手把统计卡往下推一点。 */
+#historyModal .hs-head p {
+    margin-bottom: 12px !important;
+    line-height: 1.45 !important;
+}
+
+#historyModal .hs-stats {
+    margin-top: 2px !important;
+}
