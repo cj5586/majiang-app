@@ -633,7 +633,7 @@ var homeShowcaseStarted = false;
 
 /** 动画时长与类名集中在这里，CSS 那边改时长时只改这一处 */
 var HOME_SHOWCASE = {
-    tileSelector: '#netMe i, #netFriend i, #linkQuad .lk-card',
+    tileSelector: '#netMe i, #netFriend i, #linkBoard .lk-t',
     tileClass: 'axis-spin',
     tileDurationMs: 1100,
     tileMinDelayMs: 3000,

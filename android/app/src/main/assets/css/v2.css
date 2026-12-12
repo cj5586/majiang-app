@@ -5329,3 +5329,179 @@ html[data-font="huge"] #resultSummary .sum-sub { font-size: calc(15.5px * var(--
 }
 /* 老内核（Android 7/8 的旧 WebView）3D 层叠会闪，直接不翻 */
 html.legacy #home .axis-spin { animation: none !important; }
+
+/* ==========================================================================
+   v2.75  首页展示对齐全 PC 2026-12-12 定稿（安卓只对展示，功能不动）
+
+   1) 连连看卡：原来是 4 张装饰牌挤在右上角，改成和 PC 一样的 12 格牌阵
+      （10 张牌 + 2 个刚消掉的空槽），按 4 列 3 行铺满整个艺术区，
+      牌按 .78 宽高比在格内居中，用满竖向空间；
+   2) 掌柜人像：132x150 占掉卡片 45% 的高度、顶到卡片上边，显得顶天立地；
+      按 PC 的 33% 比例收到 97x110，主按钮让位同步从 148px 收到 113px。
+   ========================================================================== */
+
+/* ---------- 1) 连连看牌阵 ---------- */
+/* 舞台只是个居中的框，点击都交给卡片本身 */
+#home #lkStage {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 100% !important;
+    height: 100% !important;
+    pointer-events: none;
+}
+
+#home #linkBoard {
+    position: relative !important;
+    display: grid !important;
+    /* 三行均分艺术区高度，牌在格内居中，整片牌阵撑满可用空间 */
+    height: 100% !important;
+    --lk-g: clamp(3px, 1vh, 7px);
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    grid-template-rows: repeat(3, minmax(0, 1fr)) !important;
+    gap: var(--lk-g) !important;
+    justify-content: center !important;
+    align-content: stretch !important;
+    justify-items: center !important;
+    align-items: center !important;
+}
+
+/* 一张牌：高度跟满格子，宽度由宽高比推出来 */
+#home #linkBoard .lk-t {
+    position: relative;
+    overflow: hidden;
+    height: 100%;
+    aspect-ratio: .78;
+    border-radius: .55vh;
+    border: 1px solid rgba(160, 136, 92, .55);
+    background: linear-gradient(180deg, #fffef8, #efe4c8);
+    box-shadow: 0 .35vh .8vh rgba(0, 0, 0, .5), inset 0 0 0 1px rgba(255, 255, 255, .6);
+    opacity: .9;
+}
+#home #linkBoard .lk-t img { display: block; width: 100%; height: 100%; object-fit: contain; }
+
+/* 还没连上的牌压一层薄暗，别跟连上的一对抢视线 */
+#home #linkBoard .lk-t::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgba(6, 20, 16, .22);
+    pointer-events: none;
+}
+
+/* 连上的那一对：金描边 + 呼吸光 */
+#home #linkBoard .lk-t.pair {
+    opacity: 1;
+    border-color: rgba(255, 216, 138, .95);
+    animation: lkPair 2.4s ease-in-out infinite;
+}
+#home #linkBoard .lk-t.pair::after { display: none; }
+@keyframes lkPair {
+    0%, 100% { box-shadow: 0 0 0 1px rgba(255, 222, 150, .55), 0 0 1.1vh rgba(255, 188, 86, .40), 0 .3vh .7vh rgba(0, 0, 0, .5); }
+    50%      { box-shadow: 0 0 0 1px rgba(255, 240, 190, .95), 0 0 2.1vh rgba(255, 198, 98, .70), 0 .3vh .7vh rgba(0, 0, 0, .5); }
+}
+
+/* 刚消掉的空槽：四条边是会走的虚线（蚂蚁线），里面留一点余温 */
+#home #linkBoard .lk-hole {
+    position: relative;
+    display: block;
+    height: 100%;
+    aspect-ratio: 1;
+    border-radius: .55vh;
+    --lk-dc: rgba(255, 232, 182, .95);
+    background-image:
+        repeating-linear-gradient(90deg, var(--lk-dc) 0 4px, rgba(0, 0, 0, 0) 4px 8px),
+        repeating-linear-gradient(90deg, var(--lk-dc) 0 4px, rgba(0, 0, 0, 0) 4px 8px),
+        repeating-linear-gradient(180deg, var(--lk-dc) 0 4px, rgba(0, 0, 0, 0) 4px 8px),
+        repeating-linear-gradient(180deg, var(--lk-dc) 0 4px, rgba(0, 0, 0, 0) 4px 8px),
+        radial-gradient(circle at 50% 50%, rgba(255, 214, 158, .34), rgba(255, 196, 96, .07) 80%),
+        rgba(255, 246, 226, .1);
+    background-size: 100% 2px, 100% 2px, 2px 100%, 2px 100%, 100% 100%, 100% 100%;
+    background-position: 0 0, 0 100%, 0 0, 100% 0, 0 0, 0 0;
+    background-repeat: no-repeat;
+    box-shadow: inset 0 0 .7vh rgba(255, 196, 96, .22), 0 0 .5vh rgba(255, 206, 130, .3);
+    animation: lkSlot 1.6s linear infinite;
+}
+@keyframes lkSlot {
+    to { background-position: 8px 0, -8px 100%, 0 8px, 100% -8px, 0 0, 0 0; }
+}
+
+/* 两个空槽之间那道连线：深色脊线打底，上面跑亮金色的虚线 */
+#home #linkBoard .lk-hole::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    height: 4px;
+    margin-top: -2px;
+    left: calc(var(--lk-g) * -1);
+    right: calc(var(--lk-g) * -1);
+    background-image:
+        repeating-linear-gradient(90deg,
+            #ffe6b0 0, #ffe6b0 6px,
+            rgba(255, 230, 176, 0) 6px, rgba(255, 230, 176, 0) 11px),
+        linear-gradient(90deg, #241708, #3d260f 50%, #241708);
+    background-size: 100% 2px, 100% 4px;
+    background-position: 0 50%, 0 50%;
+    background-repeat: no-repeat;
+    box-shadow: 0 0 .8vh rgba(255, 176, 70, .75), 0 0 0 1px rgba(255, 236, 190, .18);
+    animation: lkWire 1.05s linear infinite;
+}
+@keyframes lkWire {
+    from { background-position: 0 50%, 0 50%; }
+    to   { background-position: -11px 50%, 0 50%; }
+}
+
+/* 两格接缝处那颗闪光 */
+#home #linkBoard .lk-hole:nth-of-type(2)::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 2vh;
+    height: 2vh;
+    margin: -1vh 0 0 -1vh;
+    border-radius: 50%;
+    background: radial-gradient(circle, #ffffff 0%, #fff3cf 22%, rgba(255, 208, 118, .6) 46%, rgba(255, 190, 90, 0) 72%);
+    animation: lkSpark 1.8s ease-in-out infinite;
+}
+@keyframes lkSpark {
+    0%, 100% { transform: scale(.72); opacity: .6; }
+    50%      { transform: scale(1.3); opacity: 1; }
+}
+
+/* 老内核 / 关掉动效时保持静态成品 */
+html.legacy #home #linkBoard .lk-t.pair,
+html.legacy #home #linkBoard .lk-hole,
+html.legacy #home #linkBoard .lk-hole::before,
+html.legacy #home #linkBoard .lk-hole:nth-of-type(2)::after { animation: none !important; }
+
+/* 牌阵不允许压到卡片边框外面 */
+#home .mode .link-art {
+    position: relative !important;
+    width: 100% !important;
+    height: 100% !important;
+    display: block !important;
+    overflow: hidden !important;
+}
+
+/* 整牌绕纵轴翻转：选择器换到新的牌阵上 */
+#home .link-art #linkBoard { perspective: 720px; }
+#home .link-art #linkBoard .lk-t { transform-style: preserve-3d; }
+#home .link-art #linkBoard .lk-t.axis-spin {
+    transform-origin: 50% 50%;
+    animation: homeAxisYSpin 1.05s ease-in-out;
+}
+
+/* ---------- 2) 掌柜人像按 PC 比例收到 97x110 ---------- */
+#home .mode.hero .hero-call {
+    width: 97px;
+    height: 110px;
+    right: 0;
+    bottom: -2px;
+}
+/* 主按钮让位：人像 97px + 16px 气口 */
+#home .mode.hero .push .btn,
+#home #btnSingleStart {
+    width: calc(100% - 113px) !important;
+    min-width: 0 !important;
+}

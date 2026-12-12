@@ -93,15 +93,22 @@ var VIEW_HOME = `
         <article class="mode" id="modeLink">
             <i class="card-glow"></i>
             <div class="art">
-                <div class="link-art"><div class="lk-quad" id="linkQuad">
-                        <span class="lk-card"><img src="images/tiles/0.png?v=2" alt="" draggable="false"></span>
-                        <span class="lk-card"><img src="images/tiles/9.png?v=2" alt="" draggable="false"></span>
-                        <span class="lk-card"><img src="images/tiles/18.png?v=2" alt="" draggable="false"></span>
-                        <span class="lk-card"><img src="images/tiles/30.png?v=2" alt="" draggable="false"></span>
-                    </div></div>
+                <div class="link-art"><div class="lk-stage" id="lkStage"><div class="lk-board" id="linkBoard">
+                    <span class="lk-t"><img src="images/tiles/27.png?v=2" alt="" draggable="false"></span>
+                    <span class="lk-t"><img src="images/tiles/26.png?v=2" alt="" draggable="false"></span>
+                    <span class="lk-t"><img src="images/tiles/30.png?v=2" alt="" draggable="false"></span>
+                    <span class="lk-t"><img src="images/tiles/13.png?v=2" alt="" draggable="false"></span>
+                    <span class="lk-t pair"><img src="images/tiles/22.png?v=2" alt="" draggable="false"></span>
+                    <i class="lk-hole"></i><i class="lk-hole"></i>
+                    <span class="lk-t pair"><img src="images/tiles/22.png?v=2" alt="" draggable="false"></span>
+                    <span class="lk-t"><img src="images/tiles/31.png?v=2" alt="" draggable="false"></span>
+                    <span class="lk-t"><img src="images/tiles/9.png?v=2" alt="" draggable="false"></span>
+                    <span class="lk-t"><img src="images/tiles/18.png?v=2" alt="" draggable="false"></span>
+                    <span class="lk-t"><img src="images/tiles/28.png?v=2" alt="" draggable="false"></span>
+                </div></div></div>
             </div>
             <h3>歇一会儿 · 连连看</h3>
-            <p>138 张牌，相同对连消光，有奖励</p>
+            <p>138 张牌，相同对连消光，每天前 3 局有奖励</p>
             <div class="push">
                 <button class="btn ghost big" id="btnLinkGame" type="button" style="width:100%">来一局</button>
             </div>
