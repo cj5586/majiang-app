@@ -1,14 +1,15 @@
 {
   "name": "majiang-app-frontend",
-  "version": "2.0.199",
+  "version": "2.0.200",
   "private": true,
   "description": "青岛麻将前端纯函数单测（O-23）：不引打包器，node --test 直接跑 assets 里的 js",
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "check:js": "node scripts/check_js_syntax.mjs",
     "lint:js": "node scripts/check_js_conventions.mjs",
+    "lint:ids": "node scripts/check_js_ids.mjs",
     "lint:eslint": "node scripts/check_js_eslint.mjs",
-    "check": "npm run check:js && npm run lint:js && npm run lint:eslint && npm test"
+    "check": "npm run check:js && npm run lint:js && npm run lint:ids && npm run lint:eslint && npm test"
   },
   "engines": {
     "node": ">=20.11"

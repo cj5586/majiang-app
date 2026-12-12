@@ -12560,3 +12560,35 @@ PC 首页那条「今日任务」和「导出运行日志」也不搬——它�
 - 截图对照：`app-home-1290.png` 与 `pc-home-1440.png` 同屏比，连看卡再各裁一张特写
   （`app-link-card.png` / `pc-link-card.png`），牌序、空槽、连线、闪光、金描边逐项对得上。
 - 门禁构建见下一条（`assembleDebug testDebugUnitTest` + `releaseCheck`）。
+
+### 七、测试提上来的 BUG-129：牌阵 id 撞号（2.0.200）
+
+测试这一刀扎得准：**首页新牌阵的 `id="linkBoard"` 和连连看游戏棋盘同名。**
+
+`$()` 就是 `document.getElementById`，只返回 DOM 里靠前的那个；`mountViews()` 的拼接顺序是
+`VIEW_HOME + … + VIEW_LINK`，首页在前。所以进一局连连看时，`linkPaint()` 把 138 个 `.link-cell`
+写进了**首页那张卡**、把 `width` 写成 963px，游戏棋盘一片空白；返回首页也不复原，必须杀进程。
+这是上一节「把 PC 首页搬过来」亲手埋的，测试给的现象、行号、修法都对。
+
+修法照测试建议、只动新增的那一侧（游戏页那 6 处 `$('linkBoard')` 一行没碰）：
+
+1. 模板：`<div class="lk-board" id="linkBoard">` → `<div class="lk-home-board" id="lkHomeBoard">`
+   （class 一并改名，免得以后有人写 `.lk-board` 又和游戏页的 wrap 撞上）；
+2. `v2.css` v2.75 段里 16 处 `#home #linkBoard` 跟着改名；
+3. 翻转彩蛋的选择器 `#linkBoard .lk-t` → `#lkHomeBoard .lk-t`。
+
+验证（无头 Chrome 1290×580@2x，CDP 里点着走）：
+
+| 阶段 | 首页牌阵 | 游戏棋盘 | 游戏棋盘 inline width |
+| --- | --- | --- | --- |
+| 首页初始 | 12 格 / 10 张 .lk-t / 无 inline | 0 张 | 无 |
+| 进连连看 | **12 格 / 10 张（未被写脏）** | **138 张** | 1239px |
+| 返回首页 | 12 格 / 10 张 | 138（隐藏保留） | 1239px |
+| 再进 → 再返回 | 12 格 / 10 张 | 138 张 | 1239px |
+
+顺带补了防复犯的门禁：新增 `scripts/check_js_ids.mjs`，把每份前端（Android assets 与 iOS apple/www）
+的所有模板拼起来按 `id="…"` 去重，重名直接让 `npm run check` 失败。两份副本各自统计，
+副本之间同名不算冲突。现在是 Android 43 个模板 320 处 id、iOS 43 个模板 293 处 id，都无重复。
+`package.json` 的 `check` 链里插在 `lint:js` 与 `lint:eslint` 之间。
+
+**一次教训**：以后往首页加带 id 的结构，先跑 `npm run lint:ids`，别等测试拿着现象来找。

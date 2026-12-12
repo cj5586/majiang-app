@@ -93,7 +93,7 @@ var VIEW_HOME = `
         <article class="mode" id="modeLink">
             <i class="card-glow"></i>
             <div class="art">
-                <div class="link-art"><div class="lk-stage" id="lkStage"><div class="lk-board" id="linkBoard">
+                <div class="link-art"><div class="lk-stage" id="lkStage"><div class="lk-home-board" id="lkHomeBoard">
                     <span class="lk-t"><img src="images/tiles/27.png?v=2" alt="" draggable="false"></span>
                     <span class="lk-t"><img src="images/tiles/26.png?v=2" alt="" draggable="false"></span>
                     <span class="lk-t"><img src="images/tiles/30.png?v=2" alt="" draggable="false"></span>

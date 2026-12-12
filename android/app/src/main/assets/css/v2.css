@@ -5351,7 +5351,7 @@ html.legacy #home .axis-spin { animation: none !important; }
     pointer-events: none;
 }
 
-#home #linkBoard {
+#home #lkHomeBoard {
     position: relative !important;
     display: grid !important;
     /* 三行均分艺术区高度，牌在格内居中，整片牌阵撑满可用空间 */
@@ -5367,7 +5367,7 @@ html.legacy #home .axis-spin { animation: none !important; }
 }
 
 /* 一张牌：高度跟满格子，宽度由宽高比推出来 */
-#home #linkBoard .lk-t {
+#home #lkHomeBoard .lk-t {
     position: relative;
     overflow: hidden;
     height: 100%;
@@ -5378,10 +5378,10 @@ html.legacy #home .axis-spin { animation: none !important; }
     box-shadow: 0 .35vh .8vh rgba(0, 0, 0, .5), inset 0 0 0 1px rgba(255, 255, 255, .6);
     opacity: .9;
 }
-#home #linkBoard .lk-t img { display: block; width: 100%; height: 100%; object-fit: contain; }
+#home #lkHomeBoard .lk-t img { display: block; width: 100%; height: 100%; object-fit: contain; }
 
 /* 还没连上的牌压一层薄暗，别跟连上的一对抢视线 */
-#home #linkBoard .lk-t::after {
+#home #lkHomeBoard .lk-t::after {
     content: '';
     position: absolute;
     inset: 0;
@@ -5390,19 +5390,19 @@ html.legacy #home .axis-spin { animation: none !important; }
 }
 
 /* 连上的那一对：金描边 + 呼吸光 */
-#home #linkBoard .lk-t.pair {
+#home #lkHomeBoard .lk-t.pair {
     opacity: 1;
     border-color: rgba(255, 216, 138, .95);
     animation: lkPair 2.4s ease-in-out infinite;
 }
-#home #linkBoard .lk-t.pair::after { display: none; }
+#home #lkHomeBoard .lk-t.pair::after { display: none; }
 @keyframes lkPair {
     0%, 100% { box-shadow: 0 0 0 1px rgba(255, 222, 150, .55), 0 0 1.1vh rgba(255, 188, 86, .40), 0 .3vh .7vh rgba(0, 0, 0, .5); }
     50%      { box-shadow: 0 0 0 1px rgba(255, 240, 190, .95), 0 0 2.1vh rgba(255, 198, 98, .70), 0 .3vh .7vh rgba(0, 0, 0, .5); }
 }
 
 /* 刚消掉的空槽：四条边是会走的虚线（蚂蚁线），里面留一点余温 */
-#home #linkBoard .lk-hole {
+#home #lkHomeBoard .lk-hole {
     position: relative;
     display: block;
     height: 100%;
@@ -5427,7 +5427,7 @@ html.legacy #home .axis-spin { animation: none !important; }
 }
 
 /* 两个空槽之间那道连线：深色脊线打底，上面跑亮金色的虚线 */
-#home #linkBoard .lk-hole::before {
+#home #lkHomeBoard .lk-hole::before {
     content: '';
     position: absolute;
     top: 50%;
@@ -5452,7 +5452,7 @@ html.legacy #home .axis-spin { animation: none !important; }
 }
 
 /* 两格接缝处那颗闪光 */
-#home #linkBoard .lk-hole:nth-of-type(2)::after {
+#home #lkHomeBoard .lk-hole:nth-of-type(2)::after {
     content: '';
     position: absolute;
     left: 0;
@@ -5470,10 +5470,10 @@ html.legacy #home .axis-spin { animation: none !important; }
 }
 
 /* 老内核 / 关掉动效时保持静态成品 */
-html.legacy #home #linkBoard .lk-t.pair,
-html.legacy #home #linkBoard .lk-hole,
-html.legacy #home #linkBoard .lk-hole::before,
-html.legacy #home #linkBoard .lk-hole:nth-of-type(2)::after { animation: none !important; }
+html.legacy #home #lkHomeBoard .lk-t.pair,
+html.legacy #home #lkHomeBoard .lk-hole,
+html.legacy #home #lkHomeBoard .lk-hole::before,
+html.legacy #home #lkHomeBoard .lk-hole:nth-of-type(2)::after { animation: none !important; }
 
 /* 牌阵不允许压到卡片边框外面 */
 #home .mode .link-art {
@@ -5485,9 +5485,9 @@ html.legacy #home #linkBoard .lk-hole:nth-of-type(2)::after { animation: none !i
 }
 
 /* 整牌绕纵轴翻转：选择器换到新的牌阵上 */
-#home .link-art #linkBoard { perspective: 720px; }
-#home .link-art #linkBoard .lk-t { transform-style: preserve-3d; }
-#home .link-art #linkBoard .lk-t.axis-spin {
+#home .link-art #lkHomeBoard { perspective: 720px; }
+#home .link-art #lkHomeBoard .lk-t { transform-style: preserve-3d; }
+#home .link-art #lkHomeBoard .lk-t.axis-spin {
     transform-origin: 50% 50%;
     animation: homeAxisYSpin 1.05s ease-in-out;
 }
