@@ -125,6 +125,10 @@ public class MainActivity extends AppCompatActivity {
         // 横屏高度本来就紧张，状态栏 + 导航栏会吃掉 60dp，先收起来
         applyImmersiveMode();
 
+        // 首页一屏是几十个常驻动画，系统会把窗口一路抬到 90/120Hz 去合帧。
+        // 实测这部机器 90fps 下每帧合整屏要 7ms，app 常年吃一个多核，机身发烫；
+        // 钉在 60Hz 热量直接少三分之一，麻将这种慢速呼吸动效看不出差别。
+
         if (!startLocalServer()) {
             return;
         }

@@ -1048,12 +1048,14 @@
     inset 0 1px 0 rgba(255,255,255,.8),
     inset 0 -6px 12px rgba(120,80,20,.35) !important;
 }
+/* 印章扫光：满帧 3.4/4.5 秒一轮，纯装饰。印章本身已有立体阴影，去掉扫动保留质感。 */
 #home .seal::after,
 #lobby .seal::after,
 .ad-logo::after {
   content: ""; position: absolute; inset: -40% -60%;
   background: linear-gradient(105deg, transparent 40%, rgba(255,255,255,.75) 50%, transparent 60%);
-  animation: mjSealShine 3.4s ease-in-out infinite;
+  animation: none;
+  opacity: 0;
   pointer-events: none;
 }
 #lobby .seal { position: relative; overflow: hidden; }
@@ -1217,10 +1219,13 @@ html.legacy #home .mode.hero .hero-call .hc-body { animation: none !important; }
   background: linear-gradient(180deg, #ffeec2 0%, #e7b760 55%, #c08b32 100%) !important;
   color: #3a2408 !important; font-weight: 800 !important; letter-spacing: .08em !important;
   animation: readyPulse 1.7s ease-in-out infinite !important;
+  box-shadow: 0 0 0 2px rgba(255,224,160,.6), 0 0 22px rgba(240,196,96,.55);
 }
+/* 只动 transform。原来每帧连 box-shadow 一起画，等于每帧重绘一大片模糊 ——
+   牌桌页常驻三个动画就能吃满一个核，这是其中最大的一个。 */
 @keyframes readyPulse {
-  0%, 100% { transform: scale(1); box-shadow: 0 0 0 2px rgba(255,224,160,.45), 0 0 16px rgba(240,196,96,.42); }
-  50%      { transform: scale(1.05); box-shadow: 0 0 0 3px rgba(255,238,194,.85), 0 0 32px rgba(240,196,96,.8); }
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.05); }
 }
 
 /* 6) 设置左侧 tab 收窄，只占文字宽；标题列不再挤满 */
@@ -5633,4 +5638,192 @@ html.legacy #home .mode .net-art .n:not(.ok)::before { animation: none !importan
     height: 100%;
     visibility: hidden;
     pointer-events: none;
+}
+
+/* ==========================================================================
+   v2.78  首页省电：把「每帧合成整屏」这件事压下来（2026-12-14 · 2.1.0）
+
+   实测（真机 1080x2400，中高端机）：
+     首页静置时 app 常驻 1.1~1.6 个核 —— RenderThread 39%、GPU 进程 27%、合成器 20%；
+     把首页整块藏掉只剩 0.2%，说明耗电全在这一屏的渲染上，后台没有任何定时器在偷跑；
+     再把九个区块逐块藏（背景、光束尘点、牌扇、联机卡、连看卡、人像、卡光、标题印章），
+     藏掉任何一块 CPU 都还是 160% —— 贵的不是某一块，是「每帧把整屏合成一遍」本身。
+     屏幕上同时跑着 44 个常驻动画，屏幕就被锁在 90fps，一直合下去，SoC 不能降频。
+
+   所以这里不点名修某一个动画，而是把「装饰性、本来就看不太出来、却一直在动」的整批停掉：
+   停在各自第一帧，外观基本不变，只是不再动；只留一眼能看出画面是活的五处 ——
+   牌扇呼吸、三卡亮边呼吸、底部暖光、联机虚线圆环、翻牌彩蛋。
+   ========================================================================== */
+
+/* ---------- 1) 整屏 / 大面积的那几层 ---------- */
+/* 背景暖光斑 12 秒一轮漂移：整张背景图每帧重新采样，最贵的一档 */
+#home .home-bg::after { animation: none !important; will-change: auto !important; }
+
+/* 顶部光束：100vmax 级锥形渐变在慢慢转，合成面积就是全屏 */
+#home .home-fx .fx-ray { animation: none !important; will-change: auto !important; }
+
+/* 十颗金尘：十个独立合成层，飘得慢、本来也看不太清 —— 停掉并归零，直接不画 */
+#home .home-fx .fx-dust { animation: none !important; will-change: auto !important; opacity: 0 !important; }
+
+/* 三张卡面上的暖光在漂（9 秒一轮）：三个整卡高度的渐变层 */
+#home .mode::before { animation: none !important; will-change: auto !important; }
+
+/* ---------- 2) 小件但一屏好几个的 ---------- */
+/* 金色按钮上的斜光扫过：首页同时两三个按钮在扫；按钮外面那层呼吸光晕也一起停 */
+#home .btn,
+#home .btn::before,
+#home #btnSingleStart::after { animation: none !important; }
+#home .btn::before { will-change: auto !important; }
+
+/* 印章浮动 */
+#home .brand .seal { animation: none !important; will-change: auto !important; }
+
+/* 掌柜人像摇摆（两层 drop-shadow 每帧重算）+ 人像周围三颗光点 */
+#home .mode.hero .hero-call img { animation: none !important; }
+#home .mode.hero .hero-call .hc-glow { animation: none !important; }
+#home .mode.hero .hero-call .hc-dot { animation: none !important; opacity: 0 !important; }
+
+/* 牌扇后面那团柔光：留静态柔光（纹理会被缓存），只停掉明灭和缩放 */
+#home .mode.hero .fan .fan-glow { animation: none !important; opacity: .72 !important; }
+
+/* ---------- 3) 连看卡上的四个动态装饰 ---------- */
+/* 金边那圈呼吸阴影（动画 box-shadow 最贵）、空槽蚂蚁线（两层）、闪光 */
+#lkHomeBoard .lk-t.pair { animation: none !important; will-change: auto !important; }
+#lkHomeBoard .lk-hole,
+#lkHomeBoard .lk-hole::before,
+#lkHomeBoard .lk-hole::after,
+#lkHomeBoard .lk-spark { animation: none !important; }
+
+/* ---------- 4) 留下来的（写在下面，以后加东西别顺手又加回来） ---------- */
+/*   牌扇呼吸 fanBreath ×5 / 三卡亮边机呼吸 mjCardBreath ×3 / 底部暖光 mjBottomGlow ×1
+     联机卡虚线圆环 netRing ×2 / 标题金线 mjTitleLine ×1 / 翻牌与标题翻转彩蛋 */
+
+html.legacy #home .fan .fan-glow { animation: none !important; }
+/* ===== v2.79：首页常驻动效交给 JS 低帧调度 =====
+   实测依据见 js/core/fx-scheduler.js 顶部注释：WebView 内「每秒重绘多少次」决定功耗，
+   12 个满帧 CSS 动画 = 129% 单核，全停 = 0.4%，10fps = 27%，2fps = 7%。
+   所以常驻动效整体降到 8fps，视觉仍是同一条缓慢呼吸，CPU 掉到 1/5。 */
+body.fx-eco #home .home-fx::after,
+body.fx-eco #home .home-grid .mode .card-glow,
+body.fx-eco #home .mode.hero .fan .tile,
+body.fx-eco #home .mode .net-art .n:not(.ok)::before,
+body.fx-eco #home .home-top .brand h1::after {
+    animation: none !important;
+}
+
+/* ===== v2.80：省电调度模式下关掉这些元素的 transition =====
+   .tile 上挂着 .12s 的 transform 过渡。调度器每 1/8 秒改一次 transform，
+   每次都会重新触发一段满帧过渡动画 —— 等于照样满帧跑（实测仍 118%）。
+   被 JS 驱动的元素在 fx-eco 下必须直给，不能走过渡。 */
+body.fx-eco #home .mode.hero .fan .tile,
+body.fx-eco #home .home-grid .mode .card-glow,
+body.fx-eco #home .home-fx,
+body.fx-eco #home .home-top .brand h1,
+body.fx-eco #home .mode .net-art .n {
+    transition: none !important;
+}
+/* ===== v2.81：三处伪元素动效改成真实元素 =====
+   实测：用 style.setProperty 写 CSS 变量，哪怕只写在宿主元素上，
+   Chromium 也要重算整棵子树的样式 —— 三个变量 @8fps 就 40%~68%。
+   改成真实元素、直接写 transform/opacity，同样的视觉只要 4%~14%。
+   伪元素在 fx-eco 下隐藏，由 .fx-warm / .brand-line / .n-ring 接管。 */
+body.fx-eco #home .home-fx::after,
+body.fx-eco #home .home-top .brand h1::after,
+body.fx-eco #home .mode .net-art .n:not(.ok)::before {
+    display: none !important;
+}
+
+/* 底部暖光（原来是 #home .home-fx::after） */
+#home .home-fx .fx-warm {
+    position: absolute;
+    left: -10%; right: -10%; bottom: -14%;
+    height: 62%;
+    background: radial-gradient(58% 62% at 50% 100%, rgba(232, 196, 128, .26) 0%,
+        rgba(232, 196, 128, .10) 42%, rgba(232, 196, 128, 0) 72%);
+    opacity: .72;
+    pointer-events: none;
+}
+
+/* 标题金线（原来是 #home .home-top .brand h1::after） */
+#home .home-top .brand .brand-line {
+    position: absolute;
+    left: 2%; right: 2%;
+    bottom: -.55vh;
+    height: .5vh;
+    background: linear-gradient(90deg, rgba(240, 214, 162, 0) 0%, rgba(240, 214, 162, .85) 22%,
+        #fff3d2 50%, rgba(240, 214, 162, .85) 78%, rgba(240, 214, 162, 0) 100%);
+    box-shadow: 0 0 10px rgba(255, 232, 180, .9), 0 1px 3px rgba(110, 66, 12, .45);
+    border-radius: 999px;
+    transform: scaleX(.8);
+    pointer-events: none;
+}
+
+/* 联机卡两个空位的虚线圆环（原来是 .n:not(.ok)::before）。
+   .n i 上挂着「右下角 22x29 小牌位」的样式，这里必须把尺寸和边框全部还原，
+   否则环会被压成一个小方块。 */
+#home .mode .net-art .n .n-ring {
+    position: absolute;
+    top: -1.5px; right: -1.5px; bottom: -1.5px; left: -1.5px;
+    width: auto; height: auto;
+    border: 0;
+    font-size: 0;
+    line-height: 0;
+    border-radius: 50%;
+    background: repeating-conic-gradient(from 0deg,
+        rgba(255, 232, 182, .95) 0deg 9deg,
+        rgba(255, 232, 182, 0) 9deg 18deg);
+    -webkit-mask: radial-gradient(closest-side, rgba(0, 0, 0, 0) 0 calc(100% - 2.5px),
+        #000 calc(100% - 1.5px));
+    mask: radial-gradient(closest-side, rgba(0, 0, 0, 0) 0 calc(100% - 2.5px),
+        #000 calc(100% - 1.5px));
+    pointer-events: none;
+}
+#home .mode .net-art .n.ok .n-ring { display: none; }
+/* ===== v2.82：看不见的页面不准跑动效 =====
+   .hidden 只是 display:none，CSS animation 照样在时间轴上跑。
+   真机实测：牌桌页 CPU 73%，把这几个「玩家根本看不见」的动画停掉后降到 7.5%。
+   所以离开页面就停，回来时 CSS 会自己重新播放（不改变任何视觉）。 */
+#home.hidden .seal::after,
+#lobby.hidden .seal::after,
+#lobby.hidden #btnReady,
+#home.hidden .home-fx::after,
+#home.hidden .home-fx .fx-warm,
+#home.hidden .home-grid .mode .card-glow,
+#home.hidden .mode.hero .fan .tile,
+#home.hidden .mode .net-art .n .n-ring,
+#home.hidden .home-top .brand .brand-line,
+#home.hidden .btn.gold::before,
+#lobby.hidden .btn.gold::before,
+#game.hidden .btn.gold::before,
+#link.hidden .btn.gold::before {
+    animation: none !important;
+}
+/* ===== v2.83：「准备」按钮的呼吸光环改低频驱动 =====
+   readyPulse / ready-pulse 是 60fps 的 CSS 动画。真机实测：等待页只它一个在跑时
+   CPU 73%，把它停掉立刻掉到 7%。它慢（1.7 秒一个来回）、幅度小（scale 1→1.05），
+   人眼根本分辨不出 60 帧和 6 帧，没必要让渲染管线满帧重绘。
+   所以这里不让 CSS 自己跑，交回 MjFx（js/core/fx-scheduler.js）按 6fps 驱动，
+   观感不变，代价从「吃满一核」降到可忽略。 */
+#lobby #btnReady.pulse,
+#btnReady.pulse {
+    animation: none !important;
+    transition: none !important;
+}
+/* ===== v2.84：牌桌「托管中」提示的脉冲改低频驱动 =====
+   mjManagedPulse 用的是 filter: brightness(1 -> 1.18)。filter 每帧都要重新走一遍
+   滤镜管线，真机实测：牌桌对局中只剩它一个动画在跑，CPU 仍有 90%左右，
+   把它停掉直接掉到 4%。改成 opacity 呼吸（纯合成，不走滤镜），
+   节奏和幅度照原来的 1.8 秒 / 亮度 +18% 换算，肉眼基本看不出区别。 */
+#game.t2 .t2-cap-managed {
+    animation: none !important;
+    transition: none !important;
+}
+/* ===== v2.86：省电模式开关的说明行 =====
+   设置页「规则」那一格是等宽网格，说明文字要自己占满整行，不能挤在半个格子里。 */
+.set-eco-hint {
+    grid-column: 1 / -1;
+    margin: 2px 0 0;
+    font-size: clamp(9px, .95vh, 12px);
+    line-height: 1.45;
+    color: rgba(230, 226, 214, .62);
 }

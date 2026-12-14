@@ -258,3 +258,16 @@ function openJoinQr() {
 function closeJoinQr() {
     hide($('joinQrModal'));
 }
+/* 「准备」按钮的金色呼吸光环：改由 MjFx 低频驱动（v2.83）
+   与 CSS 里 readyPulse 同一节奏（1.7 秒一个来回、scale 1→1.05），
+   但不再让渲染管线满帧重绘；按钮不可点（没有 pulse 类）时自动不动。 */
+(function () {
+    if (!window.MjFx) { return; }
+    window.MjFx.add(function (seconds) {
+        var button = document.getElementById('btnReady');
+        if (!button || !button.classList.contains('pulse')) { return; }
+        var phase = (seconds % 1.7) / 1.7;
+        var scale = 1 + 0.05 * (0.5 - 0.5 * Math.cos(phase * 6.283185307));
+        button.style.transform = 'scale(' + scale.toFixed(3) + ')';
+    });
+})();

@@ -622,6 +622,7 @@ function bindHome() {
 
     // 首页插画牌面的翻转彩蛋（纯展示，不影响任何对局逻辑）
     bindHomeShowcase();
+    startHomeAmbientFx();
 }
 
 /* ------------------------------------------------------------------ */
@@ -641,7 +642,10 @@ var HOME_SHOWCASE = {
     titleSelector: '.brand-title',
     titleClass: 'title-x-flip',
     titleMinDelayMs: 7000,
-    titleMaxDelayMs: 14000
+    titleMaxDelayMs: 14000,
+    // 每次进首页只演这么久，之后彻底停手（满帧 3D 翻转一直循环会顶满一个核）
+    windowMs: 30000,
+    until: 0
 };
 
 /**
@@ -687,6 +691,9 @@ function startHomeTileSpin() {
 
     /** 挑一批翻，然后排下一次 */
     function spinOneGroup() {
+        if (Date.now() > HOME_SHOWCASE.until) {
+            return;
+        }
         var idle = collectIdleTiles();
         var count = Math.min(Math.random() < 0.5 ? 1 : 2, idle.length);
         for (var index = 0; index < count; index++) {
@@ -707,6 +714,9 @@ function startHomeTileSpin() {
 function startHomeTitleFlip() {
     /** 翻一次标题，然后排下一次 */
     function flipTitleOnce() {
+        if (Date.now() > HOME_SHOWCASE.until) {
+            return;
+        }
         var title = document.querySelector(HOME_SHOWCASE.titleSelector);
         if (title && !title.classList.contains(HOME_SHOWCASE.titleClass)) {
             flashClass(title, HOME_SHOWCASE.titleClass, 1000);
@@ -724,10 +734,13 @@ function startHomeTitleFlip() {
  * 老内核（Android 7/8 旧 WebView）3D 层叠会闪，整套不启。
  */
 function bindHomeShowcase() {
-    if (homeShowcaseStarted) {
+    if (document.documentElement.classList.contains('legacy')) {
         return;
     }
-    if (document.documentElement.classList.contains('legacy')) {
+    // 彩蛋是满帧 3D 动画，一直循环会把 CPU 顶在满核。
+    // 每次进首页只演一段（SHOWCASE_WINDOW_MS），演完就停手，回首页重新计时。
+    HOME_SHOWCASE.until = Date.now() + HOME_SHOWCASE.windowMs;
+    if (homeShowcaseStarted) {
         return;
     }
     homeShowcaseStarted = true;
@@ -1090,4 +1103,77 @@ function bindHomeFoot() {
             }
         };
     }
+}
+/* 首页常驻装饰动效：从 CSS animation 改由 MjFx 统一按 8fps 驱动（v2.79）。
+   见 js/core/fx-scheduler.js 顶部：WebView 里满帧动画会吃满一个 CPU 核。 */
+function startHomeAmbientFx() {
+    if (!window.MjFx) {
+        return;
+    }
+    var home = document.getElementById('home');
+    if (!home) {
+        return;
+    }
+    var tiles = [];
+    var fan = document.getElementById('homeFan');
+    if (fan) {
+        tiles = Array.prototype.slice.call(fan.querySelectorAll('.tile'));
+    }
+    var glows = Array.prototype.slice.call(home.querySelectorAll('.home-grid .mode .card-glow'));
+    var warm = home.querySelector('.home-fx .fx-warm');
+    var brandLine = home.querySelector('.home-top .brand .brand-line');
+    var rings = Array.prototype.slice.call(home.querySelectorAll('.mode .net-art .n .n-ring'));
+
+    var tileData = tiles.map(function (element) {
+        var css = window.getComputedStyle(element);
+        return {
+            element: element,
+            r: parseFloat(css.getPropertyValue('--r')) || 0,
+            y: parseFloat(css.getPropertyValue('--y')) || 0,
+            rIn: parseFloat(css.getPropertyValue('--r-in')) || 0,
+            yIn: parseFloat(css.getPropertyValue('--y-in')) || 0,
+            delay: parseFloat(css.getPropertyValue('animation-delay')) || 0
+        };
+    });
+
+    document.body.classList.add('fx-eco');
+    window.MjFx.clear();
+    window.MjFx.resume();
+    window.MjFx.add(function (seconds) {
+        // 牌扇 3.6 秒一轮轻合轻开，5 张依次错开 0.09 秒
+        var index;
+        for (index = 0; index < tileData.length; index++) {
+            var data = tileData[index];
+            var phase = ((seconds + data.delay) % 3.6) / 3.6;
+            var wave = 0.5 - 0.5 * Math.cos(phase * Math.PI * 2);
+            var rotate = data.r + (data.rIn - data.r) * wave;
+            var shift = data.y + (data.yIn - data.y) * wave;
+            data.element.style.transform = 'rotate(' + rotate.toFixed(2) + 'deg) translateY('
+                + shift.toFixed(2) + 'px)';
+        }
+        // 三张卡的呼吸光 6.6 秒，三张错开 2.2 秒
+        for (index = 0; index < glows.length; index++) {
+            var glowPhase = ((seconds + index * 2.2) % 6.6) / 6.6;
+            var glowWave = 0.5 - 0.5 * Math.cos(glowPhase * Math.PI * 2);
+            glows[index].style.opacity = (0.35 + 0.65 * glowWave).toFixed(3);
+        }
+        // 底部暖光 9 秒（真实元素，不走 CSS 变量：实测写 root 变量会触发全文档重算，8fps 就 40%+）
+        if (warm) {
+            var bottomPhase = (seconds % 9) / 9;
+            var bottomWave = 0.5 - 0.5 * Math.cos(bottomPhase * Math.PI * 2);
+            warm.style.opacity = (0.45 + 0.55 * bottomWave).toFixed(3);
+        }
+        // 标题金线 5.4 秒缩放+明暗
+        if (brandLine) {
+            var titlePhase = (seconds % 5.4) / 5.4;
+            var titleWave = 0.5 - 0.5 * Math.cos(titlePhase * Math.PI * 2);
+            brandLine.style.transform = 'scaleX(' + (0.6 + 0.4 * titleWave).toFixed(3) + ')';
+            brandLine.style.opacity = (0.6 + 0.4 * titleWave).toFixed(3);
+        }
+        // 联机卡两个空位的虚线圆环 10 秒转一圈（两个错开半圈）
+        for (index = 0; index < rings.length; index++) {
+            rings[index].style.transform = 'rotate('
+                + ((seconds % 10) / 10 * 360 + index * 180).toFixed(1) + 'deg)';
+        }
+    });
 }

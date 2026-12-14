@@ -18,6 +18,15 @@ function showScreen(name) {
             hide($(id));
         }
     });
+    // 装饰动效（呼吸/流光/圆环/托管提示）由调度器按低帧驱动，
+    // 离开这些页面立即停，否则定时器会在看不见的地方空转。
+    if (window.MjFx) {
+        if (name === 'home' || name === 'lobby' || name === 'game') {
+            window.MjFx.resume();
+        } else {
+            window.MjFx.stop();
+        }
+    }
     // display:none 不会停止解码：只恢复当前场景的组，离开后立即真正 pause
     if (window.VideoKit) {
         if (name === 'home') {
@@ -440,3 +449,16 @@ function render(view) {
     showScreen('game');
     renderGame(view);
 }
+/* 「托管中」提示的脉冲：改由 MjFx 低频驱动（v2.84）
+   原来 CSS 用 filter: brightness 满帧跑，牌桌对局中单它一个就吃掉 90% CPU。
+   这里换成 opacity 呼吸（0.82 ↔ 1，1.8 秒一个来回），走合成不走滤镜。 */
+(function () {
+    if (!window.MjFx) { return; }
+    window.MjFx.add(function (seconds) {
+        var label = document.getElementById('meManaged');
+        if (!label || label.classList.contains('hidden')) { return; }
+        var phase = (seconds % 1.8) / 1.8;
+        var alpha = 0.82 + 0.18 * (0.5 - 0.5 * Math.cos(phase * 6.283185307));
+        label.style.opacity = alpha.toFixed(3);
+    });
+})();

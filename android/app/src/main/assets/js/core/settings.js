@@ -45,6 +45,8 @@ var DEFAULTS = {
     tingHint: true,
     /* 震动反馈（O-19）：轮到你、被吃碰杠、兜底前各短震一下。纯本地，不传给服务端 */
     vibrate: true,
+    /* 省电模式：停掉常驻装饰动效（首页呼吸/流光/圆环、牌桌托管提示），翻牌与出牌这些操作动效保留。纯本地，不传给服务端 */
+    ecoMode: false,
     turnSeconds: 15,
     /* 电脑难度：low / mid / high，默认中级 */
     aiLevel: 'mid'
@@ -199,6 +201,7 @@ function settingsFromForm() {
         allowChi: $('setChi').checked,
         tingHint: $('setTingHint').checked,
         vibrate: $('setVibrate') ? $('setVibrate').checked : true,
+        ecoMode: $('setEcoMode') ? $('setEcoMode').checked : false,
         turnSeconds: Math.max(5, Math.min(60, parseInt($('setTurnSeconds').value, 10) || 15)),
         aiLevel: (function () {
             var element = document.querySelector('input[name="setAiLevel"]:checked');
@@ -220,11 +223,42 @@ function fillForm(s) {
     if (vb) {
         vb.checked = s.vibrate === undefined ? true : !!s.vibrate;
     }
+    var eco = $('setEcoMode');
+    if (eco) {
+        eco.checked = s.ecoMode === undefined ? false : !!s.ecoMode;
+    }
     $('setTurnSeconds').value = s.turnSeconds || 15;
     var target = s.aiLevel || 'mid';
     document.querySelectorAll('input[name="setAiLevel"]').forEach(function (el) {
         el.checked = el.value === target;
     });
+}
+
+/**
+ * 省电模式：把「常驻装饰动效」全停，操作动效照旧。
+ *
+ * <p>常驻装饰动效（首页牌扇呼吸、标题金线、暖光、联机圆环、牌桌托管提示）都由
+ * js/core/fx-scheduler.js 按 6fps 驱动，这里把调度器整个停掉即可；
+ * 翻牌、出牌入河、摸牌这些 CSS 一次性动画不走调度器，不受影响。
+ *
+ * @param on 是否开启省电模式
+ */
+function applyEcoMode(on) {
+    var enabled = !!on;
+    if (document.body) {
+        document.body.classList.toggle('fx-off', enabled);
+    }
+    if (!window.MjFx) {
+        return;
+    }
+    if (enabled) {
+        window.MjFx.stop();
+    } else if (typeof currentScreen === 'string') {
+        // 只有站在有装饰动效的页面时才恢复，别让它在结算页空转
+        if (currentScreen === 'home' || currentScreen === 'lobby' || currentScreen === 'game') {
+            window.MjFx.resume();
+        }
+    }
 }
 
 /**
@@ -805,7 +839,9 @@ async function refreshBackupStatus() {
 }
 
 function initSettings() {
-    fillForm(loadSettings());
+    var initial = loadSettings();
+    fillForm(initial);
+    applyEcoMode(initial.ecoMode);
     // 启动这一遍只认本机存的那份，不回写服务端：否则本机刚清过缓存时，
     // 会拿默认值把服务端记着的那套盖掉，syncSkinsFromServer 就再也读不回来了
     applySkin('theme', readStore(THEME_KEY) || SKINS.theme.fallback, false);
@@ -874,11 +910,13 @@ function initSettings() {
         if (typeof refreshHomeRules === 'function') {
             refreshHomeRules();
         }
+        applyEcoMode(value.ecoMode);
         hide($('settingsModal'));
     });
     $('btnResetSettings').addEventListener('click', function () {
         fillForm(DEFAULTS);
         writeStore(STORE_KEY, Object.assign({}, DEFAULTS, {__v: SETTINGS_VERSION}));
+        applyEcoMode(DEFAULTS.ecoMode);
         resetSkins();
         // 字号也是设置的一部分：恢复默认要回到「标准」，不能停在特大
         applyFont('std');

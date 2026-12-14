@@ -12,13 +12,14 @@ var VIEW_HOME = `
         <i class="fx-dust d1"></i><i class="fx-dust d2"></i><i class="fx-dust d3"></i><i class="fx-dust d4"></i>
         <i class="fx-dust d5"></i><i class="fx-dust d6"></i><i class="fx-dust d7"></i><i class="fx-dust d8"></i>
         <i class="fx-dust d9"></i><i class="fx-dust d10"></i>
+        <i class="fx-warm"></i>
     </div>
 
     <header class="home-top">
         <div class="brand">
             <div class="seal">雀</div>
             <div>
-                <h1><span class="brand-title">青岛麻将</span></h1>
+                <h1><span class="brand-title">青岛麻将</span><i class="brand-line" aria-hidden="true"></i></h1>
                 <div class="sub" id="homeSub">栈桥夜色 · 一桌四人 · 混牌翻番</div>
             </div>
         </div>
@@ -78,8 +79,8 @@ var VIEW_HOME = `
                 <div class="net-art">
                     <span class="n ok" id="netMe">我<i><img src="images/tiles/30.png?v=2" alt="北" draggable="false"></i></span><span class="link"></span>
                     <span class="n ok" id="netFriend">张<i><img src="images/tiles/27.png?v=2" alt="东" draggable="false"></i></span><span class="link"></span>
-                    <span class="n">?</span><span class="link"></span>
-                    <span class="n">?</span>
+                    <span class="n">?<i class="n-ring" aria-hidden="true"></i></span><span class="link"></span>
+                    <span class="n">?<i class="n-ring" aria-hidden="true"></i></span>
                 </div>
             </div>
             <h3>快快，就等你了</h3>
