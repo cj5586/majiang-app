@@ -51,6 +51,7 @@ var VIEW_HOME = `
                 <span class="tag-rec">推荐</span>
                 <!-- 原型是动态风扇，我们用 CSS 旋转替代，避免动画循环卡老机 -->
                 <div class="fan" id="homeFan">
+                    <i class="fan-glow"></i>
                     <div class="tile"><img class="face" src="images/tiles/19.png?v=2" alt="" draggable="false"></div>
                     <div class="tile"><img class="face" src="images/tiles/20.png?v=2" alt="" draggable="false"></div>
                     <div class="tile"><img class="face" src="images/tiles/21.png?v=2" alt="" draggable="false"></div>

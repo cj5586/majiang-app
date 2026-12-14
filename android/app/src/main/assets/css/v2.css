@@ -16,11 +16,11 @@
 #home .mode .fan .tile { --w: 44px; transform-origin: 50% 118%; }
 /* 扇牌角度写在 --r / --y 上：翻转动画（homeAxisYSpin）要在这组角度之上叠 rotateY，
    角度写死在 transform 里就会被动画整个替换掉，牌会瞬间立正再翻。 */
-#home .mode .fan .tile:nth-child(1) { --r: -15deg; --y: 6px; transform: rotate(var(--r)) translateY(var(--y)); }
-#home .mode .fan .tile:nth-child(2) { --r: -7deg;  --y: 2px; transform: rotate(var(--r)) translateY(var(--y)); }
-#home .mode .fan .tile:nth-child(3) { --r: 0deg;   --y: -2px; transform: rotate(var(--r)) translateY(var(--y)); }
-#home .mode .fan .tile:nth-child(4) { --r: 7deg;   --y: 2px; transform: rotate(var(--r)) translateY(var(--y)); }
-#home .mode .fan .tile:nth-child(5) { --r: 15deg;  --y: 6px; transform: rotate(var(--r)) translateY(var(--y)); }
+#home .mode .fan .tile:nth-of-type(1) { --r: -15deg; --y: 6px; transform: rotate(var(--r)) translateY(var(--y)); }
+#home .mode .fan .tile:nth-of-type(2) { --r: -7deg;  --y: 2px; transform: rotate(var(--r)) translateY(var(--y)); }
+#home .mode .fan .tile:nth-of-type(3) { --r: 0deg;   --y: -2px; transform: rotate(var(--r)) translateY(var(--y)); }
+#home .mode .fan .tile:nth-of-type(4) { --r: 7deg;   --y: 2px; transform: rotate(var(--r)) translateY(var(--y)); }
+#home .mode .fan .tile:nth-of-type(5) { --r: 15deg;  --y: 6px; transform: rotate(var(--r)) translateY(var(--y)); }
 #home .mode .fan .tile + .tile { margin-left: -9px; }
 
 #home .mode .net-art {
@@ -5359,7 +5359,7 @@ html.legacy #home .axis-spin { animation: none !important; }
        原来那是蹭 redesign.css 的 .lk-board{flex:1}，改名后不再命中，牌阵缩成 157px。 */
     width: 100% !important;
     height: 100% !important;
-    --lk-g: clamp(3px, 1vh, 7px);
+    --lk-g: clamp(5px, 1vh, 9px);
     grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
     grid-template-rows: repeat(3, minmax(0, 1fr)) !important;
     gap: var(--lk-g) !important;
@@ -5508,3 +5508,87 @@ html.legacy #home #lkHomeBoard .lk-hole:nth-of-type(2)::after { animation: none 
     width: calc(100% - 113px) !important;
     min-width: 0 !important;
 }
+
+/* ==========================================================================
+   v2.76  首页三卡再对一遍 PC（2026-12-14，只搬展示）
+
+   1) 单机卡：手牌扇轻合轻开（3.6 秒一轮，五张错峰 0.09 秒）+ 牌扇后暖金呼吸光，
+      照 PC v2.71。原来安卓这边扇牌是死的，只有静态角度；
+   2) 联机卡：两个「?」空位原来是 border-style: dashed 的死框，
+      换成会走的虚线圆环（重复锥形渐变画短划 + 径向遮罩只留最外圈，整圈慢转），
+      照 PC v2.70，和连连看空槽的蚂蚁线是一套数感；
+   3) 连看卡：艺术区从 20vh 提到 28vh —— 牌阵是 4 列 3 行、牌高跟行高走、
+      宽由 0.78 的宽高比推出来，艺术区一矮牌就窄，12 张牌之间空出一大截。
+      提完牌宽从 27 增到约 39，牌占列宽 43%，和 PC 的观感一致。
+   老内核 / 减少动效：三处动画全停，保持静态成品。
+   ========================================================================== */
+
+/* ---------- 1) 单机卡：牌扇轻合轻开 ---------- */
+#home .mode.hero .fan .tile {
+    animation: fanBreath 3.6s ease-in-out infinite;
+    will-change: transform;
+}
+#home .mode.hero .fan .tile:nth-of-type(1) { --r-in: -12.5deg; --y-in: 3px;  animation-delay: 0s; }
+#home .mode.hero .fan .tile:nth-of-type(2) { --r-in: -5deg;   --y-in: 0px;  animation-delay: .09s; }
+#home .mode.hero .fan .tile:nth-of-type(3) { --r-in: 0deg;    --y-in: -4px; animation-delay: .18s; }
+#home .mode.hero .fan .tile:nth-of-type(4) { --r-in: 5deg;    --y-in: 0px;  animation-delay: .27s; }
+#home .mode.hero .fan .tile:nth-of-type(5) { --r-in: 12.5deg; --y-in: 3px;  animation-delay: .36s; }
+@keyframes fanBreath {
+    0%, 100% { transform: rotate(var(--r)) translateY(var(--y)); }
+    50%      { transform: rotate(var(--r-in)) translateY(var(--y-in)); }
+}
+
+/* 牌扇后那团柔光：2.8 秒一轮明灭，垫在牌底下（z-index 负值） */
+#home .mode.hero .fan .fan-glow {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 135%;
+    height: 130%;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(circle at 50% 55%,
+        rgba(255, 196, 110, .38),
+        rgba(255, 186, 96, .12) 58%,
+        rgba(255, 186, 96, 0) 82%);
+    filter: blur(6px);
+    z-index: -1;
+    pointer-events: none;
+    animation: fanGlow 2.8s ease-in-out infinite;
+}
+@keyframes fanGlow {
+    0%, 100% { opacity: .5; transform: translate(-50%, -50%) scale(.94); }
+    50%      { opacity: 1;  transform: translate(-50%, -50%) scale(1.07); }
+}
+
+/* ---------- 2) 联机卡：两个空位的虚线圆环会走 ---------- */
+/* 原来那条 border-style: dashed 的规则留在上面没删，这里用 transparent 把它顶掉 */
+#home .mode .net-art .n:not(.ok) {
+    border-color: transparent;
+    opacity: .58;
+}
+#home .mode .net-art .n:not(.ok)::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: 50%;
+    background: repeating-conic-gradient(from 0deg,
+        rgba(255, 232, 182, .95) 0deg 9deg,
+        rgba(255, 232, 182, 0) 9deg 18deg);
+    -webkit-mask: radial-gradient(closest-side, rgba(0, 0, 0, 0) 0 calc(100% - 2.5px), #000 calc(100% - 1.5px));
+    mask: radial-gradient(closest-side, rgba(0, 0, 0, 0) 0 calc(100% - 2.5px), #000 calc(100% - 1.5px));
+    animation: netRing 10s linear infinite;
+    pointer-events: none;
+}
+@keyframes netRing {
+    to { transform: rotate(360deg); }
+}
+
+/* ---------- 3) 三卡的插画区统一加高，牌跟着变大 ---------- */
+/* 压过上面 v2.9 段的 #home .mode .art { height: 20vh !important; }。
+   只给连看卡单独加高会让三张卡的文案掉到三个高度上，所以三卡一起加。 */
+#home .mode .art { height: 28vh !important; }
+
+/* 老内核 / 关掉动效：三处都保持静态 */
+html.legacy #home .mode.hero .fan .tile,
+html.legacy #home .mode.hero .fan .fan-glow,
+html.legacy #home .mode .net-art .n:not(.ok)::before { animation: none !important; }
