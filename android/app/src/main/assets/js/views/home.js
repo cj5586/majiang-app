@@ -94,18 +94,20 @@ var VIEW_HOME = `
         <article class="mode" id="modeLink">
             <i class="card-glow"></i>
             <div class="art">
+                <!-- 牌序按 6 列 2 行排：第 1 行六张散牌，第 2 行是「一对 22 隔着两个刚消掉的空槽」，
+                     和 PC 首页连看卡是同一个叙事（中间那对是正在连的一对）。 -->
                 <div class="link-art"><div class="lk-stage" id="lkStage"><div class="lk-home-board" id="lkHomeBoard">
                     <span class="lk-t"><img src="images/tiles/27.png?v=2" alt="" draggable="false"></span>
                     <span class="lk-t"><img src="images/tiles/26.png?v=2" alt="" draggable="false"></span>
                     <span class="lk-t"><img src="images/tiles/30.png?v=2" alt="" draggable="false"></span>
                     <span class="lk-t"><img src="images/tiles/13.png?v=2" alt="" draggable="false"></span>
+                    <span class="lk-t"><img src="images/tiles/18.png?v=2" alt="" draggable="false"></span>
+                    <span class="lk-t"><img src="images/tiles/28.png?v=2" alt="" draggable="false"></span>
                     <span class="lk-t pair"><img src="images/tiles/22.png?v=2" alt="" draggable="false"></span>
                     <i class="lk-hole"></i><i class="lk-hole"></i>
                     <span class="lk-t pair"><img src="images/tiles/22.png?v=2" alt="" draggable="false"></span>
                     <span class="lk-t"><img src="images/tiles/31.png?v=2" alt="" draggable="false"></span>
                     <span class="lk-t"><img src="images/tiles/9.png?v=2" alt="" draggable="false"></span>
-                    <span class="lk-t"><img src="images/tiles/18.png?v=2" alt="" draggable="false"></span>
-                    <span class="lk-t"><img src="images/tiles/28.png?v=2" alt="" draggable="false"></span>
                 </div></div></div>
             </div>
             <h3>歇一会儿 · 连连看</h3>

@@ -5592,3 +5592,45 @@ html.legacy #home #lkHomeBoard .lk-hole:nth-of-type(2)::after { animation: none 
 html.legacy #home .mode.hero .fan .tile,
 html.legacy #home .mode.hero .fan .fan-glow,
 html.legacy #home .mode .net-art .n:not(.ok)::before { animation: none !important; }
+
+/* ==========================================================================
+   v2.77  首页翻牌不再拖累整块 + 连看牌阵 6 列 2 行（2026-12-14）
+
+   1) 两张牌一起闪：原来是「一张牌开始绕 Y 轴翻，Chromium 把整块牌阵从 2D 合成切成 3D 合成，
+      整层重新栅格化一次」—— 眼睛看到的就是「翻一张，旁边几张跟着跳一下」。
+      让每张牌常驻独立合成层，切换就只发生在那张牌自己身上，别的牌一动不动；
+   2) 连看牌阵的牌隔得远：艺术区 238x110，4 列 3 行时列宽 55.8，而牌宽被行高推成 26（只占 47%），
+      两张牌之间空出 34.8 —— 数字上就是「散」。6 列 2 行的牌阵长宽比 2.34，和艺术区的 2.16 对得上，
+      牌宽顶到列宽、缝隙只剩 gap 的 5，牌面积大了将近一倍。
+   ========================================================================== */
+
+/* ---------- 1) 每张要翻的牌常驻独立层 ---------- */
+/* will-change 写在牌自己身上：翻的时候不再整块重排。
+   只给会翻的两种牌加（连看牌、联机风位牌），别往整页上撒。 */
+#home .link-art #lkHomeBoard .lk-t,
+#home .net-art .n i { will-change: transform; }
+
+/* ---------- 2) 连看牌阵 6 列 2 行 ---------- */
+#home #lkHomeBoard {
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+    grid-template-rows: repeat(2, minmax(0, 1fr)) !important;
+}
+/* 牌宽改成跟满格子，高度由 0.78 的宽高比推 —— 6 列下 35.5 宽、45.5 高，正好落在 52.5 的行高里 */
+#home #lkHomeBoard .lk-t {
+    width: 100% !important;
+    height: auto !important;
+    aspect-ratio: .78;
+}
+/* 空槽本来是正方形，6 列后格宽只有 35.5，宽度必须先受格子约束，不然会横着顶到旁边的牌 */
+#home #lkHomeBoard .lk-hole {
+    max-width: 100% !important;
+    margin: 0 auto !important;
+}
+/* 第 12 格补一个占位，凑满 6x2；纯占位，不吃点击也不画东西 */
+#home #lkHomeBoard .lk-filler {
+    display: block;
+    width: 100%;
+    height: 100%;
+    visibility: hidden;
+    pointer-events: none;
+}
