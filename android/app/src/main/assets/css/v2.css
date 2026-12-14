@@ -5354,7 +5354,10 @@ html.legacy #home .axis-spin { animation: none !important; }
 #home #lkHomeBoard {
     position: relative !important;
     display: grid !important;
-    /* 三行均分艺术区高度，牌在格内居中，整片牌阵撑满可用空间 */
+    /* 三行均分艺术区高度，牌在格内居中，整片牌阵撑满可用空间。
+       宽度必须自己写死：2.0.200 改 class 名时丢过一次「撑满」——
+       原来那是蹭 redesign.css 的 .lk-board{flex:1}，改名后不再命中，牌阵缩成 157px。 */
+    width: 100% !important;
     height: 100% !important;
     --lk-g: clamp(3px, 1vh, 7px);
     grid-template-columns: repeat(4, minmax(0, 1fr)) !important;

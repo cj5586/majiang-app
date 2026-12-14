@@ -76,10 +76,12 @@ function newLinkGame() {
     LINK.finished = false;
     LINK.tiles = linkDeal();
     linkLayout(true);
-    renderLinkHud();
     setLinkTip('点两张一样的牌，路线拐弯不超过两个就能消掉');
+    // BUG-130：running 要先置真再渲染 HUD —— renderLinkHud 的判据是
+    // 「次数用完 or 还没开局」，顺序反了开局两个按钮就是灰的。
     LINK.running = true;
     LINK.startedAt = Date.now();
+    renderLinkHud();
     // BUG-026：开局先跟服务端领一张一次性票据，结算时原样带回去。
     // 没票 / 票对不上 / 不够 45 秒，这一局都不计次数——脚本连调上报也拿不到分。
     LINK.ticket = null;
