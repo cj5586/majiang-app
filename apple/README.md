@@ -949,3 +949,105 @@ chrome --headless=new --remote-debugging-port=9222 --window-size=874,402 about:b
 
 踩过的坑：**改完 css 必须重打 `index.html` 里的 `?v=` 缓存串**，否则本地和真机都在吃旧样式，
 改了跟没改一样。这轮从 `20261211z196` 重打到 `z197`，版本号 2.0.196 → **2.0.197**。
+
+---
+
+## 二十、跟安卓 2.0.199~2.1.9 对齐（iOS 2.1.10）
+
+这一轮安卓连推了 11 个版本，主题是**发热治理**（2.1.0 起）、**全屏化**（2.1.1）、
+**首页与设置页改版**（2.0.199~2.1.8）。iOS 侧跟着走了一遍，买断版的三条线一条没松：
+**没有充值、没有广告、没有借分**；分数见底由服务端账本补 20，胜率照记。
+
+### 1. 同步是怎么走的
+
+```bash
+pwsh -File apple/tools/sync-www.ps1        # 非定制文件整份搬
+pwsh -File apple/tools/check-www-sync.ps1  # 确认两边清单一致
+```
+
+搬到 58 个文件：`v2.css`（+1648 行，这轮的主体）、`redesign.css`、`table.css`、
+`link.css`、`settings.js`、`screens/link.js`、`fx-scheduler.js`（新文件）、以及
+13 套皮肤的 back/bg/desk/face 全量重出（`清朝麻将` 是这一轮新加的皮肤）。
+
+### 2. 定制文件的合并方式：git merge-file 三方合并
+
+跳过清单里那 18 个文件不能整份覆盖（充值/广告的删除会被冲回来）。这次不再手抄，
+用**三方合并**：`base` = 上次同步时的安卓版本（`git show fefe02c:...`），
+`ours` = iOS 现在的，`theirs` = 安卓现在的。
+
+```bash
+git merge-file -p ours base theirs > merged
+```
+
+六个文件两侧都动过（`util.js` / `nav.js` / `screens/home.js` / `screens/lobby.js` /
+`views/home.js` / `views/modals.js`），只有两处冲突，都是**一眼能判**的：
+
+| 文件 | 冲突位置 | 取哪边 | 理由 |
+| --- | --- | --- | --- |
+| `screens/lobby.js` | 文件末尾 | 安卓 | 「准备」按钮的金色呼吸光环改由 MjFx 低频驱动，跟买断版无关 |
+| `views/modals.js` | 充值弹窗那段 | iOS | 安卓在这个位置改了充值面板；买断版整段是删掉的，保持删除 |
+
+其余 12 个定制文件安卓这轮没动，不用管。
+
+### 3. 首页扫码：两条路各走各的
+
+安卓 2.1.x 把「搜索加入没搜到 → 拉起系统相机扫一扫 → 扫不到再手动填地址」串成一条链
+（`startQrScanFromPage` / `onQrScanned`）。iOS **没有跟**：系统相机扫开只会跳 Safari，
+而那台机器上根本没有能连通的页面。iOS 一直是「首页一颗『扫二维码加入』按钮 →
+`MajiangNative.scanQrCode()` → App 内相机 → Promise 回来」。合并时这段被完整保留，
+安卓那两个函数没有搬进来。
+
+### 4. Swift 侧要跟的三处
+
+前端把 `fastDeal`（精简发牌）随建房请求发给服务端，服务端得认。
+
+- `Rule/Tile.swift`：`GameSettings` 加 `fastDeal`，`copy()` 里带上
+- `Server/ApiRouter.swift`：`settings(from:)` 里 `if let v = dict["fastDeal"] as? Bool`
+- `Room/GameView.swift`：`settingsView` 回吐 `fastDeal`，设置页要能读回服务端实际生效的值
+- `Engine/DealFlow.swift`：`pacedDeal()` 改成 `!fast && ...`，并留一行
+  `Log.info("Deal", ...)` —— 抓牌少几手时第一个看的就是这行
+
+### 5. 设备档位：省电模式的默认值跟着机型走
+
+安卓用 `ActivityManager` 读可用内存 / 核心数 / SDK 版本判 `high/mid/low`。
+iOS 新增了同名的桥方法，判据只看内存与核心数：
+
+```swift
+static func deviceTier() -> String {
+    let gigabytes = Double(ProcessInfo.processInfo.physicalMemory) / (1024 * 1024 * 1024)
+    let cores = ProcessInfo.processInfo.processorCount
+    if gigabytes >= 6 && cores >= 6 { return "high" }
+    if gigabytes < 3 || cores <= 2 { return "low" }
+    return "mid"
+}
+```
+
+于是 **iPhone 8 / SE2 之前的 2GB 机型（A11 + 2GB）装上就是省电模式**，
+6GB 起步的给 high，中间给 mid。玩家自己在设置里拨过一次之后，一律按他存的来。
+前端 `deviceTier()` 拿不到桥就按 mid，少一个方法不会把设置页打崩。
+
+### 6. `main.js` 进了跳过清单
+
+iOS 版号自成一条线：这轮是 `2.1.10`（安卓 2.1.9 的功能 + iOS 版面修正）。
+`sync-www.ps1` 整份搬会把安卓的 `2.1.9` 写回首页右下角，所以把 `js/main.js`
+加进 skip，并在脚本开头的文档里写清原因。
+
+### 7. 小屏（667×375）续修
+
+v2.css 一换，横屏卡片的字数容量全变了，上一轮按 px 卡的断点全部失效，重做：
+
+- 三张卡的描述改成按 **em** 卡宽度（字号变了断点跟着走）：
+  单机卡 `8em` →「三位电脑同桌，」/「随时开局」；
+  联机卡 `11.2em` →「和好友同桌，同一 WiFi」/「建房间，蓝牙对战」；
+  连消卡 `12.8em` →「138 张牌，相同对连消光，」/「每天前 3 局有奖励」
+- 2.1.x 的卡比原来高（标题 15.5pt、描述两行、连看卡换 12 格牌阵），
+  右下角那行版本号落到「来一局」按钮上了 —— 667 屏直接隐藏，
+  版本在「设置 → 更新日志」和「导出运行日志」里查得到
+
+### 8. 验证
+
+- `npm run check`：语法 86 / 约定 43 / id 唯一性 / ESLint 86 / 单测 24，全绿
+- `check-www-sync.ps1`：安卓 547 / iOS 548 / 跳过 19 项，清单一致
+- Chrome 无头 + CDP 按 874×402 与 667×375 两个视口各拍一套（首页 + 设置六页 + 战绩），
+  首页三张卡的断点、设置页新增的「省电模式 / 精简发牌」、底栏「帮助」五键都到位
+- 牌桌与房间等待本地起不了局，只能等 macOS runner 那轮模拟器截图

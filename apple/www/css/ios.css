@@ -195,10 +195,11 @@ textarea:focus {
 /* ------------------------------ 12. 设置面板底部渐隐 ------------------------------ */
 
 /* 设置里六组内容在 381pt 高的横屏上本来就放不完，面板内部是能滚的；
- * 底部补一点渐隐，滑到底时看得出「下面还有」，不会像被硬切掉半行。 */
+ * 底部补一段 40px 渐隐：滑到一半时下面那行（比如「字号」）是淡出的，
+ * 不是被帮助栏硬切掉上半截——之前 18px 太短，看起来仍像切了一刀。 */
 #settingsModal .st-panels .modal-body {
-    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), rgba(0, 0, 0, .3) 100%);
-    mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), rgba(0, 0, 0, .3) 100%);
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), rgba(0, 0, 0, 0) 100%);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), rgba(0, 0, 0, 0) 100%);
 }
 
 /* ------------------------------ 13. 首页那颗呼吸光晕别压到顶栏 ------------------------------ */
@@ -663,4 +664,288 @@ textarea:focus {
     #home #homeVersion {
         display: none !important;
     }
+}
+
+/* ------------------------------ 35. 小屏首页：扫码那一行把卡撑破了 ------------------------------ */
+
+/* 模拟器 667x375 实拍：三张卡的下沿贴在屏幕底边，「开始单机对局」和「来一局」
+ * 被切掉一条，联机卡下面的「扫二维码加入」直接出屏。
+ * 原因不在网页 —— Web 预览里 #btnQrJoin 是 hidden（没有原生桥），
+ * 真机上它显示出来，占掉 8 + 30 = 38px，把整排卡顶出去了。
+ * 小屏把这行压成一行小字（不占按钮尺寸），牌图也从 28vh 收到 24vh，
+ * 两处一共让出 ~45px，给真机 WebView 和 Chrome 之间的字体差留余量。 */
+@media (orientation: landscape) and (max-width: 700px) {
+    #home #modeOnline .push #btnQrJoin {
+        flex: 1 1 100% !important;
+        min-width: 0 !important;
+        height: 18px !important;
+        min-height: 18px !important;
+        margin: 2px 0 0 !important;
+        padding: 0 !important;
+        border: 0 !important;
+        background: transparent !important;
+        box-shadow: none !important;
+        color: rgba(226, 214, 184, .58) !important;
+        font-size: 9.5px !important;
+        line-height: 18px !important;
+        letter-spacing: 0 !important;
+    }
+
+    #home .mode .art {
+        height: 22vh !important;
+    }
+
+    #home .mode {
+        min-height: 0 !important;
+    }
+}
+
+/* ------------------------------ 36. 小屏房间等待：四座位塞进 375 ------------------------------ */
+
+/* 876x402 时一个座位卡 160pt 高，2x2 刚好；667x375 时网格只有 204pt，
+ * 两行内容撑到 277pt，下面两个座位卡被屏幕底边切半，
+ * 「叉出去」压到名字上，底栏的「添加电脑 / 离开房间」又被座位卡盖住。
+ * 这里把座位卡整层收小（头像 34、名字 14、标签 9），并且把网格行高钉成 1fr 1fr，
+ * 座位再多也不会把网格撑高 —— 内容只在自己卡里折行。 */
+@media (orientation: landscape) and (max-width: 700px) {
+    #lobby .lb-frame {
+        gap: 10px !important;
+    }
+
+    #lobby .lb-top .seal {
+        width: 36px !important;
+        height: 36px !important;
+        font-size: 20px !important;
+    }
+
+    #lobby .lb-top h1 {
+        font-size: 18px !important;
+        line-height: 1.15 !important;
+    }
+
+    #lobby .lb-top p {
+        font-size: 10.5px !important;
+        line-height: 1.2 !important;
+    }
+
+    #lobby .lb-grid {
+        gap: 10px !important;
+        min-height: 0 !important;
+    }
+
+    #lobby .room-card {
+        padding: 8px 12px !important;
+        gap: 4px !important;
+    }
+
+    #lobby .room-code-big {
+        font-size: 33px !important;
+        line-height: 1.1 !important;
+        letter-spacing: .05em !important;
+    }
+
+    #lobby .room-rules {
+        font-size: 11px !important;
+        line-height: 1.4 !important;
+    }
+
+    #lobby .room-conn {
+        font-size: 11px !important;
+        line-height: 1.35 !important;
+    }
+
+    #lobby .room-btns {
+        padding-top: 6px !important;
+        gap: 6px !important;
+    }
+
+    #lobby .room-btns .btn {
+        padding: 3px 8px !important;
+        font-size: 11.5px !important;
+        min-height: 24px !important;
+    }
+
+    /* 行高钉死：座位卡内容再多也只在自己那条 1fr 里折，不会把网格撑出屏幕 */
+    #lobby .seats {
+        grid-template-rows: 1fr 1fr !important;
+        gap: 8px !important;
+        min-height: 0 !important;
+    }
+
+    #lobby .seat {
+        padding: 5px 7px !important;
+        gap: 6px !important;
+        min-height: 0 !important;
+        overflow: hidden !important;
+        align-items: flex-start !important;
+    }
+
+    #lobby .seat .avatar {
+        width: 34px !important;
+        height: 34px !important;
+        min-width: 34px !important;
+        font-size: 12px !important;
+        flex: none !important;
+    }
+
+    #lobby .seat .who {
+        gap: 1px !important;
+        min-width: 0 !important;
+    }
+
+    #lobby .seat .seat-name {
+        font-size: 14px !important;
+        line-height: 1.2 !important;
+    }
+
+    #lobby .seat .seat-sub {
+        font-size: 9.5px !important;
+        line-height: 1.25 !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        gap: 3px !important;
+        max-width: 100% !important;
+    }
+
+    /* 买断版里 VIP 恒为 0，小屏不占那一列位置 */
+    #lobby .seat .seat-vip {
+        display: none !important;
+    }
+
+    #lobby .seat .seat-tags {
+        gap: 3px !important;
+        margin-top: 1px !important;
+    }
+
+    #lobby .seat .tag {
+        font-size: 9px !important;
+        line-height: 1.6 !important;
+        padding: 0 4px !important;
+    }
+
+    #lobby .seat .seat-score {
+        font-size: 12px !important;
+        line-height: 1.25 !important;
+    }
+
+    #lobby .seat .seat-score i {
+        font-size: 8.5px !important;
+    }
+
+    #lobby .seat .kick-btn {
+        font-size: 8.5px !important;
+        padding: 1px 4px !important;
+        top: 2px !important;
+        right: 2px !important;
+        line-height: 1.3 !important;
+    }
+
+    #lobby .lb-foot {
+        gap: 8px !important;
+        min-height: 0 !important;
+    }
+
+    #lobby .lb-foot .hint {
+        font-size: 10.5px !important;
+        line-height: 1.4 !important;
+    }
+
+    #lobby .lb-foot .btn {
+        padding: 6px 14px !important;
+        font-size: 13px !important;
+        min-height: 32px !important;
+    }
+}
+
+/* ------------------------------ 37. 小屏设置：昵称那行别再折行 ------------------------------ */
+
+/* 667 宽时右栏只剩 267pt，.name-field 是 flex:1 1 auto，输入框的默认 20 字宽
+ * 把整行吃满，「改昵称」被挤到下一行单独占一条，称号和换头像又掉到第三行；
+ * 顺带把下面那句说明顶出了滚动区，只剩上半截。
+ * 把 name-field 改成 flex:1 1 0 + 输入框 100%，按钮缩到 12pt、左右 8pt，
+ * 一行就能放下；规则页「低 / 中 / 高」也不再竖排折成「低 / 级」。 */
+@media (orientation: landscape) and (max-width: 700px) {
+    #settingsModal .name-row {
+        flex-wrap: nowrap !important;
+        gap: 6px !important;
+    }
+
+    #settingsModal .name-row .name-field {
+        flex: 1 1 0 !important;
+        min-width: 0 !important;
+    }
+
+    #settingsModal .name-row .name-field .name-input {
+        width: 100% !important;
+        min-width: 0 !important;
+    }
+
+    #settingsModal .name-row .st-mini {
+        flex: 0 0 auto !important;
+        min-width: 0 !important;
+        padding: 0 8px !important;
+        font-size: 12px !important;
+    }
+
+    #settingsModal .st-pl {
+        padding-bottom: 8px !important;
+    }
+
+    #settingsModal .set-group {
+        padding: .9vh .9vw !important;
+    }
+
+    #settingsModal #setAiLevelRow > label {
+        white-space: nowrap !important;
+    }
+}
+
+/* ------------------------------ 38. 战绩 / 房间页那行浅色说明压在亮背景上看不清 ------------------------------ */
+
+/* 战绩页「纯本机数据 · 打完自动记一手 · 不调服务端」和房间页「玩家的联机局」
+ * 都是 rgba 浅灰绿，正落在背景照片最亮的一段（窗帘 / 窗棂）上，
+ * 字的下半截和背景亮度一样，远看像被裁掉一半。
+ * 不换图，只把这行字提亮 + 加一层暗投影，让它从背景上浮起来。 */
+#historyModal .hs-head p {
+    color: rgba(233, 241, 236, .88) !important;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .92), 0 0 8px rgba(0, 0, 0, .6) !important;
+}
+
+#lobby .lb-top p {
+    color: rgba(233, 241, 236, .86) !important;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .92), 0 0 8px rgba(0, 0, 0, .6) !important;
+}
+
+/* ------------------------------ 39. 牌桌「N 秒后自动替你打」别骑在「轮 / 秒数」上 ------------------------------ */
+
+/* #claimClock 原来是 position:absolute + bottom:100%，浮在中央操作台上沿；
+ * 而牌河中那一行（摸到 / 轮到你 / 剩余秒数）正好在同一高度，
+ * 截图里「轮」圆标和「3s」把胶囊两头压住，字叠字。
+ * 改成留在操作台内部（static），排在吃碰杠按钮上面一行 —— 操作台本身是居中浮层，
+ * 上下都有空当，横屏两个尺寸都不撞别的东西。 */
+#game.t2 .t2-actions.center-dock .t2-claim-clock {
+    position: static !important;
+    left: auto !important;
+    bottom: auto !important;
+    transform: none !important;
+    margin: 0 !important;
+    order: -1;
+}
+
+/* ------------------------------ 40. 首页「本桌规则」那排 chip 压在照片亮斑上看不清 ------------------------------ */
+
+/* 背景照片右上一块米色高光（青岛景色-bg 约 59%,35%），第 4、5 颗 chip
+ * 「出牌 15 秒」「电脑 · 中级」正好落在上面：chip 底色是 rgba(255,255,255,.04)，
+ * 和亮斑差不多，远看字就断了。不换图，把 chip 底压暗一档，让字浮出来。 */
+#home .home-rules .chip.on-plain,
+#home .home-rules .chip.off {
+    background: rgba(3, 12, 10, .40) !important;
+    border-color: rgba(180, 178, 164, .38) !important;
+    color: rgba(240, 232, 210, .86) !important;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .75) !important;
+}
+
+#home .home-rules .lbl {
+    text-shadow: 0 1px 3px rgba(0, 0, 0, .8) !important;
 }
