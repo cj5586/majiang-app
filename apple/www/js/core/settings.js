@@ -45,10 +45,59 @@ var DEFAULTS = {
     tingHint: true,
     /* 震动反馈（O-19）：轮到你、被吃碰杠、兜底前各短震一下。纯本地，不传给服务端 */
     vibrate: true,
+    /* 省电模式：停掉常驻装饰动效（首页呼吸/流光/圆环、牌桌托管提示），翻牌与出牌这些操作动效保留。纯本地，不传给服务端。
+       这里写的只是「拿不到设备档位」时的兜底值，实际默认值看 ecoModeDefault()：老机器默认开、高配机默认关 */
+    ecoMode: false,
+    /* 精简发牌：跳过一家一家抓牌的过场，开局直接把整手牌发到手。会随建房请求带给服务端 */
+    fastDeal: false,
     turnSeconds: 15,
     /* 电脑难度：low / mid / high，默认中级 */
     aiLevel: 'mid'
 };
+
+/**
+ * 设备档位：high / mid / low，由原生壳子按内存、核心数、系统版本判出来。
+ * 拿不到（浏览器里跑、老版本壳子）就按 mid 算，别让少一个桥方法把设置页打崩。
+ *
+ * @returns {string} high / mid / low
+ */
+function deviceTier() {
+    try {
+        if (window.MajiangNative && typeof window.MajiangNative.getDeviceTier === 'function') {
+            var tier = window.MajiangNative.getDeviceTier();
+            if (tier === 'high' || tier === 'mid' || tier === 'low') {
+                return tier;
+            }
+        }
+    } catch (e) {
+        /* 桥抛异常就当地档位不明 */
+    }
+    return 'mid';
+}
+
+/**
+ * 省电模式的默认值：低端机默认开，中高端默认关。
+ * <p>只影响「没存过这项」的机器；玩家自己拨过一次之后，一律按他存的选择来。
+ *
+ * @returns {boolean} true = 默认开省电
+ */
+function ecoModeDefault() {
+    return deviceTier() === 'low';
+}
+
+/**
+ * 一整份默认设置：ecoMode 这项要现算，不能直接用 DEFAULTS 里的兜底 false。
+ *
+ * @returns {Object} 可直接填表、可直接存盘的默认设置
+ */
+function defaultSettings() {
+    var out = {};
+    for (var propertyName in DEFAULTS) {
+        out[propertyName] = DEFAULTS[propertyName];
+    }
+    out.ecoMode = ecoModeDefault();
+    return out;
+}
 
 function readStore(key) {
     try {
@@ -145,7 +194,9 @@ function loadSettings() {
     }
     var out = {};
     for (var propertyName in DEFAULTS) {
-        out[propertyName] = saved[propertyName] === undefined ? DEFAULTS[propertyName] : saved[propertyName];
+        // 省电模式的默认值跟机型走：老机器一装上就是省电，别指望老人自己去设置里找
+        var fallback = propertyName === 'ecoMode' ? ecoModeDefault() : DEFAULTS[propertyName];
+        out[propertyName] = saved[propertyName] === undefined ? fallback : saved[propertyName];
     }
     return out;
 }
@@ -199,6 +250,8 @@ function settingsFromForm() {
         allowChi: $('setChi').checked,
         tingHint: $('setTingHint').checked,
         vibrate: $('setVibrate') ? $('setVibrate').checked : true,
+        ecoMode: $('setEcoMode') ? $('setEcoMode').checked : false,
+        fastDeal: $('setFastDeal') ? $('setFastDeal').checked : false,
         turnSeconds: Math.max(5, Math.min(60, parseInt($('setTurnSeconds').value, 10) || 15)),
         aiLevel: (function () {
             var element = document.querySelector('input[name="setAiLevel"]:checked');
@@ -220,11 +273,42 @@ function fillForm(s) {
     if (vb) {
         vb.checked = s.vibrate === undefined ? true : !!s.vibrate;
     }
+    var eco = $('setEcoMode');
+    if (eco) {
+        // 没存过这项时跟机型走，别把低端机的默认值显示成「关」
+        eco.checked = s.ecoMode === undefined ? ecoModeDefault() : !!s.ecoMode;
+    }
+    var fastDeal = $('setFastDeal');
+    if (fastDeal) {
+        fastDeal.checked = !!s.fastDeal;
+    }
     $('setTurnSeconds').value = s.turnSeconds || 15;
     var target = s.aiLevel || 'mid';
     document.querySelectorAll('input[name="setAiLevel"]').forEach(function (el) {
         el.checked = el.value === target;
     });
+}
+
+/**
+ * 省电模式：把「常驻装饰动效」全停，操作动效照旧。
+ *
+ * <p>常驻装饰动效（首页牌扇呼吸、标题金线、暖光、联机圆环、牌桌托管提示）都由
+ * js/core/fx-scheduler.js 按 6fps 驱动，这里把调度器整个停掉即可；
+ * 翻牌、出牌入河、摸牌这些 CSS 一次性动画不走调度器，不受影响。
+ *
+ * @param on 是否开启省电模式
+ */
+function applyEcoMode(on) {
+    var enabled = !!on;
+    if (document.body) {
+        document.body.classList.toggle('fx-off', enabled);
+    }
+    if (!window.MjFx) {
+        return;
+    }
+    // 省电模式走自己的闸，不要和「离开这一页」共用 stop/resume：
+    // 否则从设置页返回首页时，一次 resume 就把省电模式顶掉了。
+    window.MjFx.setEco(enabled);
 }
 
 /**
@@ -704,6 +788,36 @@ function bindFontRow() {
     }
 }
 
+/** 把表单当前值落盘：不关面板、不动资料、不重画首页，只为了让这次改动立刻算数 */
+function persistSettingsForm() {
+    var value = settingsFromForm();
+    value.__v = SETTINGS_VERSION;
+    writeStore(STORE_KEY, value);
+}
+
+/**
+ * 省电模式、精简发牌：勾上即刻生效，不用等「保存」。
+ *
+ * <p>这两项跟 258、自摸胡那些纯规则开关不是一回事：省电一勾首页装饰就该停，
+ * 精简一勾下一局就该不走过场，都是当场拿眼睛 / 手感验证的。等玩家去点保存，
+ * 很容易出现「看着开了、其实下一局照旧」的错觉（OO-34）。
+ */
+function bindInstantToggles() {
+    var eco = $('setEcoMode');
+    if (eco) {
+        eco.addEventListener('change', function () {
+            applyEcoMode(this.checked);
+            persistSettingsForm();
+        });
+    }
+    var fastDeal = $('setFastDeal');
+    if (fastDeal) {
+        fastDeal.addEventListener('change', function () {
+            persistSettingsForm();
+        });
+    }
+}
+
 /**
  * 打开设置面板。
  *
@@ -805,7 +919,9 @@ async function refreshBackupStatus() {
 }
 
 function initSettings() {
-    fillForm(loadSettings());
+    var initial = loadSettings();
+    fillForm(initial);
+    applyEcoMode(initial.ecoMode);
     // 启动这一遍只认本机存的那份，不回写服务端：否则本机刚清过缓存时，
     // 会拿默认值把服务端记着的那套盖掉，syncSkinsFromServer 就再也读不回来了
     applySkin('theme', readStore(THEME_KEY) || SKINS.theme.fallback, false);
@@ -814,6 +930,7 @@ function initSettings() {
     // O-17：字号档位也是本机设置，开机就按上次选的那档挂上去，别等玩家进设置页
     applyFont(readStore(FONT_KEY) || 'std', false);
     bindFontRow();
+    bindInstantToggles();
 
     $('btnOpenSettings').addEventListener('click', openSettingsPanel);
     // 标记：直接绑定已成功，main.js 的委托兜底就不用再插手
@@ -862,9 +979,7 @@ function initSettings() {
         });
     }
     $('btnSaveSettings').addEventListener('click', function () {
-        var value = settingsFromForm();
-        value.__v = SETTINGS_VERSION;
-        writeStore(STORE_KEY, value);
+        persistSettingsForm();
         if (!($('inputName').value || '').trim()) {
             $('inputName').value = '玩家';
         }
@@ -874,11 +989,15 @@ function initSettings() {
         if (typeof refreshHomeRules === 'function') {
             refreshHomeRules();
         }
+        applyEcoMode($('setEcoMode') ? $('setEcoMode').checked : false);
         hide($('settingsModal'));
     });
     $('btnResetSettings').addEventListener('click', function () {
-        fillForm(DEFAULTS);
-        writeStore(STORE_KEY, Object.assign({}, DEFAULTS, {__v: SETTINGS_VERSION}));
+        // 恢复默认：省电模式回到「这台机器该有的默认」，不是无条件关掉
+        var fallback = defaultSettings();
+        fillForm(fallback);
+        writeStore(STORE_KEY, Object.assign({}, fallback, {__v: SETTINGS_VERSION}));
+        applyEcoMode(fallback.ecoMode);
         resetSkins();
         // 字号也是设置的一部分：恢复默认要回到「标准」，不能停在特大
         applyFont('std');

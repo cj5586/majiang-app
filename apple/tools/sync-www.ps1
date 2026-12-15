@@ -14,6 +14,9 @@
       www/js/core/ios-bridge.js   （同步桥）
       www/js/core/paid-wallet.js  （付费版本地分数，顶替 wallet.js）
       www/js/core/history.js      （付费版改过：存相册是异步的，看到 silent 不再重复报成功）
+      www/js/main.js              （版本号自成一条线：iOS 与安卓不是同一个发版节奏，
+                                    2.1.10 是「安卓 2.1.9 的功能 + iOS 版面修正」，
+                                    整份搬过来会把安卓的版本号写回 iOS 首页）
 
       —— 付费版删掉的 ——
       www/js/core/wallet.js       （充值：下单 / 微信支付宝 / 订单轮询，不进 iOS 包）
@@ -88,6 +91,7 @@ $skip = @(
     'js\core\util.js',
     'js\core\profile.js',
     'js\core\history.js',
+    'js\main.js',
     'js\screens\app-back.js',
     'js\screens\nav.js',
     'js\screens\home.js',

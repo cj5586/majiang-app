@@ -92,6 +92,12 @@ final class NativeBridge {
         case "getDeviceToken":
             return DeviceIdentity.shared.json
 
+        case "getDeviceTier":
+            // 设备档位：前端拿它决定「省电模式」默认开不开（settings.js 的 ecoModeDefault）。
+            // 安卓那边看可用内存 / 核心数 / SDK 版本；iOS 这边同样只看客观三项，
+            // 不猜机型名 —— 机型名表隔年就过期，还得多维护一份。
+            return NativeBridge.deviceTier()
+
         // MARK: 扫码（iOS 独有）
 
         case "scanQr":
@@ -149,6 +155,28 @@ final class NativeBridge {
         default:
             return "{\"ok\":false,\"msg\":\"未知方法：\(method)\"}"
         }
+    }
+
+    // MARK: - 设备档位
+
+    /// 给前端一个「这机器扛不扛得住满血动效」的判断，省电模式拿它当默认值。
+    ///
+    /// <p>判据只有内存与核心数两项，都是不随系统版本漂移的客观值：
+    /// 低于 3GB 算低端（iPhone 8 / SE 这一代是 2GB，A11 + 2GB 上首页那束光很吃合成），
+    /// 6GB 起步算高配，中间给 mid。
+    ///
+    /// - Returns: high / mid / low
+    static func deviceTier() -> String {
+        let bytes = ProcessInfo.processInfo.physicalMemory
+        let gigabytes = Double(bytes) / (1024 * 1024 * 1024)
+        let cores = ProcessInfo.processInfo.processorCount
+        if gigabytes >= 6 && cores >= 6 {
+            return "high"
+        }
+        if gigabytes < 3 || cores <= 2 {
+            return "low"
+        }
+        return "mid"
     }
 
     // MARK: - 系统设置

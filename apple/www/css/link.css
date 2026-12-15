@@ -105,11 +105,46 @@
     height: 100%;
     border-radius: 7px;
     box-shadow: 0 2px 0 #c6ba98, 0 3px 7px rgba(0, 0, 0, .3), inset 0 1px 0 #fff;
+    /* 消除时才绕纵轴翻一圈（爸爸 2026-12-15 口径：两张一起翻、翻完一起消）。
+       只动 transform，交给合成器。 */
+    transform: rotateY(0deg);
+    transition: transform .42s cubic-bezier(.34, .08, .22, 1), box-shadow .2s ease;
+    -webkit-backface-visibility: visible;
+    backface-visibility: visible;
 }
 
+/* 透视挂在格子上，牌自己才是被翻的那一层 */
+.link-cell {
+    perspective: 640px;
+}
+
+/* 注意：0°→360° 用 transition 是转不起来的 —— 两个角度的变换矩阵完全相同，
+   浏览器判定「没变化」直接跳变（2.1.5 真机采样 7 帧，矩阵始终是 matrix(1,0,0,1,0,-y)）。
+   必须用 keyframes 逐帧插值角度。 */
+@keyframes lk-tile-flip {
+    0% {
+        transform: translateY(0) rotateY(0deg) scale(1);
+    }
+    50% {
+        transform: translateY(-3px) rotateY(180deg) scale(1.06);
+    }
+    100% {
+        transform: translateY(-2px) rotateY(360deg) scale(1);
+    }
+}
+
+/* 选中只做金边 + 呼吸（呼吸在 redesign.css 里），不翻转 */
 .link-cell.sel .tile {
     box-shadow: 0 0 0 2px var(--gold), 0 0 14px rgba(227, 195, 123, .65);
-    transform: translateY(-2px);
+}
+
+/* 2.1.6：这一对要消了 —— 两张同时翻一圈，翻完由 JS 再挂 .gone 淡出 */
+.link-cell.flip {
+    z-index: 3;
+}
+
+.link-cell.flip .tile {
+    animation: lk-tile-flip .44s cubic-bezier(.34, .08, .22, 1) 1 forwards;
 }
 
 .link-cell.hint .tile {

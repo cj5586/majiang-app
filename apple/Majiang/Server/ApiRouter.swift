@@ -840,6 +840,7 @@ final class ApiRouter {
         if let v = dict["allowChi"] as? Bool { s.allowChi = v }
         if let v = (dict["initialScore"] as? NSNumber)?.intValue { s.initialScore = max(1, v) }
         if let v = dict["aiLevel"] as? String { s.aiLevel = v }
+        if let v = dict["fastDeal"] as? Bool { s.fastDeal = v }
         return s
     }
 

@@ -16,11 +16,11 @@
 #home .mode .fan .tile { --w: 44px; transform-origin: 50% 118%; }
 /* 扇牌角度写在 --r / --y 上：翻转动画（homeAxisYSpin）要在这组角度之上叠 rotateY，
    角度写死在 transform 里就会被动画整个替换掉，牌会瞬间立正再翻。 */
-#home .mode .fan .tile:nth-child(1) { --r: -15deg; --y: 6px; transform: rotate(var(--r)) translateY(var(--y)); }
-#home .mode .fan .tile:nth-child(2) { --r: -7deg;  --y: 2px; transform: rotate(var(--r)) translateY(var(--y)); }
-#home .mode .fan .tile:nth-child(3) { --r: 0deg;   --y: -2px; transform: rotate(var(--r)) translateY(var(--y)); }
-#home .mode .fan .tile:nth-child(4) { --r: 7deg;   --y: 2px; transform: rotate(var(--r)) translateY(var(--y)); }
-#home .mode .fan .tile:nth-child(5) { --r: 15deg;  --y: 6px; transform: rotate(var(--r)) translateY(var(--y)); }
+#home .mode .fan .tile:nth-of-type(1) { --r: -15deg; --y: 6px; transform: rotate(var(--r)) translateY(var(--y)); }
+#home .mode .fan .tile:nth-of-type(2) { --r: -7deg;  --y: 2px; transform: rotate(var(--r)) translateY(var(--y)); }
+#home .mode .fan .tile:nth-of-type(3) { --r: 0deg;   --y: -2px; transform: rotate(var(--r)) translateY(var(--y)); }
+#home .mode .fan .tile:nth-of-type(4) { --r: 7deg;   --y: 2px; transform: rotate(var(--r)) translateY(var(--y)); }
+#home .mode .fan .tile:nth-of-type(5) { --r: 15deg;  --y: 6px; transform: rotate(var(--r)) translateY(var(--y)); }
 #home .mode .fan .tile + .tile { margin-left: -9px; }
 
 #home .mode .net-art {
@@ -56,16 +56,7 @@
   background: repeating-linear-gradient(90deg, rgba(255, 222, 164, .6) 0 3px, transparent 3px 7px);
 }
 
-#home .mode .link-art { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 2; }
-#home .mode .quad {
-  position: static; transform: none; display: grid;
-  grid-template-columns: auto auto; gap: 5px;
-}
-#home .mode .quad .tile { --w: 33px; }
-#home .mode .quad .tile:nth-child(2) { transform: rotate(6deg); }
-#home .mode .quad .tile:nth-child(3) { transform: rotate(-5deg); }
-
-/* 只留定位重置；尺寸与贴边统一由文件末尾的 v2.74 段说了算 */
+#home .mode .link-art { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 2; }/* 只留定位重置；尺寸与贴边统一由文件末尾的 v2.74 段说了算 */
 #home .mode.hero .hero-call {
   top: auto; left: auto; right: -6px; bottom: -6px; transform: none;
 }
@@ -80,9 +71,7 @@
 #home .brand .sub { white-space: nowrap; }
 
 /* 头像恢复显示（上一段只是定位调试） */
-#home .home-actions .user .ava { display: flex !important; }
-#home .mode .quad .tile { width: 28px !important; height: 40px !important; --w: 28px; }
-#home .mode.hero p { font-size: calc(11px * var(--k, 1)); line-height: 1.5; }
+#home .home-actions .user .ava { display: flex !important; }#home .mode.hero p { font-size: calc(11px * var(--k, 1)); line-height: 1.5; }
 
 /* 人像不吃点击：原来它盖住主按钮上半截，点"开始单机对局"没反应 */
 #home .mode.hero .hero-call { pointer-events: none; }
@@ -91,9 +80,6 @@
 #home .home-actions .user { background: rgba(10, 24, 20, .55); border-color: rgba(240, 214, 162, .3); }
 #home .home-actions .user .nm { color: #f4ecd8; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
 #home .home-actions .user .pt b { color: #ffd98a; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
-/* 连连看卡：一组牌居中 */
-#home .mode .quad { justify-content: center; }
-
 /* 首页提示位（开局/建房失败时的报错）：空着时完全不可见，不占布局 */
 #home .home-msg {
   position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%);
@@ -263,9 +249,6 @@
   color: #ffd873; border: 1px solid rgba(255, 216, 115, .5);
   border-radius: 4px; padding: 1px 5px;
 }
-
-
-
 
 /* =========================================================================
    v2.1 牌桌：按原型 t2 的三段式重排
@@ -1001,17 +984,7 @@
 #home .mode:focus-visible { transform: none !important; outline: none !important; box-shadow: inherit; }
 #home .mode { -webkit-tap-highlight-color: transparent; }
 #home .mode .btn:active { transform: translateY(1px) scale(.985) !important; border-radius: 999px !important; }
-#home .mode .btn { border-radius: 999px !important; }
-
-/* 6) 连连看上方的图标：四张牌交叠成菱形，跟原型一致 */
-#home .link-art .quad { position: relative !important; width: 100%; height: 100%; display: block !important; }
-#home .link-art .quad .tile { position: absolute !important; left: 50% !important; top: 50% !important; margin: 0 !important; }
-#home .link-art .quad .tile:nth-child(1) { transform: translate(-50%,-50%) rotate(-16deg) translate(-5.2vh,-1.4vh) !important; }
-#home .link-art .quad .tile:nth-child(2) { transform: translate(-50%,-50%) rotate(-6deg) translate(-1.6vh,-2.6vh) !important; }
-#home .link-art .quad .tile:nth-child(3) { transform: translate(-50%,-50%) rotate(6deg) translate(1.6vh,-2.6vh) !important; }
-#home .link-art .quad .tile:nth-child(4) { transform: translate(-50%,-50%) rotate(16deg) translate(5.2vh,-1.4vh) !important; }
-
-/* 7) 提示往中间偏上弹，别藏在最下面 */
+#home .mode .btn { border-radius: 999px !important; }/* 7) 提示往中间偏上弹，别藏在最下面 */
 #home .home-msg {
   position: fixed !important; left: 50% !important; bottom: auto !important;
   top: 24vh !important; transform: translateX(-50%) !important;
@@ -1048,12 +1021,14 @@
     inset 0 1px 0 rgba(255,255,255,.8),
     inset 0 -6px 12px rgba(120,80,20,.35) !important;
 }
+/* 印章扫光：满帧 3.4/4.5 秒一轮，纯装饰。印章本身已有立体阴影，去掉扫动保留质感。 */
 #home .seal::after,
 #lobby .seal::after,
 .ad-logo::after {
   content: ""; position: absolute; inset: -40% -60%;
   background: linear-gradient(105deg, transparent 40%, rgba(255,255,255,.75) 50%, transparent 60%);
-  animation: mjSealShine 3.4s ease-in-out infinite;
+  animation: none;
+  opacity: 0;
   pointer-events: none;
 }
 #lobby .seal { position: relative; overflow: hidden; }
@@ -1190,22 +1165,7 @@ html.legacy #home .mode.hero .hero-call .hc-body { animation: none !important; }
 #home .mode p { margin: .45vh 0 0 !important; min-height: 2.9vh !important; }
 
 /* 3) 连连看图标：原型是 2×2 网格整体 -8° */
-#home .link-art { display: grid !important; place-items: center !important; }
-#home .link-art .quad {
-  position: relative !important; display: grid !important;
-  grid-template-columns: repeat(2, auto) !important; gap: .45vh !important;
-  width: auto !important; height: auto !important;
-  transform: rotate(-8deg) !important;
-}
-#home .link-art .quad .tile {
-  position: static !important; left: auto !important; top: auto !important;
-  margin: 0 !important; --w: 5.6vh !important;
-  transform: none !important;
-}
-#home .link-art .quad .tile:nth-child(2) { transform: rotate(4deg) !important; }
-#home .link-art .quad .tile:nth-child(3) { transform: rotate(-3deg) !important; }
-
-/* 4) 「创建房间 / 搜索加入 / 蓝牙对战」不再互相压字 */
+#home .link-art { display: grid !important; place-items: center !important; }/* 4) 「创建房间 / 搜索加入 / 蓝牙对战」不再互相压字 */
 #home .mode .push { gap: .8vw !important; }
 #home .mode .btn.small {
   font-size: 1.42vh; padding: .95vh .3vw !important;
@@ -1217,10 +1177,13 @@ html.legacy #home .mode.hero .hero-call .hc-body { animation: none !important; }
   background: linear-gradient(180deg, #ffeec2 0%, #e7b760 55%, #c08b32 100%) !important;
   color: #3a2408 !important; font-weight: 800 !important; letter-spacing: .08em !important;
   animation: readyPulse 1.7s ease-in-out infinite !important;
+  box-shadow: 0 0 0 2px rgba(255,224,160,.6), 0 0 22px rgba(240,196,96,.55);
 }
+/* 只动 transform。原来每帧连 box-shadow 一起画，等于每帧重绘一大片模糊 ——
+   牌桌页常驻三个动画就能吃满一个核，这是其中最大的一个。 */
 @keyframes readyPulse {
-  0%, 100% { transform: scale(1); box-shadow: 0 0 0 2px rgba(255,224,160,.45), 0 0 16px rgba(240,196,96,.42); }
-  50%      { transform: scale(1.05); box-shadow: 0 0 0 3px rgba(255,238,194,.85), 0 0 32px rgba(240,196,96,.8); }
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.05); }
 }
 
 /* 6) 设置左侧 tab 收窄，只占文字宽；标题列不再挤满 */
@@ -1301,13 +1264,7 @@ html.legacy #home .mode.hero .hero-call .hc-body { animation: none !important; }
   font-style: normal !important; font-size: 1.12vh; color: #f0c96c !important;
   padding: .1vh .5vw !important; border: 1px solid rgba(240,201,108,.42) !important; border-radius: 999px !important;
 }
-#lobby .seat .seat-tags { display: flex !important; gap: .4vw !important; flex-wrap: wrap !important; margin-top: .25vh !important; }
-
-/* 连连看 2×2 再小一号，别顶到卡片边 */
-#home .link-art .quad { transform: rotate(-8deg) scale(.94) !important; }
-#home .link-art .quad .tile { --w: 5.0vh !important; }
-
-/* ================= v2.18 设置/首页收尾 ================= */
+#lobby .seat .seat-tags { display: flex !important; gap: .4vw !important; flex-wrap: wrap !important; margin-top: .25vh !important; }/* ================= v2.18 设置/首页收尾 ================= */
 
 /* 个人卡里两个小按钮：金色描边胶囊，不再是白块 */
 #settingsModal .pcard .st-mini {
@@ -1328,10 +1285,6 @@ html.legacy #home .mode.hero .hero-call .hc-body { animation: none !important; }
   font-size: 1.4vh; padding: .9vh .3vw !important;
   border-radius: 999px !important; white-space: nowrap !important;
 }
-
-/* 连连看牌群略微下移，别贴卡片上边 */
-#home .link-art .quad { transform: rotate(-8deg) translateY(.7vh) scale(.94) !important; }
-
 /* v2.19 座位卡左对齐，信息不再居中散开 */
 #lobby .seat { justify-content: flex-start !important; }
 #lobby .seat .who { align-items: flex-start !important; text-align: left !important; }
@@ -2061,35 +2014,7 @@ html.legacy #home .mode.hero .hero-call .hc-body { animation: none !important; }
     justify-content: center !important;
     width: 100% !important;
     height: 100% !important;
-}
-#home .link-art .quad {
-    position: relative !important;
-    top: auto !important;
-    left: auto !important;
-    transform: rotate(-8deg) !important;
-    display: flex !important;
-    flex-wrap: wrap !important;
-    justify-content: center !important;
-    align-content: center !important;
-    width: 13.6vh !important;
-    gap: .8vh !important;
-    z-index: 2 !important;
-}
-#home .link-art .quad .tile {
-    position: relative !important;
-    width: 6.3vh !important;
-    height: 8.5vh !important;
-    min-width: 6.3vh !important;
-    margin: 0 !important;
-    flex: 0 0 auto !important;
-}
-#home .link-art .quad .tile .face {
-    width: 100% !important;
-    height: 100% !important;
-}
-
-
-/* =======================================================================
+}/* =======================================================================
    v2.32  首页连连看四张牌：绝对定位钉成 2×2 错落，彻底不受其它规则干扰
    ======================================================================= */
 #home .link-art {
@@ -2098,54 +2023,7 @@ html.legacy #home .mode.hero .hero-call .hc-body { animation: none !important; }
     height: 100% !important;
     display: block !important;
     overflow: visible !important;
-}
-#home .link-art .quad {
-    position: absolute !important;
-    left: 50% !important;
-    top: 50% !important;
-    width: 13.2vh !important;
-    height: 17vh !important;
-    margin: -8.5vh 0 0 -6.6vh !important;
-    transform: rotate(-8deg) !important;
-    display: block !important;
-    z-index: 2 !important;
-}
-#home .link-art .quad .tile {
-    position: absolute !important;
-    width: 6.1vh !important;
-    height: 8.3vh !important;
-    min-width: 0 !important;
-    max-width: none !important;
-    margin: 0 !important;
-    transform: none !important;
-    flex: none !important;
-}
-#home .link-art .quad .tile:nth-child(1) { left: 0 !important; top: 0 !important; }
-#home .link-art .quad .tile:nth-child(2) { right: 0 !important; top: 1.2vh !important; }
-#home .link-art .quad .tile:nth-child(3) { left: 0 !important; bottom: 0 !important; }
-#home .link-art .quad .tile:nth-child(4) { right: 0 !important; bottom: 1.2vh !important; }
-#home .link-art .quad .tile .face {
-    width: 100% !important;
-    height: 100% !important;
-    object-fit: contain !important;
-}
-
-/* =======================================================================
-   v2.33  连看牌收紧成紧凑 2×2（原来四张散得太开，像飞出去了）
-   ======================================================================= */
-#home .link-art .quad {
-    width: 12.2vh !important;
-    height: 16.6vh !important;
-    margin: -8.3vh 0 0 -6.1vh !important;
-}
-#home .link-art .quad .tile {
-    width: 5.75vh !important;
-    height: 7.85vh !important;
-}
-#home .link-art .quad .tile:nth-child(2) { top: .7vh !important; }
-#home .link-art .quad .tile:nth-child(4) { bottom: .7vh !important; }
-
-/* =======================================================================
+}/* =======================================================================
    v2.34  设置：tab 改成「按可用高度自动均分」，永远不压到底部按钮；
           底部两个按钮加高、右上 × 加大
    ======================================================================= */
@@ -2188,21 +2066,8 @@ html.legacy #home .mode.hero .hero-call .hc-body { animation: none !important; }
     height: 7.4vh !important;
     font-size: 3.2vh;
     border-radius: 50% !important;
-}
-
-/* 连看牌再放大一档，和卡片艺术区的比例更接近原型 */
-#home .link-art .quad {
-    width: 13.4vh !important;
-    height: 18.2vh !important;
-    margin: -9.1vh 0 0 -6.7vh !important;
-}
-#home .link-art .quad .tile {
-    width: 6.4vh !important;
-    height: 8.7vh !important;
-}
-
-/* =======================================================================
-   v2.35  连看牌换独立命名（lk-*），不再被 .quad/.tile 的历史规则拉扯
+}/* =======================================================================
+   v2.35  连看牌换独立命名（lk-*），旧 .quad/.tile 那批历史规则已在 OO-31 里清掉
    ======================================================================= */
 #home .link-art {
     position: relative !important;
@@ -2211,42 +2076,6 @@ html.legacy #home .mode.hero .hero-call .hc-body { animation: none !important; }
     display: block !important;
     overflow: visible !important;
 }
-#home .link-art .lk-quad {
-    position: absolute !important;
-    left: 50% !important;
-    top: 50% !important;
-    width: 62px !important;
-    height: 84px !important;
-    margin: -42px 0 0 -31px !important;
-    transform: rotate(-8deg) !important;
-    display: block !important;
-    z-index: 2 !important;
-}
-#home .link-art .lk-quad .lk-card {
-    position: absolute !important;
-    display: block !important;
-    width: 29px !important;
-    height: 40px !important;
-    padding: 0 !important;
-    margin: 0 !important;
-    border-radius: 4px !important;
-    overflow: hidden !important;
-    background: linear-gradient(180deg, #fffdf4, #efe6cf) !important;
-    box-shadow: 0 3px 6px rgba(0, 0, 0, .45) !important;
-    border: 1px solid rgba(150, 128, 84, .45) !important;
-    box-sizing: border-box !important;
-}
-#home .link-art .lk-quad .lk-card img {
-    width: 100% !important;
-    height: 100% !important;
-    display: block !important;
-    object-fit: contain !important;
-}
-#home .link-art .lk-quad .lk-card:nth-child(1) { left: 0 !important; top: 0 !important; }
-#home .link-art .lk-quad .lk-card:nth-child(2) { left: 33px !important; top: 4px !important; }
-#home .link-art .lk-quad .lk-card:nth-child(3) { left: 2px !important; top: 43px !important; }
-#home .link-art .lk-quad .lk-card:nth-child(4) { left: 33px !important; top: 47px !important; }
-
 
 /* ==========================================================================
    v2.36 · 老花眼字号
@@ -2522,9 +2351,7 @@ html #home .home-actions .user .pt small { font-size: calc(12.0px * var(--k, 1))
 html #home .home-rules .lbl { font-size: calc(12.0px * var(--k, 1)) }
 html #home .home-rules .chip { font-size: calc(12.0px * var(--k, 1)) }
 html #home .mode.hero .tag-rec { font-size: calc(12.0px * var(--k, 1)) }
-html #home .mode .net-art .n { font-size: calc(13.5px * var(--k, 1)) }
-html #home .mode .quad > i { font-size: calc(12.0px * var(--k, 1)) }
-html #home .mode h3 { font-size: calc(15.0px * var(--k, 1)) }
+html #home .mode .net-art .n { font-size: calc(13.5px * var(--k, 1)) }html #home .mode h3 { font-size: calc(15.0px * var(--k, 1)) }
 html #home .mode p { font-size: calc(12.0px * var(--k, 1)) }
 html #home .mode .push .btn { font-size: calc(12.5px * var(--k, 1)) }
 html #settingsModal .st-head h2 { font-size: calc(18.9px * var(--k, 1)) }
@@ -2856,8 +2683,6 @@ html.legacy #walletModal .wl-balence > * + * { margin-left: .8vw !important }
 html.legacy #settingsModal .name-row > * + * { margin-left: 1.2vw !important }
 html.legacy #settingsModal .st-grid > * + * { margin-left: 1.1vw !important }
 html.legacy #settingsModal .st-foot > div > * + * { margin-left: 2vw !important }
-html.legacy #home .link-art .quad > * + * { margin-left: .8vh !important }
-
 /* ---- 4. 老内核：特效全关（动画、过渡、滤镜、视频浮层）---- */
 html.legacy *,
 html.legacy *::before,
@@ -3022,9 +2847,7 @@ html #home .home-actions .user .pt small { font-size: calc(13.0px * var(--k, 1))
 html #home .home-rules .lbl { font-size: calc(13.0px * var(--k, 1)) }
 html #home .home-rules .chip { font-size: calc(13.0px * var(--k, 1)) }
 html #home .mode.hero .tag-rec { font-size: calc(13.0px * var(--k, 1)) }
-html #home .mode .net-art .n { font-size: calc(14.5px * var(--k, 1)) }
-html #home .mode .quad > i { font-size: calc(13.0px * var(--k, 1)) }
-html #home .mode h3 { font-size: calc(15.5px * var(--k, 1)) }
+html #home .mode .net-art .n { font-size: calc(14.5px * var(--k, 1)) }html #home .mode h3 { font-size: calc(15.5px * var(--k, 1)) }
 html #home .mode p { font-size: calc(13.0px * var(--k, 1)) }
 html #home .mode .push .btn { font-size: calc(14.0px * var(--k, 1)) }
 html #settingsModal .st-head h2 { font-size: calc(18.9px * var(--k, 1)) }
@@ -3221,9 +3044,7 @@ html html #home .home-actions .user .pt small { font-size: calc(14.5px * var(--k
 html html #home .home-rules .lbl { font-size: calc(14.5px * var(--k, 1)) }
 html html #home .home-rules .chip { font-size: calc(14.5px * var(--k, 1)) }
 html html #home .mode.hero .tag-rec { font-size: calc(14.5px * var(--k, 1)) }
-html html #home .mode .net-art .n { font-size: calc(15.5px * var(--k, 1)) }
-html html #home .mode .quad > i { font-size: calc(14.5px * var(--k, 1)) }
-html html #home .mode h3 { font-size: calc(16.5px * var(--k, 1)) }
+html html #home .mode .net-art .n { font-size: calc(15.5px * var(--k, 1)) }html html #home .mode h3 { font-size: calc(16.5px * var(--k, 1)) }
 html html #home .mode p { font-size: calc(14.5px * var(--k, 1)) }
 html html #home .mode .push .btn { font-size: calc(14.5px * var(--k, 1)) }
 html html #settingsModal .st-head h2 { font-size: calc(19.8px * var(--k, 1)) }
@@ -3643,31 +3464,13 @@ html.legacy #game.t2 .t2-act button { font-size: 17px; }
 
 /* ==========================================================================
    v2.53 · 首页文案整体下移 + 连连看牌收进卡片艺术区
-   1) 三张卡的标题/说明原来贴着艺术区底边，读起来顶死在那里；统一往下让出气口。
-   2) .lk-quad 62x84 再 rotate(-8deg)，包围盒约 73x92，而艺术区只有 79 高；
-      .link-art 又是 overflow:visible，四张牌就压到卡片上边框外面去了。
-      这里按「旋转后的包围盒」重算尺寸与位置，保证始终在艺术区内，上下各留边。
+   三张卡的标题/说明原来贴着艺术区底边，读起来顶死在那里；统一往下让出气口。
    ========================================================================== */
 #home .mode h3 { margin: 4vh 10px 0 !important; }
 #home .mode p  { margin: .5vh 10px 0 !important; }
 
 #home .mode .art { overflow: hidden !important; }
 #home .mode .link-art { overflow: hidden !important; }
-
-#home .link-art .lk-quad {
-    width: 63px !important;
-    height: 80px !important;
-    margin: -40px 0 0 -31.5px !important;
-    transform: rotate(-5deg) !important;
-}
-#home .link-art .lk-quad .lk-card {
-    width: 29px !important;
-    height: 38px !important;
-}
-#home .link-art .lk-quad .lk-card:nth-child(1) { left: 0 !important; top: 0 !important; }
-#home .link-art .lk-quad .lk-card:nth-child(2) { left: 34px !important; top: 2px !important; }
-#home .link-art .lk-quad .lk-card:nth-child(3) { left: 1px !important; top: 39px !important; }
-#home .link-art .lk-quad .lk-card:nth-child(4) { left: 34px !important; top: 42px !important; }
 
 /* ==========================================================================
    v2.54 · 2026-12-03 爸爸这轮提的 UI 问题
@@ -4783,7 +4586,6 @@ html body[data-theme^="img-"] #overlay .res .panel .reveal-row .rv-delta .rv-bre
   50% { filter: brightness(1.18); }
 }
 
-
 /* ------------------- 钱包：换手机（换机二维码） ------------------- */
 /* 2026-12-10：换机只带积分 / 昵称 / 称号，旧机出二维码、新机扫码迁入 */
 #walletModal .wl-mig { display: flex; flex-direction: column; gap: .6vh; margin-top: .4vh; }
@@ -5310,15 +5112,12 @@ html[data-font="huge"] #resultSummary .sum-sub { font-size: calc(15.5px * var(--
 
 /* 3) 整牌绕纵轴翻转（对齐 PC 定稿）
    - 透视挂在牌的父级，牌自己 preserve-3d，翻的是整张牌身 + 牌面；
-   - 只翻联机角标与连看牌：五张扇牌本身一直在呼吸，再翻会显得乱；
+   - 只翻联机角标：五张扇牌本身一直在呼吸，再翻会显得乱；
    - 角标牌自带 --r 倾斜，动画里用 var(--r) 叠上去，角度不会被吃掉。 */
-#home .net-art .n,
-#home .link-art .lk-quad { perspective: 720px; }
-#home .net-art .n i,
-#home .link-art .lk-quad .lk-card { transform-style: preserve-3d; }
+#home .net-art .n { perspective: 720px; }
+#home .net-art .n i { transform-style: preserve-3d; }
 
-#home .net-art .n i.axis-spin,
-#home .link-art .lk-quad .lk-card.axis-spin {
+#home .net-art .n i.axis-spin {
     transform-origin: 50% 50%;
     animation: homeAxisYSpin 1.05s ease-in-out;
 }
@@ -5329,3 +5128,1390 @@ html[data-font="huge"] #resultSummary .sum-sub { font-size: calc(15.5px * var(--
 }
 /* 老内核（Android 7/8 的旧 WebView）3D 层叠会闪，直接不翻 */
 html.legacy #home .axis-spin { animation: none !important; }
+
+/* ==========================================================================
+   v2.75  首页展示对齐全 PC 2026-12-12 定稿（安卓只对展示，功能不动）
+
+   1) 连连看卡：原来是 4 张装饰牌挤在右上角，改成和 PC 一样的 12 格牌阵
+      （10 张牌 + 2 个刚消掉的空槽），按 4 列 3 行铺满整个艺术区，
+      牌按 .78 宽高比在格内居中，用满竖向空间；
+   2) 掌柜人像：132x150 占掉卡片 45% 的高度、顶到卡片上边，显得顶天立地；
+      按 PC 的 33% 比例收到 97x110，主按钮让位同步从 148px 收到 113px。
+   ========================================================================== */
+
+/* ---------- 1) 连连看牌阵 ---------- */
+/* 舞台只是个居中的框，点击都交给卡片本身 */
+#home #lkStage {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 100% !important;
+    height: 100% !important;
+    pointer-events: none;
+}
+
+#home #lkHomeBoard {
+    position: relative !important;
+    display: grid !important;
+    /* 三行均分艺术区高度，牌在格内居中，整片牌阵撑满可用空间。
+       宽度必须自己写死：2.0.200 改 class 名时丢过一次「撑满」——
+       原来那是蹭 redesign.css 的 .lk-board{flex:1}，改名后不再命中，牌阵缩成 157px。 */
+    width: 100% !important;
+    height: 100% !important;
+    --lk-g: clamp(5px, 1vh, 9px);
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    grid-template-rows: repeat(3, minmax(0, 1fr)) !important;
+    gap: var(--lk-g) !important;
+    justify-content: center !important;
+    align-content: stretch !important;
+    justify-items: center !important;
+    align-items: center !important;
+}
+
+/* 一张牌：高度跟满格子，宽度由宽高比推出来 */
+#home #lkHomeBoard .lk-t {
+    position: relative;
+    overflow: hidden;
+    height: 100%;
+    aspect-ratio: .78;
+    border-radius: .55vh;
+    border: 1px solid rgba(160, 136, 92, .55);
+    background: linear-gradient(180deg, #fffef8, #efe4c8);
+    box-shadow: 0 .35vh .8vh rgba(0, 0, 0, .5), inset 0 0 0 1px rgba(255, 255, 255, .6);
+    opacity: .9;
+}
+#home #lkHomeBoard .lk-t img { display: block; width: 100%; height: 100%; object-fit: contain; }
+
+/* 还没连上的牌压一层薄暗，别跟连上的一对抢视线 */
+#home #lkHomeBoard .lk-t::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgba(6, 20, 16, .22);
+    pointer-events: none;
+}
+
+/* 连上的那一对：金描边 + 呼吸光 */
+#home #lkHomeBoard .lk-t.pair {
+    opacity: 1;
+    border-color: rgba(255, 216, 138, .95);
+    animation: lkPair 2.4s ease-in-out infinite;
+}
+#home #lkHomeBoard .lk-t.pair::after { display: none; }
+@keyframes lkPair {
+    0%, 100% { box-shadow: 0 0 0 1px rgba(255, 222, 150, .55), 0 0 1.1vh rgba(255, 188, 86, .40), 0 .3vh .7vh rgba(0, 0, 0, .5); }
+    50%      { box-shadow: 0 0 0 1px rgba(255, 240, 190, .95), 0 0 2.1vh rgba(255, 198, 98, .70), 0 .3vh .7vh rgba(0, 0, 0, .5); }
+}
+
+/* 刚消掉的空槽：四条边是会走的虚线（蚂蚁线），里面留一点余温 */
+#home #lkHomeBoard .lk-hole {
+    position: relative;
+    display: block;
+    height: 100%;
+    aspect-ratio: 1;
+    border-radius: .55vh;
+    --lk-dc: rgba(255, 232, 182, .95);
+    background-image:
+        repeating-linear-gradient(90deg, var(--lk-dc) 0 4px, rgba(0, 0, 0, 0) 4px 8px),
+        repeating-linear-gradient(90deg, var(--lk-dc) 0 4px, rgba(0, 0, 0, 0) 4px 8px),
+        repeating-linear-gradient(180deg, var(--lk-dc) 0 4px, rgba(0, 0, 0, 0) 4px 8px),
+        repeating-linear-gradient(180deg, var(--lk-dc) 0 4px, rgba(0, 0, 0, 0) 4px 8px),
+        radial-gradient(circle at 50% 50%, rgba(255, 214, 158, .34), rgba(255, 196, 96, .07) 80%),
+        rgba(255, 246, 226, .1);
+    background-size: 100% 2px, 100% 2px, 2px 100%, 2px 100%, 100% 100%, 100% 100%;
+    background-position: 0 0, 0 100%, 0 0, 100% 0, 0 0, 0 0;
+    background-repeat: no-repeat;
+    box-shadow: inset 0 0 .7vh rgba(255, 196, 96, .22), 0 0 .5vh rgba(255, 206, 130, .3);
+    animation: lkSlot 1.6s linear infinite;
+}
+@keyframes lkSlot {
+    to { background-position: 8px 0, -8px 100%, 0 8px, 100% -8px, 0 0, 0 0; }
+}
+
+/* 两个空槽之间那道连线：深色脊线打底，上面跑亮金色的虚线 */
+#home #lkHomeBoard .lk-hole::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    height: 4px;
+    margin-top: -2px;
+    left: calc(var(--lk-g) * -1);
+    right: calc(var(--lk-g) * -1);
+    background-image:
+        repeating-linear-gradient(90deg,
+            #ffe6b0 0, #ffe6b0 6px,
+            rgba(255, 230, 176, 0) 6px, rgba(255, 230, 176, 0) 11px),
+        linear-gradient(90deg, #241708, #3d260f 50%, #241708);
+    background-size: 100% 2px, 100% 4px;
+    background-position: 0 50%, 0 50%;
+    background-repeat: no-repeat;
+    box-shadow: 0 0 .8vh rgba(255, 176, 70, .75), 0 0 0 1px rgba(255, 236, 190, .18);
+    animation: lkWire 1.05s linear infinite;
+}
+@keyframes lkWire {
+    from { background-position: 0 50%, 0 50%; }
+    to   { background-position: -11px 50%, 0 50%; }
+}
+
+/* 两格接缝处那颗闪光 */
+#home #lkHomeBoard .lk-hole:nth-of-type(2)::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 2vh;
+    height: 2vh;
+    margin: -1vh 0 0 -1vh;
+    border-radius: 50%;
+    background: radial-gradient(circle, #ffffff 0%, #fff3cf 22%, rgba(255, 208, 118, .6) 46%, rgba(255, 190, 90, 0) 72%);
+    animation: lkSpark 1.8s ease-in-out infinite;
+}
+@keyframes lkSpark {
+    0%, 100% { transform: scale(.72); opacity: .6; }
+    50%      { transform: scale(1.3); opacity: 1; }
+}
+
+/* 老内核 / 关掉动效时保持静态成品 */
+html.legacy #home #lkHomeBoard .lk-t.pair,
+html.legacy #home #lkHomeBoard .lk-hole,
+html.legacy #home #lkHomeBoard .lk-hole::before,
+html.legacy #home #lkHomeBoard .lk-hole:nth-of-type(2)::after { animation: none !important; }
+
+/* 牌阵不允许压到卡片边框外面 */
+#home .mode .link-art {
+    position: relative !important;
+    width: 100% !important;
+    height: 100% !important;
+    display: block !important;
+    overflow: hidden !important;
+}
+
+/* 整牌绕纵轴翻转：选择器换到新的牌阵上 */
+#home .link-art #lkHomeBoard { perspective: 720px; }
+#home .link-art #lkHomeBoard .lk-t { transform-style: preserve-3d; }
+#home .link-art #lkHomeBoard .lk-t.axis-spin {
+    transform-origin: 50% 50%;
+    animation: homeAxisYSpin 1.05s ease-in-out;
+}
+
+/* ---------- 2) 掌柜人像按 PC 比例收到 97x110 ---------- */
+#home .mode.hero .hero-call {
+    width: 97px;
+    height: 110px;
+    right: 0;
+    bottom: -2px;
+}
+/* 主按钮让位：人像 97px + 16px 气口 */
+#home .mode.hero .push .btn,
+#home #btnSingleStart {
+    width: calc(100% - 113px) !important;
+    min-width: 0 !important;
+}
+
+/* ==========================================================================
+   v2.76  首页三卡再对一遍 PC（2026-12-14，只搬展示）
+
+   1) 单机卡：手牌扇轻合轻开（3.6 秒一轮，五张错峰 0.09 秒）+ 牌扇后暖金呼吸光，
+      照 PC v2.71。原来安卓这边扇牌是死的，只有静态角度；
+   2) 联机卡：两个「?」空位原来是 border-style: dashed 的死框，
+      换成会走的虚线圆环（重复锥形渐变画短划 + 径向遮罩只留最外圈，整圈慢转），
+      照 PC v2.70，和连连看空槽的蚂蚁线是一套数感；
+   3) 连看卡：艺术区从 20vh 提到 28vh —— 牌阵是 4 列 3 行、牌高跟行高走、
+      宽由 0.78 的宽高比推出来，艺术区一矮牌就窄，12 张牌之间空出一大截。
+      提完牌宽从 27 增到约 39，牌占列宽 43%，和 PC 的观感一致。
+   老内核 / 减少动效：三处动画全停，保持静态成品。
+   ========================================================================== */
+
+/* ---------- 1) 单机卡：牌扇轻合轻开 ---------- */
+#home .mode.hero .fan .tile {
+    animation: fanBreath 3.6s ease-in-out infinite;
+    will-change: transform;
+}
+#home .mode.hero .fan .tile:nth-of-type(1) { --r-in: -12.5deg; --y-in: 3px;  animation-delay: 0s; }
+#home .mode.hero .fan .tile:nth-of-type(2) { --r-in: -5deg;   --y-in: 0px;  animation-delay: .09s; }
+#home .mode.hero .fan .tile:nth-of-type(3) { --r-in: 0deg;    --y-in: -4px; animation-delay: .18s; }
+#home .mode.hero .fan .tile:nth-of-type(4) { --r-in: 5deg;    --y-in: 0px;  animation-delay: .27s; }
+#home .mode.hero .fan .tile:nth-of-type(5) { --r-in: 12.5deg; --y-in: 3px;  animation-delay: .36s; }
+@keyframes fanBreath {
+    0%, 100% { transform: rotate(var(--r)) translateY(var(--y)); }
+    50%      { transform: rotate(var(--r-in)) translateY(var(--y-in)); }
+}
+
+/* 牌扇后那团柔光：2.8 秒一轮明灭，垫在牌底下（z-index 负值） */
+#home .mode.hero .fan .fan-glow {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 135%;
+    height: 130%;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(circle at 50% 55%,
+        rgba(255, 196, 110, .38),
+        rgba(255, 186, 96, .12) 58%,
+        rgba(255, 186, 96, 0) 82%);
+    filter: blur(6px);
+    z-index: -1;
+    pointer-events: none;
+    animation: fanGlow 2.8s ease-in-out infinite;
+}
+@keyframes fanGlow {
+    0%, 100% { opacity: .5; transform: translate(-50%, -50%) scale(.94); }
+    50%      { opacity: 1;  transform: translate(-50%, -50%) scale(1.07); }
+}
+
+/* ---------- 2) 联机卡：两个空位的虚线圆环会走 ---------- */
+/* 原来那条 border-style: dashed 的规则留在上面没删，这里用 transparent 把它顶掉 */
+#home .mode .net-art .n:not(.ok) {
+    border-color: transparent;
+    opacity: .58;
+}
+#home .mode .net-art .n:not(.ok)::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: 50%;
+    background: repeating-conic-gradient(from 0deg,
+        rgba(255, 232, 182, .95) 0deg 9deg,
+        rgba(255, 232, 182, 0) 9deg 18deg);
+    -webkit-mask: radial-gradient(closest-side, rgba(0, 0, 0, 0) 0 calc(100% - 2.5px), #000 calc(100% - 1.5px));
+    mask: radial-gradient(closest-side, rgba(0, 0, 0, 0) 0 calc(100% - 2.5px), #000 calc(100% - 1.5px));
+    animation: netRing 10s linear infinite;
+    pointer-events: none;
+}
+@keyframes netRing {
+    to { transform: rotate(360deg); }
+}
+
+/* ---------- 3) 三卡的插画区统一加高，牌跟着变大 ---------- */
+/* 压过上面 v2.9 段的 #home .mode .art { height: 20vh !important; }。
+   只给连看卡单独加高会让三张卡的文案掉到三个高度上，所以三卡一起加。 */
+#home .mode .art { height: 28vh !important; }
+
+/* 老内核 / 关掉动效：三处都保持静态 */
+html.legacy #home .mode.hero .fan .tile,
+html.legacy #home .mode.hero .fan .fan-glow,
+html.legacy #home .mode .net-art .n:not(.ok)::before { animation: none !important; }
+
+/* ==========================================================================
+   v2.77  首页翻牌不再拖累整块 + 连看牌阵 6 列 2 行（2026-12-14）
+
+   1) 两张牌一起闪：原来是「一张牌开始绕 Y 轴翻，Chromium 把整块牌阵从 2D 合成切成 3D 合成，
+      整层重新栅格化一次」—— 眼睛看到的就是「翻一张，旁边几张跟着跳一下」。
+      让每张牌常驻独立合成层，切换就只发生在那张牌自己身上，别的牌一动不动；
+   2) 连看牌阵的牌隔得远：艺术区 238x110，4 列 3 行时列宽 55.8，而牌宽被行高推成 26（只占 47%），
+      两张牌之间空出 34.8 —— 数字上就是「散」。6 列 2 行的牌阵长宽比 2.34，和艺术区的 2.16 对得上，
+      牌宽顶到列宽、缝隙只剩 gap 的 5，牌面积大了将近一倍。
+   ========================================================================== */
+
+/* ---------- 1) 每张要翻的牌常驻独立层 ---------- */
+/* will-change 写在牌自己身上：翻的时候不再整块重排。
+   只给会翻的两种牌加（连看牌、联机风位牌），别往整页上撒。 */
+#home .link-art #lkHomeBoard .lk-t,
+#home .net-art .n i { will-change: transform; }
+
+/* ---------- 2) 连看牌阵 6 列 2 行 ---------- */
+#home #lkHomeBoard {
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+    grid-template-rows: repeat(2, minmax(0, 1fr)) !important;
+}
+/* 牌宽改成跟满格子，高度由 0.78 的宽高比推 —— 6 列下 35.5 宽、45.5 高，正好落在 52.5 的行高里 */
+#home #lkHomeBoard .lk-t {
+    width: 100% !important;
+    height: auto !important;
+    aspect-ratio: .78;
+}
+/* 空槽本来是正方形，6 列后格宽只有 35.5，宽度必须先受格子约束，不然会横着顶到旁边的牌 */
+#home #lkHomeBoard .lk-hole {
+    max-width: 100% !important;
+    margin: 0 auto !important;
+}
+/* 第 12 格补一个占位，凑满 6x2；纯占位，不吃点击也不画东西 */
+#home #lkHomeBoard .lk-filler {
+    display: block;
+    width: 100%;
+    height: 100%;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+/* ==========================================================================
+   v2.78  首页省电：把「每帧合成整屏」这件事压下来（2026-12-14 · 2.1.0）
+
+   实测（真机 1080x2400，中高端机）：
+     首页静置时 app 常驻 1.1~1.6 个核 —— RenderThread 39%、GPU 进程 27%、合成器 20%；
+     把首页整块藏掉只剩 0.2%，说明耗电全在这一屏的渲染上，后台没有任何定时器在偷跑；
+     再把九个区块逐块藏（背景、光束尘点、牌扇、联机卡、连看卡、人像、卡光、标题印章），
+     藏掉任何一块 CPU 都还是 160% —— 贵的不是某一块，是「每帧把整屏合成一遍」本身。
+     屏幕上同时跑着 44 个常驻动画，屏幕就被锁在 90fps，一直合下去，SoC 不能降频。
+
+   所以这里不点名修某一个动画，而是把「装饰性、本来就看不太出来、却一直在动」的整批停掉：
+   停在各自第一帧，外观基本不变，只是不再动；只留一眼能看出画面是活的五处 ——
+   牌扇呼吸、三卡亮边呼吸、底部暖光、联机虚线圆环、翻牌彩蛋。
+   ========================================================================== */
+
+/* ---------- 1) 整屏 / 大面积的那几层 ---------- */
+/* 背景暖光斑 12 秒一轮漂移：整张背景图每帧重新采样，最贵的一档 */
+#home .home-bg::after { animation: none !important; will-change: auto !important; }
+
+/* 顶部光束：100vmax 级锥形渐变在慢慢转，合成面积就是全屏 */
+#home .home-fx .fx-ray { animation: none !important; will-change: auto !important; }
+
+/* 十颗金尘：2.1.2 起交给 JS 按 12fps 驱动（screens/home.js 的 fastTick），
+   CSS 动画一律不跑；opacity 由 JS 写，这里不能再钉 0 */
+#home .home-fx .fx-dust { animation: none !important; will-change: transform, opacity; }
+
+/* 三张卡面上的暖光在漂（9 秒一轮）：三个整卡高度的渐变层 */
+#home .mode::before { animation: none !important; will-change: auto !important; }
+
+/* ---------- 2) 小件但一屏好几个的 ---------- */
+/* 金色按钮上的斜光扫过：首页同时两三个按钮在扫；按钮外面那层呼吸光晕也一起停 */
+#home .btn,
+#home .btn::before,
+#home #btnSingleStart::after { animation: none !important; }
+#home .btn::before { will-change: auto !important; }
+
+/* 印章浮动 */
+#home .brand .seal { animation: none !important; will-change: auto !important; }
+
+/* 掌柜人像摇摆（两层 drop-shadow 每帧重算）+ 人像周围三颗光点 */
+#home .mode.hero .hero-call img { animation: none !important; }
+#home .mode.hero .hero-call .hc-glow { animation: none !important; }
+#home .mode.hero .hero-call .hc-dot { animation: none !important; }
+
+/* 牌扇后面那团柔光：2.1.2 起明灭和缩放由 JS 驱动，CSS 只留静态底子 */
+#home .mode.hero .fan .fan-glow { animation: none !important; }
+
+/* ---------- 3) 连看卡上的四个动态装饰 ---------- */
+/* 金边那圈呼吸阴影（动画 box-shadow 最贵）、空槽蚂蚁线（两层）、闪光 */
+#lkHomeBoard .lk-t.pair { animation: none !important; will-change: auto !important; }
+#lkHomeBoard .lk-hole,
+#lkHomeBoard .lk-hole::before,
+#lkHomeBoard .lk-hole::after,
+#lkHomeBoard .lk-spark { animation: none !important; }
+
+/* ---------- 4) 留下来的（写在下面，以后加东西别顺手又加回来） ---------- */
+/*   牌扇呼吸 fanBreath ×5 / 三卡亮边机呼吸 mjCardBreath ×3 / 底部暖光 mjBottomGlow ×1
+     联机卡虚线圆环 netRing ×2 / 标题金线 mjTitleLine ×1 / 翻牌与标题翻转彩蛋 */
+
+html.legacy #home .fan .fan-glow { animation: none !important; }
+/* ===== v2.79：首页常驻动效交给 JS 低帧调度 =====
+   实测依据见 js/core/fx-scheduler.js 顶部注释：WebView 内「每秒重绘多少次」决定功耗，
+   12 个满帧 CSS 动画 = 129% 单核，全停 = 0.4%，10fps = 27%，2fps = 7%。
+   所以常驻动效整体降到 8fps，视觉仍是同一条缓慢呼吸，CPU 掉到 1/5。 */
+body.fx-eco #home .home-fx::after,
+body.fx-eco #home .home-grid .mode .card-glow,
+body.fx-eco #home .mode.hero .fan .tile,
+body.fx-eco #home .mode .net-art .n:not(.ok)::before,
+body.fx-eco #home .home-top .brand h1::after {
+    animation: none !important;
+}
+
+/* ===== v2.80：省电调度模式下关掉这些元素的 transition =====
+   .tile 上挂着 .12s 的 transform 过渡。调度器每 1/8 秒改一次 transform，
+   每次都会重新触发一段满帧过渡动画 —— 等于照样满帧跑（实测仍 118%）。
+   被 JS 驱动的元素在 fx-eco 下必须直给，不能走过渡。 */
+body.fx-eco #home .mode.hero .fan .tile,
+body.fx-eco #home .home-grid .mode .card-glow,
+body.fx-eco #home .home-fx,
+body.fx-eco #home .home-top .brand h1,
+body.fx-eco #home .mode .net-art .n {
+    transition: none !important;
+}
+/* ===== v2.81：三处伪元素动效改成真实元素 =====
+   实测：用 style.setProperty 写 CSS 变量，哪怕只写在宿主元素上，
+   Chromium 也要重算整棵子树的样式 —— 三个变量 @8fps 就 40%~68%。
+   改成真实元素、直接写 transform/opacity，同样的视觉只要 4%~14%。
+   伪元素在 fx-eco 下隐藏，由 .fx-warm / .brand-line / .n-ring 接管。 */
+body.fx-eco #home .home-fx::after,
+body.fx-eco #home .home-top .brand h1::after,
+body.fx-eco #home .mode .net-art .n:not(.ok)::before {
+    display: none !important;
+}
+
+/* 底部暖光（原来是 #home .home-fx::after） */
+#home .home-fx .fx-warm {
+    position: absolute;
+    left: -10%; right: -10%; bottom: -14%;
+    height: 62%;
+    background: radial-gradient(58% 62% at 50% 100%, rgba(232, 196, 128, .26) 0%,
+        rgba(232, 196, 128, .10) 42%, rgba(232, 196, 128, 0) 72%);
+    opacity: .72;
+    pointer-events: none;
+}
+
+/* 标题金线（原来是 #home .home-top .brand h1::after） */
+#home .home-top .brand .brand-line {
+    position: absolute;
+    left: 2%; right: 2%;
+    bottom: -.55vh;
+    height: .5vh;
+    background: linear-gradient(90deg, rgba(240, 214, 162, 0) 0%, rgba(240, 214, 162, .85) 22%,
+        #fff3d2 50%, rgba(240, 214, 162, .85) 78%, rgba(240, 214, 162, 0) 100%);
+    box-shadow: 0 0 10px rgba(255, 232, 180, .9), 0 1px 3px rgba(110, 66, 12, .45);
+    border-radius: 999px;
+    transform: scaleX(.8);
+    pointer-events: none;
+}
+
+/* 联机卡两个空位的虚线圆环（原来是 .n:not(.ok)::before）。
+   .n i 上挂着「右下角 22x29 小牌位」的样式，这里必须把尺寸和边框全部还原，
+   否则环会被压成一个小方块。 */
+#home .mode .net-art .n .n-ring {
+    position: absolute;
+    top: -1.5px; right: -1.5px; bottom: -1.5px; left: -1.5px;
+    width: auto; height: auto;
+    border: 0;
+    font-size: 0;
+    line-height: 0;
+    border-radius: 50%;
+    background: repeating-conic-gradient(from 0deg,
+        rgba(255, 232, 182, .95) 0deg 9deg,
+        rgba(255, 232, 182, 0) 9deg 18deg);
+    -webkit-mask: radial-gradient(closest-side, rgba(0, 0, 0, 0) 0 calc(100% - 2.5px),
+        #000 calc(100% - 1.5px));
+    mask: radial-gradient(closest-side, rgba(0, 0, 0, 0) 0 calc(100% - 2.5px),
+        #000 calc(100% - 1.5px));
+    pointer-events: none;
+}
+#home .mode .net-art .n.ok .n-ring { display: none; }
+/* ===== v2.82：看不见的页面不准跑动效 =====
+   .hidden 只是 display:none，CSS animation 照样在时间轴上跑。
+   真机实测：牌桌页 CPU 73%，把这几个「玩家根本看不见」的动画停掉后降到 7.5%。
+   所以离开页面就停，回来时 CSS 会自己重新播放（不改变任何视觉）。 */
+#home.hidden .seal::after,
+#lobby.hidden .seal::after,
+#lobby.hidden #btnReady,
+#home.hidden .home-fx::after,
+#home.hidden .home-fx .fx-warm,
+#home.hidden .home-grid .mode .card-glow,
+#home.hidden .mode.hero .fan .tile,
+#home.hidden .mode .net-art .n .n-ring,
+#home.hidden .home-top .brand .brand-line,
+#home.hidden .btn.gold::before,
+#lobby.hidden .btn.gold::before,
+#game.hidden .btn.gold::before,
+#link.hidden .btn.gold::before {
+    animation: none !important;
+}
+/* ===== v2.83：「准备」按钮的呼吸光环改低频驱动 =====
+   readyPulse / ready-pulse 是 60fps 的 CSS 动画。真机实测：等待页只它一个在跑时
+   CPU 73%，把它停掉立刻掉到 7%。它慢（1.7 秒一个来回）、幅度小（scale 1→1.05），
+   人眼根本分辨不出 60 帧和 6 帧，没必要让渲染管线满帧重绘。
+   所以这里不让 CSS 自己跑，交回 MjFx（js/core/fx-scheduler.js）按 6fps 驱动，
+   观感不变，代价从「吃满一核」降到可忽略。 */
+#lobby #btnReady.pulse,
+#btnReady.pulse {
+    animation: none !important;
+    transition: none !important;
+}
+/* ===== v2.84：牌桌「托管中」提示的脉冲改低频驱动 =====
+   mjManagedPulse 用的是 filter: brightness(1 -> 1.18)。filter 每帧都要重新走一遍
+   滤镜管线，真机实测：牌桌对局中只剩它一个动画在跑，CPU 仍有 90%左右，
+   把它停掉直接掉到 4%。改成 opacity 呼吸（纯合成，不走滤镜），
+   节奏和幅度照原来的 1.8 秒 / 亮度 +18% 换算，肉眼基本看不出区别。 */
+#game.t2 .t2-cap-managed {
+    animation: none !important;
+    transition: none !important;
+}
+
+/* ==========================================================================
+   2.1.2 · 首页装饰动效「找回来」：全部改由 JS 低速驱动，省电模式才停
+
+   2.1.0 治发热时把首页十几处装饰直接写死 animation:none，观感就是「这屏死了」。
+   现在分开两件事：
+     - 表现：全部保留（背景暖光漂、光束慢转、金尘上浮、印章浮动、掌柜摇摆、
+             招手光点、牌扇柔光明灭、连看卡蚂蚁线和接缝闪光）；
+     - 开销：不用 CSS 动画（满帧跑），交给 MjFx 按类型分帧 ——
+             明灭类 6fps（人眼看不出台阶），位移/旋转类 12fps（再低就一格一格）。
+   省电模式（body.fx-off）下调度器整体停，CSS 这边的伪元素也一并收掉。
+   ========================================================================== */
+
+/* 背景那层暖光斑：原来挂在 .home-bg::after 上，伪元素 JS 动不了，
+   换成真实元素 .fx-orb（见 js/views/home.js），样式照抄原来那份 */
+/* 2.1.9：这一层不要再挂 will-change。它是覆盖全屏、位于最底层、又被三张卡的半透明
+   卡面大面积盖住的层；一旦被提升成常驻合成层（will-change 或每帧 transform 都会），
+   WebView 合成时会偶发让页面一部分图层整帧不绘制，肉眼就是一白闪。
+   去掉 will-change、动画改成 1fps 的 2D translate 之后它退回普通绘制，闪烁消失。 */
+#home .home-bg .fx-orb {
+    position: absolute;
+    top: -20%; right: -20%; bottom: -20%; left: -20%;
+    background: radial-gradient(circle at 50% 46%, rgba(255, 190, 90, .16), transparent 55%);
+    pointer-events: none;
+}
+body.fx-eco #home .home-bg::after,
+body.fx-off #home .home-bg::after { display: none !important; }
+
+/* 连看卡两格接缝处那颗闪光：同样换成真实元素，塞在第二个空槽里。
+   2.1.5：金线改成贯穿两个空槽后，接缝正中正好在第二个空槽左边再往左半个 gap 的位置 */
+#home #lkHomeBoard .lk-hole .lk-spark {
+    position: absolute;
+    left: calc(var(--lk-g) * -0.5);
+    top: 50%;
+    width: 2vh; height: 2vh;
+    margin: -1vh 0 0 -1vh;
+    border-radius: 50%;
+    background: radial-gradient(circle, #ffffff 0%, #fff3cf 22%, rgba(255, 208, 118, .6) 46%, rgba(255, 190, 90, 0) 72%);
+    pointer-events: none;
+    will-change: transform, opacity;
+}
+
+/* 省电模式：这些被 JS 接管的装饰层直接不显示，连合成层都省掉 */
+body.fx-off #home .home-fx,
+body.fx-off #home .home-bg .fx-orb,
+body.fx-off #home .mode.hero .hero-call .hc-dot,
+body.fx-off #home #lkHomeBoard .lk-hole .lk-spark {
+    display: none !important;
+}
+/* ===== 2.1.2 第二批：只挂在伪元素 / box-shadow 上的那几处，全换成实体层 ===== */
+
+/* 1) 三张卡的暖光在卡面慢慢漂（原 #home .mode::before，mjCardGlowDrift 9 秒） */
+#home .mode .mode-warm {
+    position: absolute;
+    top: -18%; left: -12%;
+    width: 80%; height: 130%;
+    background: radial-gradient(closest-side, rgba(255, 232, 180, .22) 0%,
+        rgba(255, 232, 180, .09) 55%, rgba(255, 232, 180, 0) 100%);
+    pointer-events: none;
+    z-index: 2;
+    will-change: transform, opacity;
+}
+body.fx-eco #home .mode::before,
+body.fx-off #home .mode::before { display: none !important; }
+
+/* 2) 主按钮外圈那层呼吸光晕（原 #btnSingleStart::after，mjBtnBreath 3.6 秒） */
+#home #btnSingleStart { position: relative; }
+#home #btnSingleStart .btn-halo {
+    position: absolute;
+    left: 0; right: 0; top: 0; bottom: 0;
+    border-radius: inherit;
+    box-shadow: 0 0 26px 3px rgba(227, 195, 123, .30);
+    pointer-events: none;
+    will-change: opacity;
+}
+/* 文字要压在光晕上面，不然会被那层阴影糊住 */
+#home #btnSingleStart .btn-label {
+    position: relative;
+    z-index: 1;
+}
+
+/* 3) 连看卡「连上的那一对」金边呼吸（原 lkPair：动 box-shadow，每帧重绘整张牌）。
+   改成固定光晕 + 只动 opacity，合成器一个人就能干 */
+#home #lkHomeBoard .lk-t .lk-pair-glow {
+    position: absolute;
+    inset: 0;
+    display: block;
+    border-radius: inherit;
+    box-shadow: 0 0 0 1px rgba(255, 236, 186, .95), 0 0 2.1vh rgba(255, 198, 98, .70);
+    pointer-events: none;
+    will-change: opacity;
+}
+
+/* 4) 两个空槽之间那道跑马灯式的金色虚线（原 .lk-hole::before，lkWire 1.05 秒）。
+   2.1.5：原来 left/right 各伸出一个 gap，线只横跨「第一格 + 中间缝」，末端亮点落在两格交界，
+   看上去偏在左边、「歪」到一边。现在按「贯穿两个空槽」画：起点对齐第一格左缘，
+   宽度 = 两格 + 中间一个 gap，整条线以接缝正中对称。 */
+#home #lkHomeBoard .lk-hole .lk-wire {
+    position: absolute;
+    top: 50%;
+    height: 4px;
+    margin-top: -2px;
+    left: 0;
+    width: calc(200% + var(--lk-g));
+    background-image:
+        repeating-linear-gradient(90deg,
+            #ffe6b0 0, #ffe6b0 6px,
+            rgba(255, 230, 176, 0) 6px, rgba(255, 230, 176, 0) 11px),
+        linear-gradient(90deg, #241708, #3d260f 50%, #241708);
+    background-size: 100% 2px, 100% 4px;
+    background-position: 0 50%, 0 50%;
+    background-repeat: no-repeat;
+    box-shadow: 0 0 .8vh rgba(255, 176, 70, .75), 0 0 0 1px rgba(255, 236, 190, .18);
+    pointer-events: none;
+}
+body.fx-eco #home #lkHomeBoard .lk-hole::before,
+body.fx-off #home #lkHomeBoard .lk-hole::before { display: none !important; }
+
+/* 省电模式：这一批实体层也不显示 */
+body.fx-off #home .mode .mode-warm,
+body.fx-off #home #btnSingleStart .btn-halo,
+body.fx-off #home #lkHomeBoard .lk-hole .lk-wire,
+body.fx-off #home #lkHomeBoard .lk-t.pair::after {
+    display: none !important;
+}/* ===== 2.1.3：设置页去掉两处说明文字，对局那一组并成一行 =====
+   「出牌时限 15 秒」和「电脑难度 低/中/高」原来是上下两行，各带一条说明；
+   说明去掉以后把两样并到同一行，中间补一条竖线做视觉分隔。
+   窄屏仍然允许换行，不然三档单选会被挤爆。 */
+#settingsModal .set-row-turn {
+    flex-wrap: nowrap;
+    gap: 8px;
+}
+
+#settingsModal .set-row-turn .set-inline-label {
+    white-space: nowrap;
+}
+
+#settingsModal .set-row-sep {
+    flex: none;
+    width: 1px;
+    height: 2.2vh;
+    min-height: 15px;
+    margin: 0 .5vw;
+    background: rgba(230, 226, 214, .20);
+}
+
+@media (max-width: 860px) {
+    #settingsModal .set-row-turn {
+        flex-wrap: wrap;
+    }
+}
+
+/* ==========================================================================
+   OO-32 · 设置页「玩家」编辑栏的 7 条说明跟字号
+   这几条 hint 被 .st-pl-edit .set-group .hint（1-3-0）钉在 13px，
+   连 html[data-font="big"] #settingsModal .hint（1-2-1）都压不住，
+   三档字号切过去纹丝不动。这里按档位补两条 1-4-1 的，才盖得回去。
+   ========================================================================== */
+html[data-font="big"] #settingsModal .st-pl-edit .set-group .hint {
+    font-size: calc(15.5px * var(--k, 1));
+}
+html[data-font="huge"] #settingsModal .st-pl-edit .set-group .hint {
+    font-size: calc(17px * var(--k, 1));
+}
+
+/* ==========================================================================
+   2.1.5 · 字号三档补齐（OO-35）
+   问题：选了「特大」，牌桌之外的正文基本不动。原因不是没写规则 —— O-17 那批
+   html[data-font="big|huge"] 的权重只有一万出头，而各屏基线规则长这样：
+   `html #historyModal .hs-list .history-row .history-hand = calc(12.5px * var(--k))`，
+   权重三万，直接把档位规则压掉，等于白写。
+   做法：把五屏（首页 / 大厅 / 战绩 / 钱包 / 设置六个 tab）实际会读的字逐个列全，
+   统一带 !important 覆盖。基准不是手写的，是在真机上按 std 档量出 computed
+   fontSize 再除以 --k 反推的，所以每个值都等于「它现在的样子 +2px / +3.5px」。
+   带字距的字（房间号）顺手收字距，字变大、行宽不变，不会把卡片撑开。
+   刻意不动的：.wl-cht i（10px 圆里一个字，放大就顶破圆）；
+   .thumb-tag 只走 +1 / +2，避免盖住缩略图上的牌面。
+   ========================================================================== */
+
+/* 大（基准 +2px） */
+html[data-font="big"] #home .brand .seal { font-size: calc(18.5px * var(--k, 1)) !important; } /* 印章「雀」 */
+html[data-font="big"] #home .brand-title { font-size: calc(31.32px * var(--k, 1)) !important; } /* 青岛麻将四字 */
+html[data-font="big"] #home #homePlayerName { font-size: calc(16px * var(--k, 1)) !important; } /* 玩家昵称 */
+html[data-font="big"] #home #homeBalance { font-size: calc(17.5px * var(--k, 1)) !important; } /* 首页积分 */
+html[data-font="big"] #home .pt small { font-size: calc(15px * var(--k, 1)) !important; } /* 积分单位 */
+html[data-font="big"] #home .ibtn em { font-size: calc(12.67px * var(--k, 1)) !important; } /* 支付/战绩/设置图标下小字 */
+html[data-font="big"] #home #homeRules .lbl { font-size: calc(15px * var(--k, 1)) !important; } /* 本桌规则 */
+html[data-font="big"] #home .mode .tag-rec { font-size: calc(15px * var(--k, 1)) !important; } /* 推荐角标 */
+html[data-font="big"] #home .net-art .n { font-size: calc(16.5px * var(--k, 1)) !important; } /* 联机头像里那个字 */
+html[data-font="big"] #home #homeVersion { font-size: calc(16px * var(--k, 1)) !important; } /* 版本号 */
+html[data-font="big"] #lobby .lb-top .seal { font-size: calc(26.2px * var(--k, 1)) !important; } /* 印章 */
+html[data-font="big"] #lobby .lb-title h1 { font-size: calc(23px * var(--k, 1)) !important; } /* 房间等待 */
+html[data-font="big"] #lobby .lb-top-right .chip { font-size: calc(14px * var(--k, 1)) !important; } /* 4 人桌 */
+html[data-font="big"] #lobby .room-card .lab { font-size: calc(14.5px * var(--k, 1)) !important; } /* 房 间 号 */
+html[data-font="big"] #historyModal .history-hand { font-size: calc(14.5px * var(--k, 1)) !important; } /* 第 N 手 */
+html[data-font="big"] #historyModal .history-who { font-size: calc(18px * var(--k, 1)) !important; } /* 谁怎么胡 */
+html[data-font="big"] #historyModal .history-mine { font-size: calc(15px * var(--k, 1)) !important; } /* 我 ±N */
+html[data-font="big"] #historyModal .history-total { font-size: calc(14.5px * var(--k, 1)) !important; } /* 总 N */
+html[data-font="big"] #historyModal .history-time { font-size: calc(14px * var(--k, 1)) !important; } /* 时间 */
+html[data-font="big"] #historyModal .history-mine b { font-size: calc(18.5px * var(--k, 1)) !important; } /* 输赢数字 */
+html[data-font="big"] #historyModal .hs-stat span { font-size: calc(15px * var(--k, 1)) !important; } /* 总局/胜/负 */
+html[data-font="big"] #historyModal .hs-filter button { font-size: calc(15px * var(--k, 1)) !important; } /* 筛选 */
+html[data-font="big"] #historyModal #hsFans .hf-chip { font-size: calc(15px * var(--k, 1)) !important; } /* 最高番 */
+html[data-font="big"] #historyModal .hs-head h2 { font-size: calc(19.9px * var(--k, 1)) !important; } /* 最近战绩标题 */
+html[data-font="big"] #historyModal .hs-head p { font-size: calc(15px * var(--k, 1)) !important; } /* 纯本机数据那行 */
+html[data-font="big"] #historyModal #hsStatTotal { font-size: calc(19.9px * var(--k, 1)) !important; } /* 总局数字 */
+html[data-font="big"] #historyModal #hsStatWinRate { font-size: calc(23.4px * var(--k, 1)) !important; } /* 胜率数字 */
+html[data-font="big"] #historyModal #hsStatAvg { font-size: calc(23.4px * var(--k, 1)) !important; } /* 场均数字 */
+html[data-font="big"] #historyModal #hsStatMax { font-size: calc(23.4px * var(--k, 1)) !important; } /* 最高数字 */
+html[data-font="big"] #historyModal #hsDetailTitle { font-size: calc(16px * var(--k, 1)) !important; } /* 明细标题 */
+html[data-font="big"] #historyModal #hsDetailHint { font-size: calc(15px * var(--k, 1)) !important; } /* 明细副标题 */
+html[data-font="big"] #historyModal #btnShareHistory { font-size: calc(15px * var(--k, 1)) !important; } /* 生成战绩图 */
+html[data-font="big"] #historyModal #btnReplayFromHistory { font-size: calc(15px * var(--k, 1)) !important; } /* 看结算 */
+html[data-font="big"] #historyModal #btnCloseHistory { font-size: calc(21px * var(--k, 1)) !important; } /* 关闭 */
+html[data-font="big"] #walletModal .wl-picks button b { font-size: calc(15.5px * var(--k, 1)) !important; } /* 6 元 */
+html[data-font="big"] #walletModal .wl-picks button span { font-size: calc(14px * var(--k, 1)) !important; } /* 130 分 */
+html[data-font="big"] #walletModal .wl-picks button em { font-size: calc(14px * var(--k, 1)) !important; } /* 多送 10 */
+html[data-font="big"] #walletModal .wl-tier-item b { font-size: calc(14.5px * var(--k, 1)) !important; } /* 满 6 元 */
+html[data-font="big"] #walletModal .wl-tier-item u { font-size: calc(14px * var(--k, 1)) !important; } /* ×1.1 */
+html[data-font="big"] #walletModal .wl-label { font-size: calc(14px * var(--k, 1)) !important; } /* 选 金 额 */
+html[data-font="big"] #walletModal .wl-cht i { font-size: calc(15.5px * var(--k, 1)) !important; } /* 微信/支付宝圆图标 */
+html[data-font="big"] #walletModal .wl-cht b { font-size: calc(14.5px * var(--k, 1)) !important; } /* 微信支付 */
+html[data-font="big"] #walletModal #walletBalance { font-size: calc(33.5px * var(--k, 1)) !important; } /* 余额大数字 */
+html[data-font="big"] #walletModal .wl-balence span { font-size: calc(14px * var(--k, 1)) !important; } /* 钱包余额 */
+html[data-font="big"] #walletModal .wl-balence em { font-size: calc(14.5px * var(--k, 1)) !important; } /* 分 */
+html[data-font="big"] #walletModal .wl-balence i { font-size: calc(14px * var(--k, 1)) !important; } /* ≈ ¥1 那行 */
+html[data-font="big"] #walletModal #walletYuanHint { font-size: calc(14px * var(--k, 1)) !important; } /* ¥ 后面的数字 */
+html[data-font="big"] #walletModal .wl-hint { font-size: calc(14px * var(--k, 1)) !important; } /* 充值得积分不可提现 */
+html[data-font="big"] #walletModal #btnWalletPay > span { font-size: calc(17px * var(--k, 1)) !important; } /* 立即支付 */
+html[data-font="big"] #walletModal #btnWalletPay > em { font-size: calc(14px * var(--k, 1)) !important; } /* 到账 20 分 */
+html[data-font="big"] #walletModal .wl-note { font-size: calc(14px * var(--k, 1)) !important; } /* 下单后 3 秒内到账 */
+html[data-font="big"] #walletModal .wl-flow-empty { font-size: calc(14px * var(--k, 1)) !important; } /* 暂无充值记录 */
+html[data-font="big"] #walletModal .wl-tip { font-size: calc(14px * var(--k, 1)) !important; } /* 积分按本机设备记账 */
+html[data-font="big"] #walletModal .wl-faq > div > b { font-size: calc(14px * var(--k, 1)) !important; } /* 到 账 / 规 则 / 客 服 */
+html[data-font="big"] #walletModal .wl-faq > div > span { font-size: calc(13px * var(--k, 1)) !important; } /* 支付成功 3 秒内入账 */
+html[data-font="big"] #walletModal #migCode { font-size: calc(15.33px * var(--k, 1)) !important; } /* 换机码说明 */
+html[data-font="big"] #walletModal .wl-mig-btn { font-size: calc(16.67px * var(--k, 1)) !important; } /* 生成换机码 */
+html[data-font="big"] #walletModal #btnWalletCancel { font-size: calc(17px * var(--k, 1)) !important; } /* 关闭 ✕ */
+html[data-font="big"] #settingsModal .set-tab { font-size: calc(17.5px * var(--k, 1)) !important; } /* 六个 tab */
+html[data-font="big"] #settingsModal .st-head h2 { font-size: calc(20.9px * var(--k, 1)) !important; } /* 设置标题 */
+html[data-font="big"] #settingsModal .st-head p { font-size: calc(15px * var(--k, 1)) !important; } /* 设置副标题 */
+html[data-font="big"] #settingsModal #setFontRow .font-tier { font-size: calc(17px * var(--k, 1)) !important; } /* 标准/大/特大 */
+html[data-font="big"] #settingsModal #stProfName { font-size: calc(21px * var(--k, 1)) !important; } /* 昵称大字 */
+html[data-font="big"] #settingsModal #stProfTitle { font-size: calc(15px * var(--k, 1)) !important; } /* 称号 */
+html[data-font="big"] #settingsModal #profileVip { font-size: calc(15.5px * var(--k, 1)) !important; } /* VIP0 */
+html[data-font="big"] #settingsModal #profileIdentity { font-size: calc(13.5px * var(--k, 1)) !important; } /* 白丁 */
+html[data-font="big"] #settingsModal #stVipHint { font-size: calc(13.5px * var(--k, 1)) !important; } /* 再充升级 */
+html[data-font="big"] #settingsModal #stStatScore { font-size: calc(20px * var(--k, 1)) !important; } /* 积分 */
+html[data-font="big"] #settingsModal #stStatHands { font-size: calc(23.5px * var(--k, 1)) !important; } /* 局数 */
+html[data-font="big"] #settingsModal #stStatWin { font-size: calc(23.5px * var(--k, 1)) !important; } /* 胜率 */
+html[data-font="big"] #settingsModal #stStatWinLabel { font-size: calc(13.5px * var(--k, 1)) !important; } /* 胜率副标题 */
+html[data-font="big"] #settingsModal .pcard-stats div > span { font-size: calc(13.5px * var(--k, 1)) !important; } /* 牌局分 */
+html[data-font="big"] #settingsModal .name-field-label { font-size: calc(17px * var(--k, 1)) !important; } /* 昵称字段标签 */
+html[data-font="big"] #settingsModal #btnEditName { font-size: calc(17.5px * var(--k, 1)) !important; } /* 改昵称 */
+html[data-font="big"] #settingsModal .title-pick-label { font-size: calc(17px * var(--k, 1)) !important; } /* 称号字段标签 */
+html[data-font="big"] #settingsModal #profileTitle { font-size: calc(19px * var(--k, 1)) !important; } /* 当前称号 */
+html[data-font="big"] #settingsModal .title-pick-caret { font-size: calc(16px * var(--k, 1)) !important; } /* ▾ */
+html[data-font="big"] #settingsModal #btnPickAvatar { font-size: calc(17.5px * var(--k, 1)) !important; } /* 换头像 */
+html[data-font="big"] #settingsModal #btnOpenRules { font-size: calc(17.5px * var(--k, 1)) !important; } /* 游戏规则 */
+html[data-font="big"] #settingsModal #btnOpenChangelog { font-size: calc(20px * var(--k, 1)) !important; } /* 更新日志 */
+html[data-font="big"] #settingsModal #btnOpenHistoryFromSettings { font-size: calc(20px * var(--k, 1)) !important; } /* 最近战绩 */
+html[data-font="big"] #settingsModal #btnReplayTutorial { font-size: calc(20px * var(--k, 1)) !important; } /* 新手引导 */
+html[data-font="big"] #settingsModal #btnExportRunLog { font-size: calc(20px * var(--k, 1)) !important; } /* 导出运行日志 */
+html[data-font="big"] #settingsModal #btnResetSettings { font-size: calc(20px * var(--k, 1)) !important; } /* 恢复默认 */
+html[data-font="big"] #settingsModal #btnSaveSettings { font-size: calc(20px * var(--k, 1)) !important; } /* 保存 */
+html[data-font="big"] #settingsModal #setAiLevelRow > label { font-size: calc(16.5px * var(--k, 1)) !important; } /* 低/中/高 */
+html[data-font="big"] #settingsModal .set-inline-label { font-size: calc(17.5px * var(--k, 1)) !important; } /* 出牌时限/电脑难度 */
+html[data-font="big"] #settingsModal .set-inline-unit { font-size: calc(17.5px * var(--k, 1)) !important; } /* 秒 */
+html[data-font="big"] #settingsModal .field > label { font-size: calc(16.5px * var(--k, 1)) !important; } /* 背景音乐 0% */
+html[data-font="big"] #settingsModal #musicNow { font-size: calc(15.5px * var(--k, 1)) !important; } /* 音乐音量 */
+html[data-font="big"] #settingsModal #sfxNow { font-size: calc(19px * var(--k, 1)) !important; } /* 音效音量 */
+html[data-font="big"] #settingsModal #voiceNow { font-size: calc(19px * var(--k, 1)) !important; } /* 语音音量 */
+html[data-font="big"] #settingsModal .skin-card > span { font-size: calc(16.5px * var(--k, 1)) !important; } /* 皮肤名字 */
+html[data-font="big"] #settingsModal .skin-reset { font-size: calc(16px * var(--k, 1)) !important; } /* 本组恢复默认 */
+html[data-font="big"] #settingsModal .thumb-tag { font-size: calc(14px * var(--k, 1)) !important; } /* 缩略图角标 */
+html[data-font="big"] #historyModal .hs-count b { font-size: calc(15px * var(--k, 1)) !important; } /* 筛选计数 */
+
+/* 特大（基准 +3.5px） */
+html[data-font="huge"] #home .brand .seal { font-size: calc(20px * var(--k, 1)) !important; } /* 印章「雀」 */
+html[data-font="huge"] #home .brand-title { font-size: calc(32.82px * var(--k, 1)) !important; } /* 青岛麻将四字 */
+html[data-font="huge"] #home #homePlayerName { font-size: calc(17.5px * var(--k, 1)) !important; } /* 玩家昵称 */
+html[data-font="huge"] #home #homeBalance { font-size: calc(19px * var(--k, 1)) !important; } /* 首页积分 */
+html[data-font="huge"] #home .pt small { font-size: calc(16.5px * var(--k, 1)) !important; } /* 积分单位 */
+html[data-font="huge"] #home .ibtn em { font-size: calc(14.17px * var(--k, 1)) !important; } /* 支付/战绩/设置图标下小字 */
+html[data-font="huge"] #home #homeRules .lbl { font-size: calc(16.5px * var(--k, 1)) !important; } /* 本桌规则 */
+html[data-font="huge"] #home .mode .tag-rec { font-size: calc(16.5px * var(--k, 1)) !important; } /* 推荐角标 */
+html[data-font="huge"] #home .net-art .n { font-size: calc(18px * var(--k, 1)) !important; } /* 联机头像里那个字 */
+html[data-font="huge"] #home #homeVersion { font-size: calc(17.5px * var(--k, 1)) !important; } /* 版本号 */
+html[data-font="huge"] #lobby .lb-top .seal { font-size: calc(27.7px * var(--k, 1)) !important; } /* 印章 */
+html[data-font="huge"] #lobby .lb-title h1 { font-size: calc(24.5px * var(--k, 1)) !important; } /* 房间等待 */
+html[data-font="huge"] #lobby .lb-top-right .chip { font-size: calc(15.5px * var(--k, 1)) !important; } /* 4 人桌 */
+html[data-font="huge"] #lobby .room-card .lab { font-size: calc(16px * var(--k, 1)) !important; } /* 房 间 号 */
+html[data-font="huge"] #historyModal .history-hand { font-size: calc(16px * var(--k, 1)) !important; } /* 第 N 手 */
+html[data-font="huge"] #historyModal .history-who { font-size: calc(19.5px * var(--k, 1)) !important; } /* 谁怎么胡 */
+html[data-font="huge"] #historyModal .history-mine { font-size: calc(16.5px * var(--k, 1)) !important; } /* 我 ±N */
+html[data-font="huge"] #historyModal .history-total { font-size: calc(16px * var(--k, 1)) !important; } /* 总 N */
+html[data-font="huge"] #historyModal .history-time { font-size: calc(15.5px * var(--k, 1)) !important; } /* 时间 */
+html[data-font="huge"] #historyModal .history-mine b { font-size: calc(20px * var(--k, 1)) !important; } /* 输赢数字 */
+html[data-font="huge"] #historyModal .hs-stat span { font-size: calc(16.5px * var(--k, 1)) !important; } /* 总局/胜/负 */
+html[data-font="huge"] #historyModal .hs-filter button { font-size: calc(16.5px * var(--k, 1)) !important; } /* 筛选 */
+html[data-font="huge"] #historyModal #hsFans .hf-chip { font-size: calc(16.5px * var(--k, 1)) !important; } /* 最高番 */
+html[data-font="huge"] #historyModal .hs-head h2 { font-size: calc(21.4px * var(--k, 1)) !important; } /* 最近战绩标题 */
+html[data-font="huge"] #historyModal .hs-head p { font-size: calc(16.5px * var(--k, 1)) !important; } /* 纯本机数据那行 */
+html[data-font="huge"] #historyModal #hsStatTotal { font-size: calc(21.4px * var(--k, 1)) !important; } /* 总局数字 */
+html[data-font="huge"] #historyModal #hsStatWinRate { font-size: calc(24.9px * var(--k, 1)) !important; } /* 胜率数字 */
+html[data-font="huge"] #historyModal #hsStatAvg { font-size: calc(24.9px * var(--k, 1)) !important; } /* 场均数字 */
+html[data-font="huge"] #historyModal #hsStatMax { font-size: calc(24.9px * var(--k, 1)) !important; } /* 最高数字 */
+html[data-font="huge"] #historyModal #hsDetailTitle { font-size: calc(17.5px * var(--k, 1)) !important; } /* 明细标题 */
+html[data-font="huge"] #historyModal #hsDetailHint { font-size: calc(16.5px * var(--k, 1)) !important; } /* 明细副标题 */
+html[data-font="huge"] #historyModal #btnShareHistory { font-size: calc(16.5px * var(--k, 1)) !important; } /* 生成战绩图 */
+html[data-font="huge"] #historyModal #btnReplayFromHistory { font-size: calc(16.5px * var(--k, 1)) !important; } /* 看结算 */
+html[data-font="huge"] #historyModal #btnCloseHistory { font-size: calc(22.5px * var(--k, 1)) !important; } /* 关闭 */
+html[data-font="huge"] #walletModal .wl-picks button b { font-size: calc(17px * var(--k, 1)) !important; } /* 6 元 */
+html[data-font="huge"] #walletModal .wl-picks button span { font-size: calc(15.5px * var(--k, 1)) !important; } /* 130 分 */
+html[data-font="huge"] #walletModal .wl-picks button em { font-size: calc(15.5px * var(--k, 1)) !important; } /* 多送 10 */
+html[data-font="huge"] #walletModal .wl-tier-item b { font-size: calc(16px * var(--k, 1)) !important; } /* 满 6 元 */
+html[data-font="huge"] #walletModal .wl-tier-item u { font-size: calc(15.5px * var(--k, 1)) !important; } /* ×1.1 */
+html[data-font="huge"] #walletModal .wl-label { font-size: calc(15.5px * var(--k, 1)) !important; } /* 选 金 额 */
+html[data-font="huge"] #walletModal .wl-cht i { font-size: calc(17px * var(--k, 1)) !important; } /* 微信/支付宝圆图标 */
+html[data-font="huge"] #walletModal .wl-cht b { font-size: calc(16px * var(--k, 1)) !important; } /* 微信支付 */
+html[data-font="huge"] #walletModal #walletBalance { font-size: calc(35px * var(--k, 1)) !important; } /* 余额大数字 */
+html[data-font="huge"] #walletModal .wl-balence span { font-size: calc(15.5px * var(--k, 1)) !important; } /* 钱包余额 */
+html[data-font="huge"] #walletModal .wl-balence em { font-size: calc(16px * var(--k, 1)) !important; } /* 分 */
+html[data-font="huge"] #walletModal .wl-balence i { font-size: calc(15.5px * var(--k, 1)) !important; } /* ≈ ¥1 那行 */
+html[data-font="huge"] #walletModal #walletYuanHint { font-size: calc(15.5px * var(--k, 1)) !important; } /* ¥ 后面的数字 */
+html[data-font="huge"] #walletModal .wl-hint { font-size: calc(15.5px * var(--k, 1)) !important; } /* 充值得积分不可提现 */
+html[data-font="huge"] #walletModal #btnWalletPay > span { font-size: calc(18.5px * var(--k, 1)) !important; } /* 立即支付 */
+html[data-font="huge"] #walletModal #btnWalletPay > em { font-size: calc(15.5px * var(--k, 1)) !important; } /* 到账 20 分 */
+html[data-font="huge"] #walletModal .wl-note { font-size: calc(15.5px * var(--k, 1)) !important; } /* 下单后 3 秒内到账 */
+html[data-font="huge"] #walletModal .wl-flow-empty { font-size: calc(15.5px * var(--k, 1)) !important; } /* 暂无充值记录 */
+html[data-font="huge"] #walletModal .wl-tip { font-size: calc(15.5px * var(--k, 1)) !important; } /* 积分按本机设备记账 */
+html[data-font="huge"] #walletModal .wl-faq > div > b { font-size: calc(15.5px * var(--k, 1)) !important; } /* 到 账 / 规 则 / 客 服 */
+html[data-font="huge"] #walletModal .wl-faq > div > span { font-size: calc(14.5px * var(--k, 1)) !important; } /* 支付成功 3 秒内入账 */
+html[data-font="huge"] #walletModal #migCode { font-size: calc(16.83px * var(--k, 1)) !important; } /* 换机码说明 */
+html[data-font="huge"] #walletModal .wl-mig-btn { font-size: calc(18.17px * var(--k, 1)) !important; } /* 生成换机码 */
+html[data-font="huge"] #walletModal #btnWalletCancel { font-size: calc(18.5px * var(--k, 1)) !important; } /* 关闭 ✕ */
+html[data-font="huge"] #settingsModal .set-tab { font-size: calc(19px * var(--k, 1)) !important; } /* 六个 tab */
+html[data-font="huge"] #settingsModal .st-head h2 { font-size: calc(22.4px * var(--k, 1)) !important; } /* 设置标题 */
+html[data-font="huge"] #settingsModal .st-head p { font-size: calc(16.5px * var(--k, 1)) !important; } /* 设置副标题 */
+html[data-font="huge"] #settingsModal #setFontRow .font-tier { font-size: calc(18.5px * var(--k, 1)) !important; } /* 标准/大/特大 */
+html[data-font="huge"] #settingsModal #stProfName { font-size: calc(22.5px * var(--k, 1)) !important; } /* 昵称大字 */
+html[data-font="huge"] #settingsModal #stProfTitle { font-size: calc(16.5px * var(--k, 1)) !important; } /* 称号 */
+html[data-font="huge"] #settingsModal #profileVip { font-size: calc(17px * var(--k, 1)) !important; } /* VIP0 */
+html[data-font="huge"] #settingsModal #profileIdentity { font-size: calc(15px * var(--k, 1)) !important; } /* 白丁 */
+html[data-font="huge"] #settingsModal #stVipHint { font-size: calc(15px * var(--k, 1)) !important; } /* 再充升级 */
+html[data-font="huge"] #settingsModal #stStatScore { font-size: calc(21.5px * var(--k, 1)) !important; } /* 积分 */
+html[data-font="huge"] #settingsModal #stStatHands { font-size: calc(25px * var(--k, 1)) !important; } /* 局数 */
+html[data-font="huge"] #settingsModal #stStatWin { font-size: calc(25px * var(--k, 1)) !important; } /* 胜率 */
+html[data-font="huge"] #settingsModal #stStatWinLabel { font-size: calc(15px * var(--k, 1)) !important; } /* 胜率副标题 */
+html[data-font="huge"] #settingsModal .pcard-stats div > span { font-size: calc(15px * var(--k, 1)) !important; } /* 牌局分 */
+html[data-font="huge"] #settingsModal .name-field-label { font-size: calc(18.5px * var(--k, 1)) !important; } /* 昵称字段标签 */
+html[data-font="huge"] #settingsModal #btnEditName { font-size: calc(19px * var(--k, 1)) !important; } /* 改昵称 */
+html[data-font="huge"] #settingsModal .title-pick-label { font-size: calc(18.5px * var(--k, 1)) !important; } /* 称号字段标签 */
+html[data-font="huge"] #settingsModal #profileTitle { font-size: calc(20.5px * var(--k, 1)) !important; } /* 当前称号 */
+html[data-font="huge"] #settingsModal .title-pick-caret { font-size: calc(17.5px * var(--k, 1)) !important; } /* ▾ */
+html[data-font="huge"] #settingsModal #btnPickAvatar { font-size: calc(19px * var(--k, 1)) !important; } /* 换头像 */
+html[data-font="huge"] #settingsModal #btnOpenRules { font-size: calc(19px * var(--k, 1)) !important; } /* 游戏规则 */
+html[data-font="huge"] #settingsModal #btnOpenChangelog { font-size: calc(21.5px * var(--k, 1)) !important; } /* 更新日志 */
+html[data-font="huge"] #settingsModal #btnOpenHistoryFromSettings { font-size: calc(21.5px * var(--k, 1)) !important; } /* 最近战绩 */
+html[data-font="huge"] #settingsModal #btnReplayTutorial { font-size: calc(21.5px * var(--k, 1)) !important; } /* 新手引导 */
+html[data-font="huge"] #settingsModal #btnExportRunLog { font-size: calc(21.5px * var(--k, 1)) !important; } /* 导出运行日志 */
+html[data-font="huge"] #settingsModal #btnResetSettings { font-size: calc(21.5px * var(--k, 1)) !important; } /* 恢复默认 */
+html[data-font="huge"] #settingsModal #btnSaveSettings { font-size: calc(21.5px * var(--k, 1)) !important; } /* 保存 */
+html[data-font="huge"] #settingsModal #setAiLevelRow > label { font-size: calc(18px * var(--k, 1)) !important; } /* 低/中/高 */
+html[data-font="huge"] #settingsModal .set-inline-label { font-size: calc(19px * var(--k, 1)) !important; } /* 出牌时限/电脑难度 */
+html[data-font="huge"] #settingsModal .set-inline-unit { font-size: calc(19px * var(--k, 1)) !important; } /* 秒 */
+html[data-font="huge"] #settingsModal .field > label { font-size: calc(18px * var(--k, 1)) !important; } /* 背景音乐 0% */
+html[data-font="huge"] #settingsModal #musicNow { font-size: calc(17px * var(--k, 1)) !important; } /* 音乐音量 */
+html[data-font="huge"] #settingsModal #sfxNow { font-size: calc(20.5px * var(--k, 1)) !important; } /* 音效音量 */
+html[data-font="huge"] #settingsModal #voiceNow { font-size: calc(20.5px * var(--k, 1)) !important; } /* 语音音量 */
+html[data-font="huge"] #settingsModal .skin-card > span { font-size: calc(18px * var(--k, 1)) !important; } /* 皮肤名字 */
+html[data-font="huge"] #settingsModal .skin-reset { font-size: calc(17.5px * var(--k, 1)) !important; } /* 本组恢复默认 */
+html[data-font="huge"] #settingsModal .thumb-tag { font-size: calc(15px * var(--k, 1)) !important; } /* 缩略图角标 */
+html[data-font="huge"] #historyModal .hs-count b { font-size: calc(16.5px * var(--k, 1)) !important; } /* 筛选计数 */
+
+/* 房间号是 6 个等宽大字撑满 258px，字号一放大就换行：放大字号、同时收字距，
+   总宽基本不变（6 字 = 6×fs + 5×ls），既能看清又不撑破卡片。 */
+html[data-font="big"] #lobbyCode {
+    font-size: calc(46.1px * var(--k, 1)) !important;
+    letter-spacing: calc(4.9px * var(--k, 1)) !important;
+}
+html[data-font="huge"] #lobbyCode {
+    font-size: calc(47.6px * var(--k, 1)) !important;
+    letter-spacing: calc(3.3px * var(--k, 1)) !important;
+}
+
+/* 战绩页顶部四个筛选计数（全部 50 / 胜 8 / 负 35 / 流局 7）嵌在筛选按钮里，
+   外层的 .hs-filter button 已经放大，里面的 b 还钉在 13px，两者挤在一起很难看。
+   .hs-count b 这条压不动它，直接用 id 写死。 */
+html[data-font="big"] #historyModal #hsCountAll,
+html[data-font="big"] #historyModal #hsCountWin,
+html[data-font="big"] #historyModal #hsCountLose,
+html[data-font="big"] #historyModal #hsCountHuang { font-size: calc(15px * var(--k, 1)) !important; }
+html[data-font="huge"] #historyModal #hsCountAll,
+html[data-font="huge"] #historyModal #hsCountWin,
+html[data-font="huge"] #historyModal #hsCountLose,
+html[data-font="huge"] #historyModal #hsCountHuang { font-size: calc(16.5px * var(--k, 1)) !important; }
+
+/* ==========================================================================
+   2.1.5 · 牌桌字号三档（OO-35 续）
+   牌桌是「四家一屏不滑」的紧布局，不能像弹层那样 +2 / +3.5：
+   HUD 与中央提示走 +1.5 / +3，三个对家和我自己的胶囊只走 +1 / +1.5，
+   16px 方块里的风位、浮动「混」标签只走 +0.5 / +1 —— 这几处放大一点就会
+   撞牌或出界，真机上量过溢出才定的步长。
+   ========================================================================== */
+
+/* 大 */
+html[data-font="big"] #game .t2-hud .t2-round > b { font-size: calc(18.26px * var(--k, 1)) !important; } /* 东一局 */
+html[data-font="big"] #game .t2-round > s { font-size: calc(16.17px * var(--k, 1)) !important; } /* · 东风圈 · 房 … */
+html[data-font="big"] #game .t2-hud .t2-round .t2-round-info { font-size: calc(16.17px * var(--k, 1)) !important; } /* 东风圈/房号/桌号/庄家 */
+html[data-font="big"] #game .t2-hud .t2-wall > span { font-size: calc(15.63px * var(--k, 1)) !important; } /* 牌墙 */
+html[data-font="big"] #game .t2-hud .t2-wall > b { font-size: calc(18.26px * var(--k, 1)) !important; } /* 剩余张数 */
+html[data-font="big"] #game .t2-hud .t2-wall > em { font-size: calc(15.63px * var(--k, 1)) !important; } /* 张 */
+html[data-font="big"] #game .t2-seat .t2-wind { font-size: calc(12.5px * var(--k, 1)) !important; } /* 座位风水印（16px 方块，只小步） */
+html[data-font="big"] #game .t2-seat .t2-ava { font-size: calc(15.67px * var(--k, 1)) !important; } /* 头像里的姓 */
+html[data-font="big"] #game .t2-seat .t2-seat-txt > b { font-size: calc(15.67px * var(--k, 1)) !important; } /* 座位名 */
+html[data-font="big"] #game .t2-seat .t2-score { font-size: calc(15.67px * var(--k, 1)) !important; } /* 座位分 */
+html[data-font="big"] #game .t2-seat .t2-score > em { font-size: calc(11.67px * var(--k, 1)) !important; } /* 分 */
+html[data-font="big"] #game #centerTurn { font-size: calc(14.5px * var(--k, 1)) !important; } /* 轮到你出牌 */
+html[data-font="big"] #game #turn s { font-size: calc(13px * var(--k, 1)) !important; } /* 秒 */
+html[data-font="big"] #game #turnClock b { font-size: calc(14.51px * var(--k, 1)) !important; } /* 倒计时数字 */
+html[data-font="big"] #game #centerLast { font-size: calc(14.01px * var(--k, 1)) !important; } /* 谁打出什么 */
+html[data-font="big"] #game #hunFloatBox i { font-size: calc(11.17px * var(--k, 1)) !important; } /* 混（浮动标签，放大就出界） */
+html[data-font="big"] #game #centerDock > span { font-size: calc(16.17px * var(--k, 1)) !important; } /* N 秒后自动替你打 */
+html[data-font="big"] #game #meCapsule .t2-me-avawrap { font-size: calc(14px * var(--k, 1)) !important; } /* 我的风位 */
+html[data-font="big"] #game #meName { font-size: calc(15px * var(--k, 1)) !important; } /* 我的昵称 */
+html[data-font="big"] #game #meVip { font-size: calc(11.67px * var(--k, 1)) !important; } /* VIP */
+html[data-font="big"] #game #meScore { font-size: calc(16px * var(--k, 1)) !important; } /* 我的积分 */
+html[data-font="big"] #game #meCapsule .t2-cap-unit { font-size: calc(11.67px * var(--k, 1)) !important; } /* 分 */
+html[data-font="big"] #game #gameMenuTip > b { font-size: calc(17.21px * var(--k, 1)) !important; } /* 暂停 · 规则 · 设置 */
+html[data-font="big"] #game #gameMenuTip > span { font-size: calc(15.11px * var(--k, 1)) !important; } /* 都在这里 */
+html[data-font="big"] #game #logDrawer header h3 { font-size: calc(17px * var(--k, 1)) !important; } /* 对局记录 */
+html[data-font="big"] #game #chatDrawer header h3 { font-size: calc(17px * var(--k, 1)) !important; } /* 牌桌聊天 */
+html[data-font="big"] #game #btnCloseLogs { font-size: calc(24.4px * var(--k, 1)) !important; } /* 关闭记录 */
+html[data-font="big"] #game #btnCloseChat { font-size: calc(24.4px * var(--k, 1)) !important; } /* 关闭聊天 */
+html[data-font="big"] #game #logs > div { font-size: calc(15.01px * var(--k, 1)) !important; } /* 日志行 */
+html[data-font="big"] #game .chat-empty { font-size: calc(16.01px * var(--k, 1)) !important; } /* 聊天占位 */
+html[data-font="big"] #game .chat-chip { font-size: calc(15px * var(--k, 1)) !important; } /* 快捷短语 */
+html[data-font="big"] #game #btnSendChat { font-size: calc(14.01px * var(--k, 1)) !important; } /* 发送 */
+
+/* 特大 */
+html[data-font="huge"] #game .t2-hud .t2-round > b { font-size: calc(19.76px * var(--k, 1)) !important; } /* 东一局 */
+html[data-font="huge"] #game .t2-round > s { font-size: calc(17.67px * var(--k, 1)) !important; } /* · 东风圈 · 房 … */
+html[data-font="huge"] #game .t2-hud .t2-round .t2-round-info { font-size: calc(17.67px * var(--k, 1)) !important; } /* 东风圈/房号/桌号/庄家 */
+html[data-font="huge"] #game .t2-hud .t2-wall > span { font-size: calc(17.13px * var(--k, 1)) !important; } /* 牌墙 */
+html[data-font="huge"] #game .t2-hud .t2-wall > b { font-size: calc(19.76px * var(--k, 1)) !important; } /* 剩余张数 */
+html[data-font="huge"] #game .t2-hud .t2-wall > em { font-size: calc(17.13px * var(--k, 1)) !important; } /* 张 */
+html[data-font="huge"] #game .t2-seat .t2-wind { font-size: calc(13px * var(--k, 1)) !important; } /* 座位风水印（16px 方块，只小步） */
+html[data-font="huge"] #game .t2-seat .t2-ava { font-size: calc(16.17px * var(--k, 1)) !important; } /* 头像里的姓 */
+html[data-font="huge"] #game .t2-seat .t2-seat-txt > b { font-size: calc(16.17px * var(--k, 1)) !important; } /* 座位名 */
+html[data-font="huge"] #game .t2-seat .t2-score { font-size: calc(16.17px * var(--k, 1)) !important; } /* 座位分 */
+html[data-font="huge"] #game .t2-seat .t2-score > em { font-size: calc(12.17px * var(--k, 1)) !important; } /* 分 */
+html[data-font="huge"] #game #centerTurn { font-size: calc(16px * var(--k, 1)) !important; } /* 轮到你出牌 */
+html[data-font="huge"] #game #turn s { font-size: calc(13.5px * var(--k, 1)) !important; } /* 秒 */
+html[data-font="huge"] #game #turnClock b { font-size: calc(15.51px * var(--k, 1)) !important; } /* 倒计时数字 */
+html[data-font="huge"] #game #centerLast { font-size: calc(15.51px * var(--k, 1)) !important; } /* 谁打出什么 */
+html[data-font="huge"] #game #hunFloatBox i { font-size: calc(11.67px * var(--k, 1)) !important; } /* 混（浮动标签，放大就出界） */
+html[data-font="huge"] #game #centerDock > span { font-size: calc(17.67px * var(--k, 1)) !important; } /* N 秒后自动替你打 */
+html[data-font="huge"] #game #meCapsule .t2-me-avawrap { font-size: calc(15px * var(--k, 1)) !important; } /* 我的风位 */
+html[data-font="huge"] #game #meName { font-size: calc(16px * var(--k, 1)) !important; } /* 我的昵称 */
+html[data-font="huge"] #game #meVip { font-size: calc(12.67px * var(--k, 1)) !important; } /* VIP */
+html[data-font="huge"] #game #meScore { font-size: calc(17px * var(--k, 1)) !important; } /* 我的积分 */
+html[data-font="huge"] #game #meCapsule .t2-cap-unit { font-size: calc(12.67px * var(--k, 1)) !important; } /* 分 */
+html[data-font="huge"] #game #gameMenuTip > b { font-size: calc(18.71px * var(--k, 1)) !important; } /* 暂停 · 规则 · 设置 */
+html[data-font="huge"] #game #gameMenuTip > span { font-size: calc(16.61px * var(--k, 1)) !important; } /* 都在这里 */
+html[data-font="huge"] #game #logDrawer header h3 { font-size: calc(18.5px * var(--k, 1)) !important; } /* 对局记录 */
+html[data-font="huge"] #game #chatDrawer header h3 { font-size: calc(18.5px * var(--k, 1)) !important; } /* 牌桌聊天 */
+html[data-font="huge"] #game #btnCloseLogs { font-size: calc(25.9px * var(--k, 1)) !important; } /* 关闭记录 */
+html[data-font="huge"] #game #btnCloseChat { font-size: calc(25.9px * var(--k, 1)) !important; } /* 关闭聊天 */
+html[data-font="huge"] #game #logs > div { font-size: calc(16.51px * var(--k, 1)) !important; } /* 日志行 */
+html[data-font="huge"] #game .chat-empty { font-size: calc(17.51px * var(--k, 1)) !important; } /* 聊天占位 */
+html[data-font="huge"] #game .chat-chip { font-size: calc(16px * var(--k, 1)) !important; } /* 快捷短语 */
+html[data-font="huge"] #game #btnSendChat { font-size: calc(15.51px * var(--k, 1)) !important; } /* 发送 */
+
+/* ===================================================================== */
+/* 2.1.7 · 弹窗 / 结算 / 连看界面字号三档补齐（OO-35 续二）                */
+/*                                                                       */
+/* 上一轮只扫了首页/大厅/战绩/钱包/设置六 tab/牌桌，漏了规则、更新日志、   */
+/* 战绩图、牌谱回放、扫码进房、确认框、输入框这 7 个弹窗，加上结算头部和   */
+/* 连连看全屏界面。这里全部补上。                                         */
+/* 基准 = 真机 std 档实测 computed fontSize ÷ 0.75（--k），big 再 +2、      */
+/* huge 再 +3.5，沿用 O-17 与 2.1.5 那批的口径。                          */
+/* 一律 !important：这些元素多被 #id 前缀的基线规则压着，不加压不动。       */
+/* ===================================================================== */
+
+/* --- big（基准 +2） --- */
+html[data-font="big"] .modal-head h2,
+html[data-font="big"] #link .lk-stat b {
+    font-size: calc(23px * var(--k, 1)) !important;
+}
+html[data-font="big"] #btnCloseRules,
+html[data-font="big"] #btnCloseChangelog,
+html[data-font="big"] #btnCloseReplay,
+html[data-font="big"] #btnCloseShare,
+html[data-font="big"] #btnCloseJoinQr {
+    font-size: calc(17px * var(--k, 1)) !important;
+}
+html[data-font="big"] #btnResultExit,
+html[data-font="big"] #btnNextHand {
+    font-size: calc(24.67px * var(--k, 1)) !important;
+}
+html[data-font="big"] #resultTitle {
+    font-size: calc(26px * var(--k, 1)) !important;
+}
+html[data-font="big"] #link .lk-title h2 {
+    font-size: calc(25.11px * var(--k, 1)) !important;
+}
+html[data-font="big"] #rulesBody h1,
+html[data-font="big"] #changelogBody h1 {
+    font-size: calc(27.2px * var(--k, 1)) !important;
+}
+html[data-font="big"] #rulesBody h2,
+html[data-font="big"] #changelogBody h2 {
+    font-size: calc(23.01px * var(--k, 1)) !important;
+}
+html[data-font="big"] #rulesBody h3,
+html[data-font="big"] #changelogBody h3 {
+    font-size: calc(18.51px * var(--k, 1)) !important;
+}
+html[data-font="big"] #rulesBody p,
+html[data-font="big"] #rulesBody li,
+html[data-font="big"] #rulesBody blockquote,
+html[data-font="big"] #changelogBody p,
+html[data-font="big"] #changelogBody li,
+html[data-font="big"] #changelogBody blockquote,
+html[data-font="big"] #confirmText,
+html[data-font="big"] #promptText,
+html[data-font="big"] #replayBody .replay-step {
+    font-size: calc(17px * var(--k, 1)) !important;
+}
+html[data-font="big"] #rulesBody table th,
+html[data-font="big"] #rulesBody table td,
+html[data-font="big"] #rulesBody code,
+html[data-font="big"] #changelogBody table th,
+html[data-font="big"] #changelogBody table td,
+html[data-font="big"] #changelogBody code,
+html[data-font="big"] #replayMeta,
+html[data-font="big"] #replayCount,
+html[data-font="big"] .replay-seat .rs-name {
+    font-size: calc(15.51px * var(--k, 1)) !important;
+}
+html[data-font="big"] .rules-src,
+html[data-font="big"] .replay-seat .rs-name em,
+html[data-font="big"] .replay-seat .rs-act b {
+    font-size: calc(14.51px * var(--k, 1)) !important;
+}
+html[data-font="big"] .lk-stat span,
+html[data-font="big"] #resultLab {
+    font-size: calc(15px * var(--k, 1)) !important;
+}
+html[data-font="big"] #link .lk-title p,
+html[data-font="big"] #linkTip {
+    font-size: calc(16px * var(--k, 1)) !important;
+}
+html[data-font="big"] .join-qr-tip {
+    font-size: calc(14px * var(--k, 1)) !important;
+}
+html[data-font="big"] #btnResultExit .arr {
+    font-size: calc(22px * var(--k, 1)) !important;
+}
+
+/* --- huge（基准 +3.5） --- */
+html[data-font="huge"] .modal-head h2,
+html[data-font="huge"] #link .lk-stat b {
+    font-size: calc(24.5px * var(--k, 1)) !important;
+}
+html[data-font="huge"] #btnCloseRules,
+html[data-font="huge"] #btnCloseChangelog,
+html[data-font="huge"] #btnCloseReplay,
+html[data-font="huge"] #btnCloseShare,
+html[data-font="huge"] #btnCloseJoinQr {
+    font-size: calc(18.5px * var(--k, 1)) !important;
+}
+html[data-font="huge"] #btnResultExit,
+html[data-font="huge"] #btnNextHand {
+    font-size: calc(26.17px * var(--k, 1)) !important;
+}
+html[data-font="huge"] #resultTitle {
+    font-size: calc(27.5px * var(--k, 1)) !important;
+}
+html[data-font="huge"] #link .lk-title h2 {
+    font-size: calc(26.61px * var(--k, 1)) !important;
+}
+html[data-font="huge"] #rulesBody h1,
+html[data-font="huge"] #changelogBody h1 {
+    font-size: calc(28.7px * var(--k, 1)) !important;
+}
+html[data-font="huge"] #rulesBody h2,
+html[data-font="huge"] #changelogBody h2 {
+    font-size: calc(24.51px * var(--k, 1)) !important;
+}
+html[data-font="huge"] #rulesBody h3,
+html[data-font="huge"] #changelogBody h3 {
+    font-size: calc(20.01px * var(--k, 1)) !important;
+}
+html[data-font="huge"] #rulesBody p,
+html[data-font="huge"] #rulesBody li,
+html[data-font="huge"] #rulesBody blockquote,
+html[data-font="huge"] #changelogBody p,
+html[data-font="huge"] #changelogBody li,
+html[data-font="huge"] #changelogBody blockquote,
+html[data-font="huge"] #confirmText,
+html[data-font="huge"] #promptText,
+html[data-font="huge"] #replayBody .replay-step {
+    font-size: calc(18.5px * var(--k, 1)) !important;
+}
+html[data-font="huge"] #rulesBody table th,
+html[data-font="huge"] #rulesBody table td,
+html[data-font="huge"] #rulesBody code,
+html[data-font="huge"] #changelogBody table th,
+html[data-font="huge"] #changelogBody table td,
+html[data-font="huge"] #changelogBody code,
+html[data-font="huge"] #replayMeta,
+html[data-font="huge"] #replayCount,
+html[data-font="huge"] .replay-seat .rs-name {
+    font-size: calc(17.01px * var(--k, 1)) !important;
+}
+html[data-font="huge"] .rules-src,
+html[data-font="huge"] .replay-seat .rs-name em,
+html[data-font="huge"] .replay-seat .rs-act b {
+    font-size: calc(16.01px * var(--k, 1)) !important;
+}
+html[data-font="huge"] .lk-stat span,
+html[data-font="huge"] #resultLab {
+    font-size: calc(16.5px * var(--k, 1)) !important;
+}
+html[data-font="huge"] #link .lk-title p,
+html[data-font="huge"] #linkTip {
+    font-size: calc(17.5px * var(--k, 1)) !important;
+}
+html[data-font="huge"] .join-qr-tip {
+    font-size: calc(15.5px * var(--k, 1)) !important;
+}
+html[data-font="huge"] #btnResultExit .arr {
+    font-size: calc(23.5px * var(--k, 1)) !important;
+}
+
+/* ==========================================================================
+   2.1.8 · 设置面板「玩家」组：窄屏不再横向撑破，特大字号下入口不再被裁
+           根因不在纵向。.st-pl 是 .set-panel（display:flex）的子项，默认
+           min-width:auto，于是它按内部 min-content 撑开——412 屏实测 528px，
+           而右栏只有 226px，多出来的部分被 .st-panels 的 overflow:hidden
+           从右边整块切掉。表现就是「最近战绩 / 新手引导 / 导出运行日志」
+           点不到，而且是横向丢的，纵向怎么滚都救不回来。
+   ========================================================================== */
+#settingsModal .set-panel,
+#settingsModal .st-pl,
+#settingsModal .st-pl > .pcard,
+#settingsModal .st-pl > .pcard .pcard-info,
+#settingsModal .st-pl-edit {
+    min-width: 0 !important;
+}
+#settingsModal .st-pl { width: 100% !important; max-width: 100% !important; }
+#settingsModal .st-pl-edit { max-width: 100% !important; }
+/* 另一处 min-content 来源：这几行原本 nowrap，字一放大就顶出栏宽 */
+#settingsModal .name-row,
+#settingsModal .set-row {
+    flex-wrap: wrap !important;
+}
+#settingsModal .name-row { white-space: normal !important; }
+#settingsModal .st-pl-edit .set-help .btn { white-space: normal !important; }
+
+/* 窄屏（右栏只剩两百来像素，左右分栏必然挤死）：玩家组改成上下堆叠，
+   个人卡横过来压成一条，编辑区吃掉剩下的高度并自己滚。 */
+@media (max-width: 480px) {
+    #settingsModal .set-panel[data-tab="player"]:not(.hidden) {
+        flex-direction: column !important;
+    }
+    #settingsModal .st-pl {
+        flex-direction: column !important;
+        height: auto !important;
+        flex: 1 1 auto !important;
+        gap: 1vh !important;
+    }
+    #settingsModal .st-pl > .pcard {
+        flex: 0 0 auto !important;
+        width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        flex-direction: row !important;
+        flex-wrap: wrap !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        gap: .6vh 2vw !important;
+        padding: 1vh 2vw !important;
+    }
+    #settingsModal .st-pl > .pcard .pcard-ava {
+        width: 5.6vh !important;
+        height: 5.6vh !important;
+        font-size: 2.6vh !important;
+        flex: none !important;
+    }
+    #settingsModal .st-pl > .pcard .pcard-info {
+        flex: 1 1 auto !important;
+        width: auto !important;
+        text-align: left !important;
+    }
+    #settingsModal .st-pl > .pcard .pcard-vip { justify-content: flex-start !important; }
+    #settingsModal .st-pl > .pcard .pcard-stats { width: 100% !important; margin-top: 0 !important; }
+    #settingsModal .st-pl-edit {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        width: 100% !important;
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch !important;
+    }
+}
+
+/* 2.1.8 · OO-35 收尾：设置页最后两处不跟随字号（当前都是 display:none，
+   补规则只是把口径补齐，将来放开显示也不会掉队） */
+html[data-font="big"] #settingsModal .pcard-points,
+html[data-font="big"] #settingsModal .st-foot > span {
+    font-size: calc(19.33px * var(--k, 1)) !important;
+}
+html[data-font="huge"] #settingsModal .pcard-points,
+html[data-font="huge"] #settingsModal .st-foot > span {
+    font-size: calc(20.83px * var(--k, 1)) !important;
+}
+
+/* 2.1.8 二段：「帮助」五键从可滚区里挪出来，钉在右栏底部
+          上面那段解决了「横向被切」，但纵向还得滚 —— 内容在特大档就是比一屏高。
+          入口按钮不该跟着表单一起滚，所以把它们从 .st-pl-edit 里提出来，
+          玩家组改成「上面表单可滚 + 下面帮助区固定」。 */
+#settingsModal .set-panel[data-tab="player"]:not(.hidden) {
+    flex-direction: column !important;
+}
+#settingsModal .set-panel[data-tab="player"] > .st-pl {
+    flex: 1 1 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+}
+#settingsModal #helpGroup {
+    flex: 0 0 auto !important;
+    margin: .6vh 0 0 !important;
+    padding: 8px 12px !important;
+    overflow: visible !important;
+}
+#settingsModal #helpGroup .set-help {
+    display: grid !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+}
+#settingsModal #helpGroup .set-help .btn {
+    height: 38px !important;
+    min-width: 0 !important;
+    padding: 0 .4vw !important;
+    white-space: normal !important;
+    line-height: 1.15 !important;
+    border-radius: 10px !important;
+}
+#settingsModal #helpGroup .hint {
+    margin: 5px 0 0 !important;
+    line-height: 1.45 !important;
+}
+@media (max-width: 480px) {
+    #settingsModal #helpGroup .set-help {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 6px !important;
+    }
+    #settingsModal #helpGroup .set-help .btn { height: 34px !important; }
+    #settingsModal #helpGroup .hint { margin-top: 4px !important; }
+}
+
+/* 2.1.8 三段：窄屏给表单腾地方 —— 帮助区只留按钮，个人卡压成一行
+          412 屏实测：个人卡 242、帮助区 313（其中说明文字就占 148），
+          中间可滚的表单只剩 128 —— 入口是看见了，但表单没法用了。 */
+@media (max-width: 480px) {
+    #settingsModal #helpGroup h3,
+    #settingsModal #helpGroup .hint {
+        display: none !important;
+    }
+    #settingsModal #helpGroup {
+        padding: 6px 10px !important;
+        margin-top: .5vh !important;
+    }
+    #settingsModal .st-pl > .pcard {
+        padding: .9vh 2.4vw !important;
+        gap: .5vh 2vw !important;
+    }
+    #settingsModal .st-pl > .pcard .pcard-info {
+        flex: 1 1 0% !important;
+        width: auto !important;
+        min-width: 0 !important;
+    }
+    #settingsModal .st-pl > .pcard .pcard-name,
+    #settingsModal .st-pl > .pcard .pcard-title {
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+    }
+    #settingsModal .st-pl > .pcard .pcard-stats {
+        margin-top: .3vh !important;
+    }
+}
+
+/* 2.1.8 四段：矮屏（横屏手机 / 小窗）同样只留按钮
+          667×375 实测：内容区只有 238，帮助区的标题 + 说明就吃掉 145，
+          中间表单被压到 68 高。矮屏一律只留一排按钮。 */
+@media (max-height: 520px) {
+    #settingsModal #helpGroup h3,
+    #settingsModal #helpGroup .hint {
+        display: none !important;
+    }
+    #settingsModal #helpGroup {
+        margin: .4vh 0 0 !important;
+        padding: 5px 10px !important;
+    }
+    #settingsModal #helpGroup .set-help .btn { height: 34px !important; }
+}
+
+/* 2.1.8 五段：窄屏改成「个人卡 + 表单整体滚，帮助区固定」
+          412 屏特大档实测：个人卡被压到 145px 宽后自己要占 363 高
+          （名字/称号/VIP 各换一行、三统计竖着排 147），表单只剩 120 —— 
+          两头都不好用。窄屏不再让两者互相挤：内容一起滚，入口钉在底部。 */
+@media (max-width: 480px) {
+    #settingsModal .set-panel[data-tab="player"] > .st-pl {
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch !important;
+    }
+    #settingsModal .st-pl-edit {
+        flex: 0 0 auto !important;
+        height: auto !important;
+        min-height: auto !important;
+        overflow: visible !important;
+    }
+}
+
+/* 2.1.8 六段：窄屏把「规则」组与字号三档也收进来
+          规则组原本固定 4 列、字号三档原本一行三个按钮，176px 宽下分别
+          横溢 255px / 45px —— 和玩家组是同一个毛病：字放大后 min-content 超标。 */
+#settingsModal .set-grid-rules .pill-switch { min-width: 0 !important; }
+#settingsModal .set-grid-rules .pill-switch span { white-space: normal !important; }
+@media (max-width: 480px) {
+    #settingsModal .set-grid-rules {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 8px 10px !important;
+    }
+    #settingsModal .set-panel .field.set-radio-row {
+        flex-wrap: wrap !important;
+        gap: 6px !important;
+    }
+    #settingsModal .set-panel .field.set-radio-row .font-tier {
+        flex: 1 1 0 !important;
+        min-width: 0 !important;
+        padding: 0 4px !important;
+    }
+}
+
+/* 2.1.8 七段：规则组开关文字允许任意断行
+          「荒庄后胡牌翻倍」这类长串在窄栏里是 min-content 的大头，
+          允许断词后 412/360/667 三种窄屏都不再横向溢出。 */
+#settingsModal .set-grid-rules .pill-switch span {
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+}
+
+/* 2.1.8 八段：「电脑难度」三档在窄栏里被压成 34px 宽、单选挤出面板 53px
+          出牌时限那一行本来就是 flex-wrap，可 #setAiLevelRow 自己是 nowrap，
+          被 flex 压到 34px 后里面的三个单选原地不动。 */
+@media (max-width: 860px) {
+    #settingsModal #setAiLevelRow {
+        flex-wrap: wrap !important;
+        min-width: 0 !important;
+    }
+    #settingsModal #setAiLevelRow > label {
+        flex: 1 1 0 !important;
+        min-width: 0 !important;
+        white-space: normal !important;
+    }
+}
+@media (max-width: 480px) {
+    #settingsModal #setAiLevelRow {
+        flex: 1 1 100% !important;
+        gap: 6px !important;
+    }
+}
+
+/* 2.1.8 九段：帮助按钮改成按内容撑高 + 窄屏底栏回到正常流
+          ① 按钮固定 34/38px，特大档下「导出运行日志」六个字换两行就顶出按钮
+             边框、几颗按钮的字叠在一起，改成 min-height 撑开；
+          ② 412 竖屏特大档下标题「设 置」被右上角「恢复默认 / 保存」压住，
+             窄屏把底栏放回卡片底部一行（DOM 本来就在 st-grid 之后）。 */
+#settingsModal #helpGroup .set-help .btn {
+    height: auto !important;
+    min-height: 34px !important;
+    padding: 4px 4px !important;
+    line-height: 1.25 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+/* 2.1.8 十段：窄屏帮助区加一层底色与分隔线
+          个人卡在滚动区里被裁在帮助区顶上，两层内容贴在一起看着像压字；
+          给固定区一层半透明底 + 一条金线，视觉上分开。 */
+@media (max-width: 480px) {
+    #settingsModal #helpGroup {
+        background: rgba(8, 22, 19, .72) !important;
+        border-top: 1px solid rgba(214, 178, 106, .22) !important;
+        border-radius: 12px !important;
+    }
+}

@@ -322,7 +322,9 @@ enum GameView {
             "hunEnabled": s.hunEnabled,
             "turnSeconds": s.turnSeconds,
             "allowChi": s.allowChi,
-            "aiLevel": s.aiLevel
+            "aiLevel": s.aiLevel,
+            // 精简发牌：前端设置页要能读回服务端实际生效的值，排查「开关没起作用」时就看这一项
+            "fastDeal": s.fastDeal
         ]
     }
 

@@ -547,6 +547,7 @@ function bindHome() {
 
     // 首页插画牌面的翻转彩蛋（纯展示，不影响任何对局逻辑）
     bindHomeShowcase();
+    startHomeAmbientFx();
 }
 
 /* ------------------------------------------------------------------ */
@@ -558,16 +559,36 @@ var homeShowcaseStarted = false;
 
 /** 动画时长与类名集中在这里，CSS 那边改时长时只改这一处 */
 var HOME_SHOWCASE = {
-    tileSelector: '#netMe i, #netFriend i, #linkQuad .lk-card',
+    tileSelector: '#netMe i, #netFriend i, #lkHomeBoard .lk-t',
     tileClass: 'axis-spin',
     tileDurationMs: 1100,
-    tileMinDelayMs: 3000,
-    tileMaxDelayMs: 10000,
+    // 2.1.6：频率从 3~10 秒降到 20 秒（±2 秒），一次随机翻 1~2 张。
+    // 原来那档是「要看清效果」的调试节奏，正式观感太吵。
+    tileMinDelayMs: 18000,
+    tileMaxDelayMs: 22000,
     titleSelector: '.brand-title',
     titleClass: 'title-x-flip',
-    titleMinDelayMs: 7000,
-    titleMaxDelayMs: 14000
+    // 标题跟牌面同步，也是 20 秒（±2 秒）
+    titleMinDelayMs: 18000,
+    titleMaxDelayMs: 22000
 };
+
+/**
+ * 彩蛋只在「首页 + 页面可见」时演。
+ * 早先的做法是进首页只演 30 秒就彻底停手（满帧 3D 一直循环会顶满一个核），
+ * 但那让 20 秒一次的节奏根本演不出来。改成常驻节奏 + 不可见就不翻：
+ * 切到牌桌/后台时元素虽然还在 DOM 里，也不会再去碰它们（定时器空转一次，成本可忽略）。
+ * @returns {boolean} 现在该不该翻
+ */
+function homeShowcaseVisible() {
+    if (document.visibilityState && document.visibilityState !== 'visible') {
+        return false;
+    }
+    if (typeof currentScreen !== 'undefined' && currentScreen !== 'home') {
+        return false;
+    }
+    return true;
+}
 
 /**
  * 在 [min, max) 之间取一个随机毫秒数。
@@ -612,6 +633,11 @@ function startHomeTileSpin() {
 
     /** 挑一批翻，然后排下一次 */
     function spinOneGroup() {
+        if (!homeShowcaseVisible()) {
+            window.setTimeout(spinOneGroup, randomDelayBetween(
+                HOME_SHOWCASE.tileMinDelayMs, HOME_SHOWCASE.tileMaxDelayMs));
+            return;
+        }
         var idle = collectIdleTiles();
         var count = Math.min(Math.random() < 0.5 ? 1 : 2, idle.length);
         for (var index = 0; index < count; index++) {
@@ -627,11 +653,16 @@ function startHomeTileSpin() {
 }
 
 /**
- * 标题「青岛麻将」：每隔 7~14 秒绕横轴翻一圈，底下金线与副标题不动。
+ * 标题「青岛麻将」：每隔 20 秒绕横轴翻一圈，底下金线与副标题不动。
  */
 function startHomeTitleFlip() {
     /** 翻一次标题，然后排下一次 */
     function flipTitleOnce() {
+        if (!homeShowcaseVisible()) {
+            window.setTimeout(flipTitleOnce, randomDelayBetween(
+                HOME_SHOWCASE.titleMinDelayMs, HOME_SHOWCASE.titleMaxDelayMs));
+            return;
+        }
         var title = document.querySelector(HOME_SHOWCASE.titleSelector);
         if (title && !title.classList.contains(HOME_SHOWCASE.titleClass)) {
             flashClass(title, HOME_SHOWCASE.titleClass, 1000);
@@ -649,10 +680,12 @@ function startHomeTitleFlip() {
  * 老内核（html.legacy，由兼容探针挂上）3D 层叠会闪，整套不启。
  */
 function bindHomeShowcase() {
-    if (homeShowcaseStarted) {
+    if (document.documentElement.classList.contains('legacy')) {
         return;
     }
-    if (document.documentElement.classList.contains('legacy')) {
+    // 2.1.6：不再「只演 30 秒」，改成常驻 20 秒一次的节奏；
+    // 离开首页或页面不可见时由 homeShowcaseVisible() 拦掉，不去碰隐藏的元素。
+    if (homeShowcaseStarted) {
         return;
     }
     homeShowcaseStarted = true;
@@ -883,5 +916,260 @@ function bindHomeFoot() {
                 btn.click();
             }
         };
+    }
+}
+/* 首页常驻装饰动效：从 CSS animation 改由 MjFx 低帧驱动（v2.79）。
+   见 js/core/fx-scheduler.js 顶部：WebView 里满帧动画会吃满一个 CPU 核。
+
+   2.1.2：2.1.0 治发热时被整批 animation:none 掉的装饰，全部接回来 ——
+   背景暖光斑、光束慢转、金尘上浮、印章浮动、掌柜摇摆、招手光点、
+   牌扇柔光明灭、连看卡蚂蚁线与接缝闪光。
+   它们不恢复 CSS 动画（那是满帧跑），而是照原关键帧的参数重算，按类型分帧：
+     明灭类（透明度来回）6fps —— 人眼分辨不出 6 帧和 60 帧的亮度台阶；
+     位移/旋转类 12fps —— 再低就是一格一格地跳了。
+   省电模式（MjFx.setEco）下调度器整体停，这些就全静止。 */
+
+/* 金尘：十粒各自的起始延时和周期（照抄 v2.css 里 .fx-dust.d1~.d10 的最终生效值） */
+var HOME_DUST = [
+    { delay: 0, dur: 11 },
+    { delay: 2.4, dur: 15 },
+    { delay: 5.1, dur: 13 },
+    { delay: 0.6, dur: 16 },
+    { delay: 7.3, dur: 14 },
+    { delay: 3.6, dur: 12.5 },
+    { delay: 3.2, dur: 15.5 },
+    { delay: 4.8, dur: 13.5 },
+    { delay: 6.6, dur: 16.5 },
+    { delay: 11.2, dur: 14.5 }
+];
+
+/**
+ * 0~1 的往复曲线：0 -> 1 -> 0，正弦缓动，等价于 CSS 的 ease-in-out 半程。
+ *
+ * @param {number} phase 0~1 的相位
+ * @returns {number} 0~1
+ */
+function homeWave(phase) {
+    return 0.5 - 0.5 * Math.cos(phase * Math.PI * 2);
+}
+
+/**
+ * 金尘的透明度曲线：照 mjDust 关键帧（0% 0 → 22% .8 → 66% .45 → 100% 0）。
+ *
+ * 2.1.5：原来淡入只占 12% 相位，9fps 下每步亮度跳 0.072 —— 十粒一起出生
+ * 时看着就是一片在闪。把淡入拉到 22%、峰值从 .85 收到 .8，单步降到 0.037，
+ * 肉眼基本只剩「浮上来」而看不出亮度台阶。
+ *
+ * @param {number} phase 0~1
+ * @returns {number} 透明度
+ */
+function homeDustOpacity(phase) {
+    if (phase < 0.22) {
+        return phase / 0.22 * 0.8;
+    }
+    if (phase < 0.66) {
+        return 0.8 - (phase - 0.22) / 0.44 * 0.35;
+    }
+    return 0.45 * (1 - (phase - 0.66) / 0.34);
+}
+
+function startHomeAmbientFx() {
+    if (!window.MjFx) {
+        return;
+    }
+    var home = document.getElementById('home');
+    if (!home) {
+        return;
+    }
+    var tiles = [];
+    var fan = document.getElementById('homeFan');
+    if (fan) {
+        tiles = Array.prototype.slice.call(fan.querySelectorAll('.tile'));
+    }
+    var glows = Array.prototype.slice.call(home.querySelectorAll('.home-grid .mode .card-glow'));
+    var warm = home.querySelector('.home-fx .fx-warm');
+    var brandLine = home.querySelector('.home-top .brand .brand-line');
+    var rings = Array.prototype.slice.call(home.querySelectorAll('.mode .net-art .n .n-ring'));
+
+    /* 2.1.2 接回来的这批 */
+    var ray = home.querySelector('.home-fx .fx-ray:not(.r2)');
+    var dusts = Array.prototype.slice.call(home.querySelectorAll('.home-fx .fx-dust'));
+    var orb = home.querySelector('.home-bg .fx-orb');
+    var seal = home.querySelector('.home-top .brand .seal');
+    var heroBody = home.querySelector('.mode.hero .hero-call .hc-body');
+    var heroDots = Array.prototype.slice.call(home.querySelectorAll('.mode.hero .hero-call .hc-dot'));
+    var fanGlow = home.querySelector('.mode.hero .fan .fan-glow');
+    var holes = Array.prototype.slice.call(document.querySelectorAll('#lkHomeBoard .lk-hole'));
+    var spark = document.querySelector('#lkHomeBoard .lk-hole .lk-spark');
+    /* 第二批：原先只挂在伪元素 / box-shadow 上的那几处 */
+    var modeWarps = Array.prototype.slice.call(home.querySelectorAll('.mode .mode-warm'));
+    var btnHalo = home.querySelector('#btnSingleStart .btn-halo');
+    var pairGlows = Array.prototype.slice.call(home.querySelectorAll('#lkHomeBoard .lk-pair-glow'));
+    var wires = Array.prototype.slice.call(home.querySelectorAll('#lkHomeBoard .lk-hole .lk-wire'));
+
+    var tileData = tiles.map(function (element) {
+        var css = window.getComputedStyle(element);
+        return {
+            element: element,
+            r: parseFloat(css.getPropertyValue('--r')) || 0,
+            y: parseFloat(css.getPropertyValue('--y')) || 0,
+            rIn: parseFloat(css.getPropertyValue('--r-in')) || 0,
+            yIn: parseFloat(css.getPropertyValue('--y-in')) || 0,
+            delay: parseFloat(css.getPropertyValue('animation-delay')) || 0
+        };
+    });
+
+    document.body.classList.add('fx-eco');
+    window.MjFx.clear();
+    window.MjFx.resume();
+    // 屏幕闸：不在首页时这些元素是 display:none，照样写样式等于白做样式重算。
+    // 真机实测：牌桌上一动不动，CPU 也有 25%，把这里挡住直接掉到 0.1%。
+    var homeOnly = function () {
+        return typeof currentScreen === 'string' && currentScreen === 'home';
+    };
+
+    /* 慢组（8fps）：全是明灭 / 呼吸。
+       2.1.5：原来 6fps + 大幅起伏，每步透明度跳 0.1~0.16、牌扇每步位移 1~2px，
+       真机上看着就是「一颤一颤」的闪。这里不改功耗路线（还是低帧调度），
+       而是把「幅度 × 周期」重新算平：周期拉长 1.4~2 倍、幅度收到一半左右，
+       单步变化降到 0.06 以内 —— 台阶还在，但低于人眼在柔和暖光上的分辨阈值。 */
+    window.MjFx.add(function (seconds) {
+        // 牌扇 4.8 秒一轮轻合轻开，5 张依次错开 0.09 秒；摆幅减半（原来单步 1~2px 会跳）
+        var index;
+        for (index = 0; index < tileData.length; index++) {
+            var data = tileData[index];
+            var phase = ((seconds + data.delay) % 4.8) / 4.8;
+            var wave = homeWave(phase);
+            var rotate = data.r + (data.rIn - data.r) * wave * 0.5;
+            var shift = data.y + (data.yIn - data.y) * wave * 0.5;
+            data.element.style.transform = 'rotate(' + rotate.toFixed(2) + 'deg) translateY('
+                + shift.toFixed(2) + 'px)';
+        }
+        // 三张卡的呼吸光 9 秒，三张错开 3 秒（幅度 0.62~1.0）
+        for (index = 0; index < glows.length; index++) {
+            var glowPhase = ((seconds + index * 3) % 9) / 9;
+            glows[index].style.opacity = (0.62 + 0.38 * homeWave(glowPhase)).toFixed(3);
+        }
+        // 底部暖光 12 秒（真实元素，不走 CSS 变量：实测写 root 变量会触发全文档重算，8fps 就 40%+）
+        if (warm) {
+            var bottomPhase = (seconds % 12) / 12;
+            warm.style.opacity = (0.66 + 0.34 * homeWave(bottomPhase)).toFixed(3);
+        }
+        // 标题金线 7.2 秒缩放+明暗（幅度收到 0.78~1）
+        if (brandLine) {
+            var titlePhase = (seconds % 7.2) / 7.2;
+            var titleWave = homeWave(titlePhase);
+            brandLine.style.transform = 'scaleX(' + (0.78 + 0.22 * titleWave).toFixed(3) + ')';
+            brandLine.style.opacity = (0.76 + 0.24 * titleWave).toFixed(3);
+        }
+        // 牌扇后那团柔光 4.2 秒：0.7 -> 1 的明灭 + 极轻微缩放（mjFanGlow）
+        if (fanGlow) {
+            var fanWave = homeWave((seconds % 4.2) / 4.2);
+            fanGlow.style.opacity = (0.7 + 0.3 * fanWave).toFixed(3);
+            fanGlow.style.transform = 'translate(-50%, -50%) scale('
+                + (0.97 + 0.06 * fanWave).toFixed(3) + ')';
+        }
+        // 印章 7.8 秒轻轻浮一下：rotate -3deg -> -2.2deg，上浮 0.7vh
+        if (seal) {
+            var sealWave = homeWave((seconds % 7.8) / 7.8);
+            seal.style.transform = 'rotate(' + (-3 + 0.8 * sealWave).toFixed(2) + 'deg) translateY('
+                + (-0.7 * sealWave).toFixed(2) + 'vh)';
+        }
+        // 招手光点 4.5 秒，三个错开 0.75 秒（幅度收小，原来 0.55~0.95 每步跳 0.095）
+        for (index = 0; index < heroDots.length; index++) {
+            var dotWave = homeWave(((seconds + index * 0.75) % 4.5) / 4.5);
+            heroDots[index].style.transform = 'translateY(' + (-0.7 * dotWave).toFixed(2) + 'vh) scale('
+                + (1 + 0.1 * dotWave).toFixed(3) + ')';
+            heroDots[index].style.opacity = (0.7 + 0.26 * dotWave).toFixed(3);
+        }
+        // 背景暖光斑已摘到文件末尾的 1fps 独立任务（2.1.9 修整屏闪烁），不要再放回这里
+        // 连看卡接缝那颗闪光 3.6 秒（原来 1.8 秒，单步跳 0.155 就是这一颗在「闪」）
+        if (spark) {
+            var sparkWave = homeWave((seconds % 3.6) / 3.6);
+            spark.style.transform = 'scale(' + (0.84 + 0.3 * sparkWave).toFixed(3) + ')';
+            spark.style.opacity = (0.72 + 0.28 * sparkWave).toFixed(3);
+        }
+        // 三张卡的暖光在卡面慢慢漂 12 秒，三张错开 4 秒（mjCardGlowDrift）
+        for (index = 0; index < modeWarps.length; index++) {
+            var warmWave = homeWave(((seconds + index * 4) % 12) / 12);
+            modeWarps[index].style.transform = 'translate3d(' + (-14 + 36 * warmWave).toFixed(2) + '%, '
+                + (2 - 6 * warmWave).toFixed(2) + '%, 0) scale(' + (1 + 0.14 * warmWave).toFixed(3) + ')';
+            modeWarps[index].style.opacity = (0.68 + 0.28 * warmWave).toFixed(3);
+        }
+        // 主按钮外圈呼吸 5.4 秒：0.42 -> 0.92（原来 0.18->1，单步跳 0.163）
+        if (btnHalo) {
+            btnHalo.style.opacity = (0.42 + 0.5 * homeWave((seconds % 5.4) / 5.4)).toFixed(3);
+        }
+        // 连看卡连上的那一对：金边光晕 4.2 秒一轮（原来 2.4 秒，单步跳 0.135）
+        for (index = 0; index < pairGlows.length; index++) {
+            pairGlows[index].style.opacity = (0.7 + 0.3 * homeWave((seconds % 4.2) / 4.2)).toFixed(3);
+        }
+    }, homeOnly, 8);
+
+    /* 快组（9fps）：位移 / 旋转类。实测 12fps 首页要 54% 单核，9fps 掉到 40% 上下，
+       金尘每帧挪 4~5px，缓慢上浮看不出台阶，20fps 又太费电 */
+    window.MjFx.add(function (seconds) {
+        // 联机卡两个空位的虚线圆环 12 秒转一圈（两个错开半圈）。
+        // 2.1.5 从慢组挪过来：虚线圆环在 8fps 下每步跳 6 度，看着像「一格一格在闪」。
+        var index;
+        for (index = 0; index < rings.length; index++) {
+            rings[index].style.transform = 'rotate('
+                + ((seconds % 12) / 12 * 360 + index * 180).toFixed(1) + 'deg)';
+        }
+        // 光束 64 秒转一圈（mjRaySpin），translateZ(0) 是原来那条提升合成层的写法，保留
+        if (ray) {
+            ray.style.transform = 'translateZ(0) rotate(' + ((seconds % 64) / 64 * 360).toFixed(2) + 'deg)';
+        }
+        // 金尘：从底部浮上去 62vh，横向飘 2vw，同时放大并淡出（mjDust）
+        for (index = 0; index < dusts.length && index < HOME_DUST.length; index++) {
+            var conf = HOME_DUST[index];
+            var phase = ((seconds + conf.delay) % conf.dur) / conf.dur;
+            dusts[index].style.opacity = homeDustOpacity(phase).toFixed(3);
+            dusts[index].style.transform = 'translate3d(' + (2 * phase).toFixed(2) + 'vw, '
+                + (-62 * phase).toFixed(2) + 'vh, 0) scale('
+                + (0.75 + 0.4 * phase).toFixed(3) + ')';
+        }
+        // 背景暖光斑已挪到 6fps 那组（整屏面积，不值得给高帧）
+        // 掌柜人像 3.6 秒摇一下：上浮 2px、转 1 度（mjHeroSway）
+        if (heroBody) {
+            var swayWave = homeWave((seconds % 3.6) / 3.6);
+            heroBody.style.transform = 'translateY(' + (-2 * swayWave).toFixed(2) + 'px) rotate('
+                + (1 * swayWave).toFixed(2) + 'deg)';
+        }
+        // 连看卡两个空槽的蚂蚁线 1.6 秒走一格（lkSlot）：只有边框那几条虚线在位移
+        if (holes.length) {
+            var step = ((seconds % 1.6) / 1.6) * 8;
+            var pos = step.toFixed(2) + 'px 0, ' + (-step).toFixed(2) + 'px 100%, 0 '
+                + step.toFixed(2) + 'px, 100% ' + (-step).toFixed(2) + 'px, 0 0, 0 0';
+            for (index = 0; index < holes.length; index++) {
+                holes[index].style.backgroundPosition = pos;
+            }
+        }
+        // 两格之间那道金色虚线 1.05 秒走一格（原 lkWire），只是背景位移，面积很小
+        if (wires.length) {
+            var wireShift = ((seconds % 1.05) / 1.05) * 11;
+            var wirePos = (-wireShift).toFixed(2) + 'px 50%, 0 50%';
+            for (index = 0; index < wires.length; index++) {
+                wires[index].style.backgroundPosition = wirePos;
+            }
+        }
+    }, homeOnly, 9);
+
+    /* 背景暖光斑（整屏那层暖光）：2.1.9 从 8fps 慢组里单独摘出来，只给 1fps。
+       它是首页唯一会引发「整屏闪一下」的动效。真机 1200x542 录屏逐帧差分定位：
+       26 秒里稳定闪 4~5 次，每次 2 帧、约 78ms，整屏平均差 14~15/255，热点固定在
+       第二张卡附近；异常帧里第二、三张卡的文字/按钮整块没画出来，露出后面的牌桌图。
+       逐项排除：停调度器 0 次、隐藏光束/底部暖光仍闪、去掉 will-change 仍闪、
+       把这一层冻成静止且不提升层 0 次、单给 1fps 2D translate 0 次 —— 元凶就是这层。
+       现在它不挂 will-change、只用 2D transform、每秒写一次，退回普通绘制（不是常驻
+       合成层），代价是每秒重绘一次整屏暖光；30 秒周期下每步亮度只差 0.006，看不出台阶。 */
+    if (orb) {
+        window.MjFx.add(function (seconds) {
+            var orbWave = homeWave((seconds % 30) / 30);
+            orb.style.transform = 'translate(' + (-3 + 6 * orbWave).toFixed(2) + '%, '
+                + (-2 + 5 * orbWave).toFixed(2) + '%) scale('
+                + (1 + 0.05 * orbWave).toFixed(3) + ')';
+            orb.style.opacity = (0.82 + 0.18 * orbWave).toFixed(3);
+        }, homeOnly, 1);
     }
 }

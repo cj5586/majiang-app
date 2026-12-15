@@ -41,7 +41,11 @@ final class DealFlow {
         g.dealBatch = 0
         if !pacedDeal() {
             revealAllDealDice()
-            g.log("开始抓牌：庄家先抓两叠，按逆时针一家两叠连抓三轮，第 4 轮庄家跳牌——隔一叠拿上面那张")
+            if g.settings.fastDeal {
+                g.log("精简发牌：不走过场，四家的牌一次发到手")
+            } else {
+                g.log("开始抓牌：庄家先抓两叠，按逆时针一家两叠连抓三轮，第 4 轮庄家跳牌——隔一叠拿上面那张")
+            }
             while g.dealStep < g.dealPlan.count {
                 dealOneBatch()
             }
@@ -149,9 +153,15 @@ final class DealFlow {
         }
     }
 
-    /// 发牌要不要一批一批地走：只有真人对局（有动画节奏）才走，测试里一口气发完
+    /// 发牌要不要一批一批地走：只有真人对局（有动画节奏）才走，测试里一口气发完。
+    /// 开了「精简发牌」也不走：牌桌是精简布局、牌墙根本看不见，一家一家抓只是让玩家多等十几秒。
+    /// 这一行日志是排查「抓牌少了几手 / 牌墙少抓两轮」时的第一个落点，别删。
     func pacedDeal() -> Bool {
-        return g.scheduler != nil && g.aiDelayMs > 0 && g.aiDelayMs <= 3000
+        let fast = g.settings.fastDeal
+        let paced = !fast && g.scheduler != nil && g.aiDelayMs > 0 && g.aiDelayMs <= 3000
+        Log.info("Deal", "发牌方式 fastDeal=\(fast) aiDelayMs=\(g.aiDelayMs) "
+            + "scheduler=\(g.scheduler != nil) → \(paced ? "分批" : "一次发完")")
+        return paced
     }
 
     /// 发一批：这几张从牌头抓，抓完牌墙正面就少几张，前端看得见牌墙在少、那家的牌在长

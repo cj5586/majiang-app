@@ -434,7 +434,10 @@ textarea:focus {
     }
 
     #home .mode.hero p:not(.mode-title) {
-        max-width: 126px !important;
+        /* 11 个字里有 10 个（115px）刚好塞进 126px，于是「局」被挤到第二行只剩一个字。
+           8em 正好断在「，」后面：「三位电脑同桌，」/「随时开局」。用 em 不用 px：
+           字号一换断点跟着走，不会又错位。 */
+        max-width: 8em !important;
         font-size: 11.5px !important;
         line-height: 1.4 !important;
     }
@@ -632,16 +635,32 @@ textarea:focus {
  *   单机卡  92px：「三位电脑同桌，」/「随时开局」，两行都不孤；
  *   连消卡 110px：「138 张牌，相同对连」/「消光，有奖励」。
  * 这几个数是按 11.5px 字号量的，字号一改要重量。 */
-@media (orientation: landscape) and (max-width: 700px) {
-    #home .mode p:not(.mode-title) {
-        max-width: 110px !important;
+@media (orientation: landscape) {
+    /* 三张卡的文案长度差得远，一个宽度套不住，只能分开给。
+       下面这几个 em 是按「第一行断在哪个词后面」反推出来的（CDP 逐字量过）：
+         联机卡 11.2em → 「和好友同桌，同一 WiFi」/「建房间，蓝牙对战」
+         连消卡 12.8em → 「138 张牌，相同对连消光，」/「每天前 3 局有奖励」
+       用 em 而不是 px：11.5pt 与 13pt 两档字号下断点都一样。 */
+    #home #modeOnline p:not(.mode-title) {
+        max-width: 11.2em !important;
     }
 
-    #home #modeOnline p:not(.mode-title) {
-        max-width: 128px !important;
+    #home #modeLink p:not(.mode-title) {
+        max-width: 12.8em !important;
     }
 
     #home .mode.hero p:not(.mode-title) {
-        max-width: 92px !important;
+        max-width: 8em !important;
+    }
+}
+/* ------------------------------ 34. 小屏藏掉首页右下角的版本号 ------------------------------ */
+
+/* 2.1.x 的三张卡比原来高了（标题 15.5pt、描述两行、连看卡换成 12 格牌阵），
+ * 版式一撑满，右下角那行 v2.1.9 就落到了「来一局」按钮上，字压字。
+ * 667 屏上没有能腾出来的地方放它，小屏直接不显示 —— 版本在「设置 → 更新日志」
+ * 和「导出运行日志」里都查得到，真要认包不必靠首页这行小字。 */
+@media (orientation: landscape) and (max-width: 700px) {
+    #home #homeVersion {
+        display: none !important;
     }
 }

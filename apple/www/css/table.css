@@ -1230,12 +1230,15 @@
     }
 }
 
+/* 出牌区那道光原来是动 left：left 每帧都要重新排版，是「碰不得」的属性。
+   宽度是宿主元素的 40%，从 -45% 走到 115% 正好是自身宽度的 4 倍，
+   换成 translateX(400%) 之后整段动画都交给合成器，主线程一次排版都不用做。 */
 @keyframes act-shine {
     from {
-        left: -45%;
+        transform: translateX(0) skewX(-18deg);
     }
     to {
-        left: 115%;
+        transform: translateX(400%) skewX(-18deg);
     }
 }
 

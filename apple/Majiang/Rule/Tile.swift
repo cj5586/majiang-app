@@ -228,6 +228,10 @@ struct GameSettings {
     var loanScore = 20
     /// 电脑难度：low / mid（默认）/ high
     var aiLevel = "mid"
+    /// 精简发牌：跳过「一家两叠、连抓三轮、庄家跳牌」的过场，开局直接把整手牌发完。
+    /// 牌桌是精简布局（只看自己的手牌和牌河，牌墙根本不显示），抓牌过程本来也看不出什么。
+    /// 默认关，想看过场的人照旧能看到四手抓牌。与安卓 GameSettings.fastDeal 同一口径。
+    var fastDeal = false
 
     /// 复制一份：局内改混牌 / 关开关不能写回房间配置（BUG-020）
     func copy() -> GameSettings {
@@ -244,6 +248,7 @@ struct GameSettings {
         c.initialScore = initialScore
         c.loanScore = loanScore
         c.aiLevel = aiLevel
+        c.fastDeal = fastDeal
         return c
     }
 }

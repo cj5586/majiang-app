@@ -61,6 +61,11 @@ function show(el) {
         el.style.display = 'flex';
     }
     el.classList.remove('hidden');
+    if (wasHidden && isModal && window.MjFx) {
+        // 遮挡闸：弹窗盖上来以后，底下的呼吸/流光谁都看不见，
+        // 但浏览器照旧每帧算 —— 白烧算力，切后台都不如这个常见。
+        window.MjFx.cover();
+    }
     if (wasHidden) {
         // 只有从隐藏切到显示时才需要强制一次重排，避免个别机型首帧不重绘
         void el.offsetWidth;
@@ -69,7 +74,11 @@ function show(el) {
 
 function hide(el) {
     if (el) {
+        var wasOpen = !el.classList.contains('hidden');
         el.classList.add('hidden');
+        if (wasOpen && el.classList.contains('modal') && window.MjFx) {
+            window.MjFx.uncover();
+        }
     }
 }
 
@@ -123,4 +132,3 @@ function toast(text, isError) {
         }, 420);
     }, 1800);
 }
-
