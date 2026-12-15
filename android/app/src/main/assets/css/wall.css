@@ -367,6 +367,6 @@
 
 
 
-/* Chrome < 84 涓嶈 flex gap锛岀敤 margin 浠ｆ浛 */
+/* Chrome < 84 不认 flex gap，用 margin 代替 */
 @supports not (gap: 1px) {
 }

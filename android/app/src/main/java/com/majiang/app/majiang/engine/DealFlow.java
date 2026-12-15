@@ -1,6 +1,5 @@
 package com.majiang.app.majiang.engine;
 
-import android.util.Log;
 
 import com.majiang.app.majiang.engine.Game.Phase;
 import com.majiang.app.majiang.rule.TileItem;
@@ -180,7 +179,7 @@ class DealFlow {
         // 一家一家抓的动画只是让玩家多等十几秒
         boolean fast = game.settings.isFastDeal();
         boolean paced = !fast && game.scheduler != null && game.aiDelayMs > 0 && game.aiDelayMs <= 3000;
-        Log.i(TAG, "发牌方式 fastDeal=" + fast + " aiDelayMs=" + game.aiDelayMs
+        EngineLog.i(TAG, "发牌方式 fastDeal=" + fast + " aiDelayMs=" + game.aiDelayMs
                 + " scheduler=" + (game.scheduler != null) + " → " + (paced ? "分批" : "一次发完"));
         return paced;
     }
@@ -237,7 +236,7 @@ class DealFlow {
         if (token != game.turnToken || game.phase != Phase.DEAL) {
             // 走到这里说明排好的那一批被别处的 turnToken++ 作废了。
             // 抓牌少手、牌墙看着少抓了两轮，第一个要看的就是这行日志。
-            Log.w(TAG, "发牌调度作废：token=" + token + " 现=" + game.turnToken
+            EngineLog.w(TAG, "发牌调度作废：token=" + token + " 现=" + game.turnToken
                     + " 已发 " + game.dealStep + "/" + game.dealPlan.size());
             return;
         }
@@ -252,7 +251,7 @@ class DealFlow {
             game.log("开始抓牌：庄家先抓两叠，按逆时针一家两叠连抓三轮，第 4 轮庄家跳牌——隔一叠拿上面那张");
         }
         dealOneBatch();
-        Log.i(TAG, "抓牌 第 " + game.dealStep + "/" + game.dealPlan.size()
+        EngineLog.i(TAG, "抓牌 第 " + game.dealStep + "/" + game.dealPlan.size()
                 + " 批：座位 " + game.dealSeat + " 拿到 " + game.dealBatch + " 张");
         if (game.dealStep >= game.dealPlan.size()) {
             scheduleDealStep(DEAL_FINISH_MS);

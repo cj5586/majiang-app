@@ -788,6 +788,36 @@ function bindFontRow() {
     }
 }
 
+/** 把表单当前值落盘：不关面板、不动资料、不重画首页，只为了让这次改动立刻算数 */
+function persistSettingsForm() {
+    var value = settingsFromForm();
+    value.__v = SETTINGS_VERSION;
+    writeStore(STORE_KEY, value);
+}
+
+/**
+ * 省电模式、精简发牌：勾上即刻生效，不用等「保存」。
+ *
+ * <p>这两项跟 258、自摸胡那些纯规则开关不是一回事：省电一勾首页装饰就该停，
+ * 精简一勾下一局就该不走过场，都是当场拿眼睛 / 手感验证的。等玩家去点保存，
+ * 很容易出现「看着开了、其实下一局照旧」的错觉（OO-34）。
+ */
+function bindInstantToggles() {
+    var eco = $('setEcoMode');
+    if (eco) {
+        eco.addEventListener('change', function () {
+            applyEcoMode(this.checked);
+            persistSettingsForm();
+        });
+    }
+    var fastDeal = $('setFastDeal');
+    if (fastDeal) {
+        fastDeal.addEventListener('change', function () {
+            persistSettingsForm();
+        });
+    }
+}
+
 /**
  * 打开设置面板。
  *
@@ -900,6 +930,7 @@ function initSettings() {
     // O-17：字号档位也是本机设置，开机就按上次选的那档挂上去，别等玩家进设置页
     applyFont(readStore(FONT_KEY) || 'std', false);
     bindFontRow();
+    bindInstantToggles();
 
     $('btnOpenSettings').addEventListener('click', openSettingsPanel);
     // 标记：直接绑定已成功，main.js 的委托兜底就不用再插手
@@ -948,9 +979,7 @@ function initSettings() {
         });
     }
     $('btnSaveSettings').addEventListener('click', function () {
-        var value = settingsFromForm();
-        value.__v = SETTINGS_VERSION;
-        writeStore(STORE_KEY, value);
+        persistSettingsForm();
         if (!($('inputName').value || '').trim()) {
             $('inputName').value = '玩家';
         }
@@ -960,7 +989,7 @@ function initSettings() {
         if (typeof refreshHomeRules === 'function') {
             refreshHomeRules();
         }
-        applyEcoMode(value.ecoMode);
+        applyEcoMode($('setEcoMode') ? $('setEcoMode').checked : false);
         hide($('settingsModal'));
     });
     $('btnResetSettings').addEventListener('click', function () {

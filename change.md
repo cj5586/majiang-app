@@ -13144,3 +13144,94 @@ CSS 动画：animTotal=0
 省电/精简：ecoTop = fastTop = 215，sameRow = true，order = 省电在前
 规则面板 hint 数量 = 0
 ```
+
+## 一百三十、按测试清单清账：BUG-132 修回可测，顺手把 OO-31/32/33/34 一起收（2.1.4）
+
+爸爸的要求是「修问题依据测试 excel 清单」。打开 `麻将App_问题清单_20261207.xlsx`，
+`01-Bug清单` 只剩一条真的没修（BUG-132），`02-优化建议` 里还有 OO-31/32/33/34 四条挂着，
+OO-21 与 OO-30 复核后发现其实已经落地，这一轮一并核掉。
+
+### 1. BUG-132：引擎包不能 import android.util.Log
+
+`DealFlow.java` 第 3 行 `import android.util.Log`，183/240/255 行三处日志。单测跑在本地 JVM，
+那里 `android.util.Log` 是抛 `RuntimeException: Stub!` 的空桩 —— 每局开局都走 `pacedDeal()`，
+于是 163 条单测里 2 条红，三个台架全部跑成「每档 0 局」的假绿。
+
+按清单建议的第二条（注入一个 no-op 日志接口）做，不加 `returnDefaultValues` 遮异常：
+
+- 新增 `engine/EngineLog.java`：`Sink` 接口（`i` / `w`）+ 静态 `install()`，没人装就是空实现。
+- `DealFlow` 三处 `Log.i/Log.w` 改成 `EngineLog.i/w`，删掉那行 `import android.util.Log`。
+  引擎包（rule / engine / room）现在一句 `import android` 都没有。
+- 真实出口在 `MajiangApp.onCreate()` 里装（`Log.i` / `Log.w` 原样转发），装在 `RunLog.init` 之前，
+  崩在哪一步都能留现场。
+
+验证：
+
+```
+:app:testDebugUnitTest   34 个类 164 条，failures 0 / errors 0（此前 163 条里红 2 条）
+drawRate（每档 50 局）    混牌开 50 局荒庄 0（0.0%，165.4ms）｜混牌关 50 局荒庄 0（0.0%，340.1ms）
+                        混牌开+258+平度8 50 局荒庄 3（6.0%，191.6ms）
+engineLoad               1000 局，未打完 0、异常 0、荒庄 0，177.2ms/局，吞吐 21 局/秒
+aiSelfPlay               低级 300 局均分 -0.96 胜率 17.3%｜中级 600 局 +0.20 27.8%｜高级 300 局 +0.55 27.0%
+```
+
+三个台架从此给的是真局数，不再是「0 局 0.0%」的假绿。
+
+### 2. OO-34：省电模式、精简发牌勾上就生效
+
+原来 `applyEcoMode()` 只在「保存」和「恢复默认」里调，勾完直接点遮罩关面板就丢了。
+
+- `settings.js` 新增 `persistSettingsForm()`（落盘不关面板、不动资料、不重画首页）和
+  `bindInstantToggles()`：`#setEcoMode` 的 change 立刻 `applyEcoMode()` + 落盘，
+  `#setFastDeal` 的 change 落盘。保存按钮改成复用 `persistSettingsForm()`。
+- 恢复默认仍按机型默认值走，没被 change 覆盖。
+
+真机实测（小米 13 / 40a77941）：勾上 → `body.fx-off=true`、localStorage `ecoMode/fastDeal=true`；
+取消 → 都回 false，首页动效 `fps=9` 照常回来。
+
+### 3. OO-32：设置页「玩家」编辑栏 7 条说明不跟字号
+
+这 7 条 `.hint`（昵称与称号 2、字号 1、帮助 1、数据安全 1、存档 2）被
+`#settingsModal .st-pl-edit .set-group .hint`（1-3-0）钉在 13px，
+连 `html[data-font="big"] #settingsModal .hint`（1-2-1）都压不住。
+
+补两条 1-4-1 的档位覆盖（big 15.5px / huge 17px）。真机三档实测（`--k`=0.75）：
+
+```
+标准 9.75px  ｜  大 11.625px  ｜  特大 12.75px     7 条全部跟着变
+```
+
+### 4. OO-33：11 行 GBK 误解码乱码
+
+`<title>` 是「闈掑矝楹诲皢」（应为「青岛麻将」），另有 index.html 9 行注释、dice.css / wall.css
+各 1 行。U+FFFD 计数为 0，所以任何编码检查都报不出来。按语义重写这 11 行 + title，
+全量扫私用区字符与乱码特征，剩余 0 处。
+
+### 5. OO-31：清首页连看牌的死样式
+
+- `.lk-quad` 那批 17 处（含 nth-child 定位与 axis-spin 翻转）整批删掉。
+- 顺带清掉 04 页 R199 提到的 `.quad` 历史写法：39 个规则块（`#home .mode .quad`、
+  `#home .link-art .quad`、`html.legacy ... .quad > * + *` 等），js/html 引用 0 处。
+- v2.css 5915 → 5771 行，花括号 2222/2222 配平，裸 LF 0。
+
+真机核对首页：连看卡 12 格（6 列 × 2 行）铺满艺术区，`#lkHomeBoard` 252×110 = 艺术区 252×110，
+`lk-t` 10 + `lk-hole` 2；三卡布局、牌扇、金线、光晕全部正常。
+
+### 6. OO-21 / OO-30 复核：其实已经落地
+
+- OO-21（字号级联）：按「前面 15 个样式表里写了 font-size、又被 v2.css 同选择器盖掉」的判据
+  静态比对全库，**0 条**冲突（2.0.186 那次清的 379 条确实清干净了），第②层 `--k` 也已落地。
+- OO-30（牌阵疏密）：实测 `#lkHomeBoard` 与艺术区同宽同高（252 / 252、110 / 110），
+  不再是「缩到 149、只占 52%、两侧各空 75px」。
+
+### 7. 门禁
+
+```
+npm run check   语法 85 个 js｜约定 43 个｜ESLint 85 个无错无警告｜node 单测 24/24
+assembleDebug   BUILD SUCCESSFUL in 1m 11s（versionCode 2001004 / versionName 2.1.4 / 缓存串 20261215z4）
+```
+
+### 8. 遗留
+
+- 大厅页静置 CPU 104.6%（2.1.2 记录）仍未立项。
+- OO-26（ApiRouter 等大文件按域再切）没动，是要按轮次做的工程活。

@@ -257,7 +257,7 @@
 
 
 
-/* Chrome < 84 涓嶈 flex gap锛岀敤 margin 浠ｆ浛 */
+/* Chrome < 84 不认 flex gap，用 margin 代替 */
 /* 部分 ROM 会在 <video> 上盖原生播放按钮，把骰子动画整个挡住；统一隐藏原生控件 */
 .dice-fx-img::-webkit-media-controls,
 .dice-fx-img::-webkit-media-controls-enclosure,
