@@ -1104,8 +1104,57 @@ function bindHomeFoot() {
         };
     }
 }
-/* 首页常驻装饰动效：从 CSS animation 改由 MjFx 统一按 8fps 驱动（v2.79）。
-   见 js/core/fx-scheduler.js 顶部：WebView 里满帧动画会吃满一个 CPU 核。 */
+/* 首页常驻装饰动效：从 CSS animation 改由 MjFx 低帧驱动（v2.79）。
+   见 js/core/fx-scheduler.js 顶部：WebView 里满帧动画会吃满一个 CPU 核。
+
+   2.1.2：2.1.0 治发热时被整批 animation:none 掉的装饰，全部接回来 ——
+   背景暖光斑、光束慢转、金尘上浮、印章浮动、掌柜摇摆、招手光点、
+   牌扇柔光明灭、连看卡蚂蚁线与接缝闪光。
+   它们不恢复 CSS 动画（那是满帧跑），而是照原关键帧的参数重算，按类型分帧：
+     明灭类（透明度来回）6fps —— 人眼分辨不出 6 帧和 60 帧的亮度台阶；
+     位移/旋转类 12fps —— 再低就是一格一格地跳了。
+   省电模式（MjFx.setEco）下调度器整体停，这些就全静止。 */
+
+/* 金尘：十粒各自的起始延时和周期（照抄 v2.css 里 .fx-dust.d1~.d10 的最终生效值） */
+var HOME_DUST = [
+    { delay: 0, dur: 11 },
+    { delay: 2.4, dur: 15 },
+    { delay: 5.1, dur: 13 },
+    { delay: 0.6, dur: 16 },
+    { delay: 7.3, dur: 14 },
+    { delay: 3.6, dur: 12.5 },
+    { delay: 3.2, dur: 15.5 },
+    { delay: 4.8, dur: 13.5 },
+    { delay: 6.6, dur: 16.5 },
+    { delay: 11.2, dur: 14.5 }
+];
+
+/**
+ * 0~1 的往复曲线：0 -> 1 -> 0，正弦缓动，等价于 CSS 的 ease-in-out 半程。
+ *
+ * @param {number} phase 0~1 的相位
+ * @returns {number} 0~1
+ */
+function homeWave(phase) {
+    return 0.5 - 0.5 * Math.cos(phase * Math.PI * 2);
+}
+
+/**
+ * 金尘的透明度曲线：照 mjDust 关键帧（0% 0 → 12% .85 → 62% .5 → 100% 0）。
+ *
+ * @param {number} phase 0~1
+ * @returns {number} 透明度
+ */
+function homeDustOpacity(phase) {
+    if (phase < 0.12) {
+        return phase / 0.12 * 0.85;
+    }
+    if (phase < 0.62) {
+        return 0.85 - (phase - 0.12) / 0.5 * 0.35;
+    }
+    return 0.5 * (1 - (phase - 0.62) / 0.38);
+}
+
 function startHomeAmbientFx() {
     if (!window.MjFx) {
         return;
@@ -1123,6 +1172,22 @@ function startHomeAmbientFx() {
     var warm = home.querySelector('.home-fx .fx-warm');
     var brandLine = home.querySelector('.home-top .brand .brand-line');
     var rings = Array.prototype.slice.call(home.querySelectorAll('.mode .net-art .n .n-ring'));
+
+    /* 2.1.2 接回来的这批 */
+    var ray = home.querySelector('.home-fx .fx-ray:not(.r2)');
+    var dusts = Array.prototype.slice.call(home.querySelectorAll('.home-fx .fx-dust'));
+    var orb = home.querySelector('.home-bg .fx-orb');
+    var seal = home.querySelector('.home-top .brand .seal');
+    var heroBody = home.querySelector('.mode.hero .hero-call .hc-body');
+    var heroDots = Array.prototype.slice.call(home.querySelectorAll('.mode.hero .hero-call .hc-dot'));
+    var fanGlow = home.querySelector('.mode.hero .fan .fan-glow');
+    var holes = Array.prototype.slice.call(document.querySelectorAll('#lkHomeBoard .lk-hole'));
+    var spark = document.querySelector('#lkHomeBoard .lk-hole .lk-spark');
+    /* 第二批：原先只挂在伪元素 / box-shadow 上的那几处 */
+    var modeWarps = Array.prototype.slice.call(home.querySelectorAll('.mode .mode-warm'));
+    var btnHalo = home.querySelector('#btnSingleStart .btn-halo');
+    var pairGlows = Array.prototype.slice.call(home.querySelectorAll('#lkHomeBoard .lk-pair-glow'));
+    var wires = Array.prototype.slice.call(home.querySelectorAll('#lkHomeBoard .lk-hole .lk-wire'));
 
     var tileData = tiles.map(function (element) {
         var css = window.getComputedStyle(element);
@@ -1144,13 +1209,15 @@ function startHomeAmbientFx() {
     var homeOnly = function () {
         return typeof currentScreen === 'string' && currentScreen === 'home';
     };
+
+    /* 慢组（6fps）：全是明灭 / 呼吸，亮度台阶人眼看不出，给高了纯烧电 */
     window.MjFx.add(function (seconds) {
         // 牌扇 3.6 秒一轮轻合轻开，5 张依次错开 0.09 秒
         var index;
         for (index = 0; index < tileData.length; index++) {
             var data = tileData[index];
             var phase = ((seconds + data.delay) % 3.6) / 3.6;
-            var wave = 0.5 - 0.5 * Math.cos(phase * Math.PI * 2);
+            var wave = homeWave(phase);
             var rotate = data.r + (data.rIn - data.r) * wave;
             var shift = data.y + (data.yIn - data.y) * wave;
             data.element.style.transform = 'rotate(' + rotate.toFixed(2) + 'deg) translateY('
@@ -1159,19 +1226,17 @@ function startHomeAmbientFx() {
         // 三张卡的呼吸光 6.6 秒，三张错开 2.2 秒
         for (index = 0; index < glows.length; index++) {
             var glowPhase = ((seconds + index * 2.2) % 6.6) / 6.6;
-            var glowWave = 0.5 - 0.5 * Math.cos(glowPhase * Math.PI * 2);
-            glows[index].style.opacity = (0.35 + 0.65 * glowWave).toFixed(3);
+            glows[index].style.opacity = (0.35 + 0.65 * homeWave(glowPhase)).toFixed(3);
         }
         // 底部暖光 9 秒（真实元素，不走 CSS 变量：实测写 root 变量会触发全文档重算，8fps 就 40%+）
         if (warm) {
             var bottomPhase = (seconds % 9) / 9;
-            var bottomWave = 0.5 - 0.5 * Math.cos(bottomPhase * Math.PI * 2);
-            warm.style.opacity = (0.45 + 0.55 * bottomWave).toFixed(3);
+            warm.style.opacity = (0.45 + 0.55 * homeWave(bottomPhase)).toFixed(3);
         }
         // 标题金线 5.4 秒缩放+明暗
         if (brandLine) {
             var titlePhase = (seconds % 5.4) / 5.4;
-            var titleWave = 0.5 - 0.5 * Math.cos(titlePhase * Math.PI * 2);
+            var titleWave = homeWave(titlePhase);
             brandLine.style.transform = 'scaleX(' + (0.6 + 0.4 * titleWave).toFixed(3) + ')';
             brandLine.style.opacity = (0.6 + 0.4 * titleWave).toFixed(3);
         }
@@ -1180,5 +1245,99 @@ function startHomeAmbientFx() {
             rings[index].style.transform = 'rotate('
                 + ((seconds % 10) / 10 * 360 + index * 180).toFixed(1) + 'deg)';
         }
-    }, homeOnly);
+        // 牌扇后那团柔光 2.8 秒：0.5 -> 1 的明灭 + 轻微缩放（mjFanGlow）
+        if (fanGlow) {
+            var fanWave = homeWave((seconds % 2.8) / 2.8);
+            fanGlow.style.opacity = (0.5 + 0.5 * fanWave).toFixed(3);
+            fanGlow.style.transform = 'translate(-50%, -50%) scale('
+                + (0.94 + 0.13 * fanWave).toFixed(3) + ')';
+        }
+        // 印章 5.2 秒轻轻浮一下：rotate -3deg -> -2.2deg，上浮 0.7vh
+        if (seal) {
+            var sealWave = homeWave((seconds % 5.2) / 5.2);
+            seal.style.transform = 'rotate(' + (-3 + 0.8 * sealWave).toFixed(2) + 'deg) translateY('
+                + (-0.7 * sealWave).toFixed(2) + 'vh)';
+        }
+        // 招手光点 3 秒，三个错开 0.45 秒
+        for (index = 0; index < heroDots.length; index++) {
+            var dotWave = homeWave(((seconds + index * 0.45) % 3) / 3);
+            heroDots[index].style.transform = 'translateY(' + (-1.1 * dotWave).toFixed(2) + 'vh) scale('
+                + (1 + 0.15 * dotWave).toFixed(3) + ')';
+            heroDots[index].style.opacity = (0.55 + 0.4 * dotWave).toFixed(3);
+        }
+        // 背景暖光斑：12 秒一个单程、交替往返（home-drift），换算成 24 秒一整圈。
+        // 它是整屏那么大的一层，每帧都要重算一遍大面积的透明度，给 12fps 不值 ——
+        // 真机实测放在 6fps 组里省掉约 1/3 的 CPU，肉眼看不出差别。
+        if (orb) {
+            var orbWave = homeWave((seconds % 24) / 24);
+            orb.style.transform = 'translate3d(' + (-3 + 6 * orbWave).toFixed(2) + '%, '
+                + (-2 + 5 * orbWave).toFixed(2) + '%, 0) scale('
+                + (1 + 0.08 * orbWave).toFixed(3) + ')';
+            orb.style.opacity = (0.65 + 0.35 * orbWave).toFixed(3);
+        }
+        // 连看卡接缝那颗闪光 1.8 秒
+        if (spark) {
+            var sparkWave = homeWave((seconds % 1.8) / 1.8);
+            spark.style.transform = 'scale(' + (0.72 + 0.58 * sparkWave).toFixed(3) + ')';
+            spark.style.opacity = (0.6 + 0.4 * sparkWave).toFixed(3);
+        }
+        // 三张卡的暖光在卡面慢慢漂 9 秒，三张错开 3 秒（mjCardGlowDrift）
+        for (index = 0; index < modeWarps.length; index++) {
+            var warmWave = homeWave(((seconds + index * 3) % 9) / 9);
+            modeWarps[index].style.transform = 'translate3d(' + (-14 + 36 * warmWave).toFixed(2) + '%, '
+                + (2 - 6 * warmWave).toFixed(2) + '%, 0) scale(' + (1 + 0.18 * warmWave).toFixed(3) + ')';
+            modeWarps[index].style.opacity = (0.5 + 0.45 * warmWave).toFixed(3);
+        }
+        // 主按钮外圈呼吸 3.6 秒：0.18 -> 1（mjBtnBreath）
+        if (btnHalo) {
+            btnHalo.style.opacity = (0.18 + 0.82 * homeWave((seconds % 3.6) / 3.6)).toFixed(3);
+        }
+        // 连看卡连上的那一对：金边光晕 2.4 秒一轮（原 lkPair）
+        for (index = 0; index < pairGlows.length; index++) {
+            pairGlows[index].style.opacity = (0.55 + 0.45 * homeWave((seconds % 2.4) / 2.4)).toFixed(3);
+        }
+    }, homeOnly, 6);
+
+    /* 快组（9fps）：位移 / 旋转类。实测 12fps 首页要 54% 单核，9fps 掉到 40% 上下，
+       金尘每帧挪 4~5px，缓慢上浮看不出台阶，20fps 又太费电 */
+    window.MjFx.add(function (seconds) {
+        // 光束 64 秒转一圈（mjRaySpin），translateZ(0) 是原来那条提升合成层的写法，保留
+        if (ray) {
+            ray.style.transform = 'translateZ(0) rotate(' + ((seconds % 64) / 64 * 360).toFixed(2) + 'deg)';
+        }
+        // 金尘：从底部浮上去 62vh，横向飘 2vw，同时放大并淡出（mjDust）
+        var index;
+        for (index = 0; index < dusts.length && index < HOME_DUST.length; index++) {
+            var conf = HOME_DUST[index];
+            var phase = ((seconds + conf.delay) % conf.dur) / conf.dur;
+            dusts[index].style.opacity = homeDustOpacity(phase).toFixed(3);
+            dusts[index].style.transform = 'translate3d(' + (2 * phase).toFixed(2) + 'vw, '
+                + (-62 * phase).toFixed(2) + 'vh, 0) scale('
+                + (0.75 + 0.4 * phase).toFixed(3) + ')';
+        }
+        // 背景暖光斑已挪到 6fps 那组（整屏面积，不值得给高帧）
+        // 掌柜人像 3.6 秒摇一下：上浮 2px、转 1 度（mjHeroSway）
+        if (heroBody) {
+            var swayWave = homeWave((seconds % 3.6) / 3.6);
+            heroBody.style.transform = 'translateY(' + (-2 * swayWave).toFixed(2) + 'px) rotate('
+                + (1 * swayWave).toFixed(2) + 'deg)';
+        }
+        // 连看卡两个空槽的蚂蚁线 1.6 秒走一格（lkSlot）：只有边框那几条虚线在位移
+        if (holes.length) {
+            var step = ((seconds % 1.6) / 1.6) * 8;
+            var pos = step.toFixed(2) + 'px 0, ' + (-step).toFixed(2) + 'px 100%, 0 '
+                + step.toFixed(2) + 'px, 100% ' + (-step).toFixed(2) + 'px, 0 0, 0 0';
+            for (index = 0; index < holes.length; index++) {
+                holes[index].style.backgroundPosition = pos;
+            }
+        }
+        // 两格之间那道金色虚线 1.05 秒走一格（原 lkWire），只是背景位移，面积很小
+        if (wires.length) {
+            var wireShift = ((seconds % 1.05) / 1.05) * 11;
+            var wirePos = (-wireShift).toFixed(2) + 'px 50%, 0 50%';
+            for (index = 0; index < wires.length; index++) {
+                wires[index].style.backgroundPosition = wirePos;
+            }
+        }
+    }, homeOnly, 9);
 }

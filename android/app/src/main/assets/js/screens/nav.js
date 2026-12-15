@@ -21,6 +21,11 @@ function showScreen(name) {
     // 装饰动效（呼吸/流光/圆环/托管提示）由调度器按低帧驱动，
     // 离开这些页面立即停，否则定时器会在看不见的地方空转。
     if (window.MjFx) {
+        // 换屏等于所有弹窗都已经不在了：遮盖计数不清零的话，只要有一次
+        // 漏调 uncover（离开房间、重建弹窗这类路径），后面整屏就再也不动
+        if (changed) {
+            window.MjFx.resetCover();
+        }
         if (name === 'home' || name === 'lobby' || name === 'game') {
             window.MjFx.resume();
         } else {

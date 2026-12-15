@@ -5662,8 +5662,9 @@ html.legacy #home .mode .net-art .n:not(.ok)::before { animation: none !importan
 /* 顶部光束：100vmax 级锥形渐变在慢慢转，合成面积就是全屏 */
 #home .home-fx .fx-ray { animation: none !important; will-change: auto !important; }
 
-/* 十颗金尘：十个独立合成层，飘得慢、本来也看不太清 —— 停掉并归零，直接不画 */
-#home .home-fx .fx-dust { animation: none !important; will-change: auto !important; opacity: 0 !important; }
+/* 十颗金尘：2.1.2 起交给 JS 按 12fps 驱动（screens/home.js 的 fastTick），
+   CSS 动画一律不跑；opacity 由 JS 写，这里不能再钉 0 */
+#home .home-fx .fx-dust { animation: none !important; will-change: transform, opacity; }
 
 /* 三张卡面上的暖光在漂（9 秒一轮）：三个整卡高度的渐变层 */
 #home .mode::before { animation: none !important; will-change: auto !important; }
@@ -5681,10 +5682,10 @@ html.legacy #home .mode .net-art .n:not(.ok)::before { animation: none !importan
 /* 掌柜人像摇摆（两层 drop-shadow 每帧重算）+ 人像周围三颗光点 */
 #home .mode.hero .hero-call img { animation: none !important; }
 #home .mode.hero .hero-call .hc-glow { animation: none !important; }
-#home .mode.hero .hero-call .hc-dot { animation: none !important; opacity: 0 !important; }
+#home .mode.hero .hero-call .hc-dot { animation: none !important; }
 
-/* 牌扇后面那团柔光：留静态柔光（纹理会被缓存），只停掉明灭和缩放 */
-#home .mode.hero .fan .fan-glow { animation: none !important; opacity: .72 !important; }
+/* 牌扇后面那团柔光：2.1.2 起明灭和缩放由 JS 驱动，CSS 只留静态底子 */
+#home .mode.hero .fan .fan-glow { animation: none !important; }
 
 /* ---------- 3) 连看卡上的四个动态装饰 ---------- */
 /* 金边那圈呼吸阴影（动画 box-shadow 最贵）、空槽蚂蚁线（两层）、闪光 */
@@ -5826,4 +5827,121 @@ body.fx-eco #home .mode .net-art .n:not(.ok)::before {
     font-size: clamp(9px, .95vh, 12px);
     line-height: 1.45;
     color: rgba(230, 226, 214, .62);
+}
+
+/* ==========================================================================
+   2.1.2 · 首页装饰动效「找回来」：全部改由 JS 低速驱动，省电模式才停
+
+   2.1.0 治发热时把首页十几处装饰直接写死 animation:none，观感就是「这屏死了」。
+   现在分开两件事：
+     - 表现：全部保留（背景暖光漂、光束慢转、金尘上浮、印章浮动、掌柜摇摆、
+             招手光点、牌扇柔光明灭、连看卡蚂蚁线和接缝闪光）；
+     - 开销：不用 CSS 动画（满帧跑），交给 MjFx 按类型分帧 ——
+             明灭类 6fps（人眼看不出台阶），位移/旋转类 12fps（再低就一格一格）。
+   省电模式（body.fx-off）下调度器整体停，CSS 这边的伪元素也一并收掉。
+   ========================================================================== */
+
+/* 背景那层暖光斑：原来挂在 .home-bg::after 上，伪元素 JS 动不了，
+   换成真实元素 .fx-orb（见 js/views/home.js），样式照抄原来那份 */
+#home .home-bg .fx-orb {
+    position: absolute;
+    top: -20%; right: -20%; bottom: -20%; left: -20%;
+    background: radial-gradient(circle at 50% 46%, rgba(255, 190, 90, .16), transparent 55%);
+    pointer-events: none;
+    will-change: transform, opacity;
+}
+body.fx-eco #home .home-bg::after,
+body.fx-off #home .home-bg::after { display: none !important; }
+
+/* 连看卡两格接缝处那颗闪光：同样换成真实元素，塞在第二个空槽里 */
+#home #lkHomeBoard .lk-hole .lk-spark {
+    position: absolute;
+    left: 0; top: 50%;
+    width: 2vh; height: 2vh;
+    margin: -1vh 0 0 -1vh;
+    border-radius: 50%;
+    background: radial-gradient(circle, #ffffff 0%, #fff3cf 22%, rgba(255, 208, 118, .6) 46%, rgba(255, 190, 90, 0) 72%);
+    pointer-events: none;
+    will-change: transform, opacity;
+}
+
+/* 省电模式：这些被 JS 接管的装饰层直接不显示，连合成层都省掉 */
+body.fx-off #home .home-fx,
+body.fx-off #home .home-bg .fx-orb,
+body.fx-off #home .mode.hero .hero-call .hc-dot,
+body.fx-off #home #lkHomeBoard .lk-hole .lk-spark {
+    display: none !important;
+}
+/* ===== 2.1.2 第二批：只挂在伪元素 / box-shadow 上的那几处，全换成实体层 ===== */
+
+/* 1) 三张卡的暖光在卡面慢慢漂（原 #home .mode::before，mjCardGlowDrift 9 秒） */
+#home .mode .mode-warm {
+    position: absolute;
+    top: -18%; left: -12%;
+    width: 80%; height: 130%;
+    background: radial-gradient(closest-side, rgba(255, 232, 180, .22) 0%,
+        rgba(255, 232, 180, .09) 55%, rgba(255, 232, 180, 0) 100%);
+    pointer-events: none;
+    z-index: 2;
+    will-change: transform, opacity;
+}
+body.fx-eco #home .mode::before,
+body.fx-off #home .mode::before { display: none !important; }
+
+/* 2) 主按钮外圈那层呼吸光晕（原 #btnSingleStart::after，mjBtnBreath 3.6 秒） */
+#home #btnSingleStart { position: relative; }
+#home #btnSingleStart .btn-halo {
+    position: absolute;
+    left: 0; right: 0; top: 0; bottom: 0;
+    border-radius: inherit;
+    box-shadow: 0 0 26px 3px rgba(227, 195, 123, .30);
+    pointer-events: none;
+    will-change: opacity;
+}
+/* 文字要压在光晕上面，不然会被那层阴影糊住 */
+#home #btnSingleStart .btn-label {
+    position: relative;
+    z-index: 1;
+}
+
+/* 3) 连看卡「连上的那一对」金边呼吸（原 lkPair：动 box-shadow，每帧重绘整张牌）。
+   改成固定光晕 + 只动 opacity，合成器一个人就能干 */
+#home #lkHomeBoard .lk-t .lk-pair-glow {
+    position: absolute;
+    inset: 0;
+    display: block;
+    border-radius: inherit;
+    box-shadow: 0 0 0 1px rgba(255, 236, 186, .95), 0 0 2.1vh rgba(255, 198, 98, .70);
+    pointer-events: none;
+    will-change: opacity;
+}
+
+/* 4) 两个空槽之间那道跑马灯式的金色虚线（原 .lk-hole::before，lkWire 1.05 秒） */
+#home #lkHomeBoard .lk-hole .lk-wire {
+    position: absolute;
+    top: 50%;
+    height: 4px;
+    margin-top: -2px;
+    left: calc(var(--lk-g) * -1);
+    right: calc(var(--lk-g) * -1);
+    background-image:
+        repeating-linear-gradient(90deg,
+            #ffe6b0 0, #ffe6b0 6px,
+            rgba(255, 230, 176, 0) 6px, rgba(255, 230, 176, 0) 11px),
+        linear-gradient(90deg, #241708, #3d260f 50%, #241708);
+    background-size: 100% 2px, 100% 4px;
+    background-position: 0 50%, 0 50%;
+    background-repeat: no-repeat;
+    box-shadow: 0 0 .8vh rgba(255, 176, 70, .75), 0 0 0 1px rgba(255, 236, 190, .18);
+    pointer-events: none;
+}
+body.fx-eco #home #lkHomeBoard .lk-hole::before,
+body.fx-off #home #lkHomeBoard .lk-hole::before { display: none !important; }
+
+/* 省电模式：这一批实体层也不显示 */
+body.fx-off #home .mode .mode-warm,
+body.fx-off #home #btnSingleStart .btn-halo,
+body.fx-off #home #lkHomeBoard .lk-hole .lk-wire,
+body.fx-off #home #lkHomeBoard .lk-t.pair::after {
+    display: none !important;
 }

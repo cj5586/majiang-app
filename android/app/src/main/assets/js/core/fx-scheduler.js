@@ -1,4 +1,4 @@
-/* 青岛麻将 · 动效调度器（v2.79 起，v2.87 加闸门）
+/* 青岛麻将 · 动效调度器（v2.79 起，v2.87 加闸门，2.1.2 支持按任务分帧）
  *
  * 为什么要有这个东西：
  *   WebView 里只要有「逐帧变化」，哪怕 4x4 像素的小方块，它也会把整块屏每帧重绘一遍。
@@ -11,12 +11,14 @@
  *   也就是说：贵的是「每秒重绘多少次」，「画多大」几乎不影响。
  *
  * 做法：常驻装饰动效不再交给 CSS animation（它按满帧跑），统一注册到这里，
- * 由 requestAnimationFrame 门控按固定帧率驱动：
- *   - 常驻 6fps：呼吸/流光/圆环这类慢动效，人眼分辨不出 6 帧和 60 帧的区别
- *   - burst 45fps：翻牌、入桌这些交互瞬间临时提速，结束立刻回落
- *   - 0fps：关闭（省电模式 / 页面看不见 / App 切后台 / 被弹窗盖住）
+ * 由 requestAnimationFrame 门控按固定帧率驱动。
  *
- * v2.87 补的四个闸门（真机实测：牌桌上什么都不动，CPU 仍有 25%，
+ * 2.1.2 起每个任务可以带自己的帧率，因为不同类型的动效对帧率的要求差得很远：
+ *   - 明灭 / 呼吸类（透明度来回变）：6fps 人眼就看不出台阶，给高了纯烧电；
+ *   - 位移 / 旋转类（金尘上浮、光束慢转、蚂蚁线走格）：12fps 才不显跳；
+ *   - burst 45fps：翻牌、入桌这些交互瞬间临时提速，结束立刻回落。
+ *
+ * 四个闸门（真机实测：牌桌上什么都不动，CPU 仍有 25%，
  * 全停调度器立刻 0.1% —— 说明开销全在「给看不见的元素写样式」上）：
  *   1. 屏幕闸：每个任务带一个 guard，当前不在那个页面就直接跳过，一个属性都不写；
  *   2. 后台闸：document.hidden 时整个停，回前台再接着跑；
@@ -26,15 +28,16 @@
 (function () {
     'use strict';
 
-    var ECO_FPS = 6;
+    var DEFAULT_FPS = 6;
     var BURST_FPS = 45;
+    /* 单个任务允许的上限：谁写 60 谁就是把整台机器的功耗还回去 */
+    var MAX_FPS = 20;
 
     var state = {
-        fps: ECO_FPS,
+        tasks: [],
         raf: 0,
         timer: 0,
-        tasks: [],
-        burstTimer: 0,
+        burstUntil: 0,
         /* 屏幕闸由调用方 stop()/resume() 控制，默认关着，谁注册谁开 */
         enabled: false,
         /* 省电模式 */
@@ -45,9 +48,49 @@
         docHidden: false
     };
 
+    /** 现在屏幕上真的有弹窗盖着吗（不看计数，直接问 DOM）。 */
+    function modalVisible() {
+        return !!document.querySelector('.modal:not(.hidden)');
+    }
+
     /** 现在到底该不该出帧：四个闸全开才跑。 */
     function active() {
-        return state.enabled && !state.ecoOff && !state.docHidden && state.covered === 0 && state.fps > 0;
+        if (!state.enabled || state.ecoOff || state.docHidden) {
+            return false;
+        }
+        /* 2.1.2：计数和 DOM 对不上时以 DOM 为准。
+           之前 leaveToHome / 重建弹窗这类路径漏调 uncover，计数卡在 1，
+           首页从此一个动效都不动（实测 covered=1、active=false）。
+           这里只在计数 >0 时才查一次 DOM，正常路径零开销。 */
+        if (state.covered > 0 && !modalVisible()) {
+            state.covered = 0;
+        }
+        return state.covered === 0;
+    }
+
+    function burstOn() {
+        return state.burstUntil > 0 && Date.now() < state.burstUntil;
+    }
+
+    /** 这一轮该按多快的节奏唤醒：取当前可见任务里最高的那个。 */
+    function fpsNow() {
+        if (!active()) {
+            return 0;
+        }
+        if (burstOn()) {
+            return BURST_FPS;
+        }
+        var top = 0;
+        for (var index = 0; index < state.tasks.length; index++) {
+            var item = state.tasks[index];
+            if (item.guard && !item.guard()) {
+                continue;
+            }
+            if (item.fps > top) {
+                top = item.fps;
+            }
+        }
+        return top;
     }
 
     function cancel() {
@@ -65,14 +108,19 @@
             return;
         }
         var seconds = now / 1000;
-        for (var taskIndex = 0; taskIndex < state.tasks.length; taskIndex++) {
-            var item = state.tasks[taskIndex];
+        var burst = burstOn();
+        for (var index = 0; index < state.tasks.length; index++) {
+            var item = state.tasks[index];
             if (item.guard && !item.guard()) {
                 /* 不在这个页面：连样式都不写，否则等于给看不见的树做样式重算 */
                 continue;
             }
+            if (!burst && now - item.last < item.every - 1) {
+                continue;
+            }
+            item.last = now;
             try {
-                item.run(seconds);
+                item.run(seconds, now);
             } catch (error) {
                 // 单个动效抛异常不能拖死整条调度，下一页会自己重新注册
             }
@@ -87,7 +135,8 @@
     function schedule() {
         window.clearTimeout(state.timer);
         state.timer = 0;
-        if (!active()) {
+        var fps = fpsNow();
+        if (!fps) {
             if (state.raf) {
                 window.cancelAnimationFrame(state.raf);
                 state.raf = 0;
@@ -99,37 +148,43 @@
         }
         state.timer = window.setTimeout(function () {
             state.raf = window.requestAnimationFrame(runOnce);
-        }, Math.round(1000 / state.fps));
+        }, Math.round(1000 / fps));
     }
 
     window.MjFx = {
-        ecoFps: ECO_FPS,
+        /** 呼吸类默认帧率，给调用方做个参考 */
+        ecoFps: DEFAULT_FPS,
         /**
          * 注册一个常驻动效。
          *
          * @param {Function} task  每帧回调，参数是秒数
          * @param {Function} [guard] 返回 false 时这一帧直接跳过（用来挡「不在这个页面」）
+         * @param {number} [fps]   这个任务自己的帧率，默认 6，上限 20
          * @returns {Function} 传进来的那个回调，方便取消
          */
-        add: function (task, guard) {
-            state.tasks.push({ run: task, guard: guard || null });
+        add: function (task, guard, fps) {
+            var rate = Math.max(1, Math.min(MAX_FPS, fps || DEFAULT_FPS));
+            state.tasks.push({
+                run: task,
+                guard: guard || null,
+                fps: rate,
+                every: 1000 / rate,
+                /* 稍微错开一点，避免所有任务挤在同一帧里算 */
+                last: 0
+            });
             schedule();
             return task;
         },
         clear: function () {
             state.tasks.length = 0;
         },
-        setFps: function (fps) {
-            state.fps = fps;
-            schedule();
-        },
         burst: function (ms) {
-            state.fps = BURST_FPS;
+            state.burstUntil = Date.now() + (ms || 1200);
             window.clearTimeout(state.burstTimer);
             state.burstTimer = window.setTimeout(function () {
-                state.fps = ECO_FPS;
+                state.burstUntil = 0;
                 schedule();
-            }, ms || 1200);
+            }, (ms || 1200) + 20);
             schedule();
         },
         /** 离开有动效的页面：整条调度停掉 */
@@ -157,15 +212,24 @@
             state.covered = Math.max(0, state.covered - 1);
             schedule();
         },
+        /** 换屏时把遮挡计数归零：换页等于所有弹窗都已经不在了 */
+        resetCover: function () {
+            state.covered = 0;
+            schedule();
+        },
         /** 调试用：看一眼当前四个闸的状态 */
         debug: function () {
             return {
                 enabled: state.enabled,
                 ecoOff: state.ecoOff,
                 covered: state.covered,
+                modalVisible: modalVisible(),
                 docHidden: state.docHidden,
-                fps: state.fps,
-                tasks: state.tasks.length,
+                fps: fpsNow(),
+                burst: burstOn(),
+                tasks: state.tasks.map(function (item) {
+                    return item.fps;
+                }),
                 active: active()
             };
         }
