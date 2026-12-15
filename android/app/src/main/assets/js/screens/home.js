@@ -637,16 +637,33 @@ var HOME_SHOWCASE = {
     tileSelector: '#netMe i, #netFriend i, #lkHomeBoard .lk-t',
     tileClass: 'axis-spin',
     tileDurationMs: 1100,
-    tileMinDelayMs: 3000,
-    tileMaxDelayMs: 10000,
+    // 2.1.6：频率从 3~10 秒降到 20 秒（±2 秒），一次随机翻 1~2 张。
+    // 原来那档是「要看清效果」的调试节奏，正式观感太吵。
+    tileMinDelayMs: 18000,
+    tileMaxDelayMs: 22000,
     titleSelector: '.brand-title',
     titleClass: 'title-x-flip',
-    titleMinDelayMs: 7000,
-    titleMaxDelayMs: 14000,
-    // 每次进首页只演这么久，之后彻底停手（满帧 3D 翻转一直循环会顶满一个核）
-    windowMs: 30000,
-    until: 0
+    // 标题跟牌面同步，也是 20 秒（±2 秒）
+    titleMinDelayMs: 18000,
+    titleMaxDelayMs: 22000
 };
+
+/**
+ * 彩蛋只在「首页 + 页面可见」时演。
+ * 早先的做法是进首页只演 30 秒就彻底停手（满帧 3D 一直循环会顶满一个核），
+ * 但那让 20 秒一次的节奏根本演不出来。改成常驻节奏 + 不可见就不翻：
+ * 切到牌桌/后台时元素虽然还在 DOM 里，也不会再去碰它们（定时器空转一次，成本可忽略）。
+ * @returns {boolean} 现在该不该翻
+ */
+function homeShowcaseVisible() {
+    if (document.visibilityState && document.visibilityState !== 'visible') {
+        return false;
+    }
+    if (typeof currentScreen !== 'undefined' && currentScreen !== 'home') {
+        return false;
+    }
+    return true;
+}
 
 /**
  * 在 [min, max) 之间取一个随机毫秒数。
@@ -691,7 +708,9 @@ function startHomeTileSpin() {
 
     /** 挑一批翻，然后排下一次 */
     function spinOneGroup() {
-        if (Date.now() > HOME_SHOWCASE.until) {
+        if (!homeShowcaseVisible()) {
+            window.setTimeout(spinOneGroup, randomDelayBetween(
+                HOME_SHOWCASE.tileMinDelayMs, HOME_SHOWCASE.tileMaxDelayMs));
             return;
         }
         var idle = collectIdleTiles();
@@ -709,12 +728,14 @@ function startHomeTileSpin() {
 }
 
 /**
- * 标题「青岛麻将」：每隔 7~14 秒绕横轴翻一圈，底下金线与副标题不动。
+ * 标题「青岛麻将」：每隔 20 秒绕横轴翻一圈，底下金线与副标题不动。
  */
 function startHomeTitleFlip() {
     /** 翻一次标题，然后排下一次 */
     function flipTitleOnce() {
-        if (Date.now() > HOME_SHOWCASE.until) {
+        if (!homeShowcaseVisible()) {
+            window.setTimeout(flipTitleOnce, randomDelayBetween(
+                HOME_SHOWCASE.titleMinDelayMs, HOME_SHOWCASE.titleMaxDelayMs));
             return;
         }
         var title = document.querySelector(HOME_SHOWCASE.titleSelector);
@@ -737,9 +758,8 @@ function bindHomeShowcase() {
     if (document.documentElement.classList.contains('legacy')) {
         return;
     }
-    // 彩蛋是满帧 3D 动画，一直循环会把 CPU 顶在满核。
-    // 每次进首页只演一段（SHOWCASE_WINDOW_MS），演完就停手，回首页重新计时。
-    HOME_SHOWCASE.until = Date.now() + HOME_SHOWCASE.windowMs;
+    // 2.1.6：不再「只演 30 秒」，改成常驻 20 秒一次的节奏；
+    // 离开首页或页面不可见时由 homeShowcaseVisible() 拦掉，不去碰隐藏的元素。
     if (homeShowcaseStarted) {
         return;
     }
