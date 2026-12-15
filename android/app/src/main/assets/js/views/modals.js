@@ -92,18 +92,6 @@ var VIEW_MODALS = `
                 <p class="hint">牌面上的字、结算那一行、设置页和首页的说明会跟着变大；牌的大小不变，一屏还是四家。</p>
             </section>
 
-            <section class="set-group">
-                <h3>帮助</h3>
-                <div class="set-help">
-                    <button class="btn ghost" id="btnOpenRules" type="button">游戏规则</button>
-                    <button class="btn ghost" id="btnOpenChangelog" type="button">更新日志</button>
-                    <button class="btn ghost" id="btnOpenHistoryFromSettings" type="button">最近战绩</button>
-                    <button class="btn ghost" id="btnReplayTutorial" type="button">新手引导</button>
-                    <button class="btn ghost" id="btnExportRunLog" type="button">导出运行日志</button>
-                </div>
-                <p class="hint" id="exportLogHint">遇到问题（卡住、分数不对、闪退）先点「导出运行日志」，会把最近 500 条异常记录存成文件放到「下载 / 麻将App」，发给客服就能对上现场。</p>
-            </section>
-
             <section class="set-group hidden" id="securityGroup">
                 <h3>数据安全</h3>
                 <p class="hint" id="securityHint"></p>
@@ -117,6 +105,17 @@ var VIEW_MODALS = `
             </section>
             </div><!-- /st-pl-edit -->
             </div><!-- /st-pl -->
+            <section class="set-group" id="helpGroup">
+                <h3>帮助</h3>
+                <div class="set-help">
+                    <button class="btn ghost" id="btnOpenRules" type="button">游戏规则</button>
+                    <button class="btn ghost" id="btnOpenChangelog" type="button">更新日志</button>
+                    <button class="btn ghost" id="btnOpenHistoryFromSettings" type="button">最近战绩</button>
+                    <button class="btn ghost" id="btnReplayTutorial" type="button">新手引导</button>
+                    <button class="btn ghost" id="btnExportRunLog" type="button">导出运行日志</button>
+                </div>
+                <p class="hint" id="exportLogHint">遇到问题（卡住、分数不对、闪退）先点「导出运行日志」，会把最近 500 条异常记录存成文件放到「下载 / 麻将App」，发给客服就能对上现场。</p>
+            </section>
             </div><!-- /panel player -->
 
             <div class="set-panel hidden" data-tab="rules">

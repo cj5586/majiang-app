@@ -6246,3 +6246,269 @@ html[data-font="huge"] .join-qr-tip {
 html[data-font="huge"] #btnResultExit .arr {
     font-size: calc(23.5px * var(--k, 1)) !important;
 }
+
+/* ==========================================================================
+   2.1.8 · 设置面板「玩家」组：窄屏不再横向撑破，特大字号下入口不再被裁
+           根因不在纵向。.st-pl 是 .set-panel（display:flex）的子项，默认
+           min-width:auto，于是它按内部 min-content 撑开——412 屏实测 528px，
+           而右栏只有 226px，多出来的部分被 .st-panels 的 overflow:hidden
+           从右边整块切掉。表现就是「最近战绩 / 新手引导 / 导出运行日志」
+           点不到，而且是横向丢的，纵向怎么滚都救不回来。
+   ========================================================================== */
+#settingsModal .set-panel,
+#settingsModal .st-pl,
+#settingsModal .st-pl > .pcard,
+#settingsModal .st-pl > .pcard .pcard-info,
+#settingsModal .st-pl-edit {
+    min-width: 0 !important;
+}
+#settingsModal .st-pl { width: 100% !important; max-width: 100% !important; }
+#settingsModal .st-pl-edit { max-width: 100% !important; }
+/* 另一处 min-content 来源：这几行原本 nowrap，字一放大就顶出栏宽 */
+#settingsModal .name-row,
+#settingsModal .set-row {
+    flex-wrap: wrap !important;
+}
+#settingsModal .name-row { white-space: normal !important; }
+#settingsModal .st-pl-edit .set-help .btn { white-space: normal !important; }
+
+/* 窄屏（右栏只剩两百来像素，左右分栏必然挤死）：玩家组改成上下堆叠，
+   个人卡横过来压成一条，编辑区吃掉剩下的高度并自己滚。 */
+@media (max-width: 480px) {
+    #settingsModal .set-panel[data-tab="player"]:not(.hidden) {
+        flex-direction: column !important;
+    }
+    #settingsModal .st-pl {
+        flex-direction: column !important;
+        height: auto !important;
+        flex: 1 1 auto !important;
+        gap: 1vh !important;
+    }
+    #settingsModal .st-pl > .pcard {
+        flex: 0 0 auto !important;
+        width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        flex-direction: row !important;
+        flex-wrap: wrap !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        gap: .6vh 2vw !important;
+        padding: 1vh 2vw !important;
+    }
+    #settingsModal .st-pl > .pcard .pcard-ava {
+        width: 5.6vh !important;
+        height: 5.6vh !important;
+        font-size: 2.6vh !important;
+        flex: none !important;
+    }
+    #settingsModal .st-pl > .pcard .pcard-info {
+        flex: 1 1 auto !important;
+        width: auto !important;
+        text-align: left !important;
+    }
+    #settingsModal .st-pl > .pcard .pcard-vip { justify-content: flex-start !important; }
+    #settingsModal .st-pl > .pcard .pcard-stats { width: 100% !important; margin-top: 0 !important; }
+    #settingsModal .st-pl-edit {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        width: 100% !important;
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch !important;
+    }
+}
+
+/* 2.1.8 · OO-35 收尾：设置页最后两处不跟随字号（当前都是 display:none，
+   补规则只是把口径补齐，将来放开显示也不会掉队） */
+html[data-font="big"] #settingsModal .pcard-points,
+html[data-font="big"] #settingsModal .st-foot > span {
+    font-size: calc(19.33px * var(--k, 1)) !important;
+}
+html[data-font="huge"] #settingsModal .pcard-points,
+html[data-font="huge"] #settingsModal .st-foot > span {
+    font-size: calc(20.83px * var(--k, 1)) !important;
+}
+
+/* 2.1.8 二段：「帮助」五键从可滚区里挪出来，钉在右栏底部
+          上面那段解决了「横向被切」，但纵向还得滚 —— 内容在特大档就是比一屏高。
+          入口按钮不该跟着表单一起滚，所以把它们从 .st-pl-edit 里提出来，
+          玩家组改成「上面表单可滚 + 下面帮助区固定」。 */
+#settingsModal .set-panel[data-tab="player"]:not(.hidden) {
+    flex-direction: column !important;
+}
+#settingsModal .set-panel[data-tab="player"] > .st-pl {
+    flex: 1 1 auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+}
+#settingsModal #helpGroup {
+    flex: 0 0 auto !important;
+    margin: .6vh 0 0 !important;
+    padding: 8px 12px !important;
+    overflow: visible !important;
+}
+#settingsModal #helpGroup .set-help {
+    display: grid !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+}
+#settingsModal #helpGroup .set-help .btn {
+    height: 38px !important;
+    min-width: 0 !important;
+    padding: 0 .4vw !important;
+    white-space: normal !important;
+    line-height: 1.15 !important;
+    border-radius: 10px !important;
+}
+#settingsModal #helpGroup .hint {
+    margin: 5px 0 0 !important;
+    line-height: 1.45 !important;
+}
+@media (max-width: 480px) {
+    #settingsModal #helpGroup .set-help {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 6px !important;
+    }
+    #settingsModal #helpGroup .set-help .btn { height: 34px !important; }
+    #settingsModal #helpGroup .hint { margin-top: 4px !important; }
+}
+
+/* 2.1.8 三段：窄屏给表单腾地方 —— 帮助区只留按钮，个人卡压成一行
+          412 屏实测：个人卡 242、帮助区 313（其中说明文字就占 148），
+          中间可滚的表单只剩 128 —— 入口是看见了，但表单没法用了。 */
+@media (max-width: 480px) {
+    #settingsModal #helpGroup h3,
+    #settingsModal #helpGroup .hint {
+        display: none !important;
+    }
+    #settingsModal #helpGroup {
+        padding: 6px 10px !important;
+        margin-top: .5vh !important;
+    }
+    #settingsModal .st-pl > .pcard {
+        padding: .9vh 2.4vw !important;
+        gap: .5vh 2vw !important;
+    }
+    #settingsModal .st-pl > .pcard .pcard-info {
+        flex: 1 1 0% !important;
+        width: auto !important;
+        min-width: 0 !important;
+    }
+    #settingsModal .st-pl > .pcard .pcard-name,
+    #settingsModal .st-pl > .pcard .pcard-title {
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+    }
+    #settingsModal .st-pl > .pcard .pcard-stats {
+        margin-top: .3vh !important;
+    }
+}
+
+/* 2.1.8 四段：矮屏（横屏手机 / 小窗）同样只留按钮
+          667×375 实测：内容区只有 238，帮助区的标题 + 说明就吃掉 145，
+          中间表单被压到 68 高。矮屏一律只留一排按钮。 */
+@media (max-height: 520px) {
+    #settingsModal #helpGroup h3,
+    #settingsModal #helpGroup .hint {
+        display: none !important;
+    }
+    #settingsModal #helpGroup {
+        margin: .4vh 0 0 !important;
+        padding: 5px 10px !important;
+    }
+    #settingsModal #helpGroup .set-help .btn { height: 34px !important; }
+}
+
+/* 2.1.8 五段：窄屏改成「个人卡 + 表单整体滚，帮助区固定」
+          412 屏特大档实测：个人卡被压到 145px 宽后自己要占 363 高
+          （名字/称号/VIP 各换一行、三统计竖着排 147），表单只剩 120 —— 
+          两头都不好用。窄屏不再让两者互相挤：内容一起滚，入口钉在底部。 */
+@media (max-width: 480px) {
+    #settingsModal .set-panel[data-tab="player"] > .st-pl {
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch !important;
+    }
+    #settingsModal .st-pl-edit {
+        flex: 0 0 auto !important;
+        height: auto !important;
+        min-height: auto !important;
+        overflow: visible !important;
+    }
+}
+
+/* 2.1.8 六段：窄屏把「规则」组与字号三档也收进来
+          规则组原本固定 4 列、字号三档原本一行三个按钮，176px 宽下分别
+          横溢 255px / 45px —— 和玩家组是同一个毛病：字放大后 min-content 超标。 */
+#settingsModal .set-grid-rules .pill-switch { min-width: 0 !important; }
+#settingsModal .set-grid-rules .pill-switch span { white-space: normal !important; }
+@media (max-width: 480px) {
+    #settingsModal .set-grid-rules {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 8px 10px !important;
+    }
+    #settingsModal .set-panel .field.set-radio-row {
+        flex-wrap: wrap !important;
+        gap: 6px !important;
+    }
+    #settingsModal .set-panel .field.set-radio-row .font-tier {
+        flex: 1 1 0 !important;
+        min-width: 0 !important;
+        padding: 0 4px !important;
+    }
+}
+
+/* 2.1.8 七段：规则组开关文字允许任意断行
+          「荒庄后胡牌翻倍」这类长串在窄栏里是 min-content 的大头，
+          允许断词后 412/360/667 三种窄屏都不再横向溢出。 */
+#settingsModal .set-grid-rules .pill-switch span {
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+}
+
+/* 2.1.8 八段：「电脑难度」三档在窄栏里被压成 34px 宽、单选挤出面板 53px
+          出牌时限那一行本来就是 flex-wrap，可 #setAiLevelRow 自己是 nowrap，
+          被 flex 压到 34px 后里面的三个单选原地不动。 */
+@media (max-width: 860px) {
+    #settingsModal #setAiLevelRow {
+        flex-wrap: wrap !important;
+        min-width: 0 !important;
+    }
+    #settingsModal #setAiLevelRow > label {
+        flex: 1 1 0 !important;
+        min-width: 0 !important;
+        white-space: normal !important;
+    }
+}
+@media (max-width: 480px) {
+    #settingsModal #setAiLevelRow {
+        flex: 1 1 100% !important;
+        gap: 6px !important;
+    }
+}
+
+/* 2.1.8 九段：帮助按钮改成按内容撑高 + 窄屏底栏回到正常流
+          ① 按钮固定 34/38px，特大档下「导出运行日志」六个字换两行就顶出按钮
+             边框、几颗按钮的字叠在一起，改成 min-height 撑开；
+          ② 412 竖屏特大档下标题「设 置」被右上角「恢复默认 / 保存」压住，
+             窄屏把底栏放回卡片底部一行（DOM 本来就在 st-grid 之后）。 */
+#settingsModal #helpGroup .set-help .btn {
+    height: auto !important;
+    min-height: 34px !important;
+    padding: 4px 4px !important;
+    line-height: 1.25 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+/* 2.1.8 十段：窄屏帮助区加一层底色与分隔线
+          个人卡在滚动区里被裁在帮助区顶上，两层内容贴在一起看着像压字；
+          给固定区一层半透明底 + 一条金线，视觉上分开。 */
+@media (max-width: 480px) {
+    #settingsModal #helpGroup {
+        background: rgba(8, 22, 19, .72) !important;
+        border-top: 1px solid rgba(214, 178, 106, .22) !important;
+        border-radius: 12px !important;
+    }
+}
