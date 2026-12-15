@@ -133,28 +133,23 @@ var VIEW_MODALS = `
                     <label class="pill-switch"><input type="checkbox" id="setTingHint" checked/><i></i><span>听牌提示</span></label>
                     <label class="pill-switch"><input type="checkbox" id="setVibrate" checked/><i></i><span>震动反馈</span></label>
                     <label class="pill-switch"><input type="checkbox" id="setEcoMode"/><i></i><span>省电模式</span></label>
-                    <p class="hint set-eco-hint">省电模式：停掉首页与牌桌装饰光的呼吸、流转，翻牌/出牌这些操作动效照常。机器发烫或旧机型建议打开。</p>
                     <label class="pill-switch"><input type="checkbox" id="setFastDeal"/><i></i><span>精简发牌</span></label>
-                    <p class="hint set-eco-hint">精简发牌：跳过一家一家抓牌的过场，开局直接把 13 张牌发到手里。想看抓牌过程就关掉它。</p>
                 </div>
             </section>
 
             <section class="set-group">
                 <h3>对局</h3>
-                <div class="set-row set-row-inline">
+                <div class="set-row set-row-inline set-row-turn">
                     <label class="set-inline-label" for="setTurnSeconds">出牌时限</label>
                     <input id="setTurnSeconds" type="number" min="5" max="60" value="15"/>
                     <span class="set-inline-unit">秒</span>
-                    <p class="hint set-inline-hint">超时未出牌自动打一张；超时未响应吃碰杠胡则自动过。</p>
-                </div>
-                <div class="set-row set-row-inline">
+                    <i class="set-row-sep" aria-hidden="true"></i>
                     <label class="set-inline-label">电脑难度</label>
                     <div class="field set-radio-row" id="setAiLevelRow">
                         <label><input type="radio" name="setAiLevel" value="low"/>低级</label>
                         <label><input type="radio" name="setAiLevel" value="mid" checked/>中级</label>
                         <label><input type="radio" name="setAiLevel" value="high"/>高级</label>
                     </div>
-                    <p class="hint set-inline-hint">低级不记牌不防守；中级看进张看听口；高级读牌河危险度、攻守权衡。</p>
                 </div>
             </section>
 
