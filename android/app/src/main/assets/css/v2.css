@@ -6084,3 +6084,165 @@ html[data-font="huge"] #game .chat-empty { font-size: calc(17.51px * var(--k, 1)
 html[data-font="huge"] #game .chat-chip { font-size: calc(16px * var(--k, 1)) !important; } /* 快捷短语 */
 html[data-font="huge"] #game #btnSendChat { font-size: calc(15.51px * var(--k, 1)) !important; } /* 发送 */
 
+/* ===================================================================== */
+/* 2.1.7 · 弹窗 / 结算 / 连看界面字号三档补齐（OO-35 续二）                */
+/*                                                                       */
+/* 上一轮只扫了首页/大厅/战绩/钱包/设置六 tab/牌桌，漏了规则、更新日志、   */
+/* 战绩图、牌谱回放、扫码进房、确认框、输入框这 7 个弹窗，加上结算头部和   */
+/* 连连看全屏界面。这里全部补上。                                         */
+/* 基准 = 真机 std 档实测 computed fontSize ÷ 0.75（--k），big 再 +2、      */
+/* huge 再 +3.5，沿用 O-17 与 2.1.5 那批的口径。                          */
+/* 一律 !important：这些元素多被 #id 前缀的基线规则压着，不加压不动。       */
+/* ===================================================================== */
+
+/* --- big（基准 +2） --- */
+html[data-font="big"] .modal-head h2,
+html[data-font="big"] #link .lk-stat b {
+    font-size: calc(23px * var(--k, 1)) !important;
+}
+html[data-font="big"] #btnCloseRules,
+html[data-font="big"] #btnCloseChangelog,
+html[data-font="big"] #btnCloseReplay,
+html[data-font="big"] #btnCloseShare,
+html[data-font="big"] #btnCloseJoinQr {
+    font-size: calc(17px * var(--k, 1)) !important;
+}
+html[data-font="big"] #btnResultExit,
+html[data-font="big"] #btnNextHand {
+    font-size: calc(24.67px * var(--k, 1)) !important;
+}
+html[data-font="big"] #resultTitle {
+    font-size: calc(26px * var(--k, 1)) !important;
+}
+html[data-font="big"] #link .lk-title h2 {
+    font-size: calc(25.11px * var(--k, 1)) !important;
+}
+html[data-font="big"] #rulesBody h1,
+html[data-font="big"] #changelogBody h1 {
+    font-size: calc(27.2px * var(--k, 1)) !important;
+}
+html[data-font="big"] #rulesBody h2,
+html[data-font="big"] #changelogBody h2 {
+    font-size: calc(23.01px * var(--k, 1)) !important;
+}
+html[data-font="big"] #rulesBody h3,
+html[data-font="big"] #changelogBody h3 {
+    font-size: calc(18.51px * var(--k, 1)) !important;
+}
+html[data-font="big"] #rulesBody p,
+html[data-font="big"] #rulesBody li,
+html[data-font="big"] #rulesBody blockquote,
+html[data-font="big"] #changelogBody p,
+html[data-font="big"] #changelogBody li,
+html[data-font="big"] #changelogBody blockquote,
+html[data-font="big"] #confirmText,
+html[data-font="big"] #promptText,
+html[data-font="big"] #replayBody .replay-step {
+    font-size: calc(17px * var(--k, 1)) !important;
+}
+html[data-font="big"] #rulesBody table th,
+html[data-font="big"] #rulesBody table td,
+html[data-font="big"] #rulesBody code,
+html[data-font="big"] #changelogBody table th,
+html[data-font="big"] #changelogBody table td,
+html[data-font="big"] #changelogBody code,
+html[data-font="big"] #replayMeta,
+html[data-font="big"] #replayCount,
+html[data-font="big"] .replay-seat .rs-name {
+    font-size: calc(15.51px * var(--k, 1)) !important;
+}
+html[data-font="big"] .rules-src,
+html[data-font="big"] .replay-seat .rs-name em,
+html[data-font="big"] .replay-seat .rs-act b {
+    font-size: calc(14.51px * var(--k, 1)) !important;
+}
+html[data-font="big"] .lk-stat span,
+html[data-font="big"] #resultLab {
+    font-size: calc(15px * var(--k, 1)) !important;
+}
+html[data-font="big"] #link .lk-title p,
+html[data-font="big"] #linkTip {
+    font-size: calc(16px * var(--k, 1)) !important;
+}
+html[data-font="big"] .join-qr-tip {
+    font-size: calc(14px * var(--k, 1)) !important;
+}
+html[data-font="big"] #btnResultExit .arr {
+    font-size: calc(22px * var(--k, 1)) !important;
+}
+
+/* --- huge（基准 +3.5） --- */
+html[data-font="huge"] .modal-head h2,
+html[data-font="huge"] #link .lk-stat b {
+    font-size: calc(24.5px * var(--k, 1)) !important;
+}
+html[data-font="huge"] #btnCloseRules,
+html[data-font="huge"] #btnCloseChangelog,
+html[data-font="huge"] #btnCloseReplay,
+html[data-font="huge"] #btnCloseShare,
+html[data-font="huge"] #btnCloseJoinQr {
+    font-size: calc(18.5px * var(--k, 1)) !important;
+}
+html[data-font="huge"] #btnResultExit,
+html[data-font="huge"] #btnNextHand {
+    font-size: calc(26.17px * var(--k, 1)) !important;
+}
+html[data-font="huge"] #resultTitle {
+    font-size: calc(27.5px * var(--k, 1)) !important;
+}
+html[data-font="huge"] #link .lk-title h2 {
+    font-size: calc(26.61px * var(--k, 1)) !important;
+}
+html[data-font="huge"] #rulesBody h1,
+html[data-font="huge"] #changelogBody h1 {
+    font-size: calc(28.7px * var(--k, 1)) !important;
+}
+html[data-font="huge"] #rulesBody h2,
+html[data-font="huge"] #changelogBody h2 {
+    font-size: calc(24.51px * var(--k, 1)) !important;
+}
+html[data-font="huge"] #rulesBody h3,
+html[data-font="huge"] #changelogBody h3 {
+    font-size: calc(20.01px * var(--k, 1)) !important;
+}
+html[data-font="huge"] #rulesBody p,
+html[data-font="huge"] #rulesBody li,
+html[data-font="huge"] #rulesBody blockquote,
+html[data-font="huge"] #changelogBody p,
+html[data-font="huge"] #changelogBody li,
+html[data-font="huge"] #changelogBody blockquote,
+html[data-font="huge"] #confirmText,
+html[data-font="huge"] #promptText,
+html[data-font="huge"] #replayBody .replay-step {
+    font-size: calc(18.5px * var(--k, 1)) !important;
+}
+html[data-font="huge"] #rulesBody table th,
+html[data-font="huge"] #rulesBody table td,
+html[data-font="huge"] #rulesBody code,
+html[data-font="huge"] #changelogBody table th,
+html[data-font="huge"] #changelogBody table td,
+html[data-font="huge"] #changelogBody code,
+html[data-font="huge"] #replayMeta,
+html[data-font="huge"] #replayCount,
+html[data-font="huge"] .replay-seat .rs-name {
+    font-size: calc(17.01px * var(--k, 1)) !important;
+}
+html[data-font="huge"] .rules-src,
+html[data-font="huge"] .replay-seat .rs-name em,
+html[data-font="huge"] .replay-seat .rs-act b {
+    font-size: calc(16.01px * var(--k, 1)) !important;
+}
+html[data-font="huge"] .lk-stat span,
+html[data-font="huge"] #resultLab {
+    font-size: calc(16.5px * var(--k, 1)) !important;
+}
+html[data-font="huge"] #link .lk-title p,
+html[data-font="huge"] #linkTip {
+    font-size: calc(17.5px * var(--k, 1)) !important;
+}
+html[data-font="huge"] .join-qr-tip {
+    font-size: calc(15.5px * var(--k, 1)) !important;
+}
+html[data-font="huge"] #btnResultExit .arr {
+    font-size: calc(23.5px * var(--k, 1)) !important;
+}

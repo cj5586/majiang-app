@@ -430,8 +430,15 @@ function linkTap(r, c) {
     linkClearPair(sel, {r: r, c: c}, path);
 }
 
+/** 翻转和淡出的时长（毫秒）：翻转对上 link.css 的 .44s，淡出对上 .gone 的 .18s + 一点余量 */
+var LK_FLIP_MS = 440;
+var LK_FADE_MS = 250;
+
 /**
- * 消掉一对：先亮出连线，再把两张牌淡出，最后重画并检查输赢。
+ * 消掉一对：先亮出连线，两张同时绕纵轴翻一圈，翻完再一起淡出，最后重画并检查输赢。
+ *
+ * 爸爸 2026-12-15 口径：翻转是「消除」的动作，不是「选中」的动作 —— 选中只做金边 + 呼吸，
+ * 点第二张凑成一对、路线也通的时候，两张才同时翻一圈，然后同时消失。
  *
  * @param {{r:number,c:number}} a 第一张
  * @param {{r:number,c:number}} b 第二张
@@ -439,9 +446,14 @@ function linkTap(r, c) {
  */
 function linkClearPair(a, b, path) {
     var board = $('linkBoard');
+    // 先把选中态摘掉：两张牌进入「要消了」的状态，金边不该跟着一起翻
+    var selCells = document.querySelectorAll('.link-cell.sel');
+    for (var picked = 0; picked < selCells.length; picked++) {
+        selCells[picked].classList.remove('sel');
+    }
     drawLinkPath(path);
-    markLinkCell(board, a, 'gone');
-    markLinkCell(board, b, 'gone');
+    var cellA = markLinkCell(board, a, 'flip');
+    var cellB = markLinkCell(board, b, 'flip');
     LINK.tiles[a.r][a.c] = null;
     LINK.tiles[b.r][b.c] = null;
     LINK.sel = null;
@@ -450,6 +462,18 @@ function linkClearPair(a, b, path) {
     renderLinkHud();
     setLinkTip('消掉一对，继续！');
     var token = LINK.startedAt;
+    // CSS 里翻转是 .44s（LK_FLIP_MS 与 link.css 的 lk-tile-flip 时长必须对上）
+    setTimeout(function () {
+        if (token !== LINK.startedAt) {
+            return;
+        }
+        if (cellA) {
+            cellA.classList.add('gone');
+        }
+        if (cellB) {
+            cellB.classList.add('gone');
+        }
+    }, LK_FLIP_MS);
     setTimeout(function () {
         if (LINK.finished || token !== LINK.startedAt) {
             return;
@@ -468,18 +492,19 @@ function linkClearPair(a, b, path) {
                 finishLinkStuck();
             }
         }
-    }, 240);
+    }, LK_FLIP_MS + LK_FADE_MS);
 }
 
-/** 给某个格子挂个状态类（老内核没有 dataset 之外的花哨 API，用 querySelector 兜底） */
+/** 给某个格子挂个状态类（老内核没有 dataset 之外的花哨 API，用 querySelector 兜底），返回该格子 */
 function markLinkCell(board, at, cls) {
     if (!board) {
-        return;
+        return null;
     }
     var el = board.querySelector('.link-cell[data-r="' + at.r + '"][data-c="' + at.c + '"]');
     if (el) {
         el.classList.add(cls);
     }
+    return el;
 }
 
 /** 把路线画出来：一条亮金色的折线，消完就收 */
