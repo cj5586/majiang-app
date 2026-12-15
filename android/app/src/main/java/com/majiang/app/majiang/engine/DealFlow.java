@@ -178,10 +178,11 @@ class DealFlow {
     boolean pacedDeal() {
         // 开了「精简发牌」就不走过场：牌桌是精简布局、牌墙根本看不见，
         // 一家一家抓的动画只是让玩家多等十几秒
-        if (game.settings.isFastDeal()) {
-            return false;
-        }
-        return game.scheduler != null && game.aiDelayMs > 0 && game.aiDelayMs <= 3000;
+        boolean fast = game.settings.isFastDeal();
+        boolean paced = !fast && game.scheduler != null && game.aiDelayMs > 0 && game.aiDelayMs <= 3000;
+        Log.i(TAG, "发牌方式 fastDeal=" + fast + " aiDelayMs=" + game.aiDelayMs
+                + " scheduler=" + (game.scheduler != null) + " → " + (paced ? "分批" : "一次发完"));
+        return paced;
     }
 
     /** 发一批：这几张从牌头抓，抓完牌墙正面就少几张，前端看得见牌墙在少、那家的牌在长 */

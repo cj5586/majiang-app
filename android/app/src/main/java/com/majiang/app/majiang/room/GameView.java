@@ -345,6 +345,8 @@ public final class GameView {
         map.put("turnSeconds", room.getSettings().getTurnSeconds());
         map.put("allowChi", room.getSettings().isAllowChi());
         map.put("aiLevel", room.getSettings().getAiLevel());
+        // 精简发牌：前端设置页要能读回服务端实际生效的值，排查「开关没起作用」时就看这一项
+        map.put("fastDeal", room.getSettings().isFastDeal());
         return map;
     }
 
