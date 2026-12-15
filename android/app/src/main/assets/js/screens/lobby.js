@@ -269,5 +269,7 @@ function closeJoinQr() {
         var phase = (seconds % 1.7) / 1.7;
         var scale = 1 + 0.05 * (0.5 - 0.5 * Math.cos(phase * 6.283185307));
         button.style.transform = 'scale(' + scale.toFixed(3) + ')';
+    }, function () {
+        return typeof currentScreen === 'string' && currentScreen === 'lobby';
     });
 })();

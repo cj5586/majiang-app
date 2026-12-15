@@ -51,6 +51,14 @@ public class GameSettings {
     /** 电脑难度：low 低级 / mid 中级（默认）/ high 高级 */
     private String aiLevel = "mid";
 
+    /**
+     * 精简发牌：跳过「一家两叠、连抓三轮、庄家跳牌」的过场，开局直接把整手牌发完。
+     * <p>
+     * 牌桌是精简布局（只看自己的手牌和牌河，牌墙根本不显示），抓牌过程本来就看不出什么，
+     * 这个开关打开后一次发到位。默认关，想看过场的人照旧能看到四手抓牌。
+     */
+    private boolean fastDeal = false;
+
     public GameSettings copy() {
         GameSettings gamesettings = new GameSettings();
         gamesettings.require258 = require258;
@@ -65,6 +73,7 @@ public class GameSettings {
         gamesettings.initialScore = initialScore;
         gamesettings.loanScore = loanScore;
         gamesettings.aiLevel = aiLevel;
+        gamesettings.fastDeal = fastDeal;
         return gamesettings;
     }
 }

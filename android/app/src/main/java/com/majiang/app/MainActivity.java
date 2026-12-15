@@ -2,6 +2,7 @@ package com.majiang.app;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
+import android.app.ActivityManager;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
@@ -175,6 +176,20 @@ public class MainActivity extends AppCompatActivity {
      * 去掉之后系统栏收起后保持收起，从边缘滑动才会唤出，不会干扰正常点击。
      */
     private void applyImmersiveMode() {
+        // 让窗口铺到屏幕物理边界。
+        // 只 hide 系统栏是不够的：decorFitsSystemWindows 默认开着，窗口会按「安全区」往里收；
+        // 横屏时再叠加挖孔/圆角的避让，网页拿到的宽度就比屏幕窄一截——跑起来正好是
+        // 左右各留一条竖直黑边（真机实测视口 828×392，而 1080×2400 屏按 2.75 该是 872.7×392.7）。
+        // 关掉它，内容区直接等于屏幕，网页排版按整屏来算。
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            // 挖孔（小米 13 是居中挖孔，横屏时落在左侧短边）不再把窗口顶出去：
+            // SHORT_EDGES 允许内容延伸到短边切口区，宽度差出来的那一截就是它造成的。
+            WindowManager.LayoutParams attrs = getWindow().getAttributes();
+            attrs.layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(attrs);
+        }
         // 老写法 setSystemUiVisibility + SYSTEM_UI_FLAG_* 从 API 30 起废弃，
         // 换成 WindowInsetsController（核心库向下兼容到 minSdk 26，不用自己分版本）
         WindowInsetsControllerCompat controller =
@@ -677,6 +692,15 @@ public class MainActivity extends AppCompatActivity {
     /** 页面里那块提示上的按钮走这里；JS 回调在子线程，必须回主线程再启动 Activity */
     private class NativeBridge {
         private final Gson gson = new Gson();
+
+        /**
+         * 设备档位：high / mid / low。前端拿它决定省电模式默认开不开。
+         * 拿不到（老版本壳子、非安卓宿主）时前端按 mid 处理，不会因为少一个方法与报错。
+         */
+        @JavascriptInterface
+        public String getDeviceTier() {
+            return deviceTier();
+        }
 
         @JavascriptInterface
         public void openWebViewUpdate() {
@@ -1289,7 +1313,47 @@ public class MainActivity extends AppCompatActivity {
         lastScalePercent = percent;
         // setInitialScale 定义在 WebView 上，不在 WebSettings 上
         view.setInitialScale(percent);
-        Log.i(TAG, "视口高 " + heightDp + "dp，页面缩放 " + percent + "%");
+        // 排查「页面没铺满、左右留黑边」要看这三个数：物理宽高、密度、最后算出来的缩放。
+        // adb logcat -s MajiangActivity 就有，不用连 CDP 去读 window.innerWidth。
+        Log.i(TAG, "屏幕 " + dm.widthPixels + "x" + dm.heightPixels + " dpr=" + dm.density
+                + "（视口高 " + heightDp + "dp），页面缩放 " + percent + "%");
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* 设备档位                                                            */
+    /* ------------------------------------------------------------------ */
+
+    /**
+     * 给前端一个「这机器扛不扛得住满血动效」的判断，省电模式拿它当默认值。
+     * <p>
+     * 只认客观能拿到、又不随系统版本漂移的三项：可用物理内存、CPU 核心数、系统大版本。
+     * 低端机（4GB 及以下、6~8 核、Android 9 及以下）默认开省电模式，
+     * 高配机（8GB+、8 核、Android 13+，像小米 13 这种）默认正常模式，
+     * 卡在中间的给 mid，前端按正常模式处理、但玩家自己一拨就能开省电。
+     * <p>
+     * 刻意不用 SoC 型号匹配：各家命名乱七八糟，一个型号列表隔年就过期，
+     * 而且 {@code Build.SOC_MODEL} 要到 API 31 才有，老机器上永远拿不到。
+     *
+     * @return high / mid / low
+     */
+    private String deviceTier() {
+        long totalMem = 0;
+        ActivityManager manager = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+        if (manager != null) {
+            ActivityManager.MemoryInfo info = new ActivityManager.MemoryInfo();
+            manager.getMemoryInfo(info);
+            totalMem = info.totalMem;
+        }
+        long ramGb = totalMem / (1024L * 1024L * 1024L);
+        int cores = Runtime.getRuntime().availableProcessors();
+        int sdk = Build.VERSION.SDK_INT;
+        if (ramGb >= 8 && cores >= 8 && sdk >= Build.VERSION_CODES.TIRAMISU) {
+            return "high";
+        }
+        if (ramGb <= 4 || cores <= 6 || sdk <= Build.VERSION_CODES.P) {
+            return "low";
+        }
+        return "mid";
     }
 
     /* ------------------------------------------------------------------ */

@@ -134,6 +134,8 @@ var VIEW_MODALS = `
                     <label class="pill-switch"><input type="checkbox" id="setVibrate" checked/><i></i><span>震动反馈</span></label>
                     <label class="pill-switch"><input type="checkbox" id="setEcoMode"/><i></i><span>省电模式</span></label>
                     <p class="hint set-eco-hint">省电模式：停掉首页与牌桌装饰光的呼吸、流转，翻牌/出牌这些操作动效照常。机器发烫或旧机型建议打开。</p>
+                    <label class="pill-switch"><input type="checkbox" id="setFastDeal"/><i></i><span>精简发牌</span></label>
+                    <p class="hint set-eco-hint">精简发牌：跳过一家一家抓牌的过场，开局直接把 13 张牌发到手里。想看抓牌过程就关掉它。</p>
                 </div>
             </section>
 

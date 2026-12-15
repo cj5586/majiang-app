@@ -1,5 +1,7 @@
 package com.majiang.app.majiang.engine;
 
+import android.util.Log;
+
 import com.majiang.app.majiang.engine.Game.Phase;
 import com.majiang.app.majiang.rule.TileItem;
 
@@ -13,6 +15,9 @@ import java.util.stream.IntStream;
  * @author PC
  */
 class DealFlow {
+
+    /** 排查「抓牌少了几手」用的日志标签：adb logcat -s MjDeal 就能看到每一批发到哪 */
+    private static final String TAG = "MjDeal";
 
     /**
      * 发牌过场：先等摇骰开门的动画播完（两把骰子 + 庄家在牌桌上念一句顺口溜），再一批一批地抓。
@@ -46,7 +51,11 @@ class DealFlow {
         game.dealBatch = 0;
         if (!pacedDeal()) {
             revealAllDealDice();
-            game.log("开始抓牌：庄家先抓两叠，按逆时针一家两叠连抓三轮，第 4 轮庄家跳牌——隔一叠拿上面那张");
+            if (game.settings.isFastDeal()) {
+                game.log("精简发牌：不走过场，四家的牌一次发到手");
+            } else {
+                game.log("开始抓牌：庄家先抓两叠，按逆时针一家两叠连抓三轮，第 4 轮庄家跳牌——隔一叠拿上面那张");
+            }
             while (game.dealStep < game.dealPlan.size()) {
                 dealOneBatch();
             }
@@ -167,6 +176,11 @@ class DealFlow {
 
     /** 发牌要不要一批一批地走：只有真人对局（有动画节奏）才走，测试里一口气发完 */
     boolean pacedDeal() {
+        // 开了「精简发牌」就不走过场：牌桌是精简布局、牌墙根本看不见，
+        // 一家一家抓的动画只是让玩家多等十几秒
+        if (game.settings.isFastDeal()) {
+            return false;
+        }
         return game.scheduler != null && game.aiDelayMs > 0 && game.aiDelayMs <= 3000;
     }
 
@@ -220,6 +234,10 @@ class DealFlow {
     /** 一批一批地发牌：每批之间停一下，牌墙一张张少、各家手牌一点点长起来 */
     void dealNext(int token) {
         if (token != game.turnToken || game.phase != Phase.DEAL) {
+            // 走到这里说明排好的那一批被别处的 turnToken++ 作废了。
+            // 抓牌少手、牌墙看着少抓了两轮，第一个要看的就是这行日志。
+            Log.w(TAG, "发牌调度作废：token=" + token + " 现=" + game.turnToken
+                    + " 已发 " + game.dealStep + "/" + game.dealPlan.size());
             return;
         }
         if (game.dealStep >= game.dealPlan.size()) {
@@ -233,6 +251,8 @@ class DealFlow {
             game.log("开始抓牌：庄家先抓两叠，按逆时针一家两叠连抓三轮，第 4 轮庄家跳牌——隔一叠拿上面那张");
         }
         dealOneBatch();
+        Log.i(TAG, "抓牌 第 " + game.dealStep + "/" + game.dealPlan.size()
+                + " 批：座位 " + game.dealSeat + " 拿到 " + game.dealBatch + " 张");
         if (game.dealStep >= game.dealPlan.size()) {
             scheduleDealStep(DEAL_FINISH_MS);
         } else {

@@ -12903,3 +12903,94 @@ CDP（1290×580@2x，与真机横屏一致）：
   避免探测本身抬高读数；
 - 顺带记一个坑：判断某段 CSS 有没有加载，不能去 `cssText` 里找注释 —— CSSOM 会丢掉注释，
   那个检查永远是 false。
+
+## 第一百二十七节 · 铺满全屏 + 省电默认看机型 + 抓牌回到 4 手（2.1.1）
+
+这一版三件事，前两件是爸爸在真机上直接看出来的，第三件查出来的原因和表面现象完全不是一回事。
+
+### 一、页面左右各留一条黑边：窗口没铺到物理边界
+
+`MainActivity` 里 WebView 一直是 `MATCH_PARENT`、系统栏也收了，所以第一反应会去怀疑布局写错，
+其实布局没问题，是**窗口本身被收窄了**：
+
+- `decorFitsSystemWindows` 默认是开着的，窗口按系统「安全区」往里让；
+- 小米 13 是居中挖孔，横屏时挖孔落在左侧短边，系统再按切口避让一次。
+
+两处叠加，网页拿到的视口就比屏幕窄一截。真机实测 `window.innerWidth` 是 828，
+而 1080×2400、dpr 2.75 的屏按整屏算应该是 872.7，差出来的 44.7 CSS px 就是黑边。
+
+改法（`applyImmersiveMode`）：
+
+```java
+WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+// API 28+：内容延伸到短边切口区，不再为了挖孔把整个窗口往里收
+attrs.layoutInDisplayCutoutMode =
+        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+```
+
+顺手在 `applyPageScale` 里把屏幕尺寸打进日志（`屏幕 WxH dpr=… 页面缩放 N%`），
+以后这类问题 `adb logcat -s MajiangActivity` 一眼就能看到真实数字，不用连 CDP。
+
+### 二、省电模式默认值按机型定
+
+新增原生方法 `MajiangNative.getDeviceTier()`，只认三项客观指标：可用物理内存、CPU 核心数、系统大版本。
+
+| 档位 | 判定 | 省电模式默认 |
+| --- | --- | --- |
+| high | 内存 ≥ 8G 且 ≥ 8 核 且 Android 13+ | 关（正常模式） |
+| mid | 其余 | 关（正常模式） |
+| low | 内存 ≤ 4G 或 ≤ 6 核 或 Android 9 及以下 | 开 |
+
+刻意不用 SoC 型号匹配：各家命名隔年就变，而且 `Build.SOC_MODEL` 是 API 31 才有的，老机器永远拿不到。
+`settings.js` 里新增 `deviceTier()` / `ecoModeDefault()` / `defaultSettings()`，只影响「没存过这项」的机器；
+玩家自己拨过之后一律按他存的来，「恢复默认」也回到这台机器该有的默认，不是无条件关掉。
+
+### 三、抓牌只剩两手：不是少发，是前端没看见
+
+爸爸的口径是「应该一手 4 张、最后一手 1~2 张，一共 4 手」。回头查 `DealFlow.buildDealPlan()`：
+
+```java
+for (int round = 0; round < 3; round++) { ...每家 4 张... }
+game.dealPlan.add(new int[]{game.dealerSeat, 2, 1});   // 庄家跳牌
+IntStream.range(1, 4)...                                // 其余三家各 1 张
+```
+
+**计划一直是 16 批**（每家 3 手 4 张 + 第 4 手），从初始化那次提交起就没改过。
+问题在 `nav.js` 末尾那段：
+
+```js
+if (S.soloPush && window.LanWs && LanWs.isOpen() && delay < 4000) delay = 4000;
+```
+
+单机对局本地 WS 一直开着，这段把抓牌阶段的 180ms 轮询顶成 4000ms；
+而发牌一批只隔 620ms，十几秒抓完的牌被 4 秒采样压成两三帧 —— 看上去就是「只抓了两手、省了两手」。
+
+改法：收到 `DEAL` 那一帧就开一个窗口（`S.dealPhaseUntil`），窗口内不降频；
+收到任何别的阶段立刻关窗。这里看的是「窗口」而不是本帧的 `phase`，
+因为抓牌间隙服务端会回 `{unchanged:true}`，那种帧没有 `phase`，按本帧判会误降频。
+
+同时给 `DealFlow` 加了三行 logcat（标签 `MjDeal`）：每批发到第几批、哪家拿几张，
+以及调度被 `turnToken` 作废时的现场。以后再有人说「抓牌少了」，`adb logcat -s MjDeal` 就能对账。
+
+### 四、新增「精简发牌」开关
+
+爸爸要「如果选择精简就直接不用抓，一次发一手」。牌桌本来就是精简布局（对家、牌墙全隐藏），
+抓牌过场看不到牌墙，只剩手牌一批批长——所以设置页「规则」组里加了一个开关：
+
+- `setFastDeal`（精简发牌），默认**关**：关着就是正常的 4 手抓牌；
+- 打开后前端把 `fastDeal` 随建房请求发给服务端，`GameSettings.fastDeal` 为 true 时
+  `DealFlow.pacedDeal()` 直接返回 false，走「一口气发完」那条分支，日志写「精简发牌：不走过场，四家的牌一次发到手」。
+
+### 五、版本与门禁
+
+- 版本 2.1.0 → **2.1.1**（`versionCode` 2001000 → 2001001，符合「主*1000000 + 次*1000 + 构建号」）；
+- `main.js` 的 `APP_VERSION`、`package.json` 同步到 2.1.1；
+- `index.html` 的 59 处 `?v=` 由 `stampCacheBust` 自动刷成 `20261215z1`；
+- `releaseCheck OK: 2.1.1 (2001001)，缓存串 20261215z1，番型表 30 项对得上`；
+- 前端检查 85 个文件、约定检查 43 个、ESLint 85 个全过，单测 24 条全过。
+
+### 六、待验证
+
+写这节时手机还没连上（`adb devices` 为空），所以「装 2.1.1 看视口是不是变成 872×392」、
+「抓牌日志是不是 16 批」这两条真机验证还没做。装上后要看的三个数：
+`MajiangActivity` 那行屏幕尺寸、`MjDeal` 的批次数、牌桌上能不能数出 4 手。

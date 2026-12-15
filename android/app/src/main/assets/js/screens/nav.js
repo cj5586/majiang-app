@@ -342,6 +342,14 @@ async function pollOnce() {
             S.pollBusy = false;
             return;
         }
+        // 抓到一帧「正在发牌」就开一个窗口：一局抓牌 16 批、每批 620ms，十几秒结束，
+        // 窗口留点余量。抓牌期间轮询一律不降频（见文件末尾那段）。
+        // 收到任何别的阶段就立刻关窗，回到平时的降频策略。
+        if (view && view.phase === 'DEAL') {
+            S.dealPhaseUntil = Date.now() + 20000;
+        } else if (view && view.phase) {
+            S.dealPhaseUntil = 0;
+        }
         if (view && view.unchanged) {
             // 一帧都没变：只更新版本号和「还活着」的时间戳，界面一个像素都不动。
             // 聊天不算在房间状态里（单独一个接口），所以照样要拉一次，不然安静桌面上聊天会停住
@@ -433,10 +441,15 @@ async function pollOnce() {
     if (S.paused) {
         return;
     }
-    // 单机推送在线时轮询只做兜底对账；WS 一断（锁屏/被回收）自动回到原频率
-    if (S.soloPush && window.LanWs && LanWs.isOpen() && delay < 4000) {
-        delay = 4000;
-    }
+    // 单机推送在线时轮询只做兜底对账；WS 一断（锁屏/被回收）自动回到原频率。
+        // 抓牌阶段（DEAL）是例外：那一批一批的牌只靠轮询看得见，降频就变成
+        // 四秒才刷一次，一局抓牌十几秒被压成两三帧——玩家看到的就是「只抓了两手」。
+        // 这里看的是「还在抓牌窗口内」，不看本帧 phase：抓牌间隙服务端会回
+        // {unchanged:true}，那种帧没有 phase，按本帧判会误降频。
+        var dealing = S.dealPhaseUntil && Date.now() < S.dealPhaseUntil;
+        if (S.soloPush && window.LanWs && LanWs.isOpen() && delay < 4000 && !dealing) {
+            delay = 4000;
+        }
     S.pollTimer = setTimeout(pollOnce, delay);
 }
 
@@ -460,5 +473,7 @@ function render(view) {
         var phase = (seconds % 1.8) / 1.8;
         var alpha = 0.82 + 0.18 * (0.5 - 0.5 * Math.cos(phase * 6.283185307));
         label.style.opacity = alpha.toFixed(3);
+    }, function () {
+        return typeof currentScreen === 'string' && currentScreen === 'game';
     });
 })();
