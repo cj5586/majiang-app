@@ -376,7 +376,7 @@ var VIEW_MODALS = `
 
                     <button class="wl-pay" id="btnWalletPay" type="button">
                         <span>立即支付 ¥1</span>
-                        <em>到账 <b id="walletPoints">20</b> 分 · 1 元 = 20 分</em>
+                        <em>到账 <b>20</b> 分 · 1 元 = 20 分</em>
                     </button>
                     <div class="wl-note">下单后 3 秒内自动到账；没到账点这里查单</div>
 

@@ -5638,10 +5638,12 @@ body.fx-eco #home .mode .net-art .n:not(.ok)::before {
 body.fx-eco #home .home-bg::after,
 body.fx-off #home .home-bg::after { display: none !important; }
 
-/* 连看卡两格接缝处那颗闪光：同样换成真实元素，塞在第二个空槽里 */
+/* 连看卡两格接缝处那颗闪光：同样换成真实元素，塞在第二个空槽里。
+   2.1.5：金线改成贯穿两个空槽后，接缝正中正好在第二个空槽左边再往左半个 gap 的位置 */
 #home #lkHomeBoard .lk-hole .lk-spark {
     position: absolute;
-    left: 0; top: 50%;
+    left: calc(var(--lk-g) * -0.5);
+    top: 50%;
     width: 2vh; height: 2vh;
     margin: -1vh 0 0 -1vh;
     border-radius: 50%;
@@ -5701,14 +5703,17 @@ body.fx-off #home .mode::before { display: none !important; }
     will-change: opacity;
 }
 
-/* 4) 两个空槽之间那道跑马灯式的金色虚线（原 .lk-hole::before，lkWire 1.05 秒） */
+/* 4) 两个空槽之间那道跑马灯式的金色虚线（原 .lk-hole::before，lkWire 1.05 秒）。
+   2.1.5：原来 left/right 各伸出一个 gap，线只横跨「第一格 + 中间缝」，末端亮点落在两格交界，
+   看上去偏在左边、「歪」到一边。现在按「贯穿两个空槽」画：起点对齐第一格左缘，
+   宽度 = 两格 + 中间一个 gap，整条线以接缝正中对称。 */
 #home #lkHomeBoard .lk-hole .lk-wire {
     position: absolute;
     top: 50%;
     height: 4px;
     margin-top: -2px;
-    left: calc(var(--lk-g) * -1);
-    right: calc(var(--lk-g) * -1);
+    left: 0;
+    width: calc(200% + var(--lk-g));
     background-image:
         repeating-linear-gradient(90deg,
             #ffe6b0 0, #ffe6b0 6px,
@@ -5769,3 +5774,313 @@ html[data-font="big"] #settingsModal .st-pl-edit .set-group .hint {
 html[data-font="huge"] #settingsModal .st-pl-edit .set-group .hint {
     font-size: calc(17px * var(--k, 1));
 }
+
+/* ==========================================================================
+   2.1.5 · 字号三档补齐（OO-35）
+   问题：选了「特大」，牌桌之外的正文基本不动。原因不是没写规则 —— O-17 那批
+   html[data-font="big|huge"] 的权重只有一万出头，而各屏基线规则长这样：
+   `html #historyModal .hs-list .history-row .history-hand = calc(12.5px * var(--k))`，
+   权重三万，直接把档位规则压掉，等于白写。
+   做法：把五屏（首页 / 大厅 / 战绩 / 钱包 / 设置六个 tab）实际会读的字逐个列全，
+   统一带 !important 覆盖。基准不是手写的，是在真机上按 std 档量出 computed
+   fontSize 再除以 --k 反推的，所以每个值都等于「它现在的样子 +2px / +3.5px」。
+   带字距的字（房间号）顺手收字距，字变大、行宽不变，不会把卡片撑开。
+   刻意不动的：.wl-cht i（10px 圆里一个字，放大就顶破圆）；
+   .thumb-tag 只走 +1 / +2，避免盖住缩略图上的牌面。
+   ========================================================================== */
+
+/* 大（基准 +2px） */
+html[data-font="big"] #home .brand .seal { font-size: calc(18.5px * var(--k, 1)) !important; } /* 印章「雀」 */
+html[data-font="big"] #home .brand-title { font-size: calc(31.32px * var(--k, 1)) !important; } /* 青岛麻将四字 */
+html[data-font="big"] #home #homePlayerName { font-size: calc(16px * var(--k, 1)) !important; } /* 玩家昵称 */
+html[data-font="big"] #home #homeBalance { font-size: calc(17.5px * var(--k, 1)) !important; } /* 首页积分 */
+html[data-font="big"] #home .pt small { font-size: calc(15px * var(--k, 1)) !important; } /* 积分单位 */
+html[data-font="big"] #home .ibtn em { font-size: calc(12.67px * var(--k, 1)) !important; } /* 支付/战绩/设置图标下小字 */
+html[data-font="big"] #home #homeRules .lbl { font-size: calc(15px * var(--k, 1)) !important; } /* 本桌规则 */
+html[data-font="big"] #home .mode .tag-rec { font-size: calc(15px * var(--k, 1)) !important; } /* 推荐角标 */
+html[data-font="big"] #home .net-art .n { font-size: calc(16.5px * var(--k, 1)) !important; } /* 联机头像里那个字 */
+html[data-font="big"] #home #homeVersion { font-size: calc(16px * var(--k, 1)) !important; } /* 版本号 */
+html[data-font="big"] #lobby .lb-top .seal { font-size: calc(26.2px * var(--k, 1)) !important; } /* 印章 */
+html[data-font="big"] #lobby .lb-title h1 { font-size: calc(23px * var(--k, 1)) !important; } /* 房间等待 */
+html[data-font="big"] #lobby .lb-top-right .chip { font-size: calc(14px * var(--k, 1)) !important; } /* 4 人桌 */
+html[data-font="big"] #lobby .room-card .lab { font-size: calc(14.5px * var(--k, 1)) !important; } /* 房 间 号 */
+html[data-font="big"] #historyModal .history-hand { font-size: calc(14.5px * var(--k, 1)) !important; } /* 第 N 手 */
+html[data-font="big"] #historyModal .history-who { font-size: calc(18px * var(--k, 1)) !important; } /* 谁怎么胡 */
+html[data-font="big"] #historyModal .history-mine { font-size: calc(15px * var(--k, 1)) !important; } /* 我 ±N */
+html[data-font="big"] #historyModal .history-total { font-size: calc(14.5px * var(--k, 1)) !important; } /* 总 N */
+html[data-font="big"] #historyModal .history-time { font-size: calc(14px * var(--k, 1)) !important; } /* 时间 */
+html[data-font="big"] #historyModal .history-mine b { font-size: calc(18.5px * var(--k, 1)) !important; } /* 输赢数字 */
+html[data-font="big"] #historyModal .hs-stat span { font-size: calc(15px * var(--k, 1)) !important; } /* 总局/胜/负 */
+html[data-font="big"] #historyModal .hs-filter button { font-size: calc(15px * var(--k, 1)) !important; } /* 筛选 */
+html[data-font="big"] #historyModal #hsFans .hf-chip { font-size: calc(15px * var(--k, 1)) !important; } /* 最高番 */
+html[data-font="big"] #historyModal .hs-head h2 { font-size: calc(19.9px * var(--k, 1)) !important; } /* 最近战绩标题 */
+html[data-font="big"] #historyModal .hs-head p { font-size: calc(15px * var(--k, 1)) !important; } /* 纯本机数据那行 */
+html[data-font="big"] #historyModal #hsStatTotal { font-size: calc(19.9px * var(--k, 1)) !important; } /* 总局数字 */
+html[data-font="big"] #historyModal #hsStatWinRate { font-size: calc(23.4px * var(--k, 1)) !important; } /* 胜率数字 */
+html[data-font="big"] #historyModal #hsStatAvg { font-size: calc(23.4px * var(--k, 1)) !important; } /* 场均数字 */
+html[data-font="big"] #historyModal #hsStatMax { font-size: calc(23.4px * var(--k, 1)) !important; } /* 最高数字 */
+html[data-font="big"] #historyModal #hsDetailTitle { font-size: calc(16px * var(--k, 1)) !important; } /* 明细标题 */
+html[data-font="big"] #historyModal #hsDetailHint { font-size: calc(15px * var(--k, 1)) !important; } /* 明细副标题 */
+html[data-font="big"] #historyModal #btnShareHistory { font-size: calc(15px * var(--k, 1)) !important; } /* 生成战绩图 */
+html[data-font="big"] #historyModal #btnReplayFromHistory { font-size: calc(15px * var(--k, 1)) !important; } /* 看结算 */
+html[data-font="big"] #historyModal #btnCloseHistory { font-size: calc(21px * var(--k, 1)) !important; } /* 关闭 */
+html[data-font="big"] #walletModal .wl-picks button b { font-size: calc(15.5px * var(--k, 1)) !important; } /* 6 元 */
+html[data-font="big"] #walletModal .wl-picks button span { font-size: calc(14px * var(--k, 1)) !important; } /* 130 分 */
+html[data-font="big"] #walletModal .wl-picks button em { font-size: calc(14px * var(--k, 1)) !important; } /* 多送 10 */
+html[data-font="big"] #walletModal .wl-tier-item b { font-size: calc(14.5px * var(--k, 1)) !important; } /* 满 6 元 */
+html[data-font="big"] #walletModal .wl-tier-item u { font-size: calc(14px * var(--k, 1)) !important; } /* ×1.1 */
+html[data-font="big"] #walletModal .wl-label { font-size: calc(14px * var(--k, 1)) !important; } /* 选 金 额 */
+html[data-font="big"] #walletModal .wl-cht i { font-size: calc(15.5px * var(--k, 1)) !important; } /* 微信/支付宝圆图标 */
+html[data-font="big"] #walletModal .wl-cht b { font-size: calc(14.5px * var(--k, 1)) !important; } /* 微信支付 */
+html[data-font="big"] #walletModal #walletBalance { font-size: calc(33.5px * var(--k, 1)) !important; } /* 余额大数字 */
+html[data-font="big"] #walletModal .wl-balence span { font-size: calc(14px * var(--k, 1)) !important; } /* 钱包余额 */
+html[data-font="big"] #walletModal .wl-balence em { font-size: calc(14.5px * var(--k, 1)) !important; } /* 分 */
+html[data-font="big"] #walletModal .wl-balence i { font-size: calc(14px * var(--k, 1)) !important; } /* ≈ ¥1 那行 */
+html[data-font="big"] #walletModal #walletYuanHint { font-size: calc(14px * var(--k, 1)) !important; } /* ¥ 后面的数字 */
+html[data-font="big"] #walletModal .wl-hint { font-size: calc(14px * var(--k, 1)) !important; } /* 充值得积分不可提现 */
+html[data-font="big"] #walletModal #btnWalletPay > span { font-size: calc(17px * var(--k, 1)) !important; } /* 立即支付 */
+html[data-font="big"] #walletModal #btnWalletPay > em { font-size: calc(14px * var(--k, 1)) !important; } /* 到账 20 分 */
+html[data-font="big"] #walletModal .wl-note { font-size: calc(14px * var(--k, 1)) !important; } /* 下单后 3 秒内到账 */
+html[data-font="big"] #walletModal .wl-flow-empty { font-size: calc(14px * var(--k, 1)) !important; } /* 暂无充值记录 */
+html[data-font="big"] #walletModal .wl-tip { font-size: calc(14px * var(--k, 1)) !important; } /* 积分按本机设备记账 */
+html[data-font="big"] #walletModal .wl-faq > div > b { font-size: calc(14px * var(--k, 1)) !important; } /* 到 账 / 规 则 / 客 服 */
+html[data-font="big"] #walletModal .wl-faq > div > span { font-size: calc(13px * var(--k, 1)) !important; } /* 支付成功 3 秒内入账 */
+html[data-font="big"] #walletModal #migCode { font-size: calc(15.33px * var(--k, 1)) !important; } /* 换机码说明 */
+html[data-font="big"] #walletModal .wl-mig-btn { font-size: calc(16.67px * var(--k, 1)) !important; } /* 生成换机码 */
+html[data-font="big"] #walletModal #btnWalletCancel { font-size: calc(17px * var(--k, 1)) !important; } /* 关闭 ✕ */
+html[data-font="big"] #settingsModal .set-tab { font-size: calc(17.5px * var(--k, 1)) !important; } /* 六个 tab */
+html[data-font="big"] #settingsModal .st-head h2 { font-size: calc(20.9px * var(--k, 1)) !important; } /* 设置标题 */
+html[data-font="big"] #settingsModal .st-head p { font-size: calc(15px * var(--k, 1)) !important; } /* 设置副标题 */
+html[data-font="big"] #settingsModal #setFontRow .font-tier { font-size: calc(17px * var(--k, 1)) !important; } /* 标准/大/特大 */
+html[data-font="big"] #settingsModal #stProfName { font-size: calc(21px * var(--k, 1)) !important; } /* 昵称大字 */
+html[data-font="big"] #settingsModal #stProfTitle { font-size: calc(15px * var(--k, 1)) !important; } /* 称号 */
+html[data-font="big"] #settingsModal #profileVip { font-size: calc(15.5px * var(--k, 1)) !important; } /* VIP0 */
+html[data-font="big"] #settingsModal #profileIdentity { font-size: calc(13.5px * var(--k, 1)) !important; } /* 白丁 */
+html[data-font="big"] #settingsModal #stVipHint { font-size: calc(13.5px * var(--k, 1)) !important; } /* 再充升级 */
+html[data-font="big"] #settingsModal #stStatScore { font-size: calc(20px * var(--k, 1)) !important; } /* 积分 */
+html[data-font="big"] #settingsModal #stStatHands { font-size: calc(23.5px * var(--k, 1)) !important; } /* 局数 */
+html[data-font="big"] #settingsModal #stStatWin { font-size: calc(23.5px * var(--k, 1)) !important; } /* 胜率 */
+html[data-font="big"] #settingsModal #stStatWinLabel { font-size: calc(13.5px * var(--k, 1)) !important; } /* 胜率副标题 */
+html[data-font="big"] #settingsModal .pcard-stats div > span { font-size: calc(13.5px * var(--k, 1)) !important; } /* 牌局分 */
+html[data-font="big"] #settingsModal .name-field-label { font-size: calc(17px * var(--k, 1)) !important; } /* 昵称字段标签 */
+html[data-font="big"] #settingsModal #btnEditName { font-size: calc(17.5px * var(--k, 1)) !important; } /* 改昵称 */
+html[data-font="big"] #settingsModal .title-pick-label { font-size: calc(17px * var(--k, 1)) !important; } /* 称号字段标签 */
+html[data-font="big"] #settingsModal #profileTitle { font-size: calc(19px * var(--k, 1)) !important; } /* 当前称号 */
+html[data-font="big"] #settingsModal .title-pick-caret { font-size: calc(16px * var(--k, 1)) !important; } /* ▾ */
+html[data-font="big"] #settingsModal #btnPickAvatar { font-size: calc(17.5px * var(--k, 1)) !important; } /* 换头像 */
+html[data-font="big"] #settingsModal #btnOpenRules { font-size: calc(17.5px * var(--k, 1)) !important; } /* 游戏规则 */
+html[data-font="big"] #settingsModal #btnOpenChangelog { font-size: calc(20px * var(--k, 1)) !important; } /* 更新日志 */
+html[data-font="big"] #settingsModal #btnOpenHistoryFromSettings { font-size: calc(20px * var(--k, 1)) !important; } /* 最近战绩 */
+html[data-font="big"] #settingsModal #btnReplayTutorial { font-size: calc(20px * var(--k, 1)) !important; } /* 新手引导 */
+html[data-font="big"] #settingsModal #btnExportRunLog { font-size: calc(20px * var(--k, 1)) !important; } /* 导出运行日志 */
+html[data-font="big"] #settingsModal #btnResetSettings { font-size: calc(20px * var(--k, 1)) !important; } /* 恢复默认 */
+html[data-font="big"] #settingsModal #btnSaveSettings { font-size: calc(20px * var(--k, 1)) !important; } /* 保存 */
+html[data-font="big"] #settingsModal #setAiLevelRow > label { font-size: calc(16.5px * var(--k, 1)) !important; } /* 低/中/高 */
+html[data-font="big"] #settingsModal .set-inline-label { font-size: calc(17.5px * var(--k, 1)) !important; } /* 出牌时限/电脑难度 */
+html[data-font="big"] #settingsModal .set-inline-unit { font-size: calc(17.5px * var(--k, 1)) !important; } /* 秒 */
+html[data-font="big"] #settingsModal .field > label { font-size: calc(16.5px * var(--k, 1)) !important; } /* 背景音乐 0% */
+html[data-font="big"] #settingsModal #musicNow { font-size: calc(15.5px * var(--k, 1)) !important; } /* 音乐音量 */
+html[data-font="big"] #settingsModal #sfxNow { font-size: calc(19px * var(--k, 1)) !important; } /* 音效音量 */
+html[data-font="big"] #settingsModal #voiceNow { font-size: calc(19px * var(--k, 1)) !important; } /* 语音音量 */
+html[data-font="big"] #settingsModal .skin-card > span { font-size: calc(16.5px * var(--k, 1)) !important; } /* 皮肤名字 */
+html[data-font="big"] #settingsModal .skin-reset { font-size: calc(16px * var(--k, 1)) !important; } /* 本组恢复默认 */
+html[data-font="big"] #settingsModal .thumb-tag { font-size: calc(14px * var(--k, 1)) !important; } /* 缩略图角标 */
+html[data-font="big"] #historyModal .hs-count b { font-size: calc(15px * var(--k, 1)) !important; } /* 筛选计数 */
+
+/* 特大（基准 +3.5px） */
+html[data-font="huge"] #home .brand .seal { font-size: calc(20px * var(--k, 1)) !important; } /* 印章「雀」 */
+html[data-font="huge"] #home .brand-title { font-size: calc(32.82px * var(--k, 1)) !important; } /* 青岛麻将四字 */
+html[data-font="huge"] #home #homePlayerName { font-size: calc(17.5px * var(--k, 1)) !important; } /* 玩家昵称 */
+html[data-font="huge"] #home #homeBalance { font-size: calc(19px * var(--k, 1)) !important; } /* 首页积分 */
+html[data-font="huge"] #home .pt small { font-size: calc(16.5px * var(--k, 1)) !important; } /* 积分单位 */
+html[data-font="huge"] #home .ibtn em { font-size: calc(14.17px * var(--k, 1)) !important; } /* 支付/战绩/设置图标下小字 */
+html[data-font="huge"] #home #homeRules .lbl { font-size: calc(16.5px * var(--k, 1)) !important; } /* 本桌规则 */
+html[data-font="huge"] #home .mode .tag-rec { font-size: calc(16.5px * var(--k, 1)) !important; } /* 推荐角标 */
+html[data-font="huge"] #home .net-art .n { font-size: calc(18px * var(--k, 1)) !important; } /* 联机头像里那个字 */
+html[data-font="huge"] #home #homeVersion { font-size: calc(17.5px * var(--k, 1)) !important; } /* 版本号 */
+html[data-font="huge"] #lobby .lb-top .seal { font-size: calc(27.7px * var(--k, 1)) !important; } /* 印章 */
+html[data-font="huge"] #lobby .lb-title h1 { font-size: calc(24.5px * var(--k, 1)) !important; } /* 房间等待 */
+html[data-font="huge"] #lobby .lb-top-right .chip { font-size: calc(15.5px * var(--k, 1)) !important; } /* 4 人桌 */
+html[data-font="huge"] #lobby .room-card .lab { font-size: calc(16px * var(--k, 1)) !important; } /* 房 间 号 */
+html[data-font="huge"] #historyModal .history-hand { font-size: calc(16px * var(--k, 1)) !important; } /* 第 N 手 */
+html[data-font="huge"] #historyModal .history-who { font-size: calc(19.5px * var(--k, 1)) !important; } /* 谁怎么胡 */
+html[data-font="huge"] #historyModal .history-mine { font-size: calc(16.5px * var(--k, 1)) !important; } /* 我 ±N */
+html[data-font="huge"] #historyModal .history-total { font-size: calc(16px * var(--k, 1)) !important; } /* 总 N */
+html[data-font="huge"] #historyModal .history-time { font-size: calc(15.5px * var(--k, 1)) !important; } /* 时间 */
+html[data-font="huge"] #historyModal .history-mine b { font-size: calc(20px * var(--k, 1)) !important; } /* 输赢数字 */
+html[data-font="huge"] #historyModal .hs-stat span { font-size: calc(16.5px * var(--k, 1)) !important; } /* 总局/胜/负 */
+html[data-font="huge"] #historyModal .hs-filter button { font-size: calc(16.5px * var(--k, 1)) !important; } /* 筛选 */
+html[data-font="huge"] #historyModal #hsFans .hf-chip { font-size: calc(16.5px * var(--k, 1)) !important; } /* 最高番 */
+html[data-font="huge"] #historyModal .hs-head h2 { font-size: calc(21.4px * var(--k, 1)) !important; } /* 最近战绩标题 */
+html[data-font="huge"] #historyModal .hs-head p { font-size: calc(16.5px * var(--k, 1)) !important; } /* 纯本机数据那行 */
+html[data-font="huge"] #historyModal #hsStatTotal { font-size: calc(21.4px * var(--k, 1)) !important; } /* 总局数字 */
+html[data-font="huge"] #historyModal #hsStatWinRate { font-size: calc(24.9px * var(--k, 1)) !important; } /* 胜率数字 */
+html[data-font="huge"] #historyModal #hsStatAvg { font-size: calc(24.9px * var(--k, 1)) !important; } /* 场均数字 */
+html[data-font="huge"] #historyModal #hsStatMax { font-size: calc(24.9px * var(--k, 1)) !important; } /* 最高数字 */
+html[data-font="huge"] #historyModal #hsDetailTitle { font-size: calc(17.5px * var(--k, 1)) !important; } /* 明细标题 */
+html[data-font="huge"] #historyModal #hsDetailHint { font-size: calc(16.5px * var(--k, 1)) !important; } /* 明细副标题 */
+html[data-font="huge"] #historyModal #btnShareHistory { font-size: calc(16.5px * var(--k, 1)) !important; } /* 生成战绩图 */
+html[data-font="huge"] #historyModal #btnReplayFromHistory { font-size: calc(16.5px * var(--k, 1)) !important; } /* 看结算 */
+html[data-font="huge"] #historyModal #btnCloseHistory { font-size: calc(22.5px * var(--k, 1)) !important; } /* 关闭 */
+html[data-font="huge"] #walletModal .wl-picks button b { font-size: calc(17px * var(--k, 1)) !important; } /* 6 元 */
+html[data-font="huge"] #walletModal .wl-picks button span { font-size: calc(15.5px * var(--k, 1)) !important; } /* 130 分 */
+html[data-font="huge"] #walletModal .wl-picks button em { font-size: calc(15.5px * var(--k, 1)) !important; } /* 多送 10 */
+html[data-font="huge"] #walletModal .wl-tier-item b { font-size: calc(16px * var(--k, 1)) !important; } /* 满 6 元 */
+html[data-font="huge"] #walletModal .wl-tier-item u { font-size: calc(15.5px * var(--k, 1)) !important; } /* ×1.1 */
+html[data-font="huge"] #walletModal .wl-label { font-size: calc(15.5px * var(--k, 1)) !important; } /* 选 金 额 */
+html[data-font="huge"] #walletModal .wl-cht i { font-size: calc(17px * var(--k, 1)) !important; } /* 微信/支付宝圆图标 */
+html[data-font="huge"] #walletModal .wl-cht b { font-size: calc(16px * var(--k, 1)) !important; } /* 微信支付 */
+html[data-font="huge"] #walletModal #walletBalance { font-size: calc(35px * var(--k, 1)) !important; } /* 余额大数字 */
+html[data-font="huge"] #walletModal .wl-balence span { font-size: calc(15.5px * var(--k, 1)) !important; } /* 钱包余额 */
+html[data-font="huge"] #walletModal .wl-balence em { font-size: calc(16px * var(--k, 1)) !important; } /* 分 */
+html[data-font="huge"] #walletModal .wl-balence i { font-size: calc(15.5px * var(--k, 1)) !important; } /* ≈ ¥1 那行 */
+html[data-font="huge"] #walletModal #walletYuanHint { font-size: calc(15.5px * var(--k, 1)) !important; } /* ¥ 后面的数字 */
+html[data-font="huge"] #walletModal .wl-hint { font-size: calc(15.5px * var(--k, 1)) !important; } /* 充值得积分不可提现 */
+html[data-font="huge"] #walletModal #btnWalletPay > span { font-size: calc(18.5px * var(--k, 1)) !important; } /* 立即支付 */
+html[data-font="huge"] #walletModal #btnWalletPay > em { font-size: calc(15.5px * var(--k, 1)) !important; } /* 到账 20 分 */
+html[data-font="huge"] #walletModal .wl-note { font-size: calc(15.5px * var(--k, 1)) !important; } /* 下单后 3 秒内到账 */
+html[data-font="huge"] #walletModal .wl-flow-empty { font-size: calc(15.5px * var(--k, 1)) !important; } /* 暂无充值记录 */
+html[data-font="huge"] #walletModal .wl-tip { font-size: calc(15.5px * var(--k, 1)) !important; } /* 积分按本机设备记账 */
+html[data-font="huge"] #walletModal .wl-faq > div > b { font-size: calc(15.5px * var(--k, 1)) !important; } /* 到 账 / 规 则 / 客 服 */
+html[data-font="huge"] #walletModal .wl-faq > div > span { font-size: calc(14.5px * var(--k, 1)) !important; } /* 支付成功 3 秒内入账 */
+html[data-font="huge"] #walletModal #migCode { font-size: calc(16.83px * var(--k, 1)) !important; } /* 换机码说明 */
+html[data-font="huge"] #walletModal .wl-mig-btn { font-size: calc(18.17px * var(--k, 1)) !important; } /* 生成换机码 */
+html[data-font="huge"] #walletModal #btnWalletCancel { font-size: calc(18.5px * var(--k, 1)) !important; } /* 关闭 ✕ */
+html[data-font="huge"] #settingsModal .set-tab { font-size: calc(19px * var(--k, 1)) !important; } /* 六个 tab */
+html[data-font="huge"] #settingsModal .st-head h2 { font-size: calc(22.4px * var(--k, 1)) !important; } /* 设置标题 */
+html[data-font="huge"] #settingsModal .st-head p { font-size: calc(16.5px * var(--k, 1)) !important; } /* 设置副标题 */
+html[data-font="huge"] #settingsModal #setFontRow .font-tier { font-size: calc(18.5px * var(--k, 1)) !important; } /* 标准/大/特大 */
+html[data-font="huge"] #settingsModal #stProfName { font-size: calc(22.5px * var(--k, 1)) !important; } /* 昵称大字 */
+html[data-font="huge"] #settingsModal #stProfTitle { font-size: calc(16.5px * var(--k, 1)) !important; } /* 称号 */
+html[data-font="huge"] #settingsModal #profileVip { font-size: calc(17px * var(--k, 1)) !important; } /* VIP0 */
+html[data-font="huge"] #settingsModal #profileIdentity { font-size: calc(15px * var(--k, 1)) !important; } /* 白丁 */
+html[data-font="huge"] #settingsModal #stVipHint { font-size: calc(15px * var(--k, 1)) !important; } /* 再充升级 */
+html[data-font="huge"] #settingsModal #stStatScore { font-size: calc(21.5px * var(--k, 1)) !important; } /* 积分 */
+html[data-font="huge"] #settingsModal #stStatHands { font-size: calc(25px * var(--k, 1)) !important; } /* 局数 */
+html[data-font="huge"] #settingsModal #stStatWin { font-size: calc(25px * var(--k, 1)) !important; } /* 胜率 */
+html[data-font="huge"] #settingsModal #stStatWinLabel { font-size: calc(15px * var(--k, 1)) !important; } /* 胜率副标题 */
+html[data-font="huge"] #settingsModal .pcard-stats div > span { font-size: calc(15px * var(--k, 1)) !important; } /* 牌局分 */
+html[data-font="huge"] #settingsModal .name-field-label { font-size: calc(18.5px * var(--k, 1)) !important; } /* 昵称字段标签 */
+html[data-font="huge"] #settingsModal #btnEditName { font-size: calc(19px * var(--k, 1)) !important; } /* 改昵称 */
+html[data-font="huge"] #settingsModal .title-pick-label { font-size: calc(18.5px * var(--k, 1)) !important; } /* 称号字段标签 */
+html[data-font="huge"] #settingsModal #profileTitle { font-size: calc(20.5px * var(--k, 1)) !important; } /* 当前称号 */
+html[data-font="huge"] #settingsModal .title-pick-caret { font-size: calc(17.5px * var(--k, 1)) !important; } /* ▾ */
+html[data-font="huge"] #settingsModal #btnPickAvatar { font-size: calc(19px * var(--k, 1)) !important; } /* 换头像 */
+html[data-font="huge"] #settingsModal #btnOpenRules { font-size: calc(19px * var(--k, 1)) !important; } /* 游戏规则 */
+html[data-font="huge"] #settingsModal #btnOpenChangelog { font-size: calc(21.5px * var(--k, 1)) !important; } /* 更新日志 */
+html[data-font="huge"] #settingsModal #btnOpenHistoryFromSettings { font-size: calc(21.5px * var(--k, 1)) !important; } /* 最近战绩 */
+html[data-font="huge"] #settingsModal #btnReplayTutorial { font-size: calc(21.5px * var(--k, 1)) !important; } /* 新手引导 */
+html[data-font="huge"] #settingsModal #btnExportRunLog { font-size: calc(21.5px * var(--k, 1)) !important; } /* 导出运行日志 */
+html[data-font="huge"] #settingsModal #btnResetSettings { font-size: calc(21.5px * var(--k, 1)) !important; } /* 恢复默认 */
+html[data-font="huge"] #settingsModal #btnSaveSettings { font-size: calc(21.5px * var(--k, 1)) !important; } /* 保存 */
+html[data-font="huge"] #settingsModal #setAiLevelRow > label { font-size: calc(18px * var(--k, 1)) !important; } /* 低/中/高 */
+html[data-font="huge"] #settingsModal .set-inline-label { font-size: calc(19px * var(--k, 1)) !important; } /* 出牌时限/电脑难度 */
+html[data-font="huge"] #settingsModal .set-inline-unit { font-size: calc(19px * var(--k, 1)) !important; } /* 秒 */
+html[data-font="huge"] #settingsModal .field > label { font-size: calc(18px * var(--k, 1)) !important; } /* 背景音乐 0% */
+html[data-font="huge"] #settingsModal #musicNow { font-size: calc(17px * var(--k, 1)) !important; } /* 音乐音量 */
+html[data-font="huge"] #settingsModal #sfxNow { font-size: calc(20.5px * var(--k, 1)) !important; } /* 音效音量 */
+html[data-font="huge"] #settingsModal #voiceNow { font-size: calc(20.5px * var(--k, 1)) !important; } /* 语音音量 */
+html[data-font="huge"] #settingsModal .skin-card > span { font-size: calc(18px * var(--k, 1)) !important; } /* 皮肤名字 */
+html[data-font="huge"] #settingsModal .skin-reset { font-size: calc(17.5px * var(--k, 1)) !important; } /* 本组恢复默认 */
+html[data-font="huge"] #settingsModal .thumb-tag { font-size: calc(15px * var(--k, 1)) !important; } /* 缩略图角标 */
+html[data-font="huge"] #historyModal .hs-count b { font-size: calc(16.5px * var(--k, 1)) !important; } /* 筛选计数 */
+
+/* 房间号是 6 个等宽大字撑满 258px，字号一放大就换行：放大字号、同时收字距，
+   总宽基本不变（6 字 = 6×fs + 5×ls），既能看清又不撑破卡片。 */
+html[data-font="big"] #lobbyCode {
+    font-size: calc(46.1px * var(--k, 1)) !important;
+    letter-spacing: calc(4.9px * var(--k, 1)) !important;
+}
+html[data-font="huge"] #lobbyCode {
+    font-size: calc(47.6px * var(--k, 1)) !important;
+    letter-spacing: calc(3.3px * var(--k, 1)) !important;
+}
+
+/* 战绩页顶部四个筛选计数（全部 50 / 胜 8 / 负 35 / 流局 7）嵌在筛选按钮里，
+   外层的 .hs-filter button 已经放大，里面的 b 还钉在 13px，两者挤在一起很难看。
+   .hs-count b 这条压不动它，直接用 id 写死。 */
+html[data-font="big"] #historyModal #hsCountAll,
+html[data-font="big"] #historyModal #hsCountWin,
+html[data-font="big"] #historyModal #hsCountLose,
+html[data-font="big"] #historyModal #hsCountHuang { font-size: calc(15px * var(--k, 1)) !important; }
+html[data-font="huge"] #historyModal #hsCountAll,
+html[data-font="huge"] #historyModal #hsCountWin,
+html[data-font="huge"] #historyModal #hsCountLose,
+html[data-font="huge"] #historyModal #hsCountHuang { font-size: calc(16.5px * var(--k, 1)) !important; }
+
+/* ==========================================================================
+   2.1.5 · 牌桌字号三档（OO-35 续）
+   牌桌是「四家一屏不滑」的紧布局，不能像弹层那样 +2 / +3.5：
+   HUD 与中央提示走 +1.5 / +3，三个对家和我自己的胶囊只走 +1 / +1.5，
+   16px 方块里的风位、浮动「混」标签只走 +0.5 / +1 —— 这几处放大一点就会
+   撞牌或出界，真机上量过溢出才定的步长。
+   ========================================================================== */
+
+/* 大 */
+html[data-font="big"] #game .t2-hud .t2-round > b { font-size: calc(18.26px * var(--k, 1)) !important; } /* 东一局 */
+html[data-font="big"] #game .t2-round > s { font-size: calc(16.17px * var(--k, 1)) !important; } /* · 东风圈 · 房 … */
+html[data-font="big"] #game .t2-hud .t2-round .t2-round-info { font-size: calc(16.17px * var(--k, 1)) !important; } /* 东风圈/房号/桌号/庄家 */
+html[data-font="big"] #game .t2-hud .t2-wall > span { font-size: calc(15.63px * var(--k, 1)) !important; } /* 牌墙 */
+html[data-font="big"] #game .t2-hud .t2-wall > b { font-size: calc(18.26px * var(--k, 1)) !important; } /* 剩余张数 */
+html[data-font="big"] #game .t2-hud .t2-wall > em { font-size: calc(15.63px * var(--k, 1)) !important; } /* 张 */
+html[data-font="big"] #game .t2-seat .t2-wind { font-size: calc(12.5px * var(--k, 1)) !important; } /* 座位风水印（16px 方块，只小步） */
+html[data-font="big"] #game .t2-seat .t2-ava { font-size: calc(15.67px * var(--k, 1)) !important; } /* 头像里的姓 */
+html[data-font="big"] #game .t2-seat .t2-seat-txt > b { font-size: calc(15.67px * var(--k, 1)) !important; } /* 座位名 */
+html[data-font="big"] #game .t2-seat .t2-score { font-size: calc(15.67px * var(--k, 1)) !important; } /* 座位分 */
+html[data-font="big"] #game .t2-seat .t2-score > em { font-size: calc(11.67px * var(--k, 1)) !important; } /* 分 */
+html[data-font="big"] #game #centerTurn { font-size: calc(14.5px * var(--k, 1)) !important; } /* 轮到你出牌 */
+html[data-font="big"] #game #turn s { font-size: calc(13px * var(--k, 1)) !important; } /* 秒 */
+html[data-font="big"] #game #turnClock b { font-size: calc(14.51px * var(--k, 1)) !important; } /* 倒计时数字 */
+html[data-font="big"] #game #centerLast { font-size: calc(14.01px * var(--k, 1)) !important; } /* 谁打出什么 */
+html[data-font="big"] #game #hunFloatBox i { font-size: calc(11.17px * var(--k, 1)) !important; } /* 混（浮动标签，放大就出界） */
+html[data-font="big"] #game #centerDock > span { font-size: calc(16.17px * var(--k, 1)) !important; } /* N 秒后自动替你打 */
+html[data-font="big"] #game #meCapsule .t2-me-avawrap { font-size: calc(14px * var(--k, 1)) !important; } /* 我的风位 */
+html[data-font="big"] #game #meName { font-size: calc(15px * var(--k, 1)) !important; } /* 我的昵称 */
+html[data-font="big"] #game #meVip { font-size: calc(11.67px * var(--k, 1)) !important; } /* VIP */
+html[data-font="big"] #game #meScore { font-size: calc(16px * var(--k, 1)) !important; } /* 我的积分 */
+html[data-font="big"] #game #meCapsule .t2-cap-unit { font-size: calc(11.67px * var(--k, 1)) !important; } /* 分 */
+html[data-font="big"] #game #gameMenuTip > b { font-size: calc(17.21px * var(--k, 1)) !important; } /* 暂停 · 规则 · 设置 */
+html[data-font="big"] #game #gameMenuTip > span { font-size: calc(15.11px * var(--k, 1)) !important; } /* 都在这里 */
+html[data-font="big"] #game #logDrawer header h3 { font-size: calc(17px * var(--k, 1)) !important; } /* 对局记录 */
+html[data-font="big"] #game #chatDrawer header h3 { font-size: calc(17px * var(--k, 1)) !important; } /* 牌桌聊天 */
+html[data-font="big"] #game #btnCloseLogs { font-size: calc(24.4px * var(--k, 1)) !important; } /* 关闭记录 */
+html[data-font="big"] #game #btnCloseChat { font-size: calc(24.4px * var(--k, 1)) !important; } /* 关闭聊天 */
+html[data-font="big"] #game #logs > div { font-size: calc(15.01px * var(--k, 1)) !important; } /* 日志行 */
+html[data-font="big"] #game .chat-empty { font-size: calc(16.01px * var(--k, 1)) !important; } /* 聊天占位 */
+html[data-font="big"] #game .chat-chip { font-size: calc(15px * var(--k, 1)) !important; } /* 快捷短语 */
+html[data-font="big"] #game #btnSendChat { font-size: calc(14.01px * var(--k, 1)) !important; } /* 发送 */
+
+/* 特大 */
+html[data-font="huge"] #game .t2-hud .t2-round > b { font-size: calc(19.76px * var(--k, 1)) !important; } /* 东一局 */
+html[data-font="huge"] #game .t2-round > s { font-size: calc(17.67px * var(--k, 1)) !important; } /* · 东风圈 · 房 … */
+html[data-font="huge"] #game .t2-hud .t2-round .t2-round-info { font-size: calc(17.67px * var(--k, 1)) !important; } /* 东风圈/房号/桌号/庄家 */
+html[data-font="huge"] #game .t2-hud .t2-wall > span { font-size: calc(17.13px * var(--k, 1)) !important; } /* 牌墙 */
+html[data-font="huge"] #game .t2-hud .t2-wall > b { font-size: calc(19.76px * var(--k, 1)) !important; } /* 剩余张数 */
+html[data-font="huge"] #game .t2-hud .t2-wall > em { font-size: calc(17.13px * var(--k, 1)) !important; } /* 张 */
+html[data-font="huge"] #game .t2-seat .t2-wind { font-size: calc(13px * var(--k, 1)) !important; } /* 座位风水印（16px 方块，只小步） */
+html[data-font="huge"] #game .t2-seat .t2-ava { font-size: calc(16.17px * var(--k, 1)) !important; } /* 头像里的姓 */
+html[data-font="huge"] #game .t2-seat .t2-seat-txt > b { font-size: calc(16.17px * var(--k, 1)) !important; } /* 座位名 */
+html[data-font="huge"] #game .t2-seat .t2-score { font-size: calc(16.17px * var(--k, 1)) !important; } /* 座位分 */
+html[data-font="huge"] #game .t2-seat .t2-score > em { font-size: calc(12.17px * var(--k, 1)) !important; } /* 分 */
+html[data-font="huge"] #game #centerTurn { font-size: calc(16px * var(--k, 1)) !important; } /* 轮到你出牌 */
+html[data-font="huge"] #game #turn s { font-size: calc(13.5px * var(--k, 1)) !important; } /* 秒 */
+html[data-font="huge"] #game #turnClock b { font-size: calc(15.51px * var(--k, 1)) !important; } /* 倒计时数字 */
+html[data-font="huge"] #game #centerLast { font-size: calc(15.51px * var(--k, 1)) !important; } /* 谁打出什么 */
+html[data-font="huge"] #game #hunFloatBox i { font-size: calc(11.67px * var(--k, 1)) !important; } /* 混（浮动标签，放大就出界） */
+html[data-font="huge"] #game #centerDock > span { font-size: calc(17.67px * var(--k, 1)) !important; } /* N 秒后自动替你打 */
+html[data-font="huge"] #game #meCapsule .t2-me-avawrap { font-size: calc(15px * var(--k, 1)) !important; } /* 我的风位 */
+html[data-font="huge"] #game #meName { font-size: calc(16px * var(--k, 1)) !important; } /* 我的昵称 */
+html[data-font="huge"] #game #meVip { font-size: calc(12.67px * var(--k, 1)) !important; } /* VIP */
+html[data-font="huge"] #game #meScore { font-size: calc(17px * var(--k, 1)) !important; } /* 我的积分 */
+html[data-font="huge"] #game #meCapsule .t2-cap-unit { font-size: calc(12.67px * var(--k, 1)) !important; } /* 分 */
+html[data-font="huge"] #game #gameMenuTip > b { font-size: calc(18.71px * var(--k, 1)) !important; } /* 暂停 · 规则 · 设置 */
+html[data-font="huge"] #game #gameMenuTip > span { font-size: calc(16.61px * var(--k, 1)) !important; } /* 都在这里 */
+html[data-font="huge"] #game #logDrawer header h3 { font-size: calc(18.5px * var(--k, 1)) !important; } /* 对局记录 */
+html[data-font="huge"] #game #chatDrawer header h3 { font-size: calc(18.5px * var(--k, 1)) !important; } /* 牌桌聊天 */
+html[data-font="huge"] #game #btnCloseLogs { font-size: calc(25.9px * var(--k, 1)) !important; } /* 关闭记录 */
+html[data-font="huge"] #game #btnCloseChat { font-size: calc(25.9px * var(--k, 1)) !important; } /* 关闭聊天 */
+html[data-font="huge"] #game #logs > div { font-size: calc(16.51px * var(--k, 1)) !important; } /* 日志行 */
+html[data-font="huge"] #game .chat-empty { font-size: calc(17.51px * var(--k, 1)) !important; } /* 聊天占位 */
+html[data-font="huge"] #game .chat-chip { font-size: calc(16px * var(--k, 1)) !important; } /* 快捷短语 */
+html[data-font="huge"] #game #btnSendChat { font-size: calc(15.51px * var(--k, 1)) !important; } /* 发送 */
+

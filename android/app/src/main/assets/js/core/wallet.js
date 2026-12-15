@@ -220,11 +220,16 @@ function renderWalletTiers() {
 /** 金额变了就把「到账多少分」跟着算一遍，让人一眼看清充多送多 */
 function syncWalletPreview() {
     var yuan = walletYuan();
-    $('walletPoints').textContent = walletPointsFor(yuan);
+    // 2026-12-15：这个 b 会被下面的 innerHTML 重写掉，第二次进钱包时 $('walletPoints')
+    // 已经是 null，原来的写法直接抛 TypeError，整个钱包弹窗都打不开。取不到就跳过。
+    var pointsHint = $('walletPoints');
+    if (pointsHint) {
+        pointsHint.textContent = walletPointsFor(yuan);
+    }
     var payBtn = $('btnWalletPay');
     if (payBtn && !walletBusy) {
         payBtn.innerHTML = '<span>立即支付 ¥' + yuan + '</span>'
-            + '<em>到账 <b>' + walletPointsFor(yuan) + '</b> 分 · 1 元 = 20 分</em>';
+            + '<em>到账 <b id="walletPoints">' + walletPointsFor(yuan) + '</b> 分 · 1 元 = 20 分</em>';
     }
     // 余额后面的「≈ ¥X」提示
     var yuanHint = $('walletYuanHint');

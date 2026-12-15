@@ -13235,3 +13235,168 @@ assembleDebug   BUILD SUCCESSFUL in 1m 11s（versionCode 2001004 / versionName 2
 
 - 大厅页静置 CPU 104.6%（2.1.2 记录）仍未立项。
 - OO-26（ApiRouter 等大文件按域再切）没动，是要按轮次做的工程活。
+
+## 一百三十一、闪烁再压一档 + 连看卡金线 + 选中翻转 + 特大字号全量跟随（2.1.5）
+
+爸爸这一轮点了四件：首页「特效全开」还闪、连看卡上那条金线是歪的、连看游戏里两张牌选中后没有翻转感、
+字号选「特大」有些字不跟着变。第四条他给了边界：「字体都要有变化，但不能破坏页面结构（不能错位）」。
+
+### 1. 闪烁：真凶不是 CSS 动画，是 2.1.2 那套低帧调度
+
+先在真机跑 `document.getAnimations()`，`playState === 'running'` 的 CSS 动画 **0 个** —— 首页动效全部由
+`home.js` 的 rAF 定时器按 fps 分档驱动，所以「闪烁」不是浏览器在跑装饰动画，而是**低帧带来的离散台阶**：
+一个属性每秒只更新 6~9 次，亮度/位移就一格一格跳。
+
+改动都在 `js/screens/home.js`：
+
+- 慢组帧率 6 → 8，各组周期普遍拉长 1.4~2 倍，幅度收缩（牌扇的 rotate / shift 插值各乘 0.5）。
+- `.n-ring` 从慢组挪到快组（9fps、12 秒一圈），转得慢反而不容易看出台阶。
+- `homeDustOpacity(phase)` 三条曲线重写：淡入段 0.12→0.22、峰值 0.85→0.8、中段 0.62→0.66、尾段 0.38→0.34，
+  消掉原来「单步跳 0.075」的 dust1。
+
+真机 60fps 采样 2 秒，同一元素相邻两帧的最大跳变（改前 → 改后）：
+
+```
+btnHalo    0.163 → 0.067 (-59%)     dust1      0.075 → 0.009 (-88%)
+spark      0.155 → 0.055 (-65%)     cardGlow   0.072 → 0.031 (-57%)
+pairGlow   0.135 → 0.051 (-62%)     brandLine  0.053 → 0.021 (-60%)
+dot1       0.095 → 0.038 (-60%)     warmBar    0.034 → 0.016 (-53%)
+modeWarm   0.029 → 0.012 (-59%)     orb        0.011 → 0.002 (-82%)
+tile1 transform 单步约 0.4px（改前 1~2px）
+```
+
+功耗路线没动，还是低帧 JS 调度。之前验过：给这些 JS 驱动元素加 CSS transition 会让屏幕满帧（实测 118%），
+所以只能在「幅度和周期」上做，不能换驱动方式。
+
+### 2. 连看卡金线歪：本来只跨了左边一格
+
+真机量 `getBoundingClientRect()`：金线宽 48、x=611，左伸 5px、右伸到第二个空槽左缘就断（offL=-5 / offR=-5），
+整体偏左 21px。原因是在 `.lk-wire` 上用 `left/right: calc(var(--lk-g) * -1)` 撑宽，两个方向各减一个槽距，
+宽度算出来只够一格半。
+
+改成单向撑开：
+
+```css
+.lk-wire { left: 0; width: calc(200% + var(--lk-g)); }      /* 从第一格左缘起，横跨两格 + 一个缝 */
+.lk-spark { left: calc(var(--lk-g) * -0.5); }               /* 亮点落回接缝正中 */
+```
+
+注意 `calc()` 里不能写 `/ -2`，WebView 不支持 CSS Values 4 的除法。
+
+改后真机：`offL=0, offR=-43, w=81`（= 2×38 + 5），截图 2 倍放大确认金线完整横跨两格、亮点在接缝正中。
+
+### 3. 连看游戏选中翻转：踩了两个坑，两次都没转
+
+**坑一：transition 从 `rotateY(0deg)` 到 `rotateY(360deg)` 不产生动画。**
+第一版写的是 `.link-cell.sel .tile { transform: translateY(-2px) rotateY(360deg) }` 配 `transition: transform .42s`。
+真机采样 7 帧，矩阵从头到尾都是 `matrix(1,0,0,1,0,y)` —— 一个 3D 值都没有，只有 translateY 在插值
+（0 → -0.0116 → -0.158 → -0.974 → -1.854 → -2）。原因是 0° 和 360° 的变换矩阵**完全相同**，
+浏览器判定「没有变化」，直接跳变。`perspective: 640px` 和 `transition-duration: 0.42s, 0.2s` 都确认生效，
+说明选择器命中了，纯粹是角度这一圈被吃掉。
+
+改成 `@keyframes`（逐帧插值角度才会真转），三帧带一点抬升和放大：
+
+```css
+@keyframes lk-tile-flip {
+    0%   { transform: translateY(0) rotateY(0deg) scale(1); }
+    50%  { transform: translateY(-3px) rotateY(180deg) scale(1.06); }
+    100% { transform: translateY(-2px) rotateY(360deg) scale(1); }
+}
+```
+
+**坑二：`redesign.css` 把 animation 整个覆盖掉了。**
+写完 keyframes 装上还是不动，`getComputedStyle` 给的 `animationName` 是 `ui-sel-pulse` ——
+`redesign.css` 第 884 行另有一条 `.link-cell.sel .tile`，选中呼吸脉冲，那个文件在 `link.css` 之后加载，
+同一元素只有一条 `animation`，后者赢。所以不管 `link.css` 怎么写都不生效。
+
+两处改成协同：`redesign.css` 里把两条动画并列（翻转改 transform、呼吸改 filter，不抢属性）：
+
+```css
+animation: lk-tile-flip .46s cubic-bezier(.34, .08, .22, 1) 1 forwards,
+           ui-sel-pulse 1.2s ease-in-out infinite;
+```
+
+`link.css` 只留 `@keyframes` 定义和一句指向注释，不再重复声明 animation（写了也是白写）。
+
+真机复测（点第二张同面牌 → 选中）：
+
+```
+30ms   matrix(1,0,0,1,0,0)                         刚起步
+70ms   matrix3d(-0.26, 0, -1.00, …)                rotateY ≈ 75°
+120ms  matrix3d(-1.06, 0, -0.02, …)                rotateY ≈ 179°
+180ms  matrix3d(0.98, 0, 0.20, …)                  rotateY ≈ 348°
+250ms  matrix(1,0,0,1,0,-2)                        落定在正面 + 抬起 2px
+anims  finished:lk-tile-flip / running:ui-sel-pulse
+```
+
+整圈匀速转完，末帧停住不回弹；取消选中时 animation 撤掉、两个状态矩阵相同，所以不会有第二次旋转。
+顺手确认了真机 `prefers-reduced-motion` 是 `false`（系统没开减少动态），
+`@media (preferse-reduced-motion: reduce)` 那条 `animation: none !important` 保持原样不动。
+
+### 4. 特大字号：96 条选择器 × 2 档补齐，再补牌桌 32 条
+
+根因不是「漏写」，是**权重被压死**：`html[data-font="huge"]` 这类前缀只有一万出头的权重
+（如 `#settingsModal .set-tab` = 10101），而各屏基线规则是
+`html #settingsModal #setTabs .set-tab`（40300）、`html #historyModal .hs-list .history-row .history-hand`（10301）
+这种三四万的权重，等于写了也白写。
+
+做法：逐屏在真机量 std 档的实际 `fontSize`，按 `base = fs / 0.75`（真机 `--k` = 0.75）反推基准，
+沿用 O-17 既有口径 **big = base + 2、huge = base + 3.5** 生成，全部带 `!important`。
+
+覆盖：首页 10 项、大厅 4 项、战绩 21 项、钱包 24 项、设置 36 项（六 tab 合计量），共 **96 个选择器 × 2 档**。
+
+几处专门处理：
+
+- `#lobbyCode`（房间号）：字距跟着收（big 46.1px + ls 4.9px / huge 47.6px + ls 3.3px），
+  保证 6 个字总宽不变，别把卡片撑破。
+- `.thumb-tag`：只走 +1/+2，再大就盖住缩略图牌面了。
+- `.wl-cht i`（10px 圆里一个字「微/支」）：刻意不动 —— 圆是死的，字一大就出圈。这是「字体都要变」的
+  唯一例外，属于结构性限制。
+- 战绩四个筛选计数 `#hsCountAll/Win/Lose/Huang` 被 `.hs-count b` 的权重压着，单独用 id 写死
+  （big 15px / huge 16.5px）。真机复测：std 9.75 → big 11.25 → huge 12.38。
+
+牌桌是另一个文件路径，46 个文本节点里 27 种原来不跟随，按区域分档补了 32 条：
+
+```
+HUD 与中央提示      +1.5 / +3        三个对家和自己的胶囊   +1 / +1.5
+16px 方块风位的「东」 +0.5 / +1        抽屉 / 聊天           +1.5 / +3
+浮动「混」标签       +0.5 / +1        关闭按钮              +2 / +3.5
+```
+
+牌桌放大幅度比别的屏小，是被空间钉死的：16px 方块风位、「小豆子」这种三名宽 35px 的座位，再大就串位。
+`#btnGameMenu .t2-more-ico` / `.t2-more-txt` 试跑时剔除了（容器高度写死，放大就裁）。
+
+真机核对「有没有字没变」：
+
+```
+首页 33/33   大厅 10/10   钱包 51/51
+设置 st-player 43/43  st-rules 29/29  st-sound 20/20
+     st-theme 35/35   st-desk 35/35   st-face 79/79
+战绩 326 个文本节点，50 行列表全部跟随，剩 4 个计数（上面已补 id 规则）
+TOTAL_UNCHANGED_KINDS = 0
+```
+
+溢出检测（错位这条线）：home / lobby / wallet **0 处**；history / settings 各剩 1 处，都是 std 档就存在的
+既有裁剪（`#btnReplayFromHistory` clipH 47>23、设置保存按钮 clipH 60>33），与字号无关。
+
+### 5. 顺带修：钱包第二次打不开（P0，不在四项之内）
+
+`js/core/wallet.js` 的 `syncWalletPreview()` 第 223 行 `$('walletPoints').textContent = ...` 没有 null 保护，
+而第 226 行紧接着把 `#btnWalletPay` 的 innerHTML 整体重写，原模板里 `<b>` 没有 id —— 第一次打开正常，
+关掉再开 `walletPoints` 就是 NULL，抛 TypeError，整个钱包弹窗打不开。真机复现确认。
+
+修法：取不到就跳过 + 模板里补回 `id="walletPoints"`；同时把 `modals.js` 静态 HTML 里那个 `id="walletPoints"`
+删掉（两处同 id 会让 `npm run lint:ids` 报重复）。现在钱包可以反复开关。
+
+### 6. 门禁
+
+```
+npm run check   语法 85 个 js｜约定 43 个｜ESLint 85 个无错无警告｜node 单测 24/24
+assembleDebug   BUILD SUCCESSFUL in 1m 15s（versionCode 2001005 / versionName 2.1.5 / 缓存串 20261215z5）
+```
+
+### 7. 遗留
+
+- 大厅页静置 CPU 104.6%（2.1.2 记录）仍未立项。
+- 牌桌字号放大幅度是按空间限制自定的，爸爸可以再看一眼要不要继续加。
+- 系统开「减少动态」时选中翻转会被 `@media (prefers-reduced-motion: reduce)` 停掉（既定策略）。

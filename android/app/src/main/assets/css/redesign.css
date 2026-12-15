@@ -883,7 +883,11 @@ body[data-theme="sea"] #home .home-bg {
 
 .link-cell.sel .tile {
     box-shadow: 0 0 0 3px rgba(255, 214, 150, .92), 0 0 24px rgba(255, 196, 110, .6), 0 10px 18px -8px rgba(0, 0, 0, .8);
-    animation: ui-sel-pulse 1.2s ease-in-out infinite;
+    /* 2.1.5：这里原来只挂 ui-sel-pulse，会把 link.css 里选中翻转的 animation 整个覆盖掉
+       （同一元素只有一条 animation，本文件后加载就赢），真机表现为「点了没反应」。
+       翻转改 transform、呼吸改 filter，两者不抢属性，可以并行：
+       翻转播一次停在末帧（正面 + 抬起 2px），呼吸无限跑。 */
+    animation: lk-tile-flip .46s cubic-bezier(.34, .08, .22, 1) 1 forwards, ui-sel-pulse 1.2s ease-in-out infinite;
 }
 
 .link-hud,

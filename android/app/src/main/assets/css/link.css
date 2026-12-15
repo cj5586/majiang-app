@@ -105,11 +105,41 @@
     height: 100%;
     border-radius: 7px;
     box-shadow: 0 2px 0 #c6ba98, 0 3px 7px rgba(0, 0, 0, .3), inset 0 1px 0 #fff;
+    /* 选中时绕纵轴翻一圈，跟首页连看牌的翻牌口径一致。只动 transform，交给合成器。 */
+    transform: rotateY(0deg);
+    transition: transform .42s cubic-bezier(.34, .08, .22, 1), box-shadow .2s ease;
+    -webkit-backface-visibility: visible;
+    backface-visibility: visible;
+}
+
+/* 透视挂在格子上，牌自己才是被翻的那一层 */
+.link-cell {
+    perspective: 640px;
+}
+
+/* 2.1.5：选中翻转改成 keyframes。
+   原来写的是 .sel .tile { transform: translateY(-2px) rotateY(360deg) } + transition ——
+   实测转不起来：rotateY(0) 和 rotateY(360) 的矩阵完全一样，浏览器判定「没变化」，
+   只插值了 translateY（真机采样 7 帧，矩阵始终是 matrix(1,0,0,1,0,-y)，一个 3D 值都没有）。
+   keyframes 是逐帧插值角度，360 度会真的转一整圈；播完停在末帧（正面 + 抬起 2px），
+   取消选中时 animation 撤掉、回到静态 0 度，两个状态矩阵相同所以不会有二次旋转。 */
+@keyframes lk-tile-flip {
+    0% {
+        transform: translateY(0) rotateY(0deg) scale(1);
+    }
+    50% {
+        transform: translateY(-3px) rotateY(180deg) scale(1.06);
+    }
+    100% {
+        transform: translateY(-2px) rotateY(360deg) scale(1);
+    }
 }
 
 .link-cell.sel .tile {
     box-shadow: 0 0 0 2px var(--gold), 0 0 14px rgba(227, 195, 123, .65);
-    transform: translateY(-2px);
+    /* 选中动画（翻转 + 呼吸）统一写在 redesign.css 的 .link-cell.sel .tile 里：
+       那个文件后加载，两边都声明 animation 时只有后者生效，写在这里等于白写。
+       本文件只负责上面那个 @keyframes 的定义。 */
 }
 
 .link-cell.hint .tile {
