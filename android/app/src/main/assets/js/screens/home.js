@@ -1288,14 +1288,7 @@ function startHomeAmbientFx() {
                 + (1 + 0.1 * dotWave).toFixed(3) + ')';
             heroDots[index].style.opacity = (0.7 + 0.26 * dotWave).toFixed(3);
         }
-        // 背景暖光斑：整屏那么大的一层，只留一点点起伏（0.82~1），周期也拉到 30 秒
-        if (orb) {
-            var orbWave = homeWave((seconds % 30) / 30);
-            orb.style.transform = 'translate3d(' + (-3 + 6 * orbWave).toFixed(2) + '%, '
-                + (-2 + 5 * orbWave).toFixed(2) + '%, 0) scale('
-                + (1 + 0.05 * orbWave).toFixed(3) + ')';
-            orb.style.opacity = (0.82 + 0.18 * orbWave).toFixed(3);
-        }
+        // 背景暖光斑已摘到文件末尾的 1fps 独立任务（2.1.9 修整屏闪烁），不要再放回这里
         // 连看卡接缝那颗闪光 3.6 秒（原来 1.8 秒，单步跳 0.155 就是这一颗在「闪」）
         if (spark) {
             var sparkWave = homeWave((seconds % 3.6) / 3.6);
@@ -1367,4 +1360,22 @@ function startHomeAmbientFx() {
             }
         }
     }, homeOnly, 9);
+
+    /* 背景暖光斑（整屏那层暖光）：2.1.9 从 8fps 慢组里单独摘出来，只给 1fps。
+       它是首页唯一会引发「整屏闪一下」的动效。真机 1200x542 录屏逐帧差分定位：
+       26 秒里稳定闪 4~5 次，每次 2 帧、约 78ms，整屏平均差 14~15/255，热点固定在
+       第二张卡附近；异常帧里第二、三张卡的文字/按钮整块没画出来，露出后面的牌桌图。
+       逐项排除：停调度器 0 次、隐藏光束/底部暖光仍闪、去掉 will-change 仍闪、
+       把这一层冻成静止且不提升层 0 次、单给 1fps 2D translate 0 次 —— 元凶就是这层。
+       现在它不挂 will-change、只用 2D transform、每秒写一次，退回普通绘制（不是常驻
+       合成层），代价是每秒重绘一次整屏暖光；30 秒周期下每步亮度只差 0.006，看不出台阶。 */
+    if (orb) {
+        window.MjFx.add(function (seconds) {
+            var orbWave = homeWave((seconds % 30) / 30);
+            orb.style.transform = 'translate(' + (-3 + 6 * orbWave).toFixed(2) + '%, '
+                + (-2 + 5 * orbWave).toFixed(2) + '%) scale('
+                + (1 + 0.05 * orbWave).toFixed(3) + ')';
+            orb.style.opacity = (0.82 + 0.18 * orbWave).toFixed(3);
+        }, homeOnly, 1);
+    }
 }

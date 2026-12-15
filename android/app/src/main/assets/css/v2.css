@@ -5628,12 +5628,15 @@ body.fx-eco #home .mode .net-art .n:not(.ok)::before {
 
 /* 背景那层暖光斑：原来挂在 .home-bg::after 上，伪元素 JS 动不了，
    换成真实元素 .fx-orb（见 js/views/home.js），样式照抄原来那份 */
+/* 2.1.9：这一层不要再挂 will-change。它是覆盖全屏、位于最底层、又被三张卡的半透明
+   卡面大面积盖住的层；一旦被提升成常驻合成层（will-change 或每帧 transform 都会），
+   WebView 合成时会偶发让页面一部分图层整帧不绘制，肉眼就是一白闪。
+   去掉 will-change、动画改成 1fps 的 2D translate 之后它退回普通绘制，闪烁消失。 */
 #home .home-bg .fx-orb {
     position: absolute;
     top: -20%; right: -20%; bottom: -20%; left: -20%;
     background: radial-gradient(circle at 50% 46%, rgba(255, 190, 90, .16), transparent 55%);
     pointer-events: none;
-    will-change: transform, opacity;
 }
 body.fx-eco #home .home-bg::after,
 body.fx-off #home .home-bg::after { display: none !important; }
