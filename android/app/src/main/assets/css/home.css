@@ -17,18 +17,6 @@ body[data-theme="sea"] #home .home-bg {
     pointer-events: none;
 }
 
-.brand-bar {
-    position: relative;
-    z-index: 2;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    max-width: 1080px;
-    width: 100%;
-    margin: 0 auto;
-}
-
 .brand {
     display: flex;
     align-items: center;
@@ -49,40 +37,6 @@ body[data-theme="sea"] #home .home-bg {
     box-shadow: 0 8px 20px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .7);
 }
 
-.brand-text h1 {
-    font-family: "STKaiti", "KaiTi", "Songti SC", serif;
-    letter-spacing: 6px;
-    color: #f7e9c6;
-    text-shadow: 0 2px 0 rgba(0, 0, 0, .35), 0 12px 28px rgba(0, 0, 0, .55);
-    line-height: 1.2;
-}
-
-.brand-text p {
-    margin-top: 6px;
-    letter-spacing: 2px;
-    color: rgba(226, 240, 232, .7);
-}
-
-/* 牌匾下面整行的规则摘要：不截断、不省略，规则多就换行，一直铺到右侧 */
-.brand-text {
-    min-width: 0;
-}
-
-.brand-rules {
-    position: relative;
-    z-index: 2;
-    width: 100%;
-    max-width: 1080px;
-    margin: 10px auto 0;
-    /* 和牌匾里的「青岛麻将」左对齐：印章 52 + 间距 14 */
-    padding-left: 66px;
-    line-height: 1.8;
-    letter-spacing: 1.4px;
-    color: rgba(226, 240, 232, .82);
-    white-space: normal;
-    overflow-wrap: anywhere;
-}
-
 /* 版本号：固定在首页右下角，装完机先看这里，对不上就是旧包。
    用 fixed 而不是 absolute：手机横屏时 #home 的 min-height + 内边距会比可视区高出一截，
    absolute 会算到屏幕外面去，看着就像版本号没显示 */
@@ -97,250 +51,7 @@ body[data-theme="sea"] #home .home-bg {
     pointer-events: none;
 }
 
-.home-main {
-    position: relative;
-    z-index: 2;
-    width: 100%;
-    max-width: 1080px;
-    margin: auto;
-    padding: 26px 0 10px;
-}
-
-.mode-cards {
-    position: relative;
-    z-index: 1;
-    display: grid;
-    /* 单机 / 联机 / 蓝牙三张模式卡等宽并排；窄屏改成竖排见 responsive.css */
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 18px;
-}
-
-.mode-card {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 6px;
-    padding: 22px;
-    border-radius: 20px;
-    border: 1px solid rgba(255, 255, 255, .14);
-    background: linear-gradient(165deg, rgba(18, 44, 36, .88), rgba(6, 20, 16, .92));
-    color: var(--text);
-    font-family: inherit;
-    text-align: left;
-    cursor: pointer;
-    overflow: hidden;
-    transition: transform .18s ease, border-color .18s, box-shadow .18s;
-    box-shadow: 0 16px 34px rgba(0, 0, 0, .35);
-}
-
-.mode-card:hover {
-    transform: translateY(-3px);
-    border-color: rgba(227, 195, 123, .6);
-}
-
-.mode-card.active {
-    border-color: var(--gold);
-    box-shadow: 0 0 0 1px var(--gold), 0 20px 44px rgba(0, 0, 0, .45),
-    inset 0 0 40px rgba(227, 195, 123, .08);
-}
-
-/* 卡片底图：桌面的照片铺满整张卡，压得很淡，只是隐约透出来 */
-.mode-card::before {
-    content: '';
-    position: absolute;
-    top:0;right:0;bottom:0;left:0;
-    border-radius: inherit;
-    background-size: cover;
-    background-position: center;
-    background-repeat: no-repeat;
-    /* 左右两张卡片的底图亮度要拉齐：左卡原来 .15 太淡，看着像没有底图 */
-    opacity: .3;
-    filter: saturate(.8) blur(.3px);
-    pointer-events: none;
-    z-index: 0;
-}
-
-.mode-card.mode-solo::before {
-    background-image: url('../images/mode-solo.webp');
-}
-
-.mode-card.mode-online::before {
-    background-image: url('../images/mode-online.webp');
-    /* 联机卡上面盖着「开发中」蒙版，底图要抬一点才透得出来 */
-    opacity: .34;
-}
-
-/* 底图之上的内容统一抬到上层，标题、说明、按钮不会被照片盖住 */
-.mode-card > .mode-art,
-.mode-card > .mode-title,
-.mode-card > .mode-desc,
-.mode-card > .mode-btn,
-.mode-card > .mode-form {
-    position: relative;
-    z-index: 1;
-}
-
-.mode-title {
-    font-weight: 700;
-    letter-spacing: 2px;
-    color: #f8ecd0;
-}
-
-.mode-desc {
-    color: var(--text-dim);
-    line-height: 1.6;
-}
-
-.mode-art {
-    display: flex;
-    gap: 5px;
-    align-items: center;
-    justify-content: center;
-    /* 视频绝对定位盖在静态底牌上，这里当锚点 */
-    position: relative;
-    height: 44px;
-    margin-bottom: 4px;
-}
-
-.mode-art svg {
-    display: block;
-    color: #f6e8c6;
-    filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .45));
-}
-
-/* 动图图标：高度跟原来 svg 一致，mp4 自己会静音循环播。
-   没真正出画面之前 opacity 是 0：部分国产 ROM 会把原生播放按钮画在 video 上，
-   元素透明时连那个按钮一起看不见；main.js 确认画面在走之后才挂 is-playing 露出来 */
-.mode-art .mode-gif {
-    position: absolute;
-    left: 50%;
-    top: 0;
-    transform: translateX(-50%);
-    display: block;
-    height: 44px;
-    width: auto;
-    object-fit: contain;
-    /* 默认就让它显示：Chrome 76 会对 opacity:0 做性能优化跳过解码，
-       导致永远不触发 loadeddata/timeupdate。播不起来时 JS 会删掉 video，
-       底下静态麻将牌自动露出来。原生播放按钮靠下面的 -webkit-media-controls 隐藏 */
-    opacity: 1;
-    pointer-events: none;
-}
-
-/* 阴影只在新内核上开：老内核（Chrome 76）给 <video> 加 filter 会掉硬件合成层，
-   整段视频直接不显示，首页就只剩下面的静态牌 */
-@supports (aspect-ratio: 1 / 1) {
-    .mode-art .mode-gif {
-        filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .45));
-    }
-}
-
-.mode-art.is-playing .mode-gif {
-    opacity: 1;
-}
-
-.mode-art.is-playing .mode-tile {
-    opacity: 0;
-}
-
-/* 单机图标偏金，联机图标偏绿，一眼区分 */
-.art-single svg {
-    color: #f2dda8;
-}
-
-.art-online svg {
-    color: #5fd39d;
-}
-
-/* 卡片内的操作区：开始按钮 / 房号输入直接长在卡片里 */
-.mode-btn {
-    width: 100%;
-    margin-top: auto;
-    padding-top: 13px;
-    padding-bottom: 13px;
-}
-
-/* 联机卡三个按钮一行，平分整张卡片宽度 */
-.mode-online-btns {
-    display: flex;
-    /* 卡片内容区是 align-items:center，不显式撑满的话这行会被收成内容宽 */
-    width: 100%;
-    align-self: stretch;
-}
-
-.mode-online-btns .mode-btn {
-    flex: 1 1 0;
-    min-width: 0;
-    width: auto;
-    margin-top: 0;
-    padding-left: 4px;
-    padding-right: 4px;
-    white-space: nowrap;
-    /* 图标 + 文字一行居中；不用 flex gap，老内核不支持 */
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-}
-
-/* 按钮里的小图标：和文字同色，靠右留 3px 间距 */
-.mode-online-btns .mode-btn svg {
-    flex: none;
-    width: 14px;
-    height: 14px;
-    margin-right: 3px;
-    opacity: .92;
-}
-
-/* 用相邻兄弟 margin 代替 gap：flex 的 gap 在 Chrome 84 以下不生效，
-   老机器上会出现三颗按钮贴在一起 */
-.mode-online-btns .mode-btn + .mode-btn {
-    margin-left: 8px;
-}
-
-/* 蓝牙对战：和另外两个按钮同高同宽、同一行、同样配色 */
-.mode-online-btns .mode-btn#btnBtBattle {
-    opacity: 1;
-    filter: none;
-}
-
 /* 手动连接入口已并入「搜索加入」的兜底，不再单独占位置 */
-
-.mode-form {
-    display: flex;
-    gap: 8px;
-    width: 100%;
-    margin-top: 10px;
-}
-
-.mode-form input {
-    flex: 1;
-    min-width: 0;
-    padding: 9px 12px;
-    border-radius: 10px;
-}
-
-.mode-form .btn {
-    flex: none;
-    padding: 9px 15px;
-    white-space: nowrap;
-}
-
-/* 模式卡背后一团缓慢呼吸的金光，让首页中间不那么干 */
-.home-main::before {
-    content: '';
-    position: absolute;
-    left: 50%;
-    top: 56%;
-    width: min(760px, 92vw);
-    aspect-ratio: 1 / 1;
-    transform: translate(-50%, -50%);
-    border-radius: 50%;
-    background: radial-gradient(circle, rgba(255, 208, 116, .16), rgba(255, 208, 116, .05) 42%, transparent 68%);
-    pointer-events: none;
-    z-index: 0;
-    animation: home-halo 8s ease-in-out infinite;
-}
 
 @keyframes home-halo {
     0%, 100% {
@@ -353,20 +64,6 @@ body[data-theme="sea"] #home .home-bg {
     }
 }
 
-/* 卡面隔一段时间扫过一道光，比只在 hover 时才有动静更活 */
-.mode-card::after {
-    content: '';
-    position: absolute;
-    top: -40%;
-    bottom: -40%;
-    left: 0;
-    width: 30%;
-    background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .13), transparent);
-    transform: translateX(-160%) skewX(-14deg);
-    pointer-events: none;
-    animation: card-sheen 7s ease-in-out infinite;
-}
-
 @keyframes card-sheen {
     0%, 62% {
         transform: translateX(-160%) skewX(-14deg);
@@ -374,145 +71,6 @@ body[data-theme="sea"] #home .home-bg {
     88%, 100% {
         transform: translateX(480%) skewX(-14deg);
     }
-}
-
-/* 联机卡：内容压暗，整张盖一层「开发中」蒙版，点击全被蒙版吃掉 */
-.mode-card.locked {
-    cursor: not-allowed;
-}
-
-.mode-card.locked:hover {
-    transform: none;
-    border-color: rgba(255, 255, 255, .14);
-}
-
-.mode-card.locked .mode-art,
-.mode-card.locked .mode-title,
-.mode-card.locked .mode-desc,
-.mode-card.locked .mode-btn {
-    opacity: .38;
-    filter: saturate(.55);
-}
-
-.mode-mask {
-    position: absolute;
-    top:0;right:0;bottom:0;left:0;
-    z-index: 3;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 3px;
-    border-radius: inherit;
-    background: radial-gradient(120% 100% at 50% 45%, rgba(5, 16, 13, .5), rgba(3, 10, 8, .9));
-    color: #ffe3a6;
-    text-align: center;
-    letter-spacing: 3px;
-    pointer-events: auto;
-}
-
-.mode-mask .mode-gif {
-    height: 48px;
-    width: auto;
-    margin-bottom: 4px;
-}
-
-/* 部分 ROM 的 WebView / 腾讯 X5 内核会给 <video> 塞一个原生播放按钮或控制条，
-   表现就是"一个开始按钮一直摆在那"。这里把原生控件全部隐藏，只留画面本身 */
-#home .mode-gif::-webkit-media-controls,
-#home .mode-gif::-webkit-media-controls-enclosure,
-#home .mode-gif::-webkit-media-controls-panel,
-#home .mode-gif::-webkit-media-controls-play-button,
-#home .mode-gif::-webkit-media-controls-start-playback-button,
-#home .mode-gif::-webkit-media-controls-overlay-play-button,
-#home .mode-gif::-internal-media-controls-overlay-play-button,
-#home .mode-gif::-webkit-media-controls-volume-slider {
-    display: none !important;
-    -webkit-appearance: none !important;
-    opacity: 0 !important;
-    width: 0 !important;
-    height: 0 !important;
-}
-
-/* 静态底牌：视频没出画面时显示它，彻底播不起来时也落在它上面，
-   比留一个卡住的原生播放按钮体面 */
-.mode-tile {
-    display: block;
-    width: 34px;
-    height: 44px;
-    border-radius: 6px;
-    background: linear-gradient(160deg, #fdf6e3, #e8d9b5);
-    box-shadow: inset 0 0 0 2px #c8a24a, 0 4px 8px rgba(0, 0, 0, .45);
-    position: relative;
-    transition: opacity .25s ease;
-}
-
-.mode-tile::before,
-.mode-tile::after {
-    content: '';
-    position: absolute;
-    left: 50%;
-    border-radius: 2px;
-    background: #1f7a45;
-    transform: translateX(-50%);
-}
-
-.mode-tile::before {
-    top: 9px;
-    width: 12px;
-    height: 4px;
-}
-
-.mode-tile::after {
-    top: 19px;
-    width: 12px;
-    height: 4px;
-    box-shadow: 0 10px 0 #c0392b;
-}
-
-.mode-mask b {
-    font-weight: 700;
-    letter-spacing: 5px;
-    text-shadow: 0 0 16px rgba(255, 205, 110, .4);
-}
-
-.mode-mask em {
-    font-style: normal;
-    color: rgba(255, 227, 166, .72);
-    letter-spacing: 2px;
-}
-
-@keyframes mask-lock {
-    0%, 100% {
-        opacity: .7;
-        transform: translateY(0);
-    }
-    50% {
-        opacity: 1;
-        transform: translateY(-2px);
-    }
-}
-
-/* 首页氛围光点：不接事件，只在边角一闪一闪 */
-.home-sparks {
-    position: fixed;
-    top:0;right:0;bottom:0;left:0;
-    z-index: 1;
-    pointer-events: none;
-}
-
-.home-sparks i {
-    position: absolute;
-    left: var(--x);
-    top: var(--y);
-    width: 4px;
-    height: 4px;
-    border-radius: 50%;
-    background: #ffe3a6;
-    box-shadow: 0 0 9px 2px rgba(255, 207, 120, .55);
-    opacity: .5;
-    animation: spark-twinkle 3.4s ease-in-out infinite;
-    animation-delay: var(--s, 0s);
 }
 
 @keyframes spark-twinkle {
@@ -538,121 +96,11 @@ body[data-theme="sea"] #home .home-bg {
     display: none;
 }
 
-/* ---------------------------- 充值入口 ---------------------------- */
-
-/* 头部那个「充值 + 分数」的按钮：分数用等宽数字，位数变了也不会左右跳 */
-.wallet-entry {
-    gap: 6px;
-    padding-right: 12px;
-}
-
-.wallet-entry-score {
-    font-variant-numeric: tabular-nums;
-    color: var(--gold);
-    text-shadow: 0 0 12px rgba(227, 195, 123, .35);
-}
-
-.wallet-entry-unit {
-    color: var(--text-dim);
-    margin-left: -2px;
-}
-
-/* 手机上顶栏按钮少了，分数比「充值」两个字更该占位置 */
-@media (max-width: 720px) {
-    .wallet-entry-text {
-        display: none;
-    }
-
-    /* 窄屏不再为印章留缩进，规则尽量占满整行 */
-    .brand-rules {
-        padding-left: 0;
-    }
-}
-
-/* ---------------------------- 顶栏右侧按钮组 ---------------------------- */
-
-/* 充值（带分数）和设置在一边：窄屏自动折行，不会把左边牌匾挤没 */
-.brand-actions {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    flex-wrap: wrap;
-    gap: 10px;
-}
-
-/* 顶栏玩家名片：头像 + 昵称，点开就是「我的档案」 */
-.player-chip {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    padding: 5px 10px 5px 6px;
-    border-radius: 999px;
-    border: 1px solid rgba(227, 195, 123, .28);
-    background: rgba(20, 44, 35, .6);
-    color: #e8f1ea;
-    font: inherit;
-    cursor: pointer;
-}
-
-.player-chip:active {
-    transform: scale(.97);
-}
-
-.chip-face {
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: radial-gradient(circle at 30% 25%, #2a5040, #10251c);
-    overflow: hidden;
-}
-
-/* 自定义头像的 48×48 图片缩到 24px 的顶栏小圆里 */
-.chip-face .avatar-img {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-}
-
-.chip-name {
-    max-width: 72px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-/* 玩家名片后面的分数 */
-.chip-score-wrap {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 2px;
-    margin-left: 4px;
-    padding-left: 8px;
-    border-left: 1px solid rgba(255, 255, 255, .18);
-}
-
-.chip-score {
-    font-variant-numeric: tabular-nums;
-    color: var(--gold);
-    text-shadow: 0 0 10px rgba(227, 195, 123, .35);
-}
-
-.chip-score-unit {
-    color: var(--text-dim);
-}
-
 @media (max-width: 720px) {
     /* 手机顶栏放不下全部入口：「战绩」收进「设置 → 最近战绩」，
        把位置让给昵称，首页一眼能看见当前玩家是谁 */
     #btnOpenHistory {
         display: none;
-    }
-
-    .chip-name {
-        display: inline-block;
     }
 }
 
@@ -715,11 +163,6 @@ body[data-theme="sea"] #home .home-bg {
     }
 }
 
-/* 选中的模式卡：金色内发光缓慢呼吸 */
-.mode-card.active {
-    animation: card-breathe 3.6s ease-in-out infinite;
-}
-
 @keyframes card-breathe {
     0%,
     100% {
@@ -767,31 +210,14 @@ body[data-theme="sea"] #home .home-bg {
 @media (prefers-reduced-motion: reduce) {
     #home .home-bg::after,
     .seal::after,
-    .mode-card.active,
-    .mode-card::after,
-    .home-main::before,
-    .mode-mask svg,
-    .home-sparks i,
     #home .btn.gold::after,
     #lobby .btn.gold::after {
         animation: none;
     }
 }
 
-
-/* Chrome < 84 不认 flex gap，用 margin 代替 */
-@supports not (gap: 1px) {
-}
-
 /* ------------------------- 老 WebView 兜底 ------------------------- */
 @supports not (width: clamp(1px, 2vw, 3px)) {
-    .home-root { padding: 26px 24px 30px; }
     /* 版本号位置：clamp 丢了就贴右边缘 */
     .home-ver { right: 16px; }
-}
-@supports not (aspect-ratio: 1/1) {
-    /* 首页 logo 头像正方形占位 */
-    .avatar-circle { height: 100px; width: 100px; }
-    /* 首页背景光晕：aspect-ratio 丢了 height 塌成 0 → 恢复正方形 */
-    .home-main::before { height: 600px; }
 }

@@ -956,7 +956,7 @@ function initLinkGame() {
             node = node.parentNode;
         }
     });
-    $('btnLinkGame').addEventListener('click', openLinkGame);
+    $('btnLinkGame').addEventListener('click', openLinkPicker);
     $('btnLinkBack').addEventListener('click', closeLinkGame);
     $('btnLinkHome').addEventListener('click', closeLinkGame);
     $('btnLinkAgain').addEventListener('click', newLinkGame);

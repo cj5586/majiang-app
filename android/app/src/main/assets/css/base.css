@@ -156,9 +156,6 @@ body[data-theme="stack"] {
     linear-gradient(170deg, #17435a 0%, #0a2431 62%, #04121a 100%);
 }
 
-
-
-
 .hidden {
     display: none !important;
 }
@@ -220,12 +217,6 @@ body[data-theme="stack"] {
 
 .btn.danger {
     background: linear-gradient(180deg, #d9534a, #a8302a);
-}
-
-.btn.ghost-red {
-    background: transparent;
-    border-color: rgba(224, 87, 74, .55);
-    color: #ffb8ae;
 }
 
 .btn:disabled {
@@ -338,7 +329,6 @@ select option {
 }
 
 /* 免费版（小程?web-view ??free=1）：不留任何充值、借分、广告入?*/
-body.free .wallet-entry,
 body.free .loan-row,
 body.free #btnLoan {
     display: none !important;
@@ -372,10 +362,4 @@ body.free #btnLoan {
     #game.screen-enter {
         animation: none;
     }
-}
-
-
-
-/* Chrome < 84 不认 flex gap，用 margin 代替 */
-@supports not (gap: 1px) {
 }

@@ -70,12 +70,6 @@
     transform: translateY(calc(var(--lift) - 5px));
 }
 
-/* 选中的牌（含默认选中的那张摸牌）整体抬起一截，露出牌脚、金边加亮 */
-.tile.selected {
-    --lift: calc(var(--w) * -.4);
-    box-shadow: 0 0 0 2px var(--gold), 0 14px 20px rgba(0, 0, 0, .5), 0 18px 0 -6px #c6ba98;
-}
-
 /* 副露里「别人给的那张」：横过来摆，摆在哪一头就是谁给的——最左=上家、中间=对家、最右=下家。
    这张牌指向谁，以后开杠那 1 分就由谁掏（横着、扣着都不影响牌面看得见） */
 .tile.lay {
@@ -160,15 +154,9 @@
     white-space: nowrap;
 }
 
-.drawn-gap {
-    width: 6px;
-}
-
 .tile.last {
     box-shadow: 0 0 0 2px var(--gold), 0 8px 16px rgba(0, 0, 0, .45);
 }
-
-
 
 /* ------------------------------ 听牌角标 ------------------------------ */
 /*
@@ -196,7 +184,6 @@
 .tile.can-ting[data-ting]::after {
     content: attr(data-ting);
 }
-
 
 /* 牌面花纹层：--face-art 是 skins.css 给的花纹，没选皮肤时是 none。
  * 放在最底下（z-index 负数），牌面切图 img.face 仍然压在它上面，字不会被花纹盖住。 */

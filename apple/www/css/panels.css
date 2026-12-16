@@ -97,36 +97,6 @@
     text-align: center;
 }
 
-/* 算账和摊牌排成一列，不再分左右两栏各自滚动 */
-.result-body {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    min-height: 0;
-}
-
-/* 顶上一行：返回 / 标题+摘要 / 继续，一条线放完 */
-.result-top {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex: none;
-}
-
-.result-head {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    align-items: baseline;
-    justify-content: center;
-    gap: 10px;
-}
-
-.result-top .btn {
-    min-height: 32px;
-    padding: 6px 12px;
-}
-
 .result h2 {
     font-family: "STKaiti", "KaiTi", serif;
     letter-spacing: 2px;
@@ -262,22 +232,6 @@
     color: var(--text-dim);
 }
 
-/* 亮牌：结算面板里把四家的牌摊开。四行固定高度，跟着视口高度缩牌，一屏放完 */
-.reveal-hands {
-    display: flex;
-    flex-direction: column;
-    justify-content: space-evenly;
-    gap: 10px;
-    margin: 0;
-    flex: 1;
-    min-height: 0;
-    overflow: hidden;
-}
-
-.reveal-hands:empty {
-    display: none;
-}
-
 .reveal-row {
     display: flex;
     flex-wrap: nowrap;
@@ -342,11 +296,6 @@
     --w: clamp(25px, 8.4vh, 41px);
 }
 
-.reveal-row .rv-hand .tile .num,
-.reveal-row .rv-melds .tile .num {
-    /* 数字按牌宽走：18px 的牌约 9px，26px 的牌约 10px */
-}
-
 .reveal-row .rv-melds {
     margin-left: 0;
 }
@@ -379,9 +328,6 @@
 .reveal-row .rv-flowers .tile {
     --w: clamp(23px, 7.8vh, 38px);
 }
-
-
-
 
 .result-hint {
     margin: 0;
@@ -659,7 +605,6 @@
     vertical-align: middle;
 }
 
-
 /* ------------------------------ 聊天飘气泡 ------------------------------ */
 .chat-bubble-float {
     position: fixed;
@@ -727,11 +672,6 @@
     }
 }
 
-
-/* Chrome < 84 不认 flex gap，用 margin 代替 */
-@supports not (gap: 1px) {
-}
-
 /* ------------------------- 老 WebView 兜底 ------------------------- */
 /* OPPO A35 Chrome 76：不认 clamp() 也不认 max() */
 @supports not (width: clamp(1px, 2vw, 3px)) {
@@ -747,8 +687,6 @@
 }
 /* Chrome 76: no flex gap on flex containers, use sibling margins */
 @supports not (gap: 1px) {
-    .result-top > * + * { margin-left: 8px; }
-    .result-head > * + * { margin-left: 10px; }
     .reveal-row > * + * { margin-left: 4px; }
     .reveal-row .rv-delta > * + * { margin-left: 7px; }
     .delta .who > * + * { margin-left: 6px; }

@@ -16,33 +16,6 @@
         url('../images/lobby-bg.webp') center / cover no-repeat;
 }
 
-.code-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-}
-
-.code-label {
-    letter-spacing: 2px;
-    color: var(--text-dim);
-}
-
-.room-code {
-    letter-spacing: 10px;
-    color: var(--gold);
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    text-shadow: 0 4px 18px rgba(0, 0, 0, .5);
-}
-
-.seat-list {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-    margin-top: 18px;
-}
-
 /* 分数见底时挡在开局前面：只剩一个「看广告?N 分」的按钮?
    进房时广告已经自动拉起来了，这里留着给关掉广告的玩家再点一?*/
 .loan-row {
@@ -93,7 +66,6 @@
     color: rgba(255, 255, 255, .3);
 }
 
-
 /* 准备状态：没准备是灰的，点了准备变绿，房主一眼扫过去就知道还差谁 */
 .seat .tag.state {
     background: rgba(255, 255, 255, .08);
@@ -143,25 +115,6 @@
     #btnReady.pulse {
         animation: none;
     }
-}
-
-/* 房间等待页的规则行：开房时把这一桌的实际规则列在房号下面 */
-.lobby-rules {
-    margin-top: 10px;
-    line-height: 1.55;
-    color: rgba(227, 195, 123, .92);
-    word-break: break-word;
-}
-
-.lobby-rules:empty {
-    display: none;
-}
-
-
-
-
-/* Chrome < 84 不认 flex gap，用 margin 代替 */
-@supports not (gap: 1px) {
 }
 
 /* Chrome 76: no flex gap on flex containers, use sibling margins */

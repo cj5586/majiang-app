@@ -1,0 +1,608 @@
+/* 青岛麻将 · 麻将接龙（144 张五层牌阵）与小游戏选择弹窗 */
+
+/* ===================================================================== */
+/* 小游戏选择弹窗                                                        */
+/* ===================================================================== */
+
+#linkPickModal .lp-card {
+    max-width: 560px;
+    max-height: 92vh;
+}
+
+#linkPickModal .lp-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 16px 12px;
+}
+
+.lp-opt {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 8px 12px;
+    border-radius: 13px;
+    border: 1px solid rgba(220, 185, 120, .28);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .02));
+    color: #f3ead6;
+    text-align: left;
+    cursor: pointer;
+    font-family: inherit;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.lp-opt:active {
+    transform: translateY(1px);
+    border-color: rgba(227, 195, 123, .65);
+}
+
+.lp-ico {
+    flex: none;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--serif);
+    font-size: 18px;
+    font-weight: 700;
+    color: #2b1d05;
+    background: linear-gradient(160deg, #f3d9a5, #c8994f);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 5px 12px rgba(0, 0, 0, .35);
+}
+
+.lp-txt {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+}
+
+.lp-txt b {
+    font-family: var(--serif);
+    font-size: 15px;
+    letter-spacing: .08em;
+    color: #ffe6b0;
+}
+
+.lp-txt i {
+    font-style: normal;
+    font-size: 11.5px;
+    line-height: 1.35;
+    color: #a9bdb3;
+}
+
+/* ===================================================================== */
+/* 麻将接龙整屏                                                          */
+/* ===================================================================== */
+
+#solitaire {
+    position: relative;
+    height: 100vh;
+    padding: 0;
+    overflow: hidden;
+}
+
+.sol {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+}
+
+.sol-bg {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    background:
+        radial-gradient(80% 60% at 50% 0%, rgba(240, 215, 160, .10), transparent 55%),
+        radial-gradient(90% 80% at 50% 60%, #0f3b33 0%, #07201c 55%, #030f0d 100%);
+}
+
+.sol-bg::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    background: repeating-linear-gradient(45deg, rgba(255, 255, 255, .015) 0 1px, transparent 1px 4px);
+}
+
+.sol-frame {
+    position: absolute;
+    left: 14px;
+    top: 8px;
+    right: 14px;
+    bottom: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.sol-head {
+    position: relative;
+    z-index: 9600;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: none;
+    min-width: 0;
+}
+
+.sol-title {
+    min-width: 0;
+    flex: 0 1 auto;
+}
+
+.sol-title h2 {
+    font-family: var(--serif);
+    letter-spacing: .16em;
+    color: #f4eedc;
+    margin: 0;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.sol-title p {
+    letter-spacing: .04em;
+    color: #7f938b;
+    margin: 1px 0 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sol-stats {
+    display: flex;
+    gap: 14px;
+    flex: none;
+}
+
+.sol-stat {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+}
+
+.sol-stat span {
+    letter-spacing: .12em;
+    color: #7f938b;
+    white-space: nowrap;
+}
+
+.sol-stat b {
+    font-family: var(--serif);
+    color: #ffe2a8;
+    font-variant-numeric: tabular-nums;
+}
+
+.sol-actions {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+}
+
+#solitaire .sol-actions .btn.small {
+    padding: 6px 10px;
+}
+
+.sol-shape-pick {
+    position: relative;
+    flex: none;
+}
+
+.sol-shape-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 28px;
+    padding: 4px 9px 4px 8px;
+    border-radius: 999px;
+    border: 1px solid rgba(227, 195, 123, .42);
+    background: linear-gradient(180deg, rgba(21, 52, 42, .94), rgba(7, 26, 21, .96));
+    color: #f4e6c8;
+    font-family: inherit;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    outline: none;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 2px 6px rgba(0, 0, 0, .22);
+    transition: border-color .16s ease, box-shadow .16s ease, transform .12s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.sol-shape-btn:hover,
+.sol-shape-btn:focus-visible,
+.sol-shape-pick.open .sol-shape-btn {
+    border-color: rgba(255, 220, 145, .8);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 0 0 2px rgba(227, 195, 123, .14);
+}
+
+.sol-shape-btn:active {
+    transform: scale(.97);
+}
+
+.sol-shape-label {
+    font-weight: 600;
+    letter-spacing: .04em;
+}
+
+.sol-shape-caret {
+    width: 0;
+    height: 0;
+    margin-left: 1px;
+    border-left: 4px solid transparent;
+    border-right: 4px solid transparent;
+    border-top: 5px solid #d7b77c;
+    transition: transform .16s ease;
+}
+
+.sol-shape-pick.open .sol-shape-caret {
+    transform: rotate(180deg);
+}
+
+.sol-shape-ico {
+    display: inline-flex;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    width: 18px;
+    height: 18px;
+}
+
+.sol-shape-ico i {
+    display: block;
+    height: 3px;
+    border-radius: 2px;
+    background: #d9b979;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, .18);
+}
+
+.sol-shape-ico i:nth-child(1) {
+    width: 7px;
+}
+
+.sol-shape-ico i:nth-child(2) {
+    width: 12px;
+}
+
+.sol-shape-ico i:nth-child(3) {
+    width: 17px;
+}
+
+.sol-shape-ico[data-shape="pyramid"] i:nth-child(1) {
+    width: 4px;
+}
+
+.sol-shape-ico[data-shape="pyramid"] i:nth-child(2) {
+    width: 10px;
+}
+
+.sol-shape-ico[data-shape="castle"] i:nth-child(1) {
+    width: 5px;
+}
+
+.sol-shape-ico[data-shape="castle"] i:nth-child(2) {
+    width: 9px;
+}
+
+.sol-shape-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 80;
+    width: 184px;
+    padding: 6px;
+    border-radius: 14px;
+    border: 1px solid rgba(227, 195, 123, .38);
+    background: linear-gradient(165deg, rgba(18, 46, 37, .99), rgba(6, 21, 17, .995));
+    box-shadow: 0 14px 32px rgba(0, 0, 0, .52), inset 0 1px 0 rgba(255, 255, 255, .07);
+    animation: sol-shape-pop .14s ease-out;
+}
+
+@keyframes sol-shape-pop {
+    from {
+        opacity: 0;
+        transform: translateY(-4px) scale(.97);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.sol-shape-opt {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    padding: 7px 8px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: #e9f0e9;
+    font-family: inherit;
+    text-align: left;
+    line-height: 1.2;
+    cursor: pointer;
+    outline: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: background .14s ease;
+}
+
+.sol-shape-opt + .sol-shape-opt {
+    margin-top: 2px;
+}
+
+.sol-shape-opt:hover,
+.sol-shape-opt:focus-visible {
+    background: rgba(227, 195, 123, .12);
+}
+
+.sol-shape-opt.active {
+    background: linear-gradient(120deg, rgba(227, 195, 123, .24), rgba(227, 195, 123, .08));
+    box-shadow: inset 0 0 0 1px rgba(227, 195, 123, .44);
+}
+
+.sol-shape-opt .sol-shape-ico {
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, .18);
+}
+
+.sol-shape-opt-txt {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.sol-shape-opt-txt b {
+    font-weight: 600;
+    color: #f8e7c4;
+}
+
+.sol-shape-opt.active .sol-shape-opt-txt b {
+    color: #ffe6ae;
+}
+
+.sol-shape-opt-txt i {
+    font-style: normal;
+    color: #91a79d;
+    opacity: .9;
+}
+
+.sol-board {
+    flex: 1;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    border-radius: 16px;
+    background: rgba(4, 16, 12, .5);
+    box-shadow: inset 0 0 0 1px rgba(227, 195, 123, .16), 0 18px 40px rgba(0, 0, 0, .42);
+}
+
+.sol-board-inner {
+    position: relative;
+    flex: none;
+}
+
+.sol-tile {
+    position: absolute;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: default;
+    perspective: 640px;
+    transition: transform .18s ease, opacity .2s ease;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+}
+
+.sol-tile.free {
+    cursor: pointer;
+}
+
+.sol-tile .tile {
+    --w: 100%;
+    --lift: 0px;
+    width: 100%;
+    height: 100%;
+    border-radius: 6px;
+    box-shadow: 0 calc(1px + var(--sol-depth, 0) * 1px) 0 #b8ab89,
+        0 calc(2px + var(--sol-depth, 0) * 2px) calc(4px + var(--sol-depth, 0) * 2px) rgba(0, 0, 0, .36),
+        inset 0 1px 0 #fff;
+    transition: box-shadow .18s ease;
+}
+
+/* 被压住或被夹住的牌稍微压暗一点，玩家一眼能分清哪些能点 */
+.sol-tile.blocked .tile {
+    opacity: .84;
+}
+
+.sol-tile.sel .tile {
+    box-shadow: 0 0 0 2px var(--gold), 0 0 13px rgba(227, 195, 123, .72);
+    opacity: 1;
+}
+
+.sol-tile.hint .tile {
+    animation: sol-hint-blink .55s ease-in-out 4;
+    opacity: 1;
+}
+
+@keyframes sol-hint-blink {
+    50% {
+        box-shadow: 0 0 0 3px #ffd479, 0 0 16px rgba(255, 212, 121, .85);
+    }
+}
+
+@keyframes sol-tile-flip {
+    0% {
+        transform: translateY(0) rotateY(0deg) scale(1);
+    }
+    50% {
+        transform: translateY(-3px) rotateY(180deg) scale(1.05);
+    }
+    100% {
+        transform: translateY(-1px) rotateY(360deg) scale(1);
+    }
+}
+
+.sol-tile.flip {
+    z-index: 9500 !important;
+}
+
+.sol-tile.flip .tile {
+    animation: sol-tile-flip .44s cubic-bezier(.34, .08, .22, 1) 1 forwards;
+}
+
+@keyframes sol-shake {
+    25% {
+        transform: translateX(-3px);
+    }
+    75% {
+        transform: translateX(3px);
+    }
+}
+
+.sol-tile.shake .tile {
+    animation: sol-shake .22s linear 1;
+}
+
+.sol-tile.sel {
+    z-index: 9000 !important;
+}
+
+.sol-tile.gone {
+    opacity: 0;
+    transform: scale(.55);
+    pointer-events: none;
+}
+
+.sol-tile.removed {
+    display: none;
+}
+
+.sol-glyph {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--serif);
+    font-weight: 700;
+    font-size: var(--sol-glyph, 24px);
+    line-height: 1;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, .55);
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.sol-glyph::after {
+    position: absolute;
+    right: 11%;
+    bottom: 7%;
+    font-size: calc(var(--sol-glyph, 24px) * .28);
+    font-weight: 600;
+    opacity: .62;
+    line-height: 1;
+}
+
+.sol-glyph.season::after {
+    content: '季';
+}
+
+.sol-glyph.flower::after {
+    content: '花';
+}
+
+.sol-tip {
+    flex: none;
+    line-height: 1.35;
+    color: #ffe7b3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-height: 14px;
+}
+
+/* 结算层 */
+.sol-end {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(4, 12, 10, .82);
+}
+
+.sol-end-card {
+    width: 480px;
+    max-width: 88vw;
+    padding: 22px 28px 18px;
+    text-align: center;
+    border-radius: 20px;
+    border: 1px solid rgba(227, 195, 123, .4);
+    background: linear-gradient(170deg, rgba(18, 44, 36, .98), rgba(6, 20, 16, .99));
+    box-shadow: 0 26px 60px rgba(0, 0, 0, .5);
+}
+
+.sol-end-card h3 {
+    letter-spacing: 2px;
+    color: #ffe8b6;
+    margin: 0 0 8px;
+    font-family: var(--serif);
+}
+
+.sol-end-card p {
+    line-height: 1.6;
+    color: #eef4ef;
+    margin: 0;
+}
+
+.sol-end-card .sol-end-reward {
+    margin-top: 8px;
+    line-height: 1.5;
+    color: var(--gold);
+}
+
+.sol-end-btns {
+    margin-top: 16px;
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+}
+
+/* 短屏（横屏手机高度很矮）别让标题副说明挤占棋盘高度 */
+@media (max-height: 430px) {
+    .sol-title p {
+        display: none;
+    }
+    .sol-frame {
+        top: 6px;
+        bottom: 4px;
+        gap: 4px;
+    }
+}

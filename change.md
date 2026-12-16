@@ -13670,3 +13670,154 @@ assembleDebug  BUILD SUCCESSFUL 1m22s（2.1.9 / 2001009 / 缓存串 20261215z9�
 
 - 其余每帧写样式的大层（底部暖光 1047×243、三张卡的 `mode-warm`、光束 1454×1454）这一轮没动：实验里它们单独存在都不会闪，动了反而可能把功耗抬回去。将来若要再压 Graphics 内存，可以从右上的光束层开刀。
 - 412 竖屏特大档设置面板顶栏压字、左侧竖排 tab 顶出胶囊、360×780 皮肤角标溢出 3px —— 仍是 2.1.8 记下的既有问题，未动。
+## 第一百三十六节 · 2.1.10：代码清理——删掉确认无用的代码、参数与零引用样式
+
+爸爸要求：排查代码，删除无用代码、无用参数，优化代码。本轮只做等价清理，不改任何游戏行为；改完按约定升版本 2.1.10（versionCode 2001010 / 缓存串 20261216z10）。
+
+### 1. Java 后端与引擎
+
+- **零调用死方法**（全工程标识符只有定义处 1 次，已逐一人工复核）：`AiContext.nextSeat()`、`Game.isWaitingFor(seat)`、`GamePlayer.handSize()`、`HandShape.winningTiles(...)`、`Meld.meldSize()`、`Tile.inWall(code)`、`Wall.sortHands()`（空方法）、`Wall.remainingTiles()`、`WinContext.totalTiles()`、`OrderStore.markPaid(orderNo, tradeNo)`（人工到账入口已下线）、`EnvGuard.highRisk()`、`ArchiveHealth.Listener` 接口 + `setListener` + `listener` 字段 + `noteFailure` 里的回调块、`BtRelay.getHostRoomId()` / `setWsServer()` / `wsServerRef` 字段、`DeviceIdentity.originIp()`、`LocalServer.isServerBroken()`、`NativeBridge.getLocalIp()`（JS 侧零引用）。
+- **死常量 / 死字段 / 死局部变量**：`PayOrder.STATUS_CLOSED`、`PayOrder.tradeNo`（仅被已删的 `markPaid` 写入）、`Action.auto`（没有任何 `setAuto` 调用，`TurnFlow` 两处 `action.isAuto()` 恒为 false，改为直接传 `false`）、`Tile.SUIT_WAN/SUIT_TIAO/SUIT_TONG`、`WinContext.of()` 里未使用的 `hunCode` 局部变量、单测里未用到的 `B9` / `T5` / `O6` 常量。
+- **无用参数**：
+  - `HandAnalyzer.buildCandidate(...)` 的 `boolean hunPair` 方法体内从未读取（`hunPair` 是改版前的遗留），连带 `enumeratePair(...)` 的 `hunPair` 参数一并删除；`buildCandidate` 的 `int hun` 同样未使用（混牌张数由 `counts[settings.getHunCode()]` 自算），删掉后 `tingTiles(...)` 的 `int hun` 也成了只传不读，一并删掉并同步 3 个调用点（`Game` ×2、`BaseAiStrategy.tryKouTing` 顺带删掉 `isHun` / `afterHun` 两个只为它存在的局部变量）。行为完全等价——原实现本来就忽略这个参数。
+  - `LinkService.LinkReportRequest.durationMs`：服务端从不读（时长按开局票据签发时刻自算），删字段与对应 javadoc；前端 `link.js` 的 `reportLinkScore(used)` 不再发 `durationMs`（`used` 仍用于结算页显示用时）。
+- **注释 / 格式修复**：`Game.chiOptions` 的 javadoc 与方法挤在同一行已拆开；`LocalServer` 悬空的 `isLanMode` javadoc 归位、`isLanMode()` / `wsServer()` 断行整理；`ArchiveHealth` / `EnvGuard` / `RunLog` / `TamperLog` 里相邻重复两遍的 javadoc 去重。
+
+### 2. 前端 JS
+
+- **安卓与 iOS 同改**：
+  - `screens/home.js`：删掉零引用的 `homeRulesText()`。
+  - `screens/bt.js`：`btReconnectTimer` 只赋值从不读取/清理，删变量与赋值，保留 `setTimeout` 重连逻辑不变。
+  - `core/tiles.js`：删掉全库零引用的 `CN` 数字汉字数组。
+  - `screens/link.js`：上报连连看成绩不再带 `durationMs`，`reportLinkScore()` 去掉无用参数。
+- **iOS 专属**：`core/paid-wallet.js` 删掉全目录零调用的 `walletStats()` / `openWallet()` / `closeWallet()` 三个桩函数及文件头注释对应两行；`screens/nav.js` 在 `view.unchanged` 分支补回分叉时漏同步的 `applyLightTimer(view)` 调用（牌面没变时校准读秒，与安卓一致）。
+
+### 3. 安卓 CSS 零引用样式清理
+
+对 `assets/css` 16 个文件（约 1.7 万行）按「类名在 js / html / md 全文中零出现」筛出死选择器，再用脚本只删这些选择器项（同一规则里还有活选择器的只删那一项），并删掉 3 个全文无人引用的 `@keyframes`（`act-video-in`、`mask-lock`、`ui-shimmer`）：
+
+- 共 15 个文件改动：整条规则 **778** 条、混合规则里只删 **26** 个选择器项、关键帧 **3** 个，**-3274 行 / +22 行**。
+- 删除前核对了 JS 里所有动态拼类名的位置（`home.js` 的 `flashClass`、`link.js` 的 `cls`、`effects.js` 的 `'act-fx ' + kind` 等），确认它们的类名都是 JS 字面量、不会误伤；被删选择器都已无人匹配，不影响任何界面。
+- 被删规则原文留在 `.tmp-test/css_removed/` 里备查（临时目录，随本轮清理删除）。
+
+### 4. 评估后保留的项
+
+- `EnvGuard.get(Context context)` 的 `context` 参数未用，但注释写明「只保留调用口子，方便以后加设备信息判断」→ 保留。
+- `BaseAiStrategy` 里三档 AI 子类重写的钩子参数、实现接口的方法、`@JavascriptInterface` 内 JS 实际有调用的方法均保留。
+- `PayOrder` 的 Gson 旧 JSON 里如果还留着已删的 `tradeNo` 键，反序列化会自动忽略，无需迁移。
+
+### 5. 门禁与构建
+
+```
+npm run check   全绿（24 条 node 单测 24 pass / 0 fail）
+assembleDebug   BUILD SUCCESSFUL（2.1.10 / 2001010 / 缓存串 20261216z10）
+testDebugUnitTest  34 个测试类 164 条用例全绿
+```
+
+## 第一百三十七节 · 2.1.11：首页小游戏选择 + 麻将接龙（Mahjong Solitaire）
+
+### 1. 首页入口先选玩法
+
+- 首页「歇一会儿 · 连连看」的「来一局」不再直接进连连看，改为弹出选择弹窗 `#linkPickModal`：
+  - 「连连看」→ 关闭弹窗，走原 `openLinkGame()`（`screens/link.js` 逻辑不变）；
+  - 「麻将接龙」→ 关闭弹窗，进新界面 `#solitaire`，调用 `openSolitaireGame()`。
+- 弹窗复用 `.modal / .modal-card` 体系，支持点遮罩、点关闭、系统返回键收起（`app-back.js` 新增 `linkPickModal` / `solitaire` 两层返回处理）。
+- 首页入口卡本身文案和预览牌阵不动；`screens/link.js` 里 `#btnLinkGame` 只把回调从 `openLinkGame` 换成 `openLinkPicker`，初始化新增 `initSolitaire`（`main.js`）。
+
+### 2. 新游戏：麻将接龙（144 张 · 五层立体牌阵）
+
+- **新增文件**：`js/views/solitaire.js`（选择弹窗 + 接龙界面模板）、`js/screens/solitaire.js`（纯逻辑 + UI 交互 + 绑定）、`css/solitaire.css`（选择弹窗与接龙界面样式）。
+- **三种形状可选**（顶栏下拉框 `#solShape`，切换即重开一局）：
+  - 乌龟阵：底层 87（8/10/12/12/12/12/10/8 八行 84 张 + 左头 1 + 右尾 2）、36（6×6）、16（4×4）、4（2×2）、顶层 1 = 144；
+  - 金字塔：底层 8×9 = 72、6×7 = 42、4×5 = 20、2×3 = 6、顶层 2×2 = 4，共 144；
+  - 城楼：底层 12×8 = 96、6×6 = 36、2×4 = 8、2×2 = 4，共 144。
+- **自由牌判定**：更高层没有任何牌与它重叠（哪怕部分重叠也不行），且同层左侧或右侧至少一边没有紧贴的牌（垂直有重叠才算紧贴）。
+- **配对规则**：普通 34 种牌（万/条/筒 27 种 + 东南西北中发白 7 种）各 4 张完全相同才能消；新增 8 张独立牌面，季牌「春夏秋冬」（码 34~37）组内任意两张互配、花牌「梅兰竹菊」（码 38~41）组内任意两张互配，花和季不能互配。花/季用文字牌面 + 颜色 + 角标区分（现有牌图只有春夏两张，接龙用独立牌码，不改原牌库）。
+- **发牌保证有解**：不是纯随机摆牌；从满盘开始每步从当前自由牌里随机拿两张，按这个顺序把 72 对牌填进去，再恢复满盘 —— 按记录顺序必定能消光。200 次内一定生成出合法序列。
+- **道具**：提示 ×5（高亮一对可消的自由牌 2.3 秒）、洗牌 ×3（重排剩余牌码，保证洗完至少有一对自由且相同的牌可消，同时清空撤销记录）、撤销 ×5（回退上一步消掉的一对）。
+- **胜负**：清空 144 张（72 对）通关；场上还有牌但没有自由且相同的牌可消时，若还有洗牌次数就提示去洗牌，洗牌用完后卡死结束。结算显示用时/已消对数，按钮「再来一局 / 回首页」。本游戏为纯单机解谜，不接 `/api/link/*` 每日奖励，不改服务端与钱包。
+- **交互与性能**：
+  - 牌面定位全部用绝对定位 + 每层上抬 `lift` 像素表现立体层高，上层牌阴影随层号加深；被压/被夹的牌略压暗，点不动的牌轻晃并提示原因；
+  - 每次只重建一次 144 个 DOM 节点，选中/提示/取消只切 class；消除沿用两张同时绕纵轴翻一圈再淡出的 transform/opacity 动画，动画期间锁住点击和道具；
+  - 尺寸随棋盘区域实时算：667×375 下乌龟阵 14 列 × 8 行，牌约 25×35，全部牌都在棋盘框内无溢出；切换形状/旋转/分屏会重算。
+  - 字号照红绿灯口径补齐标准/大/特大三档（`v2.css` 末尾新增 `#solitaire` 与 `#linkPickModal` 的 `.sol-*` / `.lp-*` 字号规则，短屏隐藏副标题避免挤压棋盘）。
+
+### 3. 门禁、单测与构建
+
+- 新增 `test/solitaire.test.mjs` 7 条纯函数单测：三种形状 144 张且坐标唯一、乌龟阵 87/36/16/4/1、配对规则（普通/季/花）、72 对牌池张数、自由牌压住/夹住判定、发牌张数与开局有对、洗牌保留牌码且保证有对可消。
+- `npm run check` 全绿：语法 88 个 js、约定/ID/ESLint 通过，node 单测 31 条全过（原 24 + 新 7）。
+- 无头 Chrome 按横屏 667×375 实测：选择弹窗 520×257 居中不溢出；接龙 144 张、三层/四层/五层均在棋盘框内（outside=0）；提示 ×5→×4、消一对 144→142、撤销回 144、洗牌 ×3→×2 且仍有可消对；切换金字塔/城楼正常；特大字号顶栏 scrollWidth=clientWidth 不撑破。
+- Android 构建：`gradle testDebugUnitTest assembleDebug --offline` BUILD SUCCESSFUL；`frontendCheck` 全绿；`releaseCheck OK: 2.1.11 (2001011), 缓存串 20261216z11`；Java 单测 34 个测试类 164 条用例全绿（本次未改 Java，任务 UP-TO-DATE）。
+- 版本：`build.gradle` 2.1.11 / 2001011，`APP_VERSION='2.1.11'`，`package.json` 2.1.11，`index.html` 缓存串 `20261216z11`；APK 输出 `android/app/build/outputs/apk/debug/app-debug.apk`。
+## 第一百三十八节 · 2.1.12：麻将碰碰消（滑动连线）+ 记忆牌挑战
+
+### 1. 首页选择弹窗扩为 4 项
+
+- 首页「歇一会儿 · 连连看」→「来一局」弹出的 `#linkPickModal` 在原有「连连看 / 麻将接龙」之后新增：
+  - 「麻将碰碰消」→ `openPengPengGame()` 进 `#pengpeng`；
+  - 「记忆牌挑战」→ `openMemoryGame()` 进 `#memory`。
+- `.lp-opt` / `.lp-ico` / `.lp-body` 收紧内边距、间距与字号，667×375 横屏标准字号下 4 项一屏放完（实测弹窗高 339、内容区 scrollHeight = clientHeight = 274）；特大字号仍可在 `modal-body` 内上下滑，不裁切。
+- `screens/nav.js` 屏幕数组加 `pengpeng`、`memory`；`screens/app-back.js` 在接龙之后补两屏返回键处理（直接回首页）；`views/mount.js` 追加 `VIEW_PENGPENG + VIEW_MEMORY`；`main.js` 增加 `initPengPeng` / `initMemory`；`index.html` 引入两套 css/js 并统一缓存串。
+
+### 2. 新游戏：麻将碰碰消（滑动连线）
+
+- **新增文件**：`js/views/pengpeng.js`（界面模板）、`js/screens/pengpeng.js`（纯逻辑 + 拖拽 + 界面）、`css/pengpeng.css`。
+- **核心规则**：
+  - 棋盘格子里随机摆牌并留出空位（不是满盘），每张牌只能沿横向或竖向滑动；不能半路停，只能滑到该行/列的尽头，或被第一张挡住的牌前一个空格。
+  - 判定口径：同一条行/列上、两张牌面完全相同的牌之间没有其他牌时，把其中一张朝另一张拖过去，它会滑到相邻位置并碰撞，两张一起消除；两张本来就紧邻时朝对方拖一下也算碰撞消除（原地轻撞后一起消）。隔着其他牌或牌面不同只停在挡住的位置，不消除。
+  - 锁牌：锁住的牌不能被拖，但另一张同款可以滑过来把它撞消；锁牌用红框 + 右下角「锁」角标标识。
+  - 步数：每次有效滑动（含碰撞与紧邻碰撞）扣 1 步；清空棋盘优先判胜，否则步数归零判负，结算显示「步数用完了」并提供重玩本关 / 回首页。
+- **关卡**：
+  - 第 1 关：7×5 格，12 对 24 张，0 锁牌，70 步；
+  - 第 2 关：8×5 格，15 对 30 张，0 锁牌，90 步；
+  - 第 3 关：8×6 格，18 对 36 张，2 张锁牌，110 步；
+  - 第 4 关起：8×6 格，20 对 40 张，锁牌 4~6 张（每关 +1，封顶 6），步数 120 起每关 +5（封顶 180）。
+  - 每关从 34 种普通牌里随机取不同牌面，每种恰好 2 张；每对最多锁 1 张；发牌重试保证开局至少有一对能直接撞上。通关后「下一关」递增关卡，「重玩本关」按当前关卡重开。
+- **辅助功能**：提示 ×5（找出一对同排/同列、中间无遮挡且有可拖动牌的同款并闪烁 2.3 秒）、洗牌 ×3、撤销无限（历史快照无上限，可撤销滑动/碰撞/洗牌）。
+  - 洗牌纯函数 `ppShuffle`：锁牌位置与牌面钉住不动，其余牌可重新摆放位置并重排牌面；先随机尝试 60 次，仍无对时走保底分支挑相邻格强制放一对（含「锁牌 + 同款」情形），保证洗完一定有一对能直接撞（即使只剩对角两张也能洗成相邻可撞）。
+- **交互与性能**：
+  - 用绝对定位 + `transform: translate3d(...)` 移动牌（合成层动画），牌本身 `pointer-events: none`、棋盘及子节点 `touch-action: none`，Pointer Events 同时兼容触摸与鼠标；按住牌后按主方向锁轴拖动，预览被墙/牌挡住位置，松手按方向结算，拖拽距离不足 10px 视为取消回弹。
+  - 碰撞消除：滑行 180ms → 两张绕纵轴翻转 440ms → 淡出 250ms 后移出 DOM；动画期间锁交互。
+  - 棋盘尺寸随 `#ppBoardWrap` 可用宽高实时算牌宽高（保持 1.42 比例），窗口 resize/旋转重算；667×375 下第 1 关牌约 39×55、第 3 关约 35×50，全部在棋盘框内。
+  - 字号补齐标准 / 大 / 特大三档（`v2.css` 新增 `#pengpeng` 规则），短屏隐藏副标题。
+
+### 3. 新游戏：记忆牌挑战
+
+- **新增文件**：`js/views/memory.js`、`js/screens/memory.js`、`css/memory.css`。
+- **规则**：
+  - 不拿全部 34 种牌面，只取 12 种不同牌面各 2 张，共 24 张牌扣在 8×3 网格里（`memDeal` 可配对数，测试覆盖 12 对与上限 34 对）。
+  - 每次翻两张：点第一张翻开（显示牌面），再点第二张；牌面码完全相同（且不是同一张）就配对成功，两张停正面并淡出消除；不同则两张停留约 0.86 秒供记忆，再一起翻回牌背；翻回动画约 0.3 秒后才允许下一次点击。
+  - 已翻开/已消除的牌点不动；配成的一对立即标记 `matched` 并从剩余对数扣掉；12 对全部消完弹出「全部配对成功！」结算，显示翻牌次数和消除对数，提供「再来一局 / 回首页」。
+  - 顶部只保留「剩余 / 翻牌」统计和「重开 / 返回」按钮；按需求不做提示和洗牌。
+- **表现**：
+  - 牌背复用全局 `.tile.face-down`（跟随皮肤 `--back-bg / --back-art` 的牌背花纹），牌面复用 `faceHTML(code)` 的牌图；3D 翻转用 `perspective + preserve-3d + rotateY(180deg) + backface-visibility: hidden`，消除用外层 opacity + scale 过渡。
+  - 网格随棋盘区域自适应牌宽高（保持 1.42 比例，667×375 下牌约 68×96），resize/旋转重算；字号补齐三档并保证特大字号顶栏不撑破。
+
+### 4. 门禁、单测与无头 Chrome 实测
+
+- 新增 `test/pengpeng.test.mjs` 8 条、`test/memory.test.mjs` 4 条纯逻辑单测：关卡配置、发牌张数/每种恰好两张/锁牌规则/开局有对、滑到尽头/被不同牌挡/被墙挡 / 隔空碰撞 / 紧邻碰撞、锁牌不可拖但可被同款撞消、提示对判定（隔牌 / 双锁 / 一锁一活）、洗牌保留锁牌与未锁牌面且保证有对（含对角两张与锁牌+同款保底分支）；记忆牌发牌只取部分牌面/每种两张/id 唯一、配对判定、翻牌状态转移、剩余对数。
+- `npm run check` 全绿：语法 92 个 js、约定/ID/ESLint 通过，node 单测 **43 条全部通过**（原 31 + 碰碰消 8 + 记忆牌 4）。
+- 无头 Chrome 按 667×375 横屏 + 触摸事件实测（27 项断言全部 PASS，无 JS 异常）：
+  - 选择弹窗 4 项完整可见不滚动；
+  - 碰碰消：24 张牌/牌 39×55 全在框内、提示 ×5→×4 且高亮 2 张、真实触摸拖拽普通滑动步数 70→69 并撤销回 70 / 24 张、真实触摸拖拽撞消一对剩 22 张且步数 69、洗牌 ×3→×2 且仍有可撞对、第 3 关 36 张/2 张锁牌且拖锁牌不扣步数并提示锁住、自动逐对清盘显示「第 1 关通关！」、点下一关切第 2 关 30 张/90 步；
+  - 记忆牌：24 张全扣且无提示/洗牌按钮、牌 68×96 全在框内、不配对两张翻开后自动翻回、同款两张翻开后消掉（剩 11 对）、重开恢复 24 张、12 对清盘显示「全部配对成功！」、再来一局重置；
+  - 两屏特大字号顶栏与页面均无横向溢出。
+- Android 构建：`gradle testDebugUnitTest assembleDebug --offline --console=plain` BUILD SUCCESSFUL（3m50s，43 tasks：13 executed / 30 up-to-date）；`frontendCheck` 通过；`releaseCheck OK: 2.1.12 (2001012), 缓存串 20261216z12, 番型表 30 项对得上`；Java 单测 34 个测试类 164 条用例全绿（本次未改 Java，testDebugUnitTest UP-TO-DATE）。
+- 版本：`build.gradle` 2.1.12 / 2001012，`APP_VERSION='2.1.12'`，`package.json` 2.1.12，`index.html` 缓存串 `20261216z12`；APK 输出 `android/app/build/outputs/apk/debug/app-debug.apk`。
+
+## 第一百三十九节 · 2.1.13：麻将接龙结算层级 + 自定义阵型选择
+
+### 1. 结算弹窗被牌覆盖
+- 原因：`.sol-tile` 的内联 z-index 按层数和纵坐标递增（最高约 824），消牌动画 `.sol-tile.flip` 还会临时提到 9500，而 `#solEnd` 结算层只有 z-index 30，失败/通关弹窗会被牌面盖住。
+- 修复：`css/solitaire.css` 将 `.sol-end` 的 z-index 提升到 10000（高于所有牌和 flip 动画），并保留全屏半透明遮罩；无头 Chrome 实测失败结算框中心命中弹窗、不命中牌面。
+
+### 2. 阵型选择改为自定义样式
+- `views/solitaire.js` 移除原生 `<select id="solShape">`，改成自定义按钮 `#btnSolShape` + 下拉列表 `#solShapeMenu`（含 `#solShapePick`、`#solShapeIco`、`#solShapeLabel`）。
+- 按钮采用与顶部按钮协调的深绿金边胶囊样式，带三层小图标、当前阵型名和旋转箭头；菜单为深绿金边浮层，3 个选项（乌龟阵 / 金字塔 / 城楼）各有图标、主标题和副说明，当前项金底高亮。
+- 交互：点击按钮展开/收起；点击选项切换阵型、同步按钮文字和图标、收起菜单并立即按新阵型开一局；点击菜单外或按 Escape 收起。`.sol-head` 层级提到 9600，确保下拉菜单不被牌面盖住。
+- 字号：`v2.css` 补齐阵型按钮及菜单标题/副说明的标准 / 大 / 特大三档规则；667×375 横屏三档均无横向溢出、菜单完整在屏内。
+
+### 3. 验证
+- `npm run check` 全绿：语法/约定/ID/ESLint 通过，node 单测 43 条全部通过。
+- 无头 Chrome 667×375 横屏 18 项断言全部 PASS、无 JS 异常：无原生 select、菜单展开/高亮/选择金字塔重开 144 张/点外部收起、失败弹窗 z-index=10000 高于牌层且中心命中弹窗、标准与特大字号无横向溢出且菜单在屏内。
+- 版本升至 2.1.13 / 2001013，缓存串 `20261216z13`。

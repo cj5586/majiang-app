@@ -108,13 +108,6 @@
   height: 282px;
   background: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, .2) 16%, rgba(0, 0, 0, .48) 100%);
 }
-#game.t2 .t2-bottom.me-area .t2-mybar.me-head {
-  height: 30px; padding: 2px 14px; font-size: calc(12px * var(--k, 1)); gap: 8px;
-  border-radius: 10px; margin: 0 8px 2px;
-}
-#game.t2 .t2-bottom.me-area .t2-mybar.me-head .t2-wind { width: 22px; height: 22px; font-size: calc(12px * var(--k, 1)); }
-#game.t2 .t2-bottom.me-area .t2-mybar.me-head .t2-myname { font-size: calc(13px * var(--k, 1)); }
-#game.t2 .t2-bottom.me-area .t2-mybar.me-head .t2-myscore { font-size: calc(15px * var(--k, 1)); }
 /* 手牌：15 个牌位铺满左右，牌宽按屏宽换算，13/14 张也基本占满 */
 #game.t2 .t2-bottom.me-area .t2-handrow.my-hand {
   display: flex; justify-content: center; align-items: flex-end;
@@ -147,21 +140,13 @@
   transition: transform .28s ease;
 }
 #game.t2 .log-drawer.open, #game.t2 .chat-drawer.open { transform: translateX(0); }
-#game.t2 .log-mask, #game.t2 .chat-mask { position: fixed !important; inset: 0; z-index: 130; }
+#game.t2 .log-mask { position: fixed !important; inset: 0; z-index: 130; }
 #game.t2 .pause-mask { position: fixed !important; inset: 0; z-index: 150; }
 #game.t2 .log-drawer .log-head .icon-btn.close,
 #game.t2 .chat-drawer .log-head .icon-btn.close {
   width: 40px; height: 40px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
   font-size: calc(18px * var(--k, 1)); line-height: 1;
-}
-
-/* 牌河：提亮成绒布绿，牌居中摊开；牌墙那四条装饰条收掉（张数顶部「墙」已经写着） */
-#game.t2 .t2-river {
-  background:
-    radial-gradient(ellipse at 50% 42%, rgba(38, 120, 92, .55) 0%, rgba(12, 52, 40, .85) 62%, rgba(6, 24, 19, .92) 100%);
-  border: 1px solid rgba(226, 192, 124, .28);
-  box-shadow: inset 0 0 46px rgba(0, 0, 0, .5), 0 10px 26px rgba(0, 0, 0, .35);
 }
 #game.t2 .t2-river-pool .wall-row,
 #game.t2 .t2-river-pool .wall-col { display: none !important; }
@@ -174,34 +159,10 @@
   display: flex; flex-wrap: wrap; align-content: center; justify-content: center;
   padding: 4px 10px;
 }
-#game.t2 .t2-river-pool .pool-foot { flex: none; }
 /* #pool 自带一层暗色底，把刚提亮的牌河又盖回去了 */
 #game.t2 #pool { background: transparent !important; box-shadow: none !important; border: 0 !important; }
 /* 牌海牌面基准 34px：牌少时看得清，牌多了 fitRiver 自己往下缩 */
 #game.t2 #riverAll { --river-w: 34px; }
-
-/* 我的信息条收窄到左半边，别横穿整块牌海 */
-#game.t2 .t2-bottom.me-area .t2-mybar.me-head {
-  max-width: 46%; justify-content: flex-start;
-}
-
-/* 副露侧栏：左右家「信息卡下面一摞」，上家/下家的副露也并到这两列，
-   不再和座位卡叠在一起（旧 .table 的 grid-row 在 t2 布局里会撞到顶部整行） */
-#game.t2 .meld-side {
-  position: absolute; top: 150px; width: 126px; z-index: 6;
-  display: flex; flex-direction: column; gap: 5px; padding: 0;
-}
-#game.t2 .meld-side-left { left: 4px; }
-#game.t2 .meld-side-right { right: 4px; }
-#game.t2 .meld-side .side-head { display: none; }
-#game.t2 .meld-side .side-block {
-  background: rgba(0, 0, 0, .22);
-  border: 1px solid rgba(220, 185, 120, .18);
-  border-radius: 10px; padding: 4px;
-}
-/* 侧栏里的副露统一再小一号，一列能放下碰/杠 */
-#game.t2 .meld-side .side-block .melds .tile,
-#game.t2 .meld-side .side-block .flower-row .tile { --w: 24px; }
 
 /* =========================================================================
    结算：四家亮牌改成「一家一行」，不滚动也能把四家的手牌看全
@@ -235,19 +196,6 @@
 /* 谁吃/碰/杠了谁的：贴在名字下面一行小字，不吃版面高度（名字那一列本来就是两行） */
 #overlay .res .panel .reveal-row .rv-who {
   display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
-}
-#overlay .res .panel .reveal-row .rv-badge {
-  display: inline-flex; align-items: center; gap: 3px; line-height: 1;
-}
-#overlay .res .panel .reveal-row .win-tag {
-  font-style: normal; font-size: calc(11px * var(--k, 1)); font-weight: 700;
-  color: #2a1a05; background: linear-gradient(180deg, #ffd873, #e0a94a);
-  border-radius: 4px; padding: 1px 5px;
-}
-#overlay .res .panel .reveal-row .pt-tag {
-  font-style: normal; font-size: calc(11px * var(--k, 1));
-  color: #ffd873; border: 1px solid rgba(255, 216, 115, .5);
-  border-radius: 4px; padding: 1px 5px;
 }
 
 /* =========================================================================
@@ -301,8 +249,6 @@
 #game.t2 .t2-round b { font-size: clamp(13px, 1.6vh, 19px); letter-spacing: .14em; color: #f0e9d6; }
 #game.t2 .t2-round span { display: block; font-size: clamp(9px, 1.08vh, 13px); letter-spacing: .1em; color: #7e9289; margin-top: .2vh; }
 #game.t2 .t2-round em, #game.t2 .t2-round i { font-style: normal; color: #a9bdb2; }
-#game.t2 .t2-hun { display: flex; align-items: center; gap: .5vw; font-size: clamp(9px, 1.08vh, 13px); letter-spacing: .16em; color: #a8bcae; }
-#game.t2 .t2-hun b { font-size: clamp(12px, 1.5vh, 17px); letter-spacing: .08em; color: #ffe2a8; }
 #game.t2 .t2-event { flex: none; max-width: 20vw; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #game.t2 .t2-wall { margin-left: auto; display: flex; align-items: center; gap: .6vw; font-size: clamp(9px, 1.08vh, 13px); letter-spacing: .14em; color: #8ea198; }
 #game.t2 .t2-wall .t2-bar { display: block; width: clamp(58px, 6vw, 108px); height: .5vh; border-radius: .3vh; background: rgba(255, 255, 255, .1); overflow: hidden; }
@@ -394,12 +340,6 @@
 
 /* ---- 中央牌河 ---- */
 #game.t2 .t2-river-wrap { min-width: 0; min-height: 0; padding: 1vh .7vw; }
-#game.t2 .t2-river {
-  position: absolute; inset: 0; border-radius: 1.6vh; overflow: hidden;
-  background: radial-gradient(ellipse at 50% 42%, rgba(38, 120, 92, .55) 0%, rgba(12, 52, 40, .85) 62%, rgba(6, 24, 19, .92) 100%);
-  border: 1px solid rgba(226, 192, 124, .28);
-  box-shadow: inset 0 0 46px rgba(0, 0, 0, .5);
-}
 #game.t2 .t2-river-edge { display: none !important; }
 #game.t2 #pool {
   position: absolute !important; inset: 0 !important;
@@ -455,35 +395,9 @@
   display: flex !important; flex-direction: column !important; align-items: stretch !important; gap: .5vh;
   background: none !important;
 }
-#game.t2 .t2-mybar.me-head {
-  height: auto !important; min-height: 4.6vh;
-  display: flex !important; flex-wrap: nowrap !important; align-items: center !important; gap: .9vw;
-  padding: .5vh 1.2vw; margin: 0 !important;
-  border-radius: 1.1vh;
-  background: linear-gradient(180deg, rgba(10, 30, 26, .9), rgba(4, 14, 12, .94));
-  border: 1px solid rgba(220, 185, 120, .24);
-  box-shadow: 0 1vh 2.4vh rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .05);
-}
-#game.t2 .t2-mybar .t2-ava {
-  flex: none; display: grid; place-items: center;
-  width: clamp(24px, 3.2vh, 40px); height: clamp(24px, 3.2vh, 40px);
-  border-radius: 50%; font-size: clamp(12px, 1.55vh, 18px); color: #123128;
-  background: linear-gradient(180deg, #ecd9ad, #c6a870);
-  box-shadow: 0 0 0 2px rgba(220, 185, 120, .2);
-}
-#game.t2 .t2-menames { min-width: 0; }
-#game.t2 .t2-mybar-name { display: block; font-size: clamp(13px, 1.65vh, 19px); letter-spacing: .08em; color: #f2ead6; }
-#game.t2 .t2-mybar-sub { display: block; margin-top: .12vh; font-size: clamp(8px, .98vh, 12px); letter-spacing: .16em; color: #82968d; }
-#game.t2 .t2-mybar-sub i { font-style: normal; color: #c6a870; }
-#game.t2 .t2-mybar-score, #game.t2 .t2-myscore { font-size: clamp(17px, 2.2vh, 27px); letter-spacing: .02em; color: #ffe2a8; font-variant-numeric: tabular-nums; }
+#game.t2 .t2-myscore { font-size: clamp(17px, 2.2vh, 27px); letter-spacing: .02em; color: #ffe2a8; font-variant-numeric: tabular-nums; }
 #game.t2 .t2-myscore.zero { color: #ff8f7a; }
-#game.t2 .t2-mybar-unit { font-size: clamp(9px, 1.08vh, 13px); color: #9fb0a6; }
 #game.t2 .t2-mydelta { letter-spacing: .06em; /* 字号统一由文件末尾的 html .score-delta 定 */ }
-#game.t2 .t2-mybar-tip { margin-left: auto; display: flex; align-items: center; gap: .55vw; font-size: clamp(10px, 1.22vh, 14px); letter-spacing: .08em; color: #cfe0d4; }
-#game.t2 .t2-mybar-tip i { flex: none; width: 6px; height: 6px; border-radius: 50%; background: #87d3a3; box-shadow: 0 0 10px rgba(135, 211, 163, .9); }
-#game.t2 .t2-hint { font-size: clamp(9px, 1.08vh, 13px); color: #ffe2a8; }
-#game.t2 .t2-hint:empty { display: none; }
-#game.t2 .t2-mybar-hint { flex: none; padding-left: 1vw; border-left: 1px solid rgba(255, 255, 255, .08); font-size: clamp(8px, .95vh, 12px); letter-spacing: .06em; color: #6f837a; }
 
 #game.t2 .t2-handrow.my-hand { display: flex !important; align-items: flex-end; justify-content: flex-end; gap: 0; padding: 1.8vh 0 0 0 !important; height: auto !important; overflow: visible; position: relative; z-index: 2; }
 #game.t2 .t2-mymelds { flex: none; display: flex; flex-wrap: wrap; align-content: flex-end; gap: .5vw; padding: 0 1vw 1.5vh 0; max-width: 34vw; }
@@ -526,21 +440,9 @@
   display: flex !important; flex-direction: row !important;
   align-items: flex-end !important; gap: 1.2vw !important;
 }
-#game.t2 .t2-mybar.me-head {
-  flex: none !important; width: 20vw !important; min-width: 210px;
-  display: flex !important; flex-direction: column !important;
-  align-items: flex-start !important; gap: .6vh !important;
-  padding: 1.2vh 1vw !important; z-index: 9 !important;
-}
-#game.t2 .t2-me-top { display: flex; align-items: center; gap: .7vw; width: 100%; }
-#game.t2 .t2-me-score { display: flex; align-items: baseline; gap: .4vw; margin-top: .2vh; }
-#game.t2 .t2-mybar-tip { margin-left: 0; }
-#game.t2 .t2-mybar-hint { padding-left: 0; border-left: 0; }
 #game.t2 .t2-handrow.my-hand { flex: 1 1 auto !important; padding: 0 !important; min-width: 0; }
 #game.t2 .t2-handwrap { height: auto; }
 #game.t2 .t2-bottom.me-area { gap: .8vh !important; }
-/* my bar 高度自适应内容，别被拉伸成通栏黑块 */
-#game.t2 .t2-mybar.me-head { align-self: flex-end !important; height: auto !important; min-height: 0 !important; }
 /* 手牌容器占满 handrow 剩余宽度，让 fitHandSize 按真实可用宽算牌宽 */
 #game.t2 .t2-handrow.my-hand #myHand { flex: 1 1 auto !important; width: auto !important; min-width: 0 !important; }
 #game.t2 .t2-handrow.my-hand { padding-bottom: 1.2vh !important; box-sizing: border-box; }
@@ -557,7 +459,6 @@
 #game.t2 .t2-round .t2-round-info i { font-style: normal; color: rgba(240,226,186,.86); }
 
 /* 2) 混牌挪到牌河提示行左侧，不再压手牌 */
-#game.t2 .t2-hud .t2-hun,
 #game.t2 .hun-float { display: none !important; }
 #game.t2 .t2-hun-chip {
   display: inline-flex !important; align-items: center; gap: .45vw;
@@ -605,7 +506,7 @@
   background: linear-gradient(180deg,#f7dfa0,#d8a952); color: #4a3210; font-weight: 700;
 }
 #game.t2 .t2-cap-sep { width: 1px; height: 2.2vh; background: rgba(214,178,106,.35); }
-#game.t2 .t2-cap-wind, #game.t2 .t2-cap-role { font-size: 1.6vh; color: rgba(232,222,196,.8); }
+#game.t2 .t2-cap-role { font-size: 1.6vh; color: rgba(232,222,196,.8); }
 #game.t2 .t2-cap-score { font-size: 2.2vh; color: #f5d886; margin-left: .5vw; }
 #game.t2 .t2-cap-unit { font-size: 1.5vh; color: rgba(232,222,196,.7); }
 #game.t2 .t2-cap-ting { font-size: 1.5vh; color: #8fe0b0; }
@@ -715,7 +616,6 @@
 #settingsModal .st-head .st-tabs { display: none !important; }
 #settingsModal .st-grid { display: flex !important; gap: 1.6vw !important; align-items: flex-start !important; }
 #settingsModal .st-side { flex: none !important; width: 22vw !important; display: flex !important; flex-direction: column !important; gap: 1vh !important; }
-#settingsModal .st-side .st-card.st-prof { width: 100% !important; }
 #settingsModal #setTabs {
   display: flex !important; flex-direction: column !important;
   gap: .55vh !important; padding: 0 0 0 0 !important; width: 100% !important;
@@ -754,14 +654,6 @@
 #settingsModal .st-side { overflow-y: auto !important; max-height: 100% !important; padding-right: .4vw !important; }
 #settingsModal .st-panels { overflow-y: auto !important; max-height: 100% !important; }
 #settingsModal .modal-body { overflow: visible !important; }
-
-/* 个人卡收紧：左边一列要塞得下 6 个 tab */
-#settingsModal .st-prof { padding: 1.4vh 1vw !important; gap: .8vh !important; }
-#settingsModal .st-prof .st-ava { width: 9vh !important; height: 9vh !important; font-size: 4vh; }
-#settingsModal .st-prof .st-title { font-size: 1.45vh; }
-#settingsModal .st-prof .st-stats b { font-size: 2vh; }
-#settingsModal .st-prof .st-stats span { font-size: 1.3vh; }
-#settingsModal .st-prof .st-mini { padding: .7vh 0 !important; font-size: 1.5vh; }
 
 /* 背景图透一点：别被遮罩压成纯黑 */
 #settingsModal .modal-card.st-card {
@@ -898,19 +790,6 @@
 #settingsModal .st-side #setTabs .set-tab {
   padding: .7vh 1vw !important; font-size: 1.7vh; line-height: 1.2 !important;
 }
-#settingsModal .st-side .st-card.st-prof {
-  order: 2 !important; flex: 1 1 auto !important; min-height: 0 !important;
-  overflow: hidden !important; padding: 1vh .8vw !important; gap: .5vh !important;
-}
-#settingsModal .st-prof .st-ava { width: 7vh !important; height: 7vh !important; font-size: 3.2vh; }
-#settingsModal .st-prof .st-name { font-size: 2vh; }
-#settingsModal .st-prof .st-title { font-size: 1.35vh; padding: .3vh 0 !important; }
-#settingsModal .st-prof .st-vip b { font-size: 1.7vh; }
-#settingsModal .st-prof .st-vip span { font-size: 1.2vh; }
-#settingsModal .st-prof .st-stats { gap: .4vw !important; }
-#settingsModal .st-prof .st-stats b { font-size: 1.8vh; }
-#settingsModal .st-prof .st-stats span { font-size: 1.15vh; }
-#settingsModal .st-prof .st-mini { padding: .5vh 0 !important; font-size: 1.35vh; }
 
 #settingsModal .st-panels {
   display: flex !important; flex-direction: column !important;
@@ -1090,15 +969,6 @@ html.legacy #home .mode.hero .hero-call .hc-body { animation: none !important; }
 #settingsModal .st-side { min-height: 0 !important; overflow: hidden !important; }
 #settingsModal .st-side #setTabs { flex: 0 0 auto !important; }
 #settingsModal #setTabs .set-tab { padding: .62vh 1vw !important; font-size: 1.62vh; }
-/* 左侧个人卡：去掉 st-card 的外壳（背景图/伪元素竖排字），只留内容 */
-#settingsModal .st-side .st-card.st-prof {
-  flex: 1 1 auto !important; min-height: 0 !important; overflow-y: auto !important;
-  background: rgba(255,255,255,.035) !important; background-image: none !important;
-  border: 1px solid rgba(214,178,106,.18) !important; border-radius: 16px !important;
-  box-shadow: none !important;
-}
-#settingsModal .st-side .st-card.st-prof::before,
-#settingsModal .st-side .st-card.st-prof::after { content: none !important; background: none !important; display: none !important; }
 #settingsModal .st-panels { min-height: 0 !important; overflow: hidden !important; }
 
 /* ================= v2.10 设置弹窗收口：列高撑开、footer 只剩按钮 ================= */
@@ -1107,11 +977,6 @@ html.legacy #home .mode.hero .hero-call .hc-body { animation: none !important; }
 #settingsModal .st-panels { align-self: stretch !important; height: auto !important; }
 #settingsModal .st-foot { justify-content: center !important; }
 #settingsModal .st-foot > span { display: none !important; }
-#settingsModal .st-side .st-card.st-prof {
-  background: rgba(10,28,24,.55) !important;
-  background-image: none !important;
-  box-shadow: none !important;
-}
 
 /* ================= v2.11 设置弹窗再收一层：抬高卡片、压头、左列可滚 ================= */
 #settingsModal .modal-card.st-card { height: 92vh !important; max-height: 92vh !important; padding: 1.1vh 1.6vw !important; }
@@ -1123,26 +988,10 @@ html.legacy #home .mode.hero .hero-call .hc-body { animation: none !important; }
 
 /* ================= v2.14 左列 tab 全露出 + 个人卡内部滚动 ================= */
 #settingsModal #setTabs .set-tab { padding: .5vh 1vw !important; font-size: 1.5vh; }
-#settingsModal .st-side .st-card.st-prof {
-  overflow-y: auto !important; -webkit-overflow-scrolling: touch !important;
-  background: rgba(10,28,24,.55) !important; background-image: none !important;
-  border: 1px solid rgba(214,178,106,.18) !important; border-radius: 14px !important;
-  box-shadow: none !important;
-}
-#settingsModal .st-prof::before, #settingsModal .st-prof::after { content: none !important; display: none !important; }
-#settingsModal .st-prof .st-ava { width: 6.2vh !important; height: 6.2vh !important; font-size: 2.9vh; }
-#settingsModal .st-prof .st-name { font-size: 1.9vh; }
-#settingsModal .st-prof .st-title { font-size: 1.3vh; }
-#settingsModal .st-prof .st-vip b { font-size: 1.6vh; }
-#settingsModal .st-prof .st-stats b { font-size: 1.7vh; }
-#settingsModal .st-prof .st-stats span { font-size: 1.1vh; }
-#settingsModal .st-prof .st-mini { padding: .5vh 0 !important; font-size: 1.3vh; }
 
 /* v2.15 tab 再压一行高，个人卡能整块露出 */
 #settingsModal #setTabs { gap: .3vh !important; }
 #settingsModal #setTabs .set-tab { padding: .38vh 1vw !important; font-size: 1.4vh; }
-#settingsModal .st-prof { gap: .35vh !important; padding: .8vh .8vw !important; }
-#settingsModal .st-prof .st-mini { margin-top: .2vh !important; }
 
 /* ================= v2.16 首页醒目度 / 连连看 2×2 / 房间准备 / 设置布局 ================= */
 
@@ -1239,8 +1088,6 @@ html.legacy #home .mode.hero .hero-call .hc-body { animation: none !important; }
 #settingsModal .pcard-stats div { display: flex; align-items: baseline; gap: .4vw; }
 #settingsModal .pcard-stats b { font-size: 1.95vh; color: #f5edd8; }
 #settingsModal .pcard-stats span { font-size: 1.12vh; color: #8fa79b; }
-#settingsModal .pcard-btns { grid-column: 1 / span 2; grid-row: 3; display: flex; gap: 1vw; }
-#settingsModal .pcard-btns .st-mini { flex: 1 1 0; margin: 0 !important; }
 #settingsModal .pcard-points { display: none !important; }
 
 /* 房间座位卡：头像 + 名字 + 称号 + VIP，一行排开 */
@@ -1582,9 +1429,6 @@ html.legacy #home .mode.hero .hero-call .hc-body { animation: none !important; }
 }
 #walletModal .wl-pay span { font-size: 2.1vh; }
 #walletModal .wl-pay em { font-size: 1.5vh; }
-
-/* 右侧流水与赠送梯度：行高压小，字号跟上 */
-#walletModal .wl-list .wl-flow-row { padding: .5vh 0 !important; font-size: 1.6vh; }
 #walletModal .wl-list .wl-flow-empty { font-size: 1.7vh; padding: 1.2vh 0 !important; }
 #walletModal .wl-tier { margin-top: .5vh !important; }
 #walletModal .wl-tier .wl-tier-item { padding: .5vh .5vw !important; border-radius: .8vh !important; }
@@ -1693,14 +1537,6 @@ html.legacy #home .mode.hero .hero-call .hc-body { animation: none !important; }
     width: 5.4vh;
     height: 7.7vh;
 }
-#game.t2 .hun-thumb img.hun-face {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    display: block;
-    filter: drop-shadow(0 .6vh 1vh rgba(0, 0, 0, .55));
-    animation: mjHunFloat 2.8s ease-in-out infinite;
-}
 #game.t2 .hun-thumb .hun-badge {
     position: absolute;
     left: -.4vw;
@@ -1748,9 +1584,6 @@ html.legacy #home .mode.hero .hero-call .hc-body { animation: none !important; }
     height: 12.8vh;
     vertical-align: middle;
 }
-#game.t2 .hun-thumb img.hun-face {
-    filter: drop-shadow(0 .7vh 1.2vh rgba(0, 0, 0, .6));
-}
 #game.t2 .hun-thumb .hun-badge {
     left: -.5vw;
     top: -.8vh;
@@ -1775,14 +1608,6 @@ html.legacy #home .mode.hero .hero-call .hc-body { animation: none !important; }
     display: block;
     width: 10vh;
     height: 14.2vh;
-}
-#game.t2 .hun-float-box .hun-face {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    display: block;
-    filter: drop-shadow(0 .7vh 1.2vh rgba(0, 0, 0, .6));
-    animation: mjHunFloat 2.8s ease-in-out infinite;
 }
 #game.t2 .hun-float-box .hun-badge {
     position: absolute;
@@ -1966,7 +1791,6 @@ html.legacy #home .mode.hero .hero-call .hc-body { animation: none !important; }
 #changelogModal .icon-btn.close,
 #replayModal .icon-btn.close,
 #shareModal .icon-btn.close,
-#resultModal .res-close,
 #game .icon-btn.close {
     z-index: 20 !important;
     min-width: 4.6vh !important;
@@ -2095,28 +1919,10 @@ html .hint { font-size: calc(13.5px * var(--k, 1)) }
 html .msg { font-size: calc(15.0px * var(--k, 1)) }
 html .tag { font-size: calc(12.5px * var(--k, 1)) }
 html .seal { font-size: calc(29.4px * var(--k, 1)) }
-html .brand-text p { font-size: calc(13.5px * var(--k, 1)) }
-html .brand-rules { font-size: calc(12.5px * var(--k, 1)) }
 html .home-ver { font-size: calc(12.5px * var(--k, 1)) }
-html .mode-title { font-size: calc(17.9px * var(--k, 1)) }
-html .mode-desc { font-size: calc(12.5px * var(--k, 1)) }
-html .mode-online-btns .mode-btn { font-size: calc(13.5px * var(--k, 1)) }
-html .mode-form input { font-size: calc(15.0px * var(--k, 1)) }
-html .mode-form .btn { font-size: calc(15.0px * var(--k, 1)) }
-html .mode-mask b { font-size: calc(17.9px * var(--k, 1)) }
-html .mode-mask em { font-size: calc(13.5px * var(--k, 1)) }
-html .wallet-entry-score { font-size: calc(15.0px * var(--k, 1)) }
-html .wallet-entry-unit { font-size: calc(12.5px * var(--k, 1)) }
-html .player-chip { font-size: calc(13.5px * var(--k, 1)) }
-html .chip-face { font-size: calc(16.5px * var(--k, 1)) }
-html .chip-score { font-size: calc(15.0px * var(--k, 1)) }
-html .chip-score-unit { font-size: calc(12.5px * var(--k, 1)) }
-html .home-title { font-size: calc(31.5px * var(--k, 1)) }
 html .modal-head h2 { font-size: calc(23.1px * var(--k, 1)) }
 html .set-tab { font-size: calc(15.0px * var(--k, 1)) }
 html .set-group h3 { font-size: calc(12.5px * var(--k, 1)) }
-html .player-now { font-size: calc(15.0px * var(--k, 1)) }
-html .player-now b { font-size: calc(16.5px * var(--k, 1)) }
 html .set-inline-label { font-size: calc(15.0px * var(--k, 1)) }
 html .set-inline-unit { font-size: calc(15.0px * var(--k, 1)) }
 html .pill-switch span { font-size: calc(13.5px * var(--k, 1)) }
@@ -2133,20 +1939,7 @@ html .rules-body h2 { font-size: calc(21.0px * var(--k, 1)) }
 html .rules-body h4, .rules-body h5, .rules-body h6 { font-size: calc(15.0px * var(--k, 1)) }
 html .rules-body code { font-size: calc(13.5px * var(--k, 1)) }
 html .rules-body table { font-size: calc(13.5px * var(--k, 1)) }
-html .wallet-balance-label { font-size: calc(13.5px * var(--k, 1)) }
-html .wallet-balance-value { font-size: calc(23.1px * var(--k, 1)) }
-html .wallet-balance-unit { font-size: calc(13.5px * var(--k, 1)) }
-html .wallet-rate-inline { font-size: calc(13.5px * var(--k, 1)) }
-html .wallet-pick b { font-size: calc(15.0px * var(--k, 1)) }
-html .wallet-pick span { font-size: calc(12.5px * var(--k, 1)) }
-html .wallet-pick em { font-size: calc(12.5px * var(--k, 1)) }
-html .wallet-preview { font-size: calc(15.0px * var(--k, 1)) }
-html .wallet-preview b { font-size: calc(17.9px * var(--k, 1)) }
-html .wallet-channel b { font-size: calc(15.0px * var(--k, 1)) }
-html .wallet-channel-ico { font-size: calc(13.5px * var(--k, 1)); line-height: calc(24.8px * var(--k, 1)) !important }
-html .wallet-card .field > label { font-size: calc(13.5px * var(--k, 1)) }
 html .set-radio-row label { font-size: calc(13.5px * var(--k, 1)) }
-html .history-tip { font-size: calc(13.5px * var(--k, 1)) }
 html .replay-meta { font-size: calc(13.5px * var(--k, 1)) }
 html .rs-name { font-size: calc(13.5px * var(--k, 1)) }
 html .rs-name em { font-size: calc(12.5px * var(--k, 1)) }
@@ -2158,24 +1951,14 @@ html .replay-count { font-size: calc(13.5px * var(--k, 1)) }
 html .history-row { font-size: calc(13.5px * var(--k, 1)) }
 html .history-hand { font-size: calc(12.5px * var(--k, 1)) }
 html .history-empty { font-size: calc(15.0px * var(--k, 1)) }
-html .history-share { font-size: calc(13.5px * var(--k, 1)) }
 html .prompt-input { font-size: calc(15.0px * var(--k, 1)) }
 html .confirm-text { font-size: calc(15.0px * var(--k, 1)) }
-html .name-row .avatar-face { font-size: calc(18.9px * var(--k, 1)); line-height: calc(37.8px * var(--k, 1)) !important }
-html .name-row .avatar-caption { font-size: calc(12.5px * var(--k, 1)) }
 html .name-field-label { font-size: calc(12.5px * var(--k, 1)) }
 html .name-row .name-input { font-size: calc(13.5px * var(--k, 1)) }
-html .name-edit-btn { font-size: calc(12.5px * var(--k, 1)); line-height: calc(22.7px * var(--k, 1)) !important }
 html .title-pick { font-size: calc(13.5px * var(--k, 1)) }
 html .title-pick-label { font-size: calc(12.5px * var(--k, 1)) }
 html .title-pick-caret { font-size: calc(12.5px * var(--k, 1)) }
-html .avatar-face { font-size: calc(33.6px * var(--k, 1)) }
-html .avatar-tip { font-size: calc(12.5px * var(--k, 1)) }
-html .profile-line { font-size: calc(15.0px * var(--k, 1)) }
-html .profile-line b { font-size: calc(15.0px * var(--k, 1)) }
 html .tag-vip { font-size: calc(12.5px * var(--k, 1)) }
-html .tag-identity { font-size: calc(12.5px * var(--k, 1)) }
-html .profile-points { font-size: calc(12.5px * var(--k, 1)) }
 html .avatar-cell { font-size: calc(23.1px * var(--k, 1)) }
 html .avatar-upload-ico { font-size: calc(16.5px * var(--k, 1)) }
 html .avatar-upload-txt { font-size: calc(12.5px * var(--k, 1)) }
@@ -2184,40 +1967,28 @@ html .avatar-crop-hint { font-size: calc(12.5px * var(--k, 1)) }
 html .title-info b { font-size: calc(13.5px * var(--k, 1)) }
 html .title-info span { font-size: calc(12.5px * var(--k, 1)) }
 html .title-lock { font-size: calc(12.5px * var(--k, 1)) }
-html .bt-device-tip, .bt-empty { font-size: calc(13.5px * var(--k, 1)) }
+html .bt-device-tip { font-size: calc(13.5px * var(--k, 1)) }
 html .bt-device b { font-size: calc(15.0px * var(--k, 1)) }
 html .bt-device span { font-size: calc(12.5px * var(--k, 1)) }
 html .tutorial-step { font-size: calc(12.5px * var(--k, 1)) }
 html .tutorial-title { font-size: calc(17.9px * var(--k, 1)) }
 html .tutorial-text { font-size: calc(15.0px * var(--k, 1)) }
-html .code-label { font-size: calc(13.5px * var(--k, 1)) }
-html .room-code { font-size: calc(37.8px * var(--k, 1)) }
 html .seat .avatar { font-size: calc(16.5px * var(--k, 1)) }
 html .seat .who { font-size: calc(15.0px * var(--k, 1)) }
 html .seat .kick-btn { font-size: calc(12.5px * var(--k, 1)) }
-html .lobby-rules { font-size: calc(12.5px * var(--k, 1)) }
 html .topbar { font-size: calc(12.5px * var(--k, 1)) }
 html .hu-big .hu-char { font-size: calc(58.8px * var(--k, 1)) }
 html .hu-big .hu-sub { font-size: calc(13.5px * var(--k, 1)) }
 html .center-dock .act { font-size: calc(16.5px * var(--k, 1)) }
-html .side-wind { font-size: calc(12.5px * var(--k, 1)); line-height: calc(20.5px * var(--k, 1)) !important }
-html .side-rel { font-size: calc(12.5px * var(--k, 1)) }
-html .side-name { font-size: calc(12.5px * var(--k, 1)) }
-html .side-head .side-score { font-size: calc(12.5px * var(--k, 1)); line-height: calc(19.0px * var(--k, 1)) !important }
-html .side-mark { font-size: calc(12.5px * var(--k, 1)); line-height: calc(20.0px * var(--k, 1)) !important }
-html .meld-side .meld .tag { font-size: calc(12.0px * var(--k, 1)); line-height: calc(16.0px * var(--k, 1)) !important }
 html .wind { font-size: calc(13.5px * var(--k, 1)) }
-html .opp-name { font-size: calc(13.5px * var(--k, 1)) }
 html .score { font-size: calc(13.5px * var(--k, 1)) }
 html .my-hand .tile.in-hand-flower::before { font-size: calc(12.0px * var(--k, 1)); line-height: calc(16.0px * var(--k, 1)) !important }
 html .dealer-say em { font-size: calc(12.5px * var(--k, 1)) }
 html .dealer-say b { font-size: calc(22.1px * var(--k, 1)) }
 html .dealer-say span { font-size: calc(13.5px * var(--k, 1)) }
-html .turn-clock { font-size: calc(16.5px * var(--k, 1)); line-height: calc(19.8px * var(--k, 1)) !important }
 html .act-who { font-size: calc(15.0px * var(--k, 1)) }
 html .act-video-cap b { font-size: calc(22.1px * var(--k, 1)) }
 html .act-video-cap em { font-size: calc(16.5px * var(--k, 1)) }
-html .topbar .btn.icon-only { font-size: calc(15.0px * var(--k, 1)) }
 html .pause-box .pause-icon { font-size: calc(50.4px * var(--k, 1)) }
 html .pause-box h2 { font-size: calc(23.1px * var(--k, 1)) }
 html .pause-box p { font-size: calc(15.0px * var(--k, 1)) }
@@ -2225,7 +1996,6 @@ html .pause-box .btn { font-size: calc(16.5px * var(--k, 1)) }
 html .act-fx b { font-size: calc(44.1px * var(--k, 1)) }
 html .act-fx em { font-size: calc(23.1px * var(--k, 1)) }
 html .pool-head { font-size: calc(13.5px * var(--k, 1)) }
-html .turn-text { font-size: calc(15.0px * var(--k, 1)) }
 html .last-line { font-size: calc(12.5px * var(--k, 1)) }
 html .hun-flag { font-size: calc(12.0px * var(--k, 1)) }
 html .hun-note b { font-size: calc(13.5px * var(--k, 1)) }
@@ -2233,7 +2003,6 @@ html .hun-note i { font-size: calc(12.5px * var(--k, 1)) }
 html .rv-who { font-size: calc(12.0px * var(--k, 1)) }
 html .tile.drawn-slot::before { font-size: calc(12.0px * var(--k, 1)); line-height: calc(14.7px * var(--k, 1)) !important }
 html .tile.can-ting::after { font-size: calc(12.5px * var(--k, 1)) }
-html .me-head { font-size: calc(13.5px * var(--k, 1)) }
 html .win-hint { font-size: calc(15.0px * var(--k, 1)) }
 html .hun-float .hun-flag { font-size: calc(12.0px * var(--k, 1)) }
 html .hun-float .hun-note b { font-size: calc(12.5px * var(--k, 1)) }
@@ -2241,7 +2010,6 @@ html .hun-float .hun-note i { font-size: calc(12.0px * var(--k, 1)) }
 html .act { font-size: calc(16.5px * var(--k, 1)) }
 html .log-head h3 { font-size: calc(15.0px * var(--k, 1)) }
 html .logs { font-size: calc(13.5px * var(--k, 1)) }
-html .result-top .btn { font-size: calc(13.5px * var(--k, 1)) }
 html .result h2 { font-size: calc(18.9px * var(--k, 1)) }
 html .result .summary { font-size: calc(12.5px * var(--k, 1)) }
 html .result .deltas { font-size: calc(13.5px * var(--k, 1)) }
@@ -2262,30 +2030,12 @@ html .chat-chip { font-size: calc(12.5px * var(--k, 1)) }
 html .chat-input-row input { font-size: calc(13.5px * var(--k, 1)) }
 html .chat-bubble-float { font-size: calc(15.0px * var(--k, 1)) }
 html .chat-bubble-float b { font-size: calc(12.5px * var(--k, 1)) }
-html .reveal-row .rv-hand .tile .num,     .reveal-row .rv-melds .tile .num { font-size: calc(12.5px * var(--k, 1)) }
-html .reveal-row .rv-flowers .tile .num { font-size: calc(12.5px * var(--k, 1)) }
 html .dice-block h3 { font-size: calc(18.9px * var(--k, 1)) }
 html .dice-row .dice-who { font-size: calc(15.0px * var(--k, 1)) }
 html .dice-row .dice-total { font-size: calc(15.0px * var(--k, 1)) }
 html .dice-row.win .dice-who::after { font-size: calc(12.5px * var(--k, 1)) }
 html .dice-note { font-size: calc(15.0px * var(--k, 1)) }
-html .dice-rhyme em { font-size: calc(12.5px * var(--k, 1)) }
-html .dice-rhyme b { font-size: calc(21.0px * var(--k, 1)) }
-html .dice-rhyme span { font-size: calc(13.5px * var(--k, 1)) }
-html .dice-rhyme span.plain { font-size: calc(15.0px * var(--k, 1)) }
-html .link-back { font-size: calc(15.0px * var(--k, 1)) }
-html .link-big-stat { font-size: calc(15.0px * var(--k, 1)) }
-html .link-big-stat b { font-size: calc(18.9px * var(--k, 1)) }
-html .link-tool { font-size: calc(15.0px * var(--k, 1)) }
-html .link-tip { font-size: calc(15.0px * var(--k, 1)) }
-html .link-end-box h3 { font-size: calc(23.1px * var(--k, 1)) }
-html .link-end-stats { font-size: calc(16.5px * var(--k, 1)) }
-html .link-end-reward { font-size: calc(16.5px * var(--k, 1)) }
-html #home .mode-card .mode-title { font-size: calc(17.9px * var(--k, 1)) }
-html #home .mode-card .mode-desc { font-size: calc(13.5px * var(--k, 1)) }
-html #home .mode-online-btns .mode-btn { font-size: calc(13.5px * var(--k, 1)) }
 html .topbar .btn.small { font-size: calc(12.5px * var(--k, 1)) }
-html .me-head .win-hint { font-size: calc(13.5px * var(--k, 1)) }
 html #settingsModal .modal-head h2 { font-size: calc(18.9px * var(--k, 1)) }
 html #settingsModal .set-tab { font-size: calc(12.5px * var(--k, 1)) }
 html #settingsModal .hint { font-size: calc(12.5px * var(--k, 1)) }
@@ -2293,12 +2043,9 @@ html #settingsModal .skin-card { font-size: calc(13.5px * var(--k, 1)) }
 html #settingsModal .thumb-tag { font-size: calc(12.0px * var(--k, 1)) }
 html #lobby .seat .avatar { font-size: calc(13.5px * var(--k, 1)) }
 html #lobby .seat .who { font-size: calc(13.5px * var(--k, 1)) }
-html #lobby .room-code { font-size: calc(23.1px * var(--k, 1)) }
 html .topbar .pill { font-size: calc(13.5px * var(--k, 1)) }
 html .seat-name { font-size: calc(16.5px * var(--k, 1)) }
-html .home-foot-links button { font-size: calc(12.5px * var(--k, 1)) }
-html .me-head .opp-name { font-size: calc(13.5px * var(--k, 1)) }
-html .modal-head h2, .settings-head h2 { font-size: calc(21.0px * var(--k, 1)) }
+html .modal-head h2 { font-size: calc(21.0px * var(--k, 1)) }
 html .lb-top .seal { font-size: calc(24.2px * var(--k, 1)) }
 html .lb-title h1 { font-size: calc(21.0px * var(--k, 1)) }
 html .lb-title p { font-size: calc(12.5px * var(--k, 1)) }
@@ -2309,8 +2056,6 @@ html .lb-foot .hint { font-size: calc(12.5px * var(--k, 1)) }
 html .res .ph .lab { font-size: calc(12.5px * var(--k, 1)) }
 html .res .ph h2 { font-size: calc(27.3px * var(--k, 1)) }
 html .res .ph .summary { font-size: calc(13.5px * var(--k, 1)) }
-html .res .rv-head span { font-size: calc(12.5px * var(--k, 1)) }
-html .res .rv-head i { font-size: calc(12.0px * var(--k, 1)) }
 html .res .reveal-row .rv-who { font-size: calc(13.5px * var(--k, 1)) }
 html .res .reveal-row .rv-delta .up { font-size: calc(16.5px * var(--k, 1)) }
 html .res .reveal-row .rv-delta .down { font-size: calc(16.5px * var(--k, 1)) }
@@ -2325,21 +2070,13 @@ html .lk-tip { font-size: calc(12.5px * var(--k, 1)) }
 html .lk-end-card h3 { font-size: calc(23.1px * var(--k, 1)) }
 html .lk-end-card #linkEndStats { font-size: calc(15.0px * var(--k, 1)) }
 html .lk-end-reward { font-size: calc(16.5px * var(--k, 1)) }
-html #home .brand-sub { font-size: calc(12.5px * var(--k, 1)) }
-html #home .brand-rules .lbl { font-size: calc(12.5px * var(--k, 1)) }
-html #home .brand-rules .chip { font-size: calc(12.5px * var(--k, 1)) }
-html #home .mode-card .tag-rec { font-size: calc(12.0px * var(--k, 1)) }
 html #game .topbar .pill { font-size: calc(12.5px * var(--k, 1)) }
-html #game .opp .opp-head .wind { font-size: calc(13.5px * var(--k, 1)) }
 html .lb-grid .seat .seat-score { font-size: calc(15.0px * var(--k, 1)) }
 html .lb-grid .seat .seat-score i { font-size: calc(12.0px * var(--k, 1)) }
 html #historyModal .hs-stat b { font-size: calc(17.9px * var(--k, 1)) }
 html #historyModal .hs-stat span { font-size: calc(12.0px * var(--k, 1)) }
 html #historyModal .hs-stat i { font-size: calc(12.0px * var(--k, 1)) }
 html #historyModal .hs-count { font-size: calc(12.5px * var(--k, 1)) }
-html #walletModal .wallet-tier-t { font-size: calc(12.5px * var(--k, 1)) }
-html #walletModal .wallet-tier-row { font-size: calc(12.5px * var(--k, 1)) }
-html #settingsModal .settings-sub { font-size: calc(12.0px * var(--k, 1)) }
 html #home .home-top .brand .seal { font-size: calc(15.0px * var(--k, 1)) }
 html #home .home-top .brand h1 { font-size: calc(17.9px * var(--k, 1)) }
 html #home .home-top .brand h1 .sub { font-size: calc(12.0px * var(--k, 1)) }
@@ -2357,15 +2094,6 @@ html #home .mode .push .btn { font-size: calc(12.5px * var(--k, 1)) }
 html #settingsModal .st-head h2 { font-size: calc(18.9px * var(--k, 1)) }
 html #settingsModal .st-head p { font-size: calc(12.0px * var(--k, 1)) }
 html #settingsModal .st-tabs button { font-size: calc(12.5px * var(--k, 1)) }
-html #settingsModal .st-prof .st-ava { font-size: calc(29.4px * var(--k, 1)) }
-html #settingsModal .st-prof .st-name { font-size: calc(13.5px * var(--k, 1)) }
-html #settingsModal .st-prof .st-name i { font-size: calc(12.0px * var(--k, 1)) }
-html #settingsModal .st-prof .st-title { font-size: calc(12.0px * var(--k, 1)) }
-html #settingsModal .st-prof .st-vip b { font-size: calc(12.5px * var(--k, 1)) }
-html #settingsModal .st-prof .st-vip span { font-size: calc(12.0px * var(--k, 1)) }
-html #settingsModal .st-prof .st-stats b { font-size: calc(13.5px * var(--k, 1)) }
-html #settingsModal .st-prof .st-stats span { font-size: calc(12.0px * var(--k, 1)) }
-html #settingsModal .st-prof .st-mini { font-size: calc(12.0px * var(--k, 1)) }
 html #settingsModal .st-foot span { font-size: calc(12.0px * var(--k, 1)) }
 html #walletModal .wl-balence span { font-size: calc(12.0px * var(--k, 1)) }
 html #walletModal .wl-balence b { font-size: calc(31.5px * var(--k, 1)) }
@@ -2384,8 +2112,6 @@ html #walletModal .wl-note { font-size: calc(12.0px * var(--k, 1)) }
 html #walletModal .wl-faq div { font-size: calc(12.0px * var(--k, 1)) }
 html #walletModal .wl-faq b { font-size: calc(12.0px * var(--k, 1)) }
 html #walletModal .wl-list .wl-flow-empty { font-size: calc(12.0px * var(--k, 1)) }
-html #walletModal .wl-list .wl-flow-row { font-size: calc(12.0px * var(--k, 1)) }
-html #walletModal .wl-list .wl-flow-row .ff-date { font-size: calc(12.0px * var(--k, 1)) }
 html #walletModal .wl-tier .wl-tier-item { font-size: calc(12.0px * var(--k, 1)) }
 html #walletModal .wl-tier .wl-tier-item b { font-size: calc(12.5px * var(--k, 1)) }
 html #walletModal .wl-tier .wl-tier-item u { font-size: calc(12.0px * var(--k, 1)) }
@@ -2394,10 +2120,6 @@ html #historyModal .hs-head h2 { font-size: calc(17.9px * var(--k, 1)) }
 html #historyModal .hs-head p { font-size: calc(12.0px * var(--k, 1)) }
 html #historyModal .hs-filter button { font-size: calc(12.0px * var(--k, 1)) }
 html #historyModal .hs-filter button b { font-size: calc(12.0px * var(--k, 1)) }
-html #historyModal .hs-list .history-row .r-wind { font-size: calc(12.0px * var(--k, 1)) }
-html #historyModal .hs-list .history-row .r-title { font-size: calc(12.5px * var(--k, 1)) }
-html #historyModal .hs-list .history-row .r-sub { font-size: calc(12.0px * var(--k, 1)) }
-html #historyModal .hs-list .history-row .r-delta { font-size: calc(13.5px * var(--k, 1)) }
 html #historyModal .hs-dhead b { font-size: calc(12.5px * var(--k, 1)) }
 html #historyModal .hs-dhead span { font-size: calc(12.0px * var(--k, 1)) }
 html #historyModal .hs-fans .hf-chip { font-size: calc(12.0px * var(--k, 1)) }
@@ -2405,8 +2127,6 @@ html #historyModal .hs-btns .btn { font-size: calc(12.0px * var(--k, 1)) }
 html .overlay .res .panel .ph .lab { font-size: calc(12.0px * var(--k, 1)) }
 html .overlay .res .panel .ph h2 { font-size: calc(23.1px * var(--k, 1)) }
 html .overlay .res .panel .ph .summary { font-size: calc(12.0px * var(--k, 1)) }
-html .overlay .res .panel .rv-head { font-size: calc(12.0px * var(--k, 1)) }
-html .overlay .res .panel .rv-head i { font-size: calc(12.0px * var(--k, 1)) }
 html .overlay .res .panel .reveal-row .rv-who { font-size: calc(12.5px * var(--k, 1)) }
 html .overlay .res .panel .reveal-row .rv-hand .tile { font-size: calc(15.0px * var(--k, 1)) }
 html .overlay .res .panel .reveal-row .rv-flowers .rv-tag { font-size: calc(12.0px * var(--k, 1)) }
@@ -2419,12 +2139,8 @@ html #game.t2 .t2-hud.topbar .btn.ghost.small { font-size: calc(12.5px * var(--k
 html #game.t2 .t2-river-pool .t2-turn { font-size: calc(12.5px * var(--k, 1)) }
 html #game.t2 .t2-river-pool .t2-turn-clock { font-size: calc(12.5px * var(--k, 1)) }
 html #game.t2 .t2-river-pool .t2-turn-clock b { font-size: calc(13.5px * var(--k, 1)) }
-html #game.t2 .t2-bottom.me-area .t2-mybar.me-head { font-size: calc(13.5px * var(--k, 1)) }
-html #game.t2 .t2-bottom.me-area .t2-mybar.me-head .t2-wind { font-size: calc(13.5px * var(--k, 1)) }
 html #home .mode.hero p { font-size: calc(12.5px * var(--k, 1)) }
 html #home .home-msg { font-size: calc(13.5px * var(--k, 1)) }
-html #game.t2 .t2-bottom.me-area .t2-mybar.me-head .t2-myname { font-size: calc(15.0px * var(--k, 1)) }
-html #game.t2 .t2-bottom.me-area .t2-mybar.me-head .t2-myscore { font-size: calc(16.5px * var(--k, 1)) }
 html #game.t2 .log-drawer .log-head .icon-btn.close, #game.t2 .chat-drawer .log-head .icon-btn.close { font-size: calc(18.9px * var(--k, 1)) }
 html #overlay .res .panel .reveal-row .rv-who { font-size: calc(15.0px * var(--k, 1)) }
 html #overlay .res .panel .reveal-row .rv-hand .tile { font-size: calc(15.0px * var(--k, 1)) }
@@ -2439,9 +2155,7 @@ html #game.t2 .hun-float-box .hun-badge { font-size: calc(8.5px * var(--k, 1)) }
 
 /* ---- 1. clamp()/min()/max() 静态化（取中间值）---- */
 html.legacy     #home { padding: 26px 4vw 30px !important }
-html.legacy .brand-text h1 { font-size: 3.4vw }
 html.legacy .home-ver { right: 3vw !important }
-html.legacy .home-main::before { width: 92vw !important }
 html.legacy .avatar-crop-card { width: 92vw !important }
 html.legacy .center-dock { max-width: 94% !important }
 html.legacy .center-dock .actions { max-width: 100% !important }
@@ -2462,14 +2176,11 @@ html.legacy #settingsModal .modal-card { max-width: 96vw !important }
 html.legacy .reveal-row .rv-hand .tile { --w: 6.4vh !important }
 html.legacy .reveal-row .rv-melds .tile { --w: 6vh !important }
 html.legacy .reveal-row .rv-flowers .tile { --w: 5.6vh !important }
-html.legacy .brand-text h1 { font-size: 3.2vw }
 html.legacy #game.t2 .t2-actions.center-dock .hu-big.t2-hu { width: 15vw !important; height: 15vw !important }
 html.legacy #game.t2 .log-drawer, #game.t2 .chat-drawer { width: 54vw !important }
 html.legacy #overlay .res .panel { width: 96vw !important }
 html.legacy #game.t2 .t2-round b { font-size: 1.6vh }
 html.legacy #game.t2 .t2-round span { font-size: 1.08vh }
-html.legacy #game.t2 .t2-hun { font-size: 1.08vh }
-html.legacy #game.t2 .t2-hun b { font-size: 1.5vh }
 html.legacy #game.t2 .t2-wall { font-size: 1.08vh }
 html.legacy #game.t2 .t2-wall .t2-bar { width: 6vw !important }
 html.legacy #game.t2 .t2-wall b { font-size: 1.7vh }
@@ -2490,15 +2201,8 @@ html.legacy #game.t2 .t2-act .act .tag { font-size: 1vh }
 html.legacy #game.t2 .t2-hu { width: 9.4vh !important; height: 9.4vh !important }
 html.legacy #game.t2 .t2-hu .hu-char { font-size: 3vh }
 html.legacy #game.t2 .t2-hu .hu-sub { font-size: 1vh }
-html.legacy #game.t2 .t2-mybar .t2-ava { width: 3.2vh !important; height: 3.2vh !important; font-size: 1.55vh }
-html.legacy #game.t2 .t2-mybar-name { font-size: 1.65vh }
-html.legacy #game.t2 .t2-mybar-sub { font-size: .98vh }
-html.legacy #game.t2 .t2-mybar-score, #game.t2 .t2-myscore { font-size: 2.2vh }
-html.legacy #game.t2 .t2-mybar-unit { font-size: 1.08vh }
+#game.t2 .t2-myscore { font-size: 2.2vh }
 html.legacy #game.t2 .t2-mydelta { font-size: 1.08vh }
-html.legacy #game.t2 .t2-mybar-tip { font-size: 1.22vh }
-html.legacy #game.t2 .t2-hint { font-size: 1.08vh }
-html.legacy #game.t2 .t2-mybar-hint { font-size: .95vh }
 html.legacy #game.t2 .t2-mymelds .meld .tile { --w: 2.55vh !important !important }
 
 /* ---- 2. inset 简写展开 ---- */
@@ -2521,13 +2225,11 @@ html.legacy #game.t2 .t2-bg { top: 0 !important; right: 0 !important; bottom: 0 
 html.legacy #game.t2 .t2-glow { top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important }
 html.legacy #game.t2::before { top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important }
 html.legacy #game.t2 .t2-main { top: 32px !important; right: 0 !important; bottom: 60px !important; left: 0 !important }
-html.legacy #game.t2 .t2-river .t2-river-edge { top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important }
 html.legacy #game.t2 .t2-main { top: 30px !important; right: 0 !important; bottom: 286px !important; left: 0 !important }
-html.legacy #game.t2 .log-mask, #game.t2 .chat-mask { top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important }
+html.legacy #game.t2 .log-mask { top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important }
 html.legacy #game.t2 .pause-mask { top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important }
 html.legacy #game.t2 .t2-main { top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important }
 html.legacy #game.t2 .t2-backs .bk::after { top: 3px !important; right: 3px !important; bottom: 3px !important; left: 3px !important }
-html.legacy #game.t2 .t2-river { top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important }
 html.legacy #game.t2 #pool { top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important }
 html.legacy #diceLayer #btnRollDice:not(.hidden)::after { top: -6px !important; right: -6px !important; bottom: -6px !important; left: -6px !important }
 html.legacy #home .seal::after { top: -40% !important; right: -60% !important; bottom: -40% !important; left: -60% !important }
@@ -2538,65 +2240,45 @@ html.legacy .icon-btn > * + * { margin-left: 7px !important }
 html.legacy .field > * + * { margin-top: 7px !important }
 html.legacy .row > * + * { margin-left: 12px !important }
 html.legacy .brand > * + * { margin-left: 14px !important }
-html.legacy .mode-card > * + * { margin-top: 6px !important }
-html.legacy .brand-actions > * + * { margin-left: 10px !important }
-html.legacy .player-chip > * + * { margin-left: 7px !important }
 html.legacy .set-row-inline > * + * { margin-left: 10px !important }
 html.legacy .set-row > * + * { margin-left: 12px !important }
 html.legacy .pill-switch > * + * { margin-left: 8px !important }
 html.legacy .skin-card > * + * { margin-top: 8px !important }
 html.legacy .modal-foot > * + * { margin-left: 12px !important }
 html.legacy .rules-head-actions > * + * { margin-left: 12px !important }
-html.legacy .wallet-balance > * + * { margin-left: 8px !important }
-html.legacy .wallet-custom > * + * { margin-left: 12px !important }
-html.legacy .wallet-channel > * + * { margin-left: 8px !important }
 html.legacy .set-radio-row > * + * { margin-left: 8px !important }
 html.legacy .set-radio-row label > * + * { margin-left: 4px !important }
 html.legacy .set-help > * + * { margin-left: 10px !important }
 html.legacy .replay-seat > * + * { margin-left: 5px !important }
 html.legacy .replay-foot > * + * { margin-left: 8px !important }
 html.legacy .history-row > * + * { margin-left: 8px !important }
-html.legacy .profile-head > * + * { margin-left: 6px !important }
 html.legacy .name-row > * + * { margin-left: 4px !important }
 html.legacy .name-field > * + * { margin-left: 4px !important }
 html.legacy .title-pick > * + * { margin-left: 4px !important }
-html.legacy .profile-meta > * + * { margin-top: 5px !important }
-html.legacy .profile-line > * + * { margin-left: 6px !important }
 html.legacy .avatar-crop-card > * + * { margin-top: 10px !important }
 html.legacy .avatar-crop-actions > * + * { margin-left: 10px !important }
 html.legacy .title-row > * + * { margin-left: 8px !important }
-html.legacy .code-row > * + * { margin-left: 16px !important }
 html.legacy .seat > * + * { margin-left: 12px !important }
 html.legacy .topbar > * + * { margin-left: 8px !important }
 html.legacy .center-dock > * + * { margin-top: 12px !important }
 html.legacy .center-dock .actions > * + * { margin-left: 10px !important }
-html.legacy .opp > * + * { margin-top: 4px !important }
-html.legacy .opp-head > * + * { margin-left: 6px !important }
 html.legacy .act-band > * + * { margin-left: 12px !important }
 html.legacy .pause-box > * + * { margin-top: 10px !important }
 html.legacy .pool > * + * { margin-top: 7px !important }
 html.legacy .pool-head > * + * { margin-left: 10px !important }
-html.legacy .pool-core > * + * { margin-left: 6px !important }
-html.legacy .pool-core-mid > * + * { margin-top: 4px !important }
 html.legacy .pool-mid > * + * { margin-left: 6px !important }
 html.legacy .pool-center > * + * { margin-top: 4px !important }
 html.legacy .me-area > * + * { margin-top: 6px !important }
-html.legacy .me-head > * + * { margin-left: 8px !important }
-html.legacy .hand-top > * + * { margin-left: 10px !important }
 html.legacy .hun-float > * + * { margin-left: 6px !important }
 html.legacy .melds > * + * { margin-left: 8px !important }
 html.legacy .actions > * + * { margin-left: 9px !important }
 html.legacy .result > * + * { margin-top: 8px !important }
-html.legacy .result-body > * + * { margin-top: 8px !important }
-html.legacy .result-top > * + * { margin-left: 8px !important }
-html.legacy .result-head > * + * { margin-left: 10px !important }
 html.legacy .delta .who > * + * { margin-left: 6px !important }
 html.legacy .reveal-row > * + * { margin-left: 4px !important }
 html.legacy .chat-list > * + * { margin-top: 8px !important }
 html.legacy .chat-quick > * + * { margin-left: 6px !important }
 html.legacy .chat-input-row > * + * { margin-left: 8px !important }
 html.legacy .dice-card > * + * { margin-top: 4px !important }
-html.legacy .brand-actions > * + * { margin-left: 10px !important }
 html.legacy .topbar > * + * { margin-left: 5px !important }
 html.legacy .lb-top > * + * { margin-left: 14px !important }
 html.legacy .res .ph > * + * { margin-left: 16px !important }
@@ -2604,9 +2286,7 @@ html.legacy .res .reveal-row > * + * { margin-left: 10px !important }
 html.legacy .lk-frame > * + * { margin-top: 8px !important }
 html.legacy .lk-head > * + * { margin-left: 18px !important }
 html.legacy .lk-stats > * + * { margin-left: 18px !important }
-html.legacy #home .brand-rules > * + * { margin-left: 8px !important }
 html.legacy .lb-grid .seat .who > * + * { margin-left: 6px !important }
-html.legacy #walletModal .wallet-tier-row > * + * { margin-left: 10px !important }
 html.legacy #home .home-top > * + * { margin-left: 10px !important }
 html.legacy #home .home-top .brand > * + * { margin-left: 6px !important }
 html.legacy #home .home-actions > * + * { margin-left: 8px !important }
@@ -2627,17 +2307,13 @@ html.legacy #historyModal .hs-detail > * + * { margin-top: 8px !important }
 html.legacy .overlay .res .panel .reveal-list > * + * { margin-left: 10px !important }
 html.legacy .overlay .res .panel .reveal-row > * + * { margin-top: 5px !important }
 html.legacy .overlay .res .panel .pf > * + * { margin-left: 10px !important }
-html.legacy .overlay .res .panel .pf .pf-btns > * + * { margin-left: 8px !important }
 html.legacy #game.t2 .t2-hud.topbar > * + * { margin-left: 5px !important }
-html.legacy #game.t2 .t2-bottom.me-area .t2-mybar.me-head > * + * { margin-left: 6px !important }
-html.legacy #game.t2 .meld-side > * + * { margin-top: 5px !important }
 html.legacy #overlay .res .panel .reveal-list > * + * { margin-top: 6px !important }
 html.legacy #overlay .res .panel .reveal-row > * + * { margin-left: 10px !important }
 html.legacy #game.t2 .t2-hud > * + * { margin-left: 1vw !important }
 html.legacy #game.t2 .t2-top > * + * { margin-left: 1.4vw !important }
 html.legacy #game.t2 .t2-left > * + * { margin-top: .9vh !important }
 html.legacy #game.t2 .t2-right > * + * { margin-top: .9vh !important }
-html.legacy #game.t2 .t2-hun > * + * { margin-left: .5vw !important }
 html.legacy #game.t2 .t2-tools > * + * { margin-left: .45vw !important }
 html.legacy #game.t2 .t2-left > * + * { margin-top: .8vh !important }
 html.legacy #game.t2 .t2-right > * + * { margin-top: .8vh !important }
@@ -2652,8 +2328,6 @@ html.legacy #game.t2 .t2-mymelds > * + * { margin-left: .5vw !important }
 html.legacy #game.t2 #myHand > * + * { margin-left: .35vw !important }
 html.legacy #game.t2 #myHand > * + * { margin-left: 4px !important }
 html.legacy #game.t2 .t2-bottom.me-area > * + * { margin-left: 1.2vw !important }
-html.legacy #game.t2 .t2-mybar.me-head > * + * { margin-top: .6vh !important }
-html.legacy #game.t2 .t2-me-top > * + * { margin-left: .7vw !important }
 html.legacy #game.t2 .t2-hud > * + * { margin-left: 2vw !important }
 html.legacy #game.t2 .t2-round > * + * { margin-left: .7vw !important }
 html.legacy #game.t2 .pool-head > * + * { margin-left: .6vw !important }
@@ -2672,7 +2346,6 @@ html.legacy #home .home-actions .ibtn > * + * { margin-top: .2vh !important }
 html.legacy #settingsModal .st-foot > div > * + * { margin-left: 1vw !important }
 html.legacy #settingsModal .pcard-stats > * + * { margin-left: 2.4vw !important }
 html.legacy #settingsModal .pcard-stats div > * + * { margin-left: .4vw !important }
-html.legacy #settingsModal .pcard-btns > * + * { margin-left: 1vw !important }
 html.legacy #lobby .seat > * + * { margin-left: 1vw !important }
 html.legacy #lobby .seat .who > * + * { margin-top: .2vh !important }
 html.legacy #lobby .seat .seat-sub > * + * { margin-left: .6vw !important }
@@ -2706,8 +2379,6 @@ html.legacy .shake {
 /* 杠的震桌、骰子呼吸、金光扫过全靠动画，停了之后给个静态可见态，
    不要留下一个半透明的空壳 */
 html.legacy .act-rays { opacity: 0 !important; }
-html.legacy .dice-block .dice-face { transform:
-    none !important; }
 
 /* ==========================================================================
    v2.38 · 正文再抬一档（非牌桌页面）
@@ -2715,17 +2386,6 @@ html.legacy .dice-block .dice-face { transform:
    首页、设置、战绩、钱包、房间、结算这些页面空间宽裕，正文统一按下一档走。
    ========================================================================== */
 html .home-ver { font-size: calc(14.0px * var(--k, 1)) }
-html .mode-title { font-size: calc(17.9px * var(--k, 1)) }
-html .mode-desc { font-size: calc(14.0px * var(--k, 1)) }
-html .mode-online-btns .mode-btn { font-size: calc(14.5px * var(--k, 1)) }
-html .mode-form input { font-size: calc(15.5px * var(--k, 1)) }
-html .mode-form .btn { font-size: calc(15.5px * var(--k, 1)) }
-html .mode-mask b { font-size: calc(17.9px * var(--k, 1)) }
-html .mode-mask em { font-size: calc(14.5px * var(--k, 1)) }
-html .player-chip { font-size: calc(14.5px * var(--k, 1)) }
-html .chip-face { font-size: calc(16.5px * var(--k, 1)) }
-html .chip-score { font-size: calc(16.5px * var(--k, 1)) }
-html .chip-score-unit { font-size: calc(14.0px * var(--k, 1)) }
 html .modal-head h2 { font-size: calc(23.1px * var(--k, 1)) }
 html .set-tab { font-size: calc(15.5px * var(--k, 1)) }
 html .set-group h3 { font-size: calc(14.0px * var(--k, 1)) }
@@ -2734,23 +2394,14 @@ html .set-inline-unit { font-size: calc(15.5px * var(--k, 1)) }
 html .skin-card { font-size: calc(14.5px * var(--k, 1)) }
 html .skin-reset { font-size: calc(14.0px * var(--k, 1)) }
 html .set-radio-row label { font-size: calc(14.5px * var(--k, 1)) }
-html .history-tip { font-size: calc(14.5px * var(--k, 1)) }
 html .history-row { font-size: calc(14.5px * var(--k, 1)) }
 html .history-hand { font-size: calc(14.0px * var(--k, 1)) }
 html .history-empty { font-size: calc(15.5px * var(--k, 1)) }
-html .history-share { font-size: calc(14.5px * var(--k, 1)) }
-html .name-row .avatar-face { font-size: calc(18.9px * var(--k, 1)); line-height: calc(37.8px * var(--k, 1)) !important }
-html .name-row .avatar-caption { font-size: calc(14.0px * var(--k, 1)) }
 html .name-field-label { font-size: calc(14.0px * var(--k, 1)) }
 html .name-row .name-input { font-size: calc(14.5px * var(--k, 1)) }
-html .name-edit-btn { font-size: calc(14.0px * var(--k, 1)); line-height: calc(25.5px * var(--k, 1)) !important }
 html .title-pick { font-size: calc(14.5px * var(--k, 1)) }
 html .title-pick-label { font-size: calc(14.0px * var(--k, 1)) }
 html .title-pick-caret { font-size: calc(14.0px * var(--k, 1)) }
-html .avatar-tip { font-size: calc(14.0px * var(--k, 1)) }
-html .profile-line { font-size: calc(15.5px * var(--k, 1)) }
-html .profile-line b { font-size: calc(16.5px * var(--k, 1)) }
-html .profile-points { font-size: calc(14.0px * var(--k, 1)) }
 html .avatar-cell { font-size: calc(23.1px * var(--k, 1)) }
 html .avatar-upload-ico { font-size: calc(18.0px * var(--k, 1)) }
 html .avatar-upload-txt { font-size: calc(14.0px * var(--k, 1)) }
@@ -2763,7 +2414,6 @@ html .seat .avatar { font-size: calc(16.5px * var(--k, 1)) }
 html .seat .who { font-size: calc(16.5px * var(--k, 1)) }
 html .seat .kick-btn { font-size: calc(14.0px * var(--k, 1)) }
 html .rv-who { font-size: calc(13.0px * var(--k, 1)) }
-html .result-top .btn { font-size: calc(14.5px * var(--k, 1)) }
 html .result h2 { font-size: calc(18.9px * var(--k, 1)) }
 html .result .summary { font-size: calc(14.0px * var(--k, 1)) }
 html .result .deltas { font-size: calc(14.5px * var(--k, 1)) }
@@ -2780,17 +2430,6 @@ html .chat-chip { font-size: calc(14.0px * var(--k, 1)) }
 html .chat-input-row input { font-size: calc(14.5px * var(--k, 1)) }
 html .chat-bubble-float { font-size: calc(15.5px * var(--k, 1)) }
 html .chat-bubble-float b { font-size: calc(14.0px * var(--k, 1)) }
-html .link-back { font-size: calc(15.5px * var(--k, 1)) }
-html .link-big-stat { font-size: calc(15.5px * var(--k, 1)) }
-html .link-big-stat b { font-size: calc(18.9px * var(--k, 1)) }
-html .link-tool { font-size: calc(15.5px * var(--k, 1)) }
-html .link-tip { font-size: calc(15.5px * var(--k, 1)) }
-html .link-end-box h3 { font-size: calc(23.1px * var(--k, 1)) }
-html .link-end-stats { font-size: calc(16.5px * var(--k, 1)) }
-html .link-end-reward { font-size: calc(18.0px * var(--k, 1)) }
-html #home .mode-card .mode-title { font-size: calc(17.9px * var(--k, 1)) }
-html #home .mode-card .mode-desc { font-size: calc(14.5px * var(--k, 1)) }
-html #home .mode-online-btns .mode-btn { font-size: calc(14.5px * var(--k, 1)) }
 html #settingsModal .modal-head h2 { font-size: calc(18.9px * var(--k, 1)) }
 html #settingsModal .set-tab { font-size: calc(14.0px * var(--k, 1)) }
 html #settingsModal .hint { font-size: calc(14.0px * var(--k, 1)) }
@@ -2798,10 +2437,8 @@ html #settingsModal .skin-card { font-size: calc(14.5px * var(--k, 1)) }
 html #settingsModal .thumb-tag { font-size: calc(13.0px * var(--k, 1)) }
 html #lobby .seat .avatar { font-size: calc(14.5px * var(--k, 1)) }
 html #lobby .seat .who { font-size: calc(14.5px * var(--k, 1)) }
-html #lobby .room-code { font-size: calc(23.1px * var(--k, 1)) }
 html .seat-name { font-size: calc(18.0px * var(--k, 1)) }
-html .home-foot-links button { font-size: calc(14.0px * var(--k, 1)) }
-html .modal-head h2, .settings-head h2 { font-size: calc(21.0px * var(--k, 1)) }
+html .modal-head h2 { font-size: calc(21.0px * var(--k, 1)) }
 html .lb-top .seal { font-size: calc(24.2px * var(--k, 1)) }
 html .lb-title h1 { font-size: calc(21.0px * var(--k, 1)) }
 html .lb-title p { font-size: calc(14.0px * var(--k, 1)) }
@@ -2809,8 +2446,6 @@ html .lb-foot .hint { font-size: calc(14.0px * var(--k, 1)) }
 html .res .ph .lab { font-size: calc(14.0px * var(--k, 1)) }
 html .res .ph h2 { font-size: calc(27.3px * var(--k, 1)) }
 html .res .ph .summary { font-size: calc(14.5px * var(--k, 1)) }
-html .res .rv-head span { font-size: calc(14.0px * var(--k, 1)) }
-html .res .rv-head i { font-size: calc(13.0px * var(--k, 1)) }
 html .res .reveal-row .rv-who { font-size: calc(14.5px * var(--k, 1)) }
 html .res .reveal-row .rv-delta .up { font-size: calc(16.5px * var(--k, 1)) }
 html .res .reveal-row .rv-delta .down { font-size: calc(16.5px * var(--k, 1)) }
@@ -2825,17 +2460,12 @@ html .lk-tip { font-size: calc(14.0px * var(--k, 1)) }
 html .lk-end-card h3 { font-size: calc(23.1px * var(--k, 1)) }
 html .lk-end-card #linkEndStats { font-size: calc(16.5px * var(--k, 1)) }
 html .lk-end-reward { font-size: calc(16.5px * var(--k, 1)) }
-html #home .brand-sub { font-size: calc(14.0px * var(--k, 1)) }
-html #home .brand-rules .lbl { font-size: calc(14.0px * var(--k, 1)) }
-html #home .brand-rules .chip { font-size: calc(14.0px * var(--k, 1)) }
-html #home .mode-card .tag-rec { font-size: calc(13.0px * var(--k, 1)) }
 html .lb-grid .seat .seat-score { font-size: calc(16.5px * var(--k, 1)) }
 html .lb-grid .seat .seat-score i { font-size: calc(13.0px * var(--k, 1)) }
 html #historyModal .hs-stat b { font-size: calc(17.9px * var(--k, 1)) }
 html #historyModal .hs-stat span { font-size: calc(13.0px * var(--k, 1)) }
 html #historyModal .hs-stat i { font-size: calc(13.0px * var(--k, 1)) }
 html #historyModal .hs-count { font-size: calc(14.0px * var(--k, 1)) }
-html #settingsModal .settings-sub { font-size: calc(13.0px * var(--k, 1)) }
 html #home .home-top .brand .seal { font-size: calc(16.5px * var(--k, 1)) }
 html #home .home-top .brand h1 { font-size: calc(17.9px * var(--k, 1)) }
 html #home .home-top .brand h1 .sub { font-size: calc(13.0px * var(--k, 1)) }
@@ -2853,15 +2483,6 @@ html #home .mode .push .btn { font-size: calc(14.0px * var(--k, 1)) }
 html #settingsModal .st-head h2 { font-size: calc(18.9px * var(--k, 1)) }
 html #settingsModal .st-head p { font-size: calc(13.0px * var(--k, 1)) }
 html #settingsModal .st-tabs button { font-size: calc(14.0px * var(--k, 1)) }
-html #settingsModal .st-prof .st-ava { font-size: calc(29.4px * var(--k, 1)) }
-html #settingsModal .st-prof .st-name { font-size: calc(14.5px * var(--k, 1)) }
-html #settingsModal .st-prof .st-name i { font-size: calc(13.0px * var(--k, 1)) }
-html #settingsModal .st-prof .st-title { font-size: calc(13.0px * var(--k, 1)) }
-html #settingsModal .st-prof .st-vip b { font-size: calc(14.0px * var(--k, 1)) }
-html #settingsModal .st-prof .st-vip span { font-size: calc(13.0px * var(--k, 1)) }
-html #settingsModal .st-prof .st-stats b { font-size: calc(14.5px * var(--k, 1)) }
-html #settingsModal .st-prof .st-stats span { font-size: calc(13.0px * var(--k, 1)) }
-html #settingsModal .st-prof .st-mini { font-size: calc(13.0px * var(--k, 1)) }
 html #settingsModal .st-foot span { font-size: calc(13.0px * var(--k, 1)) }
 html #walletModal .wl-balence span { font-size: calc(13.0px * var(--k, 1)) }
 html #walletModal .wl-balence em { font-size: calc(14.0px * var(--k, 1)) }
@@ -2879,8 +2500,6 @@ html #walletModal .wl-note { font-size: calc(13.0px * var(--k, 1)) }
 html #walletModal .wl-faq div { font-size: calc(13.0px * var(--k, 1)) }
 html #walletModal .wl-faq b { font-size: calc(13.0px * var(--k, 1)) }
 html #walletModal .wl-list .wl-flow-empty { font-size: calc(13.0px * var(--k, 1)) }
-html #walletModal .wl-list .wl-flow-row { font-size: calc(13.0px * var(--k, 1)) }
-html #walletModal .wl-list .wl-flow-row .ff-date { font-size: calc(13.0px * var(--k, 1)) }
 html #walletModal .wl-tier .wl-tier-item { font-size: calc(13.0px * var(--k, 1)) }
 html #walletModal .wl-tier .wl-tier-item b { font-size: calc(14.0px * var(--k, 1)) }
 html #walletModal .wl-tier .wl-tier-item u { font-size: calc(13.0px * var(--k, 1)) }
@@ -2889,10 +2508,6 @@ html #historyModal .hs-head h2 { font-size: calc(17.9px * var(--k, 1)) }
 html #historyModal .hs-head p { font-size: calc(13.0px * var(--k, 1)) }
 html #historyModal .hs-filter button { font-size: calc(13.0px * var(--k, 1)) }
 html #historyModal .hs-filter button b { font-size: calc(13.0px * var(--k, 1)) }
-html #historyModal .hs-list .history-row .r-wind { font-size: calc(13.0px * var(--k, 1)) }
-html #historyModal .hs-list .history-row .r-title { font-size: calc(14.0px * var(--k, 1)) }
-html #historyModal .hs-list .history-row .r-sub { font-size: calc(13.0px * var(--k, 1)) }
-html #historyModal .hs-list .history-row .r-delta { font-size: calc(14.5px * var(--k, 1)) }
 html #historyModal .hs-dhead b { font-size: calc(14.0px * var(--k, 1)) }
 html #historyModal .hs-dhead span { font-size: calc(13.0px * var(--k, 1)) }
 html #historyModal .hs-fans .hf-chip { font-size: calc(13.0px * var(--k, 1)) }
@@ -2900,8 +2515,6 @@ html #historyModal .hs-btns .btn { font-size: calc(13.0px * var(--k, 1)) }
 html .overlay .res .panel .ph .lab { font-size: calc(13.0px * var(--k, 1)) }
 html .overlay .res .panel .ph h2 { font-size: calc(23.1px * var(--k, 1)) }
 html .overlay .res .panel .ph .summary { font-size: calc(13.0px * var(--k, 1)) }
-html .overlay .res .panel .rv-head { font-size: calc(13.0px * var(--k, 1)) }
-html .overlay .res .panel .rv-head i { font-size: calc(13.0px * var(--k, 1)) }
 html .overlay .res .panel .reveal-row .rv-who { font-size: calc(14.0px * var(--k, 1)) }
 html .overlay .res .panel .reveal-row .rv-flowers .rv-tag { font-size: calc(13.0px * var(--k, 1)) }
 html .overlay .res .panel .reveal-row .rv-delta { font-size: calc(15.5px * var(--k, 1)) }
@@ -2912,17 +2525,6 @@ html #home .mode.hero p { font-size: calc(14.0px * var(--k, 1)) }
 html #home .home-msg { font-size: calc(14.5px * var(--k, 1)) }
 html #overlay .res .panel .reveal-row .rv-who { font-size: calc(15.5px * var(--k, 1)) }
 html html .home-ver { font-size: calc(14.5px * var(--k, 1)) }
-html html .mode-title { font-size: calc(18.8px * var(--k, 1)) }
-html html .mode-desc { font-size: calc(14.5px * var(--k, 1)) }
-html html .mode-online-btns .mode-btn { font-size: calc(15.5px * var(--k, 1)) }
-html html .mode-form input { font-size: calc(16.5px * var(--k, 1)) }
-html html .mode-form .btn { font-size: calc(16.5px * var(--k, 1)) }
-html html .mode-mask b { font-size: calc(18.8px * var(--k, 1)) }
-html html .mode-mask em { font-size: calc(15.5px * var(--k, 1)) }
-html html .player-chip { font-size: calc(15.5px * var(--k, 1)) }
-html html .chip-face { font-size: calc(18.0px * var(--k, 1)) }
-html html .chip-score { font-size: calc(16.5px * var(--k, 1)) }
-html html .chip-score-unit { font-size: calc(14.5px * var(--k, 1)) }
 html html .modal-head h2 { font-size: calc(24.3px * var(--k, 1)) }
 html html .set-tab { font-size: calc(16.5px * var(--k, 1)) }
 html html .set-group h3 { font-size: calc(14.5px * var(--k, 1)) }
@@ -2931,23 +2533,14 @@ html html .set-inline-unit { font-size: calc(16.5px * var(--k, 1)) }
 html html .skin-card { font-size: calc(15.5px * var(--k, 1)) }
 html html .skin-reset { font-size: calc(14.5px * var(--k, 1)) }
 html html .set-radio-row label { font-size: calc(15.5px * var(--k, 1)) }
-html html .history-tip { font-size: calc(15.5px * var(--k, 1)) }
 html html .history-row { font-size: calc(15.5px * var(--k, 1)) }
 html html .history-hand { font-size: calc(14.5px * var(--k, 1)) }
 html html .history-empty { font-size: calc(16.5px * var(--k, 1)) }
-html html .history-share { font-size: calc(15.5px * var(--k, 1)) }
-html html .name-row .avatar-face { font-size: calc(19.8px * var(--k, 1)); line-height: calc(39.6px * var(--k, 1)) !important }
-html html .name-row .avatar-caption { font-size: calc(14.5px * var(--k, 1)) }
 html html .name-field-label { font-size: calc(14.5px * var(--k, 1)) }
 html html .name-row .name-input { font-size: calc(15.5px * var(--k, 1)) }
-html html .name-edit-btn { font-size: calc(14.5px * var(--k, 1)); line-height: calc(26.3px * var(--k, 1)) !important }
 html html .title-pick { font-size: calc(15.5px * var(--k, 1)) }
 html html .title-pick-label { font-size: calc(14.5px * var(--k, 1)) }
 html html .title-pick-caret { font-size: calc(14.5px * var(--k, 1)) }
-html html .avatar-tip { font-size: calc(14.5px * var(--k, 1)) }
-html html .profile-line { font-size: calc(16.5px * var(--k, 1)) }
-html html .profile-line b { font-size: calc(16.5px * var(--k, 1)) }
-html html .profile-points { font-size: calc(14.5px * var(--k, 1)) }
 html html .avatar-cell { font-size: calc(24.3px * var(--k, 1)) }
 html html .avatar-upload-ico { font-size: calc(18.0px * var(--k, 1)) }
 html html .avatar-upload-txt { font-size: calc(14.5px * var(--k, 1)) }
@@ -2960,7 +2553,6 @@ html html .seat .avatar { font-size: calc(18.0px * var(--k, 1)) }
 html html .seat .who { font-size: calc(16.5px * var(--k, 1)) }
 html html .seat .kick-btn { font-size: calc(14.5px * var(--k, 1)) }
 html html .rv-who { font-size: calc(14.5px * var(--k, 1)) }
-html html .result-top .btn { font-size: calc(15.5px * var(--k, 1)) }
 html html .result h2 { font-size: calc(19.8px * var(--k, 1)) }
 html html .result .summary { font-size: calc(14.5px * var(--k, 1)) }
 html html .result .deltas { font-size: calc(15.5px * var(--k, 1)) }
@@ -2977,17 +2569,6 @@ html html .chat-chip { font-size: calc(14.5px * var(--k, 1)) }
 html html .chat-input-row input { font-size: calc(15.5px * var(--k, 1)) }
 html html .chat-bubble-float { font-size: calc(16.5px * var(--k, 1)) }
 html html .chat-bubble-float b { font-size: calc(14.5px * var(--k, 1)) }
-html html .link-back { font-size: calc(16.5px * var(--k, 1)) }
-html html .link-big-stat { font-size: calc(16.5px * var(--k, 1)) }
-html html .link-big-stat b { font-size: calc(19.8px * var(--k, 1)) }
-html html .link-tool { font-size: calc(16.5px * var(--k, 1)) }
-html html .link-tip { font-size: calc(16.5px * var(--k, 1)) }
-html html .link-end-box h3 { font-size: calc(24.3px * var(--k, 1)) }
-html html .link-end-stats { font-size: calc(18.0px * var(--k, 1)) }
-html html .link-end-reward { font-size: calc(18.0px * var(--k, 1)) }
-html html #home .mode-card .mode-title { font-size: calc(18.8px * var(--k, 1)) }
-html html #home .mode-card .mode-desc { font-size: calc(15.5px * var(--k, 1)) }
-html html #home .mode-online-btns .mode-btn { font-size: calc(15.5px * var(--k, 1)) }
 html html #settingsModal .modal-head h2 { font-size: calc(19.8px * var(--k, 1)) }
 html html #settingsModal .set-tab { font-size: calc(14.5px * var(--k, 1)) }
 html html #settingsModal .hint { font-size: calc(14.5px * var(--k, 1)) }
@@ -2995,10 +2576,8 @@ html html #settingsModal .skin-card { font-size: calc(15.5px * var(--k, 1)) }
 html html #settingsModal .thumb-tag { font-size: calc(14.5px * var(--k, 1)) }
 html html #lobby .seat .avatar { font-size: calc(15.5px * var(--k, 1)) }
 html html #lobby .seat .who { font-size: calc(15.5px * var(--k, 1)) }
-html html #lobby .room-code { font-size: calc(24.3px * var(--k, 1)) }
 html html .seat-name { font-size: calc(18.0px * var(--k, 1)) }
-html html .home-foot-links button { font-size: calc(14.5px * var(--k, 1)) }
-html html .modal-head h2, .settings-head h2 { font-size: calc(22.1px * var(--k, 1)) }
+html html .modal-head h2 { font-size: calc(22.1px * var(--k, 1)) }
 html html .lb-top .seal { font-size: calc(25.4px * var(--k, 1)) }
 html html .lb-title h1 { font-size: calc(22.1px * var(--k, 1)) }
 html html .lb-title p { font-size: calc(14.5px * var(--k, 1)) }
@@ -3006,8 +2585,6 @@ html html .lb-foot .hint { font-size: calc(14.5px * var(--k, 1)) }
 html html .res .ph .lab { font-size: calc(14.5px * var(--k, 1)) }
 html html .res .ph h2 { font-size: calc(28.7px * var(--k, 1)) }
 html html .res .ph .summary { font-size: calc(15.5px * var(--k, 1)) }
-html html .res .rv-head span { font-size: calc(14.5px * var(--k, 1)) }
-html html .res .rv-head i { font-size: calc(14.5px * var(--k, 1)) }
 html html .res .reveal-row .rv-who { font-size: calc(15.5px * var(--k, 1)) }
 html html .res .reveal-row .rv-delta .up { font-size: calc(18.0px * var(--k, 1)) }
 html html .res .reveal-row .rv-delta .down { font-size: calc(18.0px * var(--k, 1)) }
@@ -3022,17 +2599,12 @@ html html .lk-tip { font-size: calc(14.5px * var(--k, 1)) }
 html html .lk-end-card h3 { font-size: calc(24.3px * var(--k, 1)) }
 html html .lk-end-card #linkEndStats { font-size: calc(16.5px * var(--k, 1)) }
 html html .lk-end-reward { font-size: calc(18.0px * var(--k, 1)) }
-html html #home .brand-sub { font-size: calc(14.5px * var(--k, 1)) }
-html html #home .brand-rules .lbl { font-size: calc(14.5px * var(--k, 1)) }
-html html #home .brand-rules .chip { font-size: calc(14.5px * var(--k, 1)) }
-html html #home .mode-card .tag-rec { font-size: calc(14.5px * var(--k, 1)) }
 html html .lb-grid .seat .seat-score { font-size: calc(16.5px * var(--k, 1)) }
 html html .lb-grid .seat .seat-score i { font-size: calc(14.5px * var(--k, 1)) }
 html html #historyModal .hs-stat b { font-size: calc(18.8px * var(--k, 1)) }
 html html #historyModal .hs-stat span { font-size: calc(14.5px * var(--k, 1)) }
 html html #historyModal .hs-stat i { font-size: calc(14.5px * var(--k, 1)) }
 html html #historyModal .hs-count { font-size: calc(14.5px * var(--k, 1)) }
-html html #settingsModal .settings-sub { font-size: calc(14.5px * var(--k, 1)) }
 html html #home .home-top .brand .seal { font-size: calc(16.5px * var(--k, 1)) }
 html html #home .home-top .brand h1 { font-size: calc(18.8px * var(--k, 1)) }
 html html #home .home-top .brand h1 .sub { font-size: calc(14.5px * var(--k, 1)) }
@@ -3050,15 +2622,6 @@ html html #home .mode .push .btn { font-size: calc(14.5px * var(--k, 1)) }
 html html #settingsModal .st-head h2 { font-size: calc(19.8px * var(--k, 1)) }
 html html #settingsModal .st-head p { font-size: calc(14.5px * var(--k, 1)) }
 html html #settingsModal .st-tabs button { font-size: calc(14.5px * var(--k, 1)) }
-html html #settingsModal .st-prof .st-ava { font-size: calc(30.9px * var(--k, 1)) }
-html html #settingsModal .st-prof .st-name { font-size: calc(15.5px * var(--k, 1)) }
-html html #settingsModal .st-prof .st-name i { font-size: calc(14.5px * var(--k, 1)) }
-html html #settingsModal .st-prof .st-title { font-size: calc(14.5px * var(--k, 1)) }
-html html #settingsModal .st-prof .st-vip b { font-size: calc(14.5px * var(--k, 1)) }
-html html #settingsModal .st-prof .st-vip span { font-size: calc(14.5px * var(--k, 1)) }
-html html #settingsModal .st-prof .st-stats b { font-size: calc(15.5px * var(--k, 1)) }
-html html #settingsModal .st-prof .st-stats span { font-size: calc(14.5px * var(--k, 1)) }
-html html #settingsModal .st-prof .st-mini { font-size: calc(14.5px * var(--k, 1)) }
 html html #settingsModal .st-foot span { font-size: calc(14.5px * var(--k, 1)) }
 html html #walletModal .wl-balence span { font-size: calc(14.5px * var(--k, 1)) }
 html html #walletModal .wl-balence em { font-size: calc(14.5px * var(--k, 1)) }
@@ -3076,8 +2639,6 @@ html html #walletModal .wl-note { font-size: calc(14.5px * var(--k, 1)) }
 html html #walletModal .wl-faq div { font-size: calc(14.5px * var(--k, 1)) }
 html html #walletModal .wl-faq b { font-size: calc(14.5px * var(--k, 1)) }
 html html #walletModal .wl-list .wl-flow-empty { font-size: calc(14.5px * var(--k, 1)) }
-html html #walletModal .wl-list .wl-flow-row { font-size: calc(14.5px * var(--k, 1)) }
-html html #walletModal .wl-list .wl-flow-row .ff-date { font-size: calc(14.5px * var(--k, 1)) }
 html html #walletModal .wl-tier .wl-tier-item { font-size: calc(14.5px * var(--k, 1)) }
 html html #walletModal .wl-tier .wl-tier-item b { font-size: calc(14.5px * var(--k, 1)) }
 html html #walletModal .wl-tier .wl-tier-item u { font-size: calc(14.5px * var(--k, 1)) }
@@ -3086,10 +2647,6 @@ html html #historyModal .hs-head h2 { font-size: calc(18.8px * var(--k, 1)) }
 html html #historyModal .hs-head p { font-size: calc(14.5px * var(--k, 1)) }
 html html #historyModal .hs-filter button { font-size: calc(14.5px * var(--k, 1)) }
 html html #historyModal .hs-filter button b { font-size: calc(14.5px * var(--k, 1)) }
-html html #historyModal .hs-list .history-row .r-wind { font-size: calc(14.5px * var(--k, 1)) }
-html html #historyModal .hs-list .history-row .r-title { font-size: calc(14.5px * var(--k, 1)) }
-html html #historyModal .hs-list .history-row .r-sub { font-size: calc(14.5px * var(--k, 1)) }
-html html #historyModal .hs-list .history-row .r-delta { font-size: calc(15.5px * var(--k, 1)) }
 html html #historyModal .hs-dhead b { font-size: calc(14.5px * var(--k, 1)) }
 html html #historyModal .hs-dhead span { font-size: calc(14.5px * var(--k, 1)) }
 html html #historyModal .hs-fans .hf-chip { font-size: calc(14.5px * var(--k, 1)) }
@@ -3097,8 +2654,6 @@ html html #historyModal .hs-btns .btn { font-size: calc(14.5px * var(--k, 1)) }
 html html .overlay .res .panel .ph .lab { font-size: calc(14.5px * var(--k, 1)) }
 html html .overlay .res .panel .ph h2 { font-size: calc(24.3px * var(--k, 1)) }
 html html .overlay .res .panel .ph .summary { font-size: calc(14.5px * var(--k, 1)) }
-html html .overlay .res .panel .rv-head { font-size: calc(14.5px * var(--k, 1)) }
-html html .overlay .res .panel .rv-head i { font-size: calc(14.5px * var(--k, 1)) }
 html html .overlay .res .panel .reveal-row .rv-who { font-size: calc(14.5px * var(--k, 1)) }
 html html .overlay .res .panel .reveal-row .rv-flowers .rv-tag { font-size: calc(14.5px * var(--k, 1)) }
 html html .overlay .res .panel .reveal-row .rv-delta { font-size: calc(16.5px * var(--k, 1)) }
@@ -3117,9 +2672,6 @@ html html #overlay .res .panel .reveal-row .rv-who { font-size: calc(16.5px * va
    ========================================================================== */
 #home .mode.hero h3,
 #home .mode.hero p { max-width: 100% !important; }
-#home .mode.hero .mode-desc,
-#home .mode.hero p:not(.mode-title) { font-size: calc(13px * var(--k, 1)); }
-#home .mode-card .mode-desc { font-size: calc(13px * var(--k, 1)); }
 
 /* ==========================================================================
    v2.40 · 房间顶栏「4 人桌」标签
@@ -3128,28 +2680,6 @@ html html #overlay .res .panel .reveal-row .rv-who { font-size: calc(16.5px * va
    ========================================================================== */
 #lobby .lb-top-right { flex-wrap: nowrap !important; }
 #lobby .lb-top-right .chip { font-size: calc(12px * var(--k, 1)); white-space: nowrap !important; }
-
-/* ==========================================================================
-   v2.41 · 钱包页字号退回第一档
-   这一屏是最密的：余额、5 档金额、支付方式、大按钮、两行提示都挤在 379 CSS 高里。
-   第二档会把它顶出卡片，退回第一档（仍比 2.0.53 大 10~20%），并允许极端机型滚动。
-   ========================================================================== */
-html .wallet-entry-score { font-size: calc(15.0px * var(--k, 1)) }
-html .wallet-entry-unit { font-size: calc(12.5px * var(--k, 1)) }
-html .wallet-balance-label { font-size: calc(13.5px * var(--k, 1)) }
-html .wallet-balance-value { font-size: calc(23.1px * var(--k, 1)) }
-html .wallet-balance-unit { font-size: calc(13.5px * var(--k, 1)) }
-html .wallet-rate-inline { font-size: calc(13.5px * var(--k, 1)) }
-html .wallet-pick b { font-size: calc(15.0px * var(--k, 1)) }
-html .wallet-pick span { font-size: calc(12.5px * var(--k, 1)) }
-html .wallet-pick em { font-size: calc(12.5px * var(--k, 1)) }
-html .wallet-preview { font-size: calc(15.0px * var(--k, 1)) }
-html .wallet-preview b { font-size: calc(17.9px * var(--k, 1)) }
-html .wallet-channel b { font-size: calc(15.0px * var(--k, 1)) }
-html .wallet-channel-ico { font-size: calc(13.5px * var(--k, 1)); line-height: calc(24.8px * var(--k, 1)) !important }
-html .wallet-card .field > label { font-size: calc(13.5px * var(--k, 1)) }
-html #walletModal .wallet-tier-t { font-size: calc(12.5px * var(--k, 1)) }
-html #walletModal .wallet-tier-row { font-size: calc(12.5px * var(--k, 1)) }
 html #walletModal .wl-balence span { font-size: calc(12.0px * var(--k, 1)) }
 html #walletModal .wl-balence b { font-size: calc(31.5px * var(--k, 1)) }
 html #walletModal .wl-balence em { font-size: calc(12.5px * var(--k, 1)) }
@@ -3167,8 +2697,6 @@ html #walletModal .wl-note { font-size: calc(12.0px * var(--k, 1)) }
 html #walletModal .wl-faq div { font-size: calc(12.0px * var(--k, 1)) }
 html #walletModal .wl-faq b { font-size: calc(12.0px * var(--k, 1)) }
 html #walletModal .wl-list .wl-flow-empty { font-size: calc(12.0px * var(--k, 1)) }
-html #walletModal .wl-list .wl-flow-row { font-size: calc(12.0px * var(--k, 1)) }
-html #walletModal .wl-list .wl-flow-row .ff-date { font-size: calc(12.0px * var(--k, 1)) }
 html #walletModal .wl-tier .wl-tier-item { font-size: calc(12.0px * var(--k, 1)) }
 html #walletModal .wl-tier .wl-tier-item b { font-size: calc(12.5px * var(--k, 1)) }
 html #walletModal .wl-tier .wl-tier-item u { font-size: calc(12.0px * var(--k, 1)) }
@@ -3423,13 +2951,11 @@ html.legacy #game.t2 .t2-act button { font-size: 17px; }
 #game.t2 .t2-cap-name { font-size: calc(14px * var(--k, 1)); line-height: 1.2 !important; }
 #game.t2 .t2-cap-title { font-size: calc(11px * var(--k, 1)); }
 #game.t2 .t2-cap-vip { font-size: calc(10px * var(--k, 1)); }
-#game.t2 .t2-cap-wind,
 #game.t2 .t2-cap-role { font-size: calc(11px * var(--k, 1)); }
 #game.t2 .t2-cap-score { font-size: calc(15px * var(--k, 1)); }
 #game.t2 .t2-cap-unit { font-size: calc(10px * var(--k, 1)); }
 #game.t2 .t2-cap-ting,
 #game.t2 .t2-cap-ting2 { font-size: calc(11.5px * var(--k, 1)); }
-#game.t2 .t2-center-turn,
 #game.t2 #centerTurn { font-size: calc(13px * var(--k, 1)); }
 #game.t2 #turnClock { font-size: calc(12px * var(--k, 1)); }
 #game.t2 .t2-melds .tag,
@@ -4198,15 +3724,6 @@ html.legacy #home #btnSingleStart::after { animation: none !important; opacity: 
     overflow: hidden !important;
     text-overflow: ellipsis !important;
 }
-/* 金底上的赢家行：所有小字换成深棕，才看得见 */
-#overlay .res .panel .reveal-row.winner .pt-tag {
-    color: #4a3106 !important;
-    border-color: rgba(74, 49, 6, .45) !important;
-}
-#overlay .res .panel .reveal-row.winner .win-tag {
-    background: #3a2a08 !important;
-    color: #ffd873 !important;
-}
 #overlay .res .panel .reveal-row.winner .rv-who {
     padding: 2px 6px !important;
     border-radius: 8px !important;
@@ -4400,18 +3917,6 @@ html.legacy #home #btnSingleStart::after { animation: none !important; opacity: 
 /* 底部手牌带：台面换成亮照片（仙门神话这种）时，米白牌会糊进背景，这里把暗纱加厚一点 */
 #game.t2 .t2-bottom.me-area {
     background: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, .26) 16%, rgba(0, 0, 0, .55) 100%) !important;
-}
-
-/* ---------- 2) 牌河：薄暗纱，透出台面 ---------- */
-#game.t2 .t2-river {
-    background:
-        radial-gradient(ellipse at 50% 42%, rgba(255, 255, 255, .05) 0%, rgba(0, 0, 0, .16) 58%, rgba(0, 0, 0, .34) 100%) !important;
-}
-
-/* 浅色台面（花季四时 / 搞笑麻将）：牌是米白的，得给牌一圈暗边才不糊在桌上 */
-html body[data-desk="img-花季四时"] .tile:not(.selected),
-html body[data-desk="img-搞笑麻将"] .tile:not(.selected) {
-    box-shadow: 0 0 0 1px rgba(70, 52, 24, .38), 0 4px 10px rgba(0, 0, 0, .45);
 }
 
 /* ---------- 3) 深色牌面：字下面垫象牙牌心 ---------- */
@@ -4618,16 +4123,6 @@ html body[data-theme^="img-"] #overlay .res .panel .reveal-row .rv-delta .rv-bre
 }
 #walletModal .wl-mig-input::placeholder { color: rgba(230, 226, 214, .45); }
 
-/* ===== 2.0.140 · 结算行第二行小字：胡牌那家「牌型 · 底分 × 倍数 = 多少分」（O-12/O-32）=====
-   第一行是「花 +2 · 杠 +4 · 胡 -6」三笔明细，第二行才说这笔胡牌是怎么乘出来的。
-   两行都沿用 .rv-break 的块级小字，只把这行提亮一点，跟明细区分开。 */
-#overlay .res .panel .reveal-row .rv-delta .rv-calc {
-    color: #ffd873 !important;
-}
-html body[data-theme^="img-"] #overlay .res .panel .reveal-row .rv-delta .rv-calc {
-    color: #6a4a10 !important;
-}
-
 /* ==========================================================================
    O-17 · 字号三档：标准（默认，保持现状）/ 大 / 特大
    只放「要读的句子」和「要认的牌面数字」，不碰任何尺寸、间距、牌宽：
@@ -4652,9 +4147,6 @@ html body[data-theme^="img-"] #overlay .res .panel .reveal-row .rv-delta .rv-cal
     background: linear-gradient(180deg, rgba(255, 216, 115, .28), rgba(255, 216, 115, .12));
     color: #ffe6a8;
 }
-
-/* 大 */
-html[data-font="big"] .tile .num { font-size: calc(14px * var(--k, 1)); }
 html[data-font="big"] #game.t2 .t2-act .act { font-size: calc(18.5px * var(--k, 1)); }
 html[data-font="big"] .chat-msg { font-size: calc(15px * var(--k, 1)); }
 html[data-font="big"] .reveal-row .rv-who { font-size: calc(17.5px * var(--k, 1)); }
@@ -4671,9 +4163,6 @@ html[data-font="big"] #settingsModal .name-input { font-size: calc(17.5px * var(
 html[data-font="big"] #home .mode h3 { font-size: calc(18px * var(--k, 1)); }
 html[data-font="big"] #home .mode p { font-size: calc(15.5px * var(--k, 1)); }
 html[data-font="big"] #home .home-rules .chip { font-size: calc(15.5px * var(--k, 1)); }
-
-/* 特大 */
-html[data-font="huge"] .tile .num { font-size: calc(15.5px * var(--k, 1)); }
 html[data-font="huge"] #game.t2 .t2-act .act { font-size: calc(20.5px * var(--k, 1)); }
 html[data-font="huge"] .chat-msg { font-size: calc(16.5px * var(--k, 1)); }
 html[data-font="huge"] .reveal-row .rv-who { font-size: calc(19.5px * var(--k, 1)); }
@@ -4950,10 +4439,8 @@ html.legacy #game.t2 > .t2-tip { display: none !important; }
    ========================================================================== */
 
 /* 卡里的说明句（含 hero 卡那条权重更高的规则） */
-html[data-font="big"] #home .mode p,
-html[data-font="big"] #home .mode.hero p:not(.mode-title) { font-size: calc(16px * var(--k, 1)); }
-html[data-font="huge"] #home .mode p,
-html[data-font="huge"] #home .mode.hero p:not(.mode-title) { font-size: calc(17.5px * var(--k, 1)); }
+html[data-font="big"] #home .mode p { font-size: calc(16px * var(--k, 1)); }
+html[data-font="huge"] #home .mode p { font-size: calc(17.5px * var(--k, 1)); }
 
 /* 标题下那行小字（仙门神话 · 一桌四人 · 混牌翻番）：四档原来都写死 2vh≈8px */
 html[data-font="big"] #home .home-top .brand .sub { font-size: 2.5vh; }
@@ -5424,14 +4911,6 @@ html.legacy #home .mode .net-art .n:not(.ok)::before { animation: none !importan
 #home #lkHomeBoard .lk-hole {
     max-width: 100% !important;
     margin: 0 auto !important;
-}
-/* 第 12 格补一个占位，凑满 6x2；纯占位，不吃点击也不画东西 */
-#home #lkHomeBoard .lk-filler {
-    display: block;
-    width: 100%;
-    height: 100%;
-    visibility: hidden;
-    pointer-events: none;
 }
 
 /* ==========================================================================
@@ -6515,3 +5994,103 @@ html[data-font="huge"] #settingsModal .st-foot > span {
         border-radius: 12px !important;
     }
 }
+/* ==========================================================================
+   2.1.11 · 麻将接龙 + 小游戏选择弹窗字号（标准 / 大 / 特大三档）
+   ========================================================================== */
+html #solitaire .sol-title h2 { font-size: calc(23.1px * var(--k, 1)); }
+html #solitaire .sol-title p { font-size: calc(12.5px * var(--k, 1)); }
+html #solitaire .sol-stat span { font-size: calc(12.0px * var(--k, 1)); }
+html #solitaire .sol-stat b { font-size: calc(21.0px * var(--k, 1)); }
+html #solitaire .sol-tip { font-size: calc(12.5px * var(--k, 1)); }
+html #solitaire .sol-shape-btn { font-size: calc(12.5px * var(--k, 1)); }
+html #solitaire .sol-shape-opt-txt b { font-size: calc(14.0px * var(--k, 1)); }
+html #solitaire .sol-shape-opt-txt i { font-size: calc(11.5px * var(--k, 1)); }
+html #solitaire .sol-end-card h3 { font-size: calc(23.1px * var(--k, 1)); }
+html #solitaire .sol-end-card p { font-size: calc(15.0px * var(--k, 1)); }
+html #solitaire .sol-end-card .sol-end-reward { font-size: calc(16.5px * var(--k, 1)); }
+html #linkPickModal .lp-ico { font-size: calc(21.0px * var(--k, 1)); }
+html #linkPickModal .lp-txt b { font-size: calc(18.0px * var(--k, 1)); }
+html #linkPickModal .lp-txt i { font-size: calc(12.5px * var(--k, 1)); }
+
+html[data-font="big"] #solitaire .sol-title h2 { font-size: calc(25.11px * var(--k, 1)); }
+html[data-font="big"] #solitaire .sol-title p { font-size: calc(16.0px * var(--k, 1)); }
+html[data-font="big"] #solitaire .sol-stat span { font-size: calc(15.0px * var(--k, 1)); }
+html[data-font="big"] #solitaire .sol-stat b { font-size: calc(23.0px * var(--k, 1)); }
+html[data-font="big"] #solitaire .sol-tip { font-size: calc(16.0px * var(--k, 1)); }
+html[data-font="big"] #solitaire .sol-shape-btn { font-size: calc(14.5px * var(--k, 1)); }
+html[data-font="big"] #solitaire .sol-shape-opt-txt b { font-size: calc(16.0px * var(--k, 1)); }
+html[data-font="big"] #solitaire .sol-shape-opt-txt i { font-size: calc(13.5px * var(--k, 1)); }
+html[data-font="big"] #solitaire .sol-end-card h3 { font-size: calc(25.11px * var(--k, 1)); }
+html[data-font="big"] #solitaire .sol-end-card p { font-size: calc(17.0px * var(--k, 1)); }
+html[data-font="big"] #solitaire .sol-end-card .sol-end-reward { font-size: calc(17.5px * var(--k, 1)); }
+html[data-font="big"] #linkPickModal .lp-ico { font-size: calc(23.0px * var(--k, 1)); }
+html[data-font="big"] #linkPickModal .lp-txt b { font-size: calc(20.0px * var(--k, 1)); }
+html[data-font="big"] #linkPickModal .lp-txt i { font-size: calc(16.0px * var(--k, 1)); }
+
+html[data-font="huge"] #solitaire .sol-title h2 { font-size: calc(26.61px * var(--k, 1)); }
+html[data-font="huge"] #solitaire .sol-title p { font-size: calc(17.5px * var(--k, 1)); }
+html[data-font="huge"] #solitaire .sol-stat span { font-size: calc(16.5px * var(--k, 1)); }
+html[data-font="huge"] #solitaire .sol-stat b { font-size: calc(24.5px * var(--k, 1)); }
+html[data-font="huge"] #solitaire .sol-tip { font-size: calc(17.5px * var(--k, 1)); }
+html[data-font="huge"] #solitaire .sol-shape-btn { font-size: calc(15.5px * var(--k, 1)); }
+html[data-font="huge"] #solitaire .sol-shape-opt-txt b { font-size: calc(17.0px * var(--k, 1)); }
+html[data-font="huge"] #solitaire .sol-shape-opt-txt i { font-size: calc(14.5px * var(--k, 1)); }
+html[data-font="huge"] #solitaire .sol-end-card h3 { font-size: calc(26.61px * var(--k, 1)); }
+html[data-font="huge"] #solitaire .sol-end-card p { font-size: calc(18.5px * var(--k, 1)); }
+html[data-font="huge"] #solitaire .sol-end-card .sol-end-reward { font-size: calc(18.5px * var(--k, 1)); }
+html[data-font="huge"] #linkPickModal .lp-ico { font-size: calc(24.0px * var(--k, 1)); }
+html[data-font="huge"] #linkPickModal .lp-txt b { font-size: calc(21.5px * var(--k, 1)); }
+html[data-font="huge"] #linkPickModal .lp-txt i { font-size: calc(17.5px * var(--k, 1)); }
+/* ==========================================================================
+   2.1.12 · 麻将碰碰消 + 记忆牌挑战字号（标准 / 大 / 特大三档）
+   ========================================================================== */
+html #pengpeng .pp-title h2,
+html #memory .mem-title h2 { font-size: calc(23.1px * var(--k, 1)); }
+html #pengpeng .pp-title p,
+html #memory .mem-title p { font-size: calc(12.5px * var(--k, 1)); }
+html #pengpeng .pp-stat span,
+html #memory .mem-stat span { font-size: calc(12.0px * var(--k, 1)); }
+html #pengpeng .pp-stat b,
+html #memory .mem-stat b { font-size: calc(21.0px * var(--k, 1)); }
+html #pengpeng .pp-tip,
+html #memory .mem-tip { font-size: calc(12.5px * var(--k, 1)); }
+html #pengpeng .pp-end-card h3,
+html #memory .mem-end-card h3 { font-size: calc(23.1px * var(--k, 1)); }
+html #pengpeng .pp-end-card p,
+html #memory .mem-end-card p { font-size: calc(15.0px * var(--k, 1)); }
+html #pengpeng .pp-end-card .pp-end-reward,
+html #memory .mem-end-card .mem-end-reward { font-size: calc(16.5px * var(--k, 1)); }
+
+html[data-font="big"] #pengpeng .pp-title h2,
+html[data-font="big"] #memory .mem-title h2 { font-size: calc(25.11px * var(--k, 1)); }
+html[data-font="big"] #pengpeng .pp-title p,
+html[data-font="big"] #memory .mem-title p { font-size: calc(16.0px * var(--k, 1)); }
+html[data-font="big"] #pengpeng .pp-stat span,
+html[data-font="big"] #memory .mem-stat span { font-size: calc(15.0px * var(--k, 1)); }
+html[data-font="big"] #pengpeng .pp-stat b,
+html[data-font="big"] #memory .mem-stat b { font-size: calc(23.0px * var(--k, 1)); }
+html[data-font="big"] #pengpeng .pp-tip,
+html[data-font="big"] #memory .mem-tip { font-size: calc(16.0px * var(--k, 1)); }
+html[data-font="big"] #pengpeng .pp-end-card h3,
+html[data-font="big"] #memory .mem-end-card h3 { font-size: calc(25.11px * var(--k, 1)); }
+html[data-font="big"] #pengpeng .pp-end-card p,
+html[data-font="big"] #memory .mem-end-card p { font-size: calc(17.0px * var(--k, 1)); }
+html[data-font="big"] #pengpeng .pp-end-card .pp-end-reward,
+html[data-font="big"] #memory .mem-end-card .mem-end-reward { font-size: calc(17.5px * var(--k, 1)); }
+
+html[data-font="huge"] #pengpeng .pp-title h2,
+html[data-font="huge"] #memory .mem-title h2 { font-size: calc(26.61px * var(--k, 1)); }
+html[data-font="huge"] #pengpeng .pp-title p,
+html[data-font="huge"] #memory .mem-title p { font-size: calc(17.5px * var(--k, 1)); }
+html[data-font="huge"] #pengpeng .pp-stat span,
+html[data-font="huge"] #memory .mem-stat span { font-size: calc(16.5px * var(--k, 1)); }
+html[data-font="huge"] #pengpeng .pp-stat b,
+html[data-font="huge"] #memory .mem-stat b { font-size: calc(24.5px * var(--k, 1)); }
+html[data-font="huge"] #pengpeng .pp-tip,
+html[data-font="huge"] #memory .mem-tip { font-size: calc(17.5px * var(--k, 1)); }
+html[data-font="huge"] #pengpeng .pp-end-card h3,
+html[data-font="huge"] #memory .mem-end-card h3 { font-size: calc(26.61px * var(--k, 1)); }
+html[data-font="huge"] #pengpeng .pp-end-card p,
+html[data-font="huge"] #memory .mem-end-card p { font-size: calc(18.5px * var(--k, 1)); }
+html[data-font="huge"] #pengpeng .pp-end-card .pp-end-reward,
+html[data-font="huge"] #memory .mem-end-card .mem-end-reward { font-size: calc(18.5px * var(--k, 1)); }

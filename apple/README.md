@@ -1083,30 +1083,70 @@ chip 就是 v2.css 里 `rgba(255,255,255,.04)` 的原样式，两个端在同一
 版本号 `main.js 2.1.12` / `MARKETING_VERSION 2.1.12` / `CURRENT_PROJECT_VERSION 6` /
 缓存串 `20261215z12`。
 
-### 11. iOS 2.1.13：约定门禁扩到 apple/www/js
+### 11. 约定门禁扩到 apple/www/js + iOS 版号与安卓对齐
 
-scripts/check_js_conventions.mjs 原来只扫安卓 assets（43 个文件），2026-12-16 爸爸拍板
-扩到 iOS 侧 pple/www/js，两处根各自收集、报告路径带 ndroid/ 或 pple/ 前缀
-（js/views/lobby.js 和 js/screens/lobby.js 同名，不带前缀会认错）。总数 86 个文件。
+`scripts/check_js_conventions.mjs` 原来只扫安卓 assets（43 个文件），2026-12-16 爸爸拍板
+扩到 iOS 侧 `apple/www/js`，两处根各自收集、报告路径带 `android/` 或 `apple/` 前缀
+（`js/views/lobby.js` 和 `js/screens/lobby.js` 同名，不带前缀会认错）。总数 86 个文件。
 
 扩过去当场揪出 42 处单字母变量，全在 7 个 iOS 定制文件里，已逐一改成能读懂的词
 （纯改名，逻辑一行没动）：
 
 | 文件 | 改法 |
 | --- | --- |
-| core/paid-wallet.js |  → stored / cached / alance / cachedBalance |
-| core/profile.js | i→idx、d→data、→vatar、	→	itleDef、→	rimmed |
-| screens/app-back.js | i→	ipIndex |
-| screens/home.js | s→settings、d→idx、→ideoEl/mediaEl、p→playPromise、k→ootMap |
-| screens/lobby.js | h→hash、i/k→idx/seatIndex、p→player |
-| screens/result.js | 
-→
-esult（renderResult 全段）、→urstIdx、
-→dotCount、d→dot、→ngle、w/h→iewWidth/iewHeight、c/s→stepIdx/delayIdx |
-| iews/modals.js | 
-→
-esolve |
+| `core/paid-wallet.js` | `v` → `stored` / `cached` / `balance` / `cachedBalance` |
+| `core/profile.js` | `i`→`idx`、`d`→`data`、`a`→`avatar`、`t`→`titleDef`、`v`→`trimmed` |
+| `screens/app-back.js` | `i`→`tipIndex` |
+| `screens/home.js` | `s`→`settings`、`d`→`idx`、`v`→`videoEl`/`mediaEl`、`p`→`playPromise`、`k`→`footMap` |
+| `screens/lobby.js` | `h`→`hash`、`i`/`k`→`idx`/`seatIndex`、`p`→`player` |
+| `screens/result.js` | `r`→`result`（renderResult 全段）、`b`→`burstIdx`、`n`→`dotCount`、`d`→`dot`、`a`→`angle`、`w`/`h`→`viewWidth`/`viewHeight`、`c`/`s`→`stepIdx`/`delayIdx` |
+| `views/modals.js` | `r`→`resolve` |
 
-门禁：
-pm run check 全绿（语法 86 / 约定 86 / ids / ESLint 86 / 单测 24）；
-版本号 2.1.13（build 7），缓存串 20261215z13。
+门禁：`npm run check` 全绿（语法 86 / 约定 86 / ids / ESLint 86 / 单测 24）。
+
+**版本号口径（2026-12-16 爸爸定）**：iOS 版号不再自成一条线，**跟安卓已提交的版本号保持一致**
+（本轮对齐到 `2.1.13`，缓存串 `20261216z13`，与安卓已提交的 index.html 一致）。
+另外只参照**安卓已提交（committed）**的代码改动；工作区里没提交的改动可能会被撤销，不跟。
+
+### 12. iOS 2.1.13：同步安卓 2.1.10 ~ 2.1.13
+
+安卓那边连着提了四个提交，全部按「只看已提交」的口径同步过来：
+
+| 安卓提交 | 内容 |
+| --- | --- |
+| `b4366be` 2.1.10 | 清理死代码、无用参数与零引用样式（css 大瘦身） |
+| `79a76cb` 2.1.11 | 首页小游戏选择弹窗 + 麻将接龙（solitaire） |
+| `7d2865a` 2.1.12 | 麻将碰碰消（pengpeng）、记忆牌挑战（memory） |
+| `7cd1363` 2.1.13 | 接龙结算层级与自定义阵型选择 |
+
+**共享文件**：`sync-www.ps1` 整份搬 41 个文件 —— 新增 `css/solitaire.css`、`css/pengpeng.css`、
+`css/memory.css`，`js/screens/` 下 `solitaire.js`、`pengpeng.js`、`memory.js`，
+`js/views/` 下 `solitaire.js`、`pengpeng.js`、`memory.js`，以及 17 个 css 的重写、
+若干 webp 资源更新、`views/mount.js`、`screens/link.js` 等。
+
+**付费定制文件三方合并**（`git merge-file ours base theirs`，base 取 `28258a2`，全部无冲突）：
+
+| 文件 | 合并结果 |
+| --- | --- |
+| `js/screens/app-back.js` | +18 行：返回键先关 `linkPickModal`，再关 `solitaire` / `pengpeng` / `memory` |
+| `js/screens/nav.js` | `showScreen` 的屏幕数组加了 `solitaire`、`pengpeng`、`memory` |
+| `js/screens/home.js` | 安卓删的 `homeRulesText` 在 iOS 这边本来就没有，合并零差异 |
+| `js/main.js` | `init()` 里加 `safeInit('initSolitaire' / 'initPengPeng' / 'initMemory')`；`APP_VERSION = '2.1.13'` |
+| `index.html` | 插 3 个 css + 6 个 js 引用（位置与安卓一致）；缓存串统一 `20261216z13` |
+
+**买断版三条硬线复核**：三个新游都是纯本地玩法，没碰 `/api/wallet`、没有充值/广告/借分调用，
+结算文案只是本地字（「144 张牌清空，换副牌再来一局」之类）；钱包入口仍只有 `paid-wallet.js`
+和既有调用方。新包不会多出任何付费入口。
+
+**版本号**：`APP_VERSION` / `MARKETING_VERSION` = `2.1.13`（与安卓已提交一致），`CURRENT_PROJECT_VERSION` = 7。
+**门禁**：`npm run check` 全绿（语法 86+ / 约定 86+ / ids / ESLint / 单测 43）；
+`check-www-sync.ps1`：安卓 556 / iOS 557 / 跳过 19 项，清单一致。
+
+### 13. 约定门禁扩到 apple/www/js（同批）
+
+`scripts/check_js_conventions.mjs` 现在扫两处根（android + apple，共 86+ 文件），
+报告路径带端前缀。扩过去揪出 42 处单字母变量，在 7 个 iOS 定制文件里改成了能读懂的词：
+`paid-wallet.js`（`v`→`stored`/`cached`/`balance`）、`profile.js`（`i`/`d`/`a`/`t`/`v`）、
+`app-back.js`（`i`→`tipIndex`）、`home.js`（`s`→`settings`、`v`→`videoEl`/`mediaEl`、`p`→`playPromise`、`k`→`footMap`）、
+`lobby.js`（`h`→`hash`、`p`→`player`、`k`→`seatIndex`）、`result.js`（`r`→`result` 等）、
+`modals.js`（`r`→`resolve`）。纯改名，逻辑未动。

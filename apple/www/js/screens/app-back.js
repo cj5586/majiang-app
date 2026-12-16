@@ -74,6 +74,24 @@ window.appBack = function () {
     if (appLayerOpen('overlay')) {
         return 'handled';
     }
+    // 首页小游戏选择弹窗：返回键先关选择框
+    if (appLayerOpen('linkPickModal')) {
+        closeLinkPicker();
+        return 'handled';
+    }
+    // 局间休息的麻将接龙：返回键直接回首页
+    if (appLayerOpen('solitaire')) {
+        closeSolitaireGame();
+        return 'handled';
+    }
+    if (appLayerOpen('pengpeng')) {
+        closePengPengGame();
+        return 'handled';
+    }
+    if (appLayerOpen('memory')) {
+        closeMemoryGame();
+        return 'handled';
+    }
     // 局间休息的连连看：返回键直接回首页，牌局那边一点不受影响
     if (appLayerOpen('link')) {
         closeLinkGame();

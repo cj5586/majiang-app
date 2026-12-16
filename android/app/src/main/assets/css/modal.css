@@ -66,60 +66,6 @@
     overscroll-behavior: contain;
 }
 
-/* 设置分成 6 组：左边竖排 tab，右边只显示当前这一组，省出横向空间给内容 */
-.settings-card {
-    /* 设置页背景：与充值页同一套做法，底图 + 深色渐变遮罩 */
-    background-image: linear-gradient(178deg, rgba(10, 24, 19, .7), rgba(6, 15, 12, .86)),
-    url('../images/ui/shezhi.webp');
-    background-size: auto, cover;
-    background-position: center, center;
-    background-repeat: no-repeat, no-repeat;
-    display: grid;
-    grid-template-columns: 92px minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-    grid-template-areas:
-        "head head"
-        "tabs body";
-    max-width: 620px;
-    max-height: 94vh;
-}
-
-.settings-head {
-    grid-area: head;
-}
-
-/* 设置弹窗：玩家/规则/声音控制在一屏内不滚动；配色/桌面/牌面套系多，允许上下滑 */
-.settings-card .modal-body {
-    grid-area: body;
-    min-height: 0;
-    overflow: auto;
-    padding: 14px 18px 18px;
-}
-
-/* 顶部：恢复默认在左、设置居中、完成在右 */
-.settings-head {
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    align-items: center;
-    gap: 8px;
-    padding: 10px 18px;
-}
-
-.settings-head h2 {
-    grid-column: 2;
-    text-align: center;
-}
-
-.settings-reset {
-    grid-column: 1;
-    justify-self: start;
-}
-
-.settings-done {
-    grid-column: 3;
-    justify-self: end;
-}
-
 .set-tabs {
     grid-area: tabs;
     display: flex;
@@ -177,18 +123,6 @@
     margin-bottom: 8px;
 }
 
-/* 设置里显示的当前玩家 */
-.player-now {
-    margin-bottom: 12px;
-    color: var(--text-dim);
-}
-
-.player-now b {
-    color: #ffe9b8;
-    letter-spacing: 1px;
-    margin-left: 4px;
-}
-
 .set-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -227,11 +161,6 @@
 .set-inline-unit {
     color: var(--text-dim);
     flex: none;
-}
-
-.set-inline-hint {
-    margin: 0;
-    flex: 1 1 100%;
 }
 
 .set-row {
@@ -340,13 +269,6 @@
     color: var(--gold);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
-}
-
-/* 牌搭子试听：三个小人并排，点一下就用自己的嗓子念一句 */
-.ai-voices {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
 }
 
 .ai-voice {
@@ -839,224 +761,6 @@
 
 /* ---------------------------- 充值弹窗 ---------------------------- */
 
-.wallet-card {
-    max-width: 600px;
-    /* 充值页背景：底图铺满圆角卡片，上面压一层深色渐变保证文字可读。
-       老内核不认 inset/clamp，这里只用 background-image/size/position 这些 Chrome 76 认识的属性 */
-    background-image: linear-gradient(178deg, rgba(10, 24, 19, .68), rgba(6, 15, 12, .84)),
-    url('../images/ui/chongzhi.webp');
-    background-size: auto, cover;
-    background-position: center, center;
-    background-repeat: no-repeat, no-repeat;
-    /* 一页展示全，不让弹窗内部滚动 */
-    max-height: 92vh;
-}
-
-/* 顶部：取消在左、充值居中、去支付在右，两个操作按钮放上角，不再放底部 */
-.wallet-head {
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    align-items: center;
-    gap: 8px;
-    padding: 10px 16px;
-}
-
-.wallet-head h2 {
-    grid-column: 2;
-    text-align: center;
-}
-
-.wallet-cancel {
-    grid-column: 1;
-    justify-self: start;
-}
-
-.wallet-pay {
-    grid-column: 3;
-    justify-self: end;
-}
-
-/* 充值弹窗不需要滚动条：内容控制在一屏内 */
-.wallet-card .modal-body {
-    overflow: visible;
-    padding: 14px 18px;
-}
-
-.wallet-balance {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-    padding: 10px 14px;
-    border-radius: 12px;
-    border: 1px solid rgba(227, 195, 123, .3);
-    background: radial-gradient(circle at 15% 0%, rgba(227, 195, 123, .16), transparent 60%),
-    rgba(255, 255, 255, .04);
-    flex-wrap: wrap;
-    row-gap: 4px;
-}
-
-.wallet-balance-label {
-    color: var(--text-dim);
-    letter-spacing: .5px;
-}
-
-.wallet-balance-value {
-    line-height: 1;
-    color: var(--gold);
-    font-variant-numeric: tabular-nums;
-    text-shadow: 0 2px 10px rgba(227, 195, 123, .35);
-}
-
-.wallet-balance-unit {
-    color: var(--text-dim);
-}
-
-/* 费率说明紧跟在分数后面，省掉单独一行 */
-.wallet-rate-inline {
-    color: var(--text-dim);
-    margin-left: auto;
-}
-
-.wallet-rate-inline b {
-    color: var(--gold);
-}
-
-.wallet-picks {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 8px;
-    margin: 8px 0;
-}
-
-.wallet-pick {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 3px;
-    padding: 8px 4px;
-    border-radius: 12px;
-    border: 1px solid rgba(255, 255, 255, .14);
-    background: rgba(255, 255, 255, .05);
-    color: var(--text);
-    font-family: inherit;
-    cursor: pointer;
-    transition: .16s;
-}
-
-
-.wallet-pick span {
-    color: var(--text-dim);
-}
-
-/* 「多送 X」小标签：让充得多的档位一眼看出甜头，空的不占位 */
-.wallet-pick em {
-    display: none;
-    font-style: normal;
-    line-height: 1;
-    padding: 2px 5px;
-    border-radius: 999px;
-    color: #3a2408;
-    background: linear-gradient(180deg, #ffe6a8, #e3c37b);
-    white-space: nowrap;
-}
-
-.wallet-pick em:not(:empty) {
-    display: block;
-}
-
-.wallet-pick:hover {
-    border-color: rgba(227, 195, 123, .55);
-}
-
-.wallet-pick.active {
-    border-color: var(--gold);
-    background: rgba(227, 195, 123, .16);
-    box-shadow: 0 0 0 1px var(--gold) inset;
-}
-
-.wallet-pick.active span {
-    color: #f7e9c6;
-}
-
-.wallet-custom {
-    display: flex;
-    gap: 12px;
-    align-items: flex-end;
-}
-
-.wallet-preview {
-    flex: none;
-    padding-bottom: 11px;
-    color: var(--text-dim);
-    white-space: nowrap;
-}
-
-.wallet-preview b {
-    color: var(--gold);
-    font-variant-numeric: tabular-nums;
-}
-
-/* 支付方式：微信 / 支付宝两颗并排，选中的那颗描金边 —— 付款渠道要让玩家一眼看清 */
-.wallet-channels {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-    margin: 8px 0 4px;
-}
-
-.wallet-channel {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: 10px 8px;
-    border-radius: 12px;
-    border: 1px solid var(--line);
-    background: rgba(255, 255, 255, .03);
-    color: var(--text);
-    font-family: inherit;
-    cursor: pointer;
-    transition: .16s;
-}
-
-.wallet-channel b {
-    font-weight: 600;
-}
-
-.wallet-channel-ico {
-    width: 22px;
-    height: 22px;
-    line-height: calc(22px * var(--k, 1));
-    text-align: center;
-    border-radius: 7px;
-    font-weight: 700;
-    color: #fff;
-}
-
-.wallet-channel-ico.wechat {
-    background: #12b83a;
-}
-
-.wallet-channel-ico.alipay {
-    background: #1677ff;
-}
-
-.wallet-channel:hover {
-    border-color: rgba(227, 195, 123, .55);
-}
-
-.wallet-channel.active {
-    border-color: var(--gold);
-    background: rgba(227, 195, 123, .16);
-    box-shadow: 0 0 0 1px var(--gold) inset;
-}
-
-/* 充值弹窗一屏展示：输入框、提示、消息都压缩一点 */
-.wallet-card .field {
-    gap: 5px;
-}
-
-
 /* AI 难度 inline 单选：强制横排三档并排显示，不换行 */
 .set-radio-row {
     display: flex;
@@ -1085,37 +789,12 @@
     accent-color: var(--gold);
 }
 
-.wallet-card .hint {
-    margin-top: 6px;
-    line-height: 1.5;
-}
-
-.wallet-card .msg {
-    margin-top: 6px;
-    min-height: 16px;
-}
-
 /* 小屏：五列排不下，皮肤缩到三列、充值档位也缩成三列，金额输入和到账提示改成上下排 */
 @media (max-width: 720px) {
     .skin-grid {
         grid-template-columns: repeat(3, 1fr);
     }
-
-    .wallet-picks {
-        grid-template-columns: repeat(5, 1fr);
-    }
-
-    .wallet-custom {
-        flex-direction: column;
-        align-items: stretch;
-    }
-
-    .wallet-preview {
-        padding-bottom: 0;
-        text-align: right;
-    }
 }
-
 
 /* ---------------------------- 设置里的帮助入口 ---------------------------- */
 
@@ -1129,32 +808,6 @@
 .set-help .btn {
     flex: 1 1 130px;
     min-width: 130px;
-}
-
-/* ---------------------------- 最近战绩 ---------------------------- */
-
-/* 一条一局压成一行：第几手 / 结果 / 进出 / 总分 / 时间，行矮了能多列几次 */
-.history-card {
-    max-width: 620px;
-    /* 和结算面板同一张底图，铺在圆角层里 */
-    background:
-        radial-gradient(120% 85% at 50% 6%, rgba(8, 20, 16, .3), rgba(5, 14, 11, .5)),
-        url('../images/result-bg.webp') center / cover no-repeat;
-}
-
-/* 战绩里点一条就回放：提示行 + 可点的行样式 */
-.history-tip {
-    margin: 0 0 6px;
-    color: rgba(255, 227, 166, .55);
-}
-
-.history-row.has-replay:active {
-    background: rgba(227, 195, 123, .08);
-}
-
-.history-row.has-replay .history-time::after {
-    content: ' ›';
-    color: rgba(227, 195, 123, .8);
 }
 
 /* 牌谱回放面板：抬头 + 牌谱列表 + 上一步 / 播放 / 下一步 */
@@ -1413,11 +1066,6 @@
     color: var(--text-dim);
 }
 
-/* 战绩面板上的「生成战绩图」按钮：比别的按钮小一点，挤在标题行里 */
-.history-share {
-    padding: 4px 12px;
-}
-
 /* ---------------------------- 战绩图预览 ---------------------------- */
 
 .share-card {
@@ -1476,15 +1124,6 @@
     white-space: pre-line;
 }
 
-/* ---------------------------- 我的档案 ---------------------------- */
-
-/* 头像、VIP、身份、称号挤在一张卡里：左边头像按钮，右边三行信息 */
-.profile-head {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-}
-
 /* 紧凑不换行 */
 .name-row {
     display: flex;
@@ -1492,50 +1131,6 @@
     align-items: center;
     flex-wrap: nowrap;
     white-space: nowrap;
-}
-
-.name-row .title-text {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 80px;
-}
-
-/* 头像块：小圆形头像 + 下面提示文字，整块居中 */
-.name-row .avatar-pick {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    width: auto;
-    height: auto;
-    margin: 0 auto;
-    padding: 6px 10px;
-    border-radius: 10px;
-    border: 1px dashed rgba(227, 195, 123, .35);
-    background: rgba(255, 255, 255, .03);
-    cursor: pointer;
-}
-
-.name-row .avatar-pick:active {
-    background: rgba(227, 195, 123, .12);
-    border-style: solid;
-}
-
-.name-row .avatar-face {
-    width: 36px;
-    height: 36px;
-    line-height: calc(36px * var(--k, 1));
-    text-align: center;
-    border-radius: 50%;
-    background: rgba(0, 0, 0, .25);
-    border: 1px solid rgba(227, 195, 123, .35);
-}
-
-/* 提示文字："点头像换" */
-.name-row .avatar-caption {
-    color: var(--text-dim);
-    line-height: 1;
 }
 
 /* 昵称输入组：标签 + 输入框 + 铅笔按钮 */
@@ -1570,32 +1165,9 @@
     cursor: default;
 }
 
-.name-edit-btn {
-    flex: none;
-    width: 22px;
-    height: 22px;
-    border-radius: 50%;
-    border: 1px solid rgba(227, 195, 123, .45);
-    background: rgba(227, 195, 123, .1);
-    color: var(--gold);
-    line-height: calc(20px * var(--k, 1));
-    text-align: center;
-    cursor: pointer;
-    padding: 0;
-}
-
-.name-edit-btn:active {
-    background: rgba(227, 195, 123, .25);
-}
-
 /* 昵称编辑中：铅笔换成勾，输入框放开 */
 .name-field.editing .name-input {
     color: #e8f1ea;
-}
-
-.name-field.editing .name-edit-btn {
-    background: rgba(227, 195, 123, .35);
-    color: #4a3510;
 }
 
 /* 称号选择按钮：带小箭头，点了弹出称号列表 */
@@ -1638,68 +1210,6 @@
     flex: none;
 }
 
-.avatar-pick {
-    position: relative;
-    width: 64px;
-    height: 64px;
-    border-radius: 50%;
-    border: 1px solid rgba(227, 195, 123, .45);
-    background: radial-gradient(circle at 30% 25%, #23463a, #0d221a);
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.avatar-pick:active {
-    transform: scale(.96);
-}
-
-.avatar-face {
-    line-height: 1;
-}
-
-/* 自定义头像：裁好的 48×48 图片铺满圆形头像框，跟 emoji 一样大 */
-.avatar-pick .avatar-img {
-    display: block;
-    width: 100%;
-    height: 100%;
-    border-radius: 50%;
-    object-fit: cover;
-}
-
-.avatar-tip {
-    position: absolute;
-    right: -2px;
-    bottom: -2px;
-    width: 22px;
-    height: 22px;
-    border-radius: 50%;
-    background: var(--gold, #e3c37b);
-    color: #20180c;
-    font-weight: 600;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.profile-meta {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-}
-
-.profile-line {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
-    color: #e8f1ea;
-}
-
-
 .tag-vip {
     padding: 1px 6px;
     border-radius: 6px;
@@ -1711,27 +1221,6 @@
     color: #20180c;
     background: linear-gradient(180deg, #f5d98e, #d9ab4f);
     border-color: transparent;
-}
-
-.tag-identity {
-    padding: 1px 6px;
-    border-radius: 6px;
-    color: #bfe3cc;
-    border: 1px solid rgba(120, 200, 150, .3);
-    background: rgba(60, 140, 90, .16);
-}
-
-.profile-points {
-    color: var(--text-dim);
-    line-height: 1.5;
-}
-
-.title-line {
-    justify-content: space-between;
-}
-
-.title-line b {
-    color: #ffe9b8;
 }
 
 .btn.small {
@@ -1914,8 +1403,7 @@
     display: none;
 }
 
-.bt-device-tip,
-.bt-empty {
+.bt-device-tip {
     margin: 0;
     line-height: 1.7;
     color: var(--text-dim, #9db3a8);
@@ -1953,12 +1441,6 @@
     opacity: .5;
     cursor: default;
 }
-
-
-/* Chrome < 84 不认 flex gap，用 margin 代替 */
-@supports not (gap: 1px) {
-}
-
 
 /* 老 WebView 兜底 */
 @supports not (aspect-ratio: 1/1) {
@@ -2051,10 +1533,5 @@
     .pill-switch > * + * { margin-left: 8px; }
     .history-row > * + * { margin-left: 8px; }
     .rules-head-actions > * + * { margin-left: 12px; }
-    .wallet-balance > * + * { margin-left: 8px; }
-    .wallet-custom > * + * { margin-left: 12px; }
-    .wallet-channel > * + * { margin-left: 8px; }
-    .profile-head > * + * { margin-left: 6px; }
-    .profile-line > * + * { margin-left: 6px; }
     .avatar-crop-actions > * + * { margin-left: 10px; }
 }

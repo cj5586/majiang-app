@@ -41,22 +41,6 @@
     flex: none;
 }
 
-.turn-text {
-    flex: 1;
-    min-width: 0;
-    text-align: center;
-    letter-spacing: 1px;
-    color: #f3e7ca;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.turn-text.urgent {
-    color: #ffb37a;
-    animation: blink .5s steps(1, end) infinite;
-}
-
 @keyframes blink {
     50% {
         opacity: .12;
@@ -120,45 +104,6 @@
     min-width: 8px;
 }
 
-/* 牌河下面一行：刚打出的那张的文字提?*/
-.pool-foot {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex: none;
-    min-height: 20px;
-    /* 手牌区往上提了约 40px，压住牌海底部；这一行留出同样的空隙?
-       牌海最后一排和这行提示就不会被手牌盖掉 */
-    margin-bottom: 40px;
-}
-
-.pool-foot .last-line {
-    flex: 1;
-    text-align: left;
-    min-height: 0;
-}
-
-/* 中间那块（混牌堆、刚打出的那张）：夹在四家牌河当?*/
-.pool-core {
-    flex: 1;
-    display: flex;
-    gap: 6px;
-    min-width: 0;
-    min-height: 0;
-}
-
-.pool-core-mid {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    min-width: 0;
-    min-height: 0;
-    overflow: hidden;
-}
-
 /* 刚打出的那张：从出牌人那边滑进自家牌河，落定后停在那?*/
 .river .tile.in {
     animation: river-in .34s cubic-bezier(.2, .85, .3, 1) both;
@@ -193,10 +138,4 @@
     .river {
         --river-w: 17px;
     }
-}
-
-
-
-/* Chrome < 84 不认 flex gap，用 margin 代替 */
-@supports not (gap: 1px) {
 }

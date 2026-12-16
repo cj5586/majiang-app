@@ -415,32 +415,9 @@
         height: 126px;
     }
 
-
     .center-dock .act {
         padding: 9px 14px;
     }
-}
-
-
-.seat-top {
-    grid-column: 2;
-    grid-row: 1;
-    display: flex;
-    justify-content: center;
-}
-
-.seat-left {
-    grid-column: 1;
-    grid-row: 2;
-    display: flex;
-    align-items: center;
-}
-
-.seat-right {
-    grid-column: 3;
-    grid-row: 2;
-    display: flex;
-    align-items: center;
 }
 
 /* ------------------------------------------------------------------
@@ -454,9 +431,6 @@
  * 这里用 .table 前缀提高特异性，免得被 wall.css / river.css 里的
  * display:flex 定义按加载顺序盖回去。
  * ------------------------------------------------------------------ */
-.table .seat-top,
-.table .seat-left,
-.table .seat-right,
 .table .wall-row,
 .table .wall-col {
     display: none;
@@ -474,38 +448,6 @@
  * 吃、碰、杠、扭都摊在左右两条窄栏里：左边我和上家，右边对家和下家。
  * 中间只留牌海，桌面才不在四角乱飞牌，自己的副露也压不到牌河。
  * ------------------------------------------------------------------ */
-
-.meld-side {
-    grid-row: 1;
-    display: grid;
-    /* 左右两栏各两家：第一家贴顶，第二家落在整栏的中间，左右完全对称 */
-    grid-template-rows: 1fr 1fr;
-    align-content: stretch;
-    gap: 6px;
-    min-width: 0;
-    min-height: 0;
-    align-self: stretch;
-    height: 100%;
-    padding: 5px;
-    border-radius: 14px;
-    background: rgba(2, 18, 12, .26);
-    border: 1px solid rgba(255, 255, 255, .06);
-    /* 副露和花牌可以排两行，别把超出的裁掉 */
-    overflow: visible;
-}
-
-/* 两家都没有副露时整栏收起，牌海就能往两边各多占 176px */
-.meld-side.hidden {
-    display: none;
-}
-
-.meld-side-left {
-    grid-column: 1;
-}
-
-.meld-side-right {
-    grid-column: 3;
-}
 
 /* 一家一个块：名字 + 副露 + 扭出去的花 */
 .side-block {
@@ -539,218 +481,6 @@
     padding: 0 1px 2px;
 }
 
-/* 东 / 南 / 西 / 北：庄家那家换成金底，一眼找得到庄 */
-.side-wind {
-    flex: none;
-    min-width: 18px;
-    height: 18px;
-    line-height: calc(18px * var(--k, 1));
-    text-align: center;
-    border-radius: 5px;
-    color: #e2d6bd;
-    background: rgba(255, 255, 255, .1);
-}
-
-.side-block.is-dealer .side-wind {
-    color: #20180a;
-    background: linear-gradient(180deg, #f2d78f, #d3aa50);
-}
-
-/* 上家 / 对家 / 下家：座位关系比风位好认，紧跟在风位后面 */
-.side-rel {
-    flex: none;
-    letter-spacing: .5px;
-    color: rgba(255, 255, 255, .34);
-}
-
-.side-name {
-    flex: 1 1 40px;
-    min-width: 0;
-    color: var(--text-dim);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-/* 积分：名字后面贴右，配色跟牌桌边上的四个分数一致（金色，零或负分转红） */
-.side-head .side-score {
-    flex: none;
-    margin-left: auto;
-    line-height: calc(16px * var(--k, 1));
-    letter-spacing: -.2px;
-}
-
-/* 庄 一个小标记，扫一眼就能找到庄家 */
-.side-mark {
-    flex: none;
-    line-height: calc(16px * var(--k, 1));
-    padding: 0 4px;
-    border-radius: 5px;
-}
-
-.side-mark.dealer {
-    color: #20180a;
-    background: linear-gradient(180deg, #f2d78f, #d3aa50);
-}
-
-/* 侧栏被压到一百三十来像素时，座位关系先让位给风位、名字和标记 */
-@media (max-width: 860px) {
-    .side-rel {
-        display: none;
-    }
-}
-
-/*
- * 侧栏副露：一行**两副**露，正好两套换行；三张的吃/碰和四张的杠都在格子里自己缩窄。
- * 原来一行一副，副露多了纵向叠起来会把半个栏高撑爆、压到下一家身上。
- */
-.meld-side .melds {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 3px 4px;
-    height: auto;
-    max-height: none;
-    flex: 0 0 auto;
-    min-height: 0;
-    overflow: visible;
-    justify-items: stretch;
-    align-content: start;
-}
-
-/* 每组吃碰杠自己一行：牌面不够宽时让牌缩窄，绝不把第四张藏起来 */
-.meld-side .meld {
-    display: flex;
-    flex-wrap: nowrap;
-    align-items: center;
-    gap: 1px;
-    padding: 0;
-    margin: 0;
-    min-width: 0;
-    max-width: 100%;
-    flex: 0 1 auto;
-    /* 侧栏不放「牌堆」底色：牌缩窄后才不会露出一大块空底座 */
-    background: none;
-    border-radius: 0;
-}
-
-/* 「扭」「暗」标签跟在牌前面，小一号省宽度 */
-.meld-side .meld .tag {
-    flex: none;
-    align-self: center;
-    line-height: calc(12px * var(--k, 1));
-    padding: 0 1px;
-    margin: 0 1px 0 0;
-}
-
-/* 侧栏牌面和牌海同尺寸（26px 宽、1.42 倍高），看着才不费劲。
-   吃 `--game-tile-w` 变量，和 river-all 的弃牌宽度绑在一起，任何断点都不会不一致 */
-.meld-side .tile.tiny,
-.meld-side .tile.small {
-    --w: var(--game-tile-w);
-    flex: 0 1 auto;
-    min-width: 10px;
-}
-
-/* 扭牌 + 扭花只占一行：都在这一条里，超宽同样靠缩窄牌面兜住 */
-.meld-side .flower-row {
-    display: flex;
-    flex-wrap: nowrap;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 1px;
-    flex: 0 0 auto;
-    max-height: none;
-    overflow: hidden;
-}
-
-.meld-side .flower-row .meld {
-    padding: 0;
-    margin: 0;
-    background: none;
-    flex: 0 1 auto;
-    min-width: 0;
-    flex-wrap: nowrap;
-    overflow: visible;
-}
-
-.meld-side .flower-row .tile.tiny,
-.meld-side .flower-row .tile.small {
-    --w: var(--game-tile-w);
-    flex: 0 1 auto;
-    min-width: 10px;
-}
-
-.opp {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    width: 100%;
-    padding: 7px 8px;
-    border-radius: 15px;
-    background: rgba(3, 20, 14, .34);
-    border: 1px solid rgba(255, 255, 255, .07);
-    transition: border-color .25s, box-shadow .25s;
-    overflow: hidden;
-}
-
-/* 顶家的牌背 / 副露高度写死，摸牌打牌只增减张数，不改变桌面高度 */
-.seat-top .opp {
-    height: 126px;
-}
-
-/* 对手副露统一小一号，保证一行副露能稳稳落在固定高度里 */
-.opp .melds .tile {
-    --w: 26px;
-}
-
-.seat-left .opp,
-.seat-right .opp {
-    max-height: 100%;
-}
-
-/* 左右两家的手牌竖着码成一列：这一列只有 124~172px 宽，横排 14 张要折成两行，
-   看着像一摊方块；竖起来顺着牌桌的边，一眼数得清还剩几张，也不跟副露抢地方。
-   手机屏两侧更窄、中间那行更矮，仍旧走横排（见 responsive.css 的 .back-row） */
-@media (min-width: 861px) {
-    .seat-left .back-row,
-    .seat-right .back-row {
-        flex-direction: column;
-        flex-wrap: nowrap;
-        align-items: center;
-        height: auto;
-        padding-left: 0;
-    }
-
-    /* 牌背按竖排缩一号、叠得紧一点：14 张一共 230px，中间那一行放得下；
-       矮屏中间那行只剩 300 出头，responsive.css 里再缩一号 */
-    .seat-left .back,
-    .seat-right .back {
-        width: 16px;
-        height: 22px;
-        margin-left: 0;
-        margin-top: -6px;
-    }
-
-    /* 第一张不往上叠，整列紧着副露排，不飘 */
-    .seat-left .back:first-child,
-    .seat-right .back:first-child {
-        margin-top: 0;
-    }
-}
-
-.opp.active {
-    border-color: rgba(227, 195, 123, .65);
-    box-shadow: 0 0 0 1px rgba(227, 195, 123, .45), 0 0 26px rgba(227, 195, 123, .16);
-}
-
-.opp-head {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    max-width: 100%;
-}
-
 .wind {
     width: 20px;
     height: 20px;
@@ -776,28 +506,9 @@
     background: linear-gradient(180deg, #f2d78f, #d3aa50);
 }
 
-.opp-name {
-    max-width: 84px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
 .score {
     color: var(--gold);
     font-variant-numeric: tabular-nums;
-}
-
-.back-row {
-    display: flex;
-    gap: 0;
-    flex-wrap: wrap;
-    justify-content: center;
-    align-content: center;
-    padding-left: 4px;
-    /* 牌背行高度固定：13 张还是 14 张都不改变对手区高度 */
-    height: 44px;
-    overflow: hidden;
 }
 
 .back {
@@ -838,10 +549,6 @@
         transform: translate(0, 0) scale(1);
         opacity: 1;
     }
-}
-
-.opp .melds {
-    justify-content: center;
 }
 
 /* 门前的花牌：已扭的亮着、待扭的浮一点，四家都显示，别人扭花也看得见 */
@@ -966,25 +673,6 @@
         opacity: 1;
         transform: none;
     }
-}
-
-/* ------------------------------ 读秒 ------------------------------ */
-/* 就一个数字，挂在牌海上面那行的最右边；不画进度条，也不再占牌桌正中 */
-.turn-clock {
-    flex: none;
-    min-width: 22px;
-    text-align: right;
-    font-weight: 800;
-    line-height: calc(18px * var(--k, 1));
-    font-variant-numeric: tabular-nums;
-    color: rgba(255, 226, 156, .95);
-    text-shadow: 0 1px 0 rgba(0, 0, 0, .5), 0 0 10px rgba(255, 200, 90, .35);
-    transition: color .25s;
-}
-
-.turn-clock.urgent {
-    color: #ff9d6e;
-    animation: clock-blink .7s steps(1, end) infinite;
 }
 
 @keyframes clock-blink {
@@ -1182,15 +870,6 @@
     color: #ffe3a6;
 }
 
-@keyframes act-video-in {
-    from {
-        opacity: 0;
-    }
-    to {
-        opacity: 1;
-    }
-}
-
 @keyframes act-banner {
     0% {
         opacity: 0;
@@ -1286,13 +965,6 @@
     }
 }
 
-/* ------------------------------ 顶栏小图标按钮（暂停 / 静音） ------------------------------ */
-.topbar .btn.icon-only {
-    padding: 5px 9px;
-    line-height: 1;
-    min-width: 34px;
-}
-
 /* ------------------------------ 暂停遮罩 ------------------------------ */
 .pause-mask {
     position: fixed;
@@ -1342,18 +1014,6 @@
     margin-top: 8px;
     padding: 10px 32px;
 }
-
-
-
-/* Chrome < 84 不认 flex gap，用 margin 代替 */
-@supports not (gap: 1px) {
-}
-
-/* ------------------------- 老 WebView 兜底 ------------------------- */
-/* clamp() 从 Chrome 79 才支持；aspect-ratio 从 Chrome 88 才支持 */
-/* OPPO A35 Android 10 自带 Chrome 76，这俩全不认 → 吃碰杠扭动画字没字号，视频层没高度 */
-@supports not (width: clamp(1px, 2vw, 3px)) {
-}
 @supports not (aspect-ratio: 1/1) {
     .act-video-mp4 { height: 169px; }
 }
@@ -1361,10 +1021,7 @@
 @supports not (gap: 1px) {
     .topbar > * + * { margin-left: 8px; }
     .center-dock .actions > * + * { margin-left: 10px; }
-    .opp-head > * + * { margin-left: 6px; }
     .side-head > * + * { margin-left: 3px; }
-    .meld-side .meld > * + * { margin-left: 1px; }
-    .meld-side .flower-row > * + * { margin-left: 1px; }
     .flower-row > * + * { margin-left: 2px; }
     .act-band > * + * { margin-left: 12px; }
     .act-video-cap > * + * { margin-left: 8px; }

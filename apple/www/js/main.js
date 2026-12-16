@@ -39,6 +39,10 @@ function init() {    // 内核太老的机器停在说明页，别再往破版�
     safeInit('bindHome', bindHome);
     // 局间休息的连连看：屏幕结构在 views/link.js，玩法与绑定在 screens/link.js
     safeInit('initLinkGame', initLinkGame);
+    // 首页小游戏选择和麻将接龙：屏幕结构在 views/solitaire.js，玩法在 screens/solitaire.js
+    safeInit('initSolitaire', initSolitaire);
+    safeInit('initPengPeng', initPengPeng);
+    safeInit('initMemory', initMemory);
     safeInit('bindTable', bindTable);
     // 档案卡与聊天都要等视图挂好、认完人再绑
     safeInit('initProfile', initProfile);
