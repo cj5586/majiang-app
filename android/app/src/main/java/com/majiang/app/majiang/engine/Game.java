@@ -980,7 +980,7 @@ public class Game {
             }
             counts[tileitem.getCode()]--;
             List<Integer> raw = HandAnalyzer.tingTiles(
-                    counts, player.getFlowers().size(), player.getMelds(), 0, settings);
+                    counts, player.getFlowers().size(), player.getMelds(), settings);
             // BUG-022：混牌能顶多个位，同一张听牌会被多条路径算出来，
             // 不去重前端就列成「5条 5条」。按编码去重，保持顺序。
             List<Integer> waits = new ArrayList<>(new LinkedHashSet<>(raw));
@@ -1039,21 +1039,17 @@ public class Game {
         counts[tile.getCode()]--;
         // counts 里混牌是按牌面记着的（只排除花牌），buildContext 会自己把混牌挑出来
         // 记进 hunCount，所以这里不用再单独传混牌张数
-        return !HandAnalyzer.tingTiles(counts, player.getFlowers().size(), player.getMelds(), 0, settings).isEmpty();
+        return !HandAnalyzer.tingTiles(counts, player.getFlowers().size(), player.getMelds(), settings).isEmpty();
     }
 
-    /** 当前可以吃的组合（每项是两张手牌的编码） */    public List<int[]> chiOptions(int seat) {
+    /** 当前可以吃的组合（每项是两张手牌的编码） */
+    public List<int[]> chiOptions(int seat) {
         List<int[]> result = new ArrayList<>();
         if (pending == null || !pending.options.containsKey(seat)
                 || !pending.options.get(seat).contains(Action.Type.CHI)) {
             return result;
         }
         return HandShape.chiCombinations(claimCounts(players.get(seat)), pending.code);
-    }
-
-    /** 玩家当前是否在等待操作 */
-    public boolean isWaitingFor(int seat) {
-        return !currentOptions(seat).isEmpty();
     }
 
     public GamePlayer playerOf(int seat) {

@@ -19,10 +19,6 @@ public final class Tile {
     public static final int FLOWER_SPRING = 34;
     public static final int FLOWER_SUMMER = 35;
 
-    public static final int SUIT_WAN = 0;
-    public static final int SUIT_TIAO = 1;
-    public static final int SUIT_TONG = 2;
-
     private static final String[] NUM_SUIT_NAME = {"万", "条", "筒"};
     private static final String[] HONOR_NAME = {"东", "南", "西", "北", "中", "发", "白"};
     private static final String[] FLOWER_NAME = {"春", "夏"};
@@ -87,11 +83,6 @@ public final class Tile {
     public static final int[] THIRTEEN_ORPHANS_KINDS = {
             0, 8, 9, 17, 18, 26, 27, 28, 29, 30, 31, 32, 33
     };
-
-    /** 参与洗牌的普通牌种类（每种 4 张） */
-    public static boolean inWall(int code) {
-        return code >= 0 && code < KIND_COUNT;
-    }
 
     /** 判断牌编码是否合法 */
     public static boolean isValid(int code) {

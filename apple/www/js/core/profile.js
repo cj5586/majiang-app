@@ -81,9 +81,9 @@ function profileName() {
 
 /** 按头像 id 找 emoji，找不到退回第一个 */
 function avatarFace(id) {
-    for (var i = 0; i < AVATARS.length; i++) {
-        if (AVATARS[i].id === id) {
-            return AVATARS[i].face;
+    for (var idx = 0; idx < AVATARS.length; idx++) {
+        if (AVATARS[idx].id === id) {
+            return AVATARS[idx].face;
         }
     }
     return AVATARS[0].face;
@@ -348,11 +348,11 @@ function currentTitle() {
  * @returns {{avatar:string,title:string,vip:number}}
  */
 function myProfileBrief() {
-    var d = PROFILE.data || {};
+    var data = PROFILE.data || {};
     return {
-        avatar: d.avatar || 'a1',
-        title: d.title || '',
-        vip: d.vip || 0
+        avatar: data.avatar || 'a1',
+        title: data.title || '',
+        vip: data.vip || 0
     };
 }
 
@@ -379,8 +379,8 @@ async function profileStats() {
     list = list || [];
     var played = list.length;
     var wins = 0;
-    for (var i = 0; i < played; i++) {
-        if (typeof histWin === 'function' ? histWin(list[i]) : false) { wins++; }
+    for (var idx = 0; idx < played; idx++) {
+        if (typeof histWin === 'function' ? histWin(list[idx]) : false) { wins++; }
     }
     return {
         played: played, wins: wins, winRate: played ? wins / played : 0,
@@ -529,9 +529,9 @@ function fillProfileStats() {
  */
 function pointsLine(points) {
     var text = '身份分 ' + points;
-    for (var i = 0; i < IDENTITY_STEPS.length; i++) {
-        if (points < IDENTITY_STEPS[i].need) {
-            text += ' · 再 ' + (IDENTITY_STEPS[i].need - points) + ' 分升' + IDENTITY_STEPS[i].name;
+    for (var idx = 0; idx < IDENTITY_STEPS.length; idx++) {
+        if (points < IDENTITY_STEPS[idx].need) {
+            text += ' · 再 ' + (IDENTITY_STEPS[idx].need - points) + ' 分升' + IDENTITY_STEPS[idx].name;
             break;
         }
     }
@@ -567,11 +567,11 @@ function toggleAvatarGrid() {
     }
     var current = (PROFILE.data || {}).avatar || 'a1';
     var html = '';
-    for (var i = 0; i < AVATARS.length; i++) {
-        var a = AVATARS[i];
+    for (var idx = 0; idx < AVATARS.length; idx++) {
+        var avatar = AVATARS[idx];
         html += '<button type="button" class="avatar-cell'
-            + (a.id === current ? ' active' : '')
-            + '" data-avatar="' + a.id + '">' + a.face + '</button>';
+            + (avatar.id === current ? ' active' : '')
+            + '" data-avatar="' + avatar.id + '">' + avatar.face + '</button>';
     }
     // 最后一个格子去相册选图：选完裁成 48×48，跟内置头像一样大
     html += '<button type="button" class="avatar-cell upload'
@@ -599,15 +599,15 @@ async function toggleTitleList() {
     var stats = await profileStats();
     var wearing = currentTitle();
     var html = '';
-    for (var i = 0; i < TITLES.length; i++) {
-        var t = TITLES[i];
-        var unlocked = t.need(stats);
+    for (var idx = 0; idx < TITLES.length; idx++) {
+        var titleDef = TITLES[idx];
+        var unlocked = titleDef.need(stats);
         html += '<div class="title-row' + (unlocked ? '' : ' locked') + '">'
-            + '<div class="title-info"><b>' + t.name + '</b><span>' + t.desc + '</span></div>'
+            + '<div class="title-info"><b>' + titleDef.name + '</b><span>' + titleDef.desc + '</span></div>'
             + (unlocked
-                ? '<button type="button" class="btn small' + (wearing === t.name ? ' ghost' : '') + '"'
-                    + ' data-title="' + t.name + '"' + (wearing === t.name ? ' disabled' : '') + '>'
-                    + (wearing === t.name ? '佩戴中' : '领取佩戴') + '</button>'
+                ? '<button type="button" class="btn small' + (wearing === titleDef.name ? ' ghost' : '') + '"'
+                    + ' data-title="' + titleDef.name + '"' + (wearing === titleDef.name ? ' disabled' : '') + '>'
+                    + (wearing === titleDef.name ? '佩戴中' : '领取佩戴') + '</button>'
                 : '<span class="title-lock">未达成</span>')
             + '</div>';
     }
@@ -709,8 +709,8 @@ function initProfile() {
             }
         });
         nameInput.addEventListener('change', function () {
-            var v = (nameInput.value || '').trim();
-            nameInput.value = v.slice(0, 8);
+            var trimmed = (nameInput.value || '').trim();
+            nameInput.value = trimmed.slice(0, 8);
             loadPlayerProfile(true);
         });
     }

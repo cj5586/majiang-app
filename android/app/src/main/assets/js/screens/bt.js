@@ -269,7 +269,6 @@ window.__btEvent = function (json) {
 
 /** 蓝牙意外断开：自动重连（最多 3 次） */
 var btReconnectCount = 0;
-var btReconnectTimer = 0;
 
 window.__btDisconnected = function (reason) {
     if (!S.roomId) {
@@ -296,7 +295,7 @@ function btTryReconnect() {
         return;
     }
     btReconnectCount++;
-    btReconnectTimer = setTimeout(function () {
+    setTimeout(function () {
         try {
             var bridge = window.MajiangNative;
             var saved = localStorage.getItem('__bt_session');

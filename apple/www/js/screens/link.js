@@ -851,7 +851,7 @@ function finishLinkGame() {
         reward.textContent = '正在上报成绩…';
     }
     show($('linkEnd'));
-    reportLinkScore(used);
+    reportLinkScore();
 }
 
 /**
@@ -886,10 +886,8 @@ function finishLinkStuck() {
 
 /**
  * 上报本局成绩：奖励多少由服务端说了算（固定 2 分、每天前 3 局）。
- *
- * @param {number} used 本局用了多少毫秒
  */
-async function reportLinkScore(used) {
+async function reportLinkScore() {
     var reward = $('linkEndReward');
     try {
         var data = await api('/api/link/report', {
@@ -897,7 +895,6 @@ async function reportLinkScore(used) {
                 playerName: walletPlayerName(),
                 pairs: LINK.pairs,
                 cleared: true,
-                durationMs: used,
                 ticket: LINK.ticket || ''
             }
         });

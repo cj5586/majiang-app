@@ -348,24 +348,22 @@ public class LocalServer extends NanoHTTPD {
         Log.i(TAG, "LAN 联机已停止");
     }
 
-    /** 是否在 LAN 模式下（0.0.0.0 监听 + WS + UDP 都在跑） */
     /** BUG-105：后端彻底起不来时通知宿主（宿主会换一台新实例并重载页面） */
     public void setOnServerBroken(Runnable cb) {
         this.onServerBroken = cb;
     }
 
-    /** 后端是否已经确定不可用（切回 localhost 三次都没起来） */
-    public boolean isServerBroken() {
-        return serverBroken;
-    }
-    public boolean isLanMode() { return lanBind;
+    /** 是否在 LAN 模式下（0.0.0.0 监听 + WS + UDP 都在跑） */
+    public boolean isLanMode() {
+        return lanBind;
     }
 
     /**
      * LAN WebSocket 服务器（可能 null；给 NativeBridge 拿 actualPort 用）
      */
     public WsServer wsServer() {
-        return wsServer; }
+        return wsServer;
+    }
 
     /** 暴露给 ApiRouter 用于触发广播 */
     public ApiRouter router() { return router; }

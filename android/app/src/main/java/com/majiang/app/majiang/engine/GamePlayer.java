@@ -225,11 +225,6 @@ public class GamePlayer {
         return flowers.size();
     }
 
-    /** 手牌（普通牌）张数 */
-    public int handSize() {
-        return hand.size();
-    }
-
     public void sortHand() {
         hand.sort((firstTile, secondTile) -> {
             if (firstTile.getCode() != secondTile.getCode()) {

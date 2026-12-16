@@ -838,13 +838,6 @@ public class MainActivity extends AppCompatActivity {
             }
         }
 
-        /** 获取本机 WiFi IP，LAN 模式下房主/加入者都能用 */
-        @JavascriptInterface
-        public String getLocalIp() {
-            String ip = LanDiscovery.getLanIp();
-            return ip == null ? "127.0.0.1" : ip;
-        }
-
         /**
          * 本机设备 token：IP + 时间戳生成，落盘 device-id.json，终身不变。
          *

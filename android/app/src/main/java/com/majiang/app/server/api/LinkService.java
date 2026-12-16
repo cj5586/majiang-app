@@ -89,7 +89,7 @@ public class LinkService extends ApiService {
      * <p>到账的分进钱包（待上桌余额），跟充值同一本账：首页立刻能看到，
      * 下次坐进牌桌时由 {@code DeviceLedger.mergeWallet} 带上桌。
      *
-     * @param body {playerName, pairs, cleared, durationMs, ticket}
+     * @param body {playerName, pairs, cleared, ticket}
      * @return {playerName, pairs, cleared, awarded, balance, playedToday, remaining, dailyLimit, message}
      */
     public ApiResult linkReport(String body) {
@@ -161,8 +161,6 @@ public class LinkService extends ApiService {
         public Integer pairs;
         /** 是否清空整盘 */
         public Boolean cleared;
-        /** 本局耗时（毫秒），只作记录 */
-        public Long durationMs;
         /** 开局时从 /api/link/start 领到的一次性票据（BUG-026） */
         public String ticket;
     }

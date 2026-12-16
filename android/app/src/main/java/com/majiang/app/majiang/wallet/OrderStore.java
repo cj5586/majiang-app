@@ -18,7 +18,7 @@ import java.util.Map;
  * 充值订单账：把每一笔充值订单记在应用私有目录的 orders.json 里。
  *
  * <p>为什么落盘：支付到账可能比玩家关页面还晚，App 被系统杀掉重开也不能把待支付的单子弄丢，
- * 不然钱收了却认不出是谁的。订单号是唯一凭据，{@link #markPaid} 保证同一笔只到账一次。
+ * 不然钱收了却认不出是谁的。订单号是唯一凭据，查单也靠它找回订单。
  *
  * <p>存档走 {@link SecureJsonFile}：带签名，直接把某笔订单改成「已到账」会被认出来
  * 并回滚到上一版。每次读写前重新从磁盘读，内存里的状态不作数。
@@ -76,29 +76,6 @@ public class OrderStore {
     public synchronized PayOrder find(String orderNo) {
         syncFromDisk();
         return orderNo == null ? null : orders.get(orderNo);
-    }
-
-    /**
-     * 把这笔订单标成已到账，并返回它。
-     *
-     * <p>到账通知可能重发好几遍，这里只让第一次成功：已经是 PAID 的返回 null，
-     * 调用方拿到 null 就别再加分，不然重发几次就多充几次。
-     *
-     * @param orderNo 订单号
-     * @param tradeNo 支付平台交易号
-     * @return 这次真正到账的订单；不存在或已到账返回 null
-     */
-    public synchronized PayOrder markPaid(String orderNo, String tradeNo) {
-        syncFromDisk();
-        PayOrder order = find(orderNo);
-        if (order == null || PayOrder.STATUS_PAID.equals(order.status)) {
-            return null;
-        }
-        order.status = PayOrder.STATUS_PAID;
-        order.paidAt = System.currentTimeMillis();
-        order.tradeNo = tradeNo;
-        flush();
-        return order;
     }
 
     /**

@@ -10,9 +10,7 @@
  *   refreshWallet(silent)   —— 刷一次分数，返回 Promise<number>
  *   paintCachedBalance()    —— 先把缓存那份摆到界面上，别让角标空着
  *   renderWalletBalance(v)  —— 把分数画到首页角标上
- *   walletStats()           —— 局数 / 胡牌数 / 胜率（服务端记的）
  *   bindWallet()            —— 付费版没有充值面板，留个空函数防调用报错
- *   openWallet()/closeWallet() —— 同上
  *   renameWallet(from, to)  —— 账本按设备 token 记分，改名不用挪账
  *
  * 分数规则（爸爸 2026-12-09 口径）：
@@ -64,25 +62,8 @@ function rememberPlayerName(name) {
  * @returns {number} 分数
  */
 function walletBalance() {
-    var v = readStore(PAID_SCORE_KEY);
-    return typeof v === 'number' ? v : PAID_START_SCORE;
-}
-
-/**
- * 局数 / 胡牌数 / 胜率（本机缓存，接口回来会覆盖）。
- *
- * @returns {{hands:number,wins:number,winRate:number}} 战绩
- */
-function walletStats() {
-    var v = readStore(PAID_STATS_KEY);
-    if (v && typeof v.hands === 'number') {
-        return {
-            hands: v.hands,
-            wins: typeof v.wins === 'number' ? v.wins : 0,
-            winRate: typeof v.winRate === 'number' ? v.winRate : 0
-        };
-    }
-    return {hands: 0, wins: 0, winRate: 0};
+    var stored = readStore(PAID_SCORE_KEY);
+    return typeof stored === 'number' ? stored : PAID_START_SCORE;
 }
 
 /**
@@ -128,21 +109,21 @@ function refreshWallet(silent) {
         + '&roomId=' + encodeURIComponent(S.roomId || '')
         + '&token=' + encodeURIComponent(S.token || '');
     return api(query).then(function (data) {
-        var v = typeof data.balance === 'number' ? data.balance : walletBalance();
-        renderWalletBalance(v);
+        var balance = typeof data.balance === 'number' ? data.balance : walletBalance();
+        renderWalletBalance(balance);
         cacheWalletStats({
             hands: data.hands,
             wins: data.wins,
             winRate: data.winRate
         });
-        return v;
+        return balance;
     }).catch(function () {
         if (!silent) {
             toast('分数读取失败，先按本机缓存显示');
         }
-        var v = walletBalance();
-        renderWalletBalance(v);
-        return v;
+        var cachedBalance = walletBalance();
+        renderWalletBalance(cachedBalance);
+        return cachedBalance;
     });
 }
 
@@ -158,16 +139,6 @@ function paintCachedBalance() {
  */
 function bindWallet() {
     /* 无充值入口 */
-}
-
-/** 兼容：万一还有老调用点喊 openWallet */
-function openWallet() {
-    toast('已购买完整版，无需再付费');
-}
-
-/** 同上 */
-function closeWallet() {
-    /* 无充值面板 */
 }
 
 /**

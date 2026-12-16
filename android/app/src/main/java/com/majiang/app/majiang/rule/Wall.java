@@ -106,10 +106,6 @@ public class Wall {
         holeStacks.clear();
     }
 
-    public void sortHands() {
-        // 无实际作用，保留语义清晰
-    }
-
     public TileItem draw() {
         // 翻开的查混牌留在牌墙上亮着，摸牌时跳过去（它已经被翻开放到桌面中间了）
         while (index < tiles.size() && (index == flippedPos || takenPos.contains(index))) {
@@ -254,16 +250,6 @@ public class Wall {
     public void undoFlip() {
         flippedPos = -1;
         flippedSlot = -1;
-    }
-
-    public List<TileItem> remainingTiles() {
-        List<TileItem> list = new ArrayList<>(tiles.size());
-        for (int index3 = index; index3 < tiles.size(); index3++) {
-            if (index3 != flippedPos && !takenPos.contains(index3)) {
-                list.add(tiles.get(index3));
-            }
-        }
-        return list;
     }
 
     public int getDiceA() {

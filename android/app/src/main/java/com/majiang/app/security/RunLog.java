@@ -52,7 +52,6 @@ public final class RunLog {
     private static volatile boolean started;
 
     /** 工具类，禁止实例化。 */
-    /** 工具类，禁止实例化。 */
     private RunLog() {
     }
 

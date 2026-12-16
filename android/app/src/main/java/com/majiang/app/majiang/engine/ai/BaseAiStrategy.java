@@ -209,11 +209,9 @@ public abstract class BaseAiStrategy implements AiStrategy {
                 continue;
             }
             int[] after = context.counts.clone();
-            boolean isHun = tile.getCode() == context.hunCode;
             after[tile.getCode()]--;
-            int afterHun = context.hun - (isHun ? 1 : 0);
             List<Integer> ting = HandAnalyzer.tingTiles(
-                    after, context.flowers, context.me.getMelds(), afterHun, context.settings);
+                    after, context.flowers, context.me.getMelds(), context.settings);
             if (ting.size() < minTing) {
                 continue;
             }

@@ -205,13 +205,13 @@ public final class HandAnalyzer {
         boolean[] anyShape = {false};
         if (ctx.getFlowerCount() == 2) {
             // 两张花牌作将（不参与顺子 / 刻子）
-            best = better(best, enumeratePair(items, hun, needMelds, PAIR_FLOWER, false, true, false,
+            best = better(best, enumeratePair(items, hun, needMelds, PAIR_FLOWER, false, true,
                     melds, pureSuit, mixedSuit, honorOnly, ctx, anyShape));
         } else {
             for (int index4 = 0; index4 < Tile.KIND_COUNT; index4++) {
                 if (items[index4] >= 2) {
                     items[index4] -= 2;
-                    best = better(best, enumeratePair(items, hun, needMelds, index4, Tile.is258(index4), false, false,
+                    best = better(best, enumeratePair(items, hun, needMelds, index4, Tile.is258(index4), false,
                             melds, pureSuit, mixedSuit, honorOnly, ctx, anyShape));
                     items[index4] += 2;
                 }
@@ -219,14 +219,14 @@ public final class HandAnalyzer {
                     // 混牌是万能牌，配一张普通牌作将时不能再按 258 卡：
                     // 手把一最后只剩一张混，摸到非 2/5/8 的牌也应该能胡
                     items[index4] -= 1;
-                    best = better(best, enumeratePair(items, hun - 1, needMelds, index4, true, false, true,
+                    best = better(best, enumeratePair(items, hun - 1, needMelds, index4, true, false,
                             melds, pureSuit, mixedSuit, honorOnly, ctx, anyShape));
                     items[index4] += 1;
                 }
             }
             if (hun >= 2) {
                 // 两张混牌可当任意 2/5/8 作将
-                best = better(best, enumeratePair(items, hun - 2, needMelds, PAIR_WILD, true, false, true,
+                best = better(best, enumeratePair(items, hun - 2, needMelds, PAIR_WILD, true, false,
                         melds, pureSuit, mixedSuit, honorOnly, ctx, anyShape));
             }
         }
@@ -297,13 +297,13 @@ public final class HandAnalyzer {
      * @return 拆牌结果，凑不成返回 null
      */
     private static Candidate enumeratePair(int[] counts, int hun, int needed, int pairCode, boolean pair258,
-                                           boolean flowerPair, boolean hunPair, List<Meld> melds,
+                                           boolean flowerPair, List<Meld> melds,
                                            boolean pureSuit, boolean mixedSuit, boolean honorOnly,
                                            WinContext ctx, boolean[] anyShape) {
         Candidate[] best = {null};
         enumerateSets(counts, hun, needed, 0, new ArrayList<>(4), sets -> {
             anyShape[0] = true;
-            Candidate cand = buildCandidate(sets, melds, pairCode, pair258, flowerPair, hunPair,
+            Candidate cand = buildCandidate(sets, melds, pairCode, pair258, flowerPair,
                     pureSuit, mixedSuit, honorOnly);
             if (!allowed258(cand, ctx)) {
                 return;
@@ -393,7 +393,7 @@ public final class HandAnalyzer {
 
     /** 按一种拆法计算命中的牌型（不含天胡 / 地胡 / 手把一等全局项） */
     private static Candidate buildCandidate(List<SetUnit> handSets, List<Meld> melds, int pairCode,
-                                            boolean pair258, boolean flowerPair, boolean hunPair,
+                                            boolean pair258, boolean flowerPair,
                                             boolean pureSuit, boolean mixedSuit, boolean honorOnly) {
         Candidate cand = new Candidate();
         cand.pair258 = pair258;
@@ -845,7 +845,7 @@ public final class HandAnalyzer {
     }
 
     /** 听牌列表（严格遵守当前规则，含 258 将等）。flowers 为手持花牌数（0 或 2） */
-    public static List<Integer> tingTiles(int[] counts, int flowers, List<Meld> melds, int hun, GameSettings settings) {
+    public static List<Integer> tingTiles(int[] counts, int flowers, List<Meld> melds, GameSettings settings) {
         List<Integer> result = new ArrayList<>(8);
         for (int code = 0; code < Tile.KIND_COUNT; code++) {
             if (counts[code] >= 4) {
@@ -857,7 +857,7 @@ public final class HandAnalyzer {
             // buildContext 会把 counts[hunCode] 认成混牌张数，所以这里加一张
             // 就等于「多一张万能牌」，判定口径和真摸到混牌完全一样
             counts[code]++;
-            WinInfo info = evaluate(buildContext(counts, flowers, hun, melds, settings, true));
+            WinInfo info = evaluate(buildContext(counts, flowers, melds, settings, true));
             counts[code]--;
             if (info.isWin()) {
                 result.add(code);
@@ -871,13 +871,12 @@ public final class HandAnalyzer {
      *
      * @param counts    每种牌的张数
      * @param flowers   手里花牌数（0 或 2）
-     * @param hun       混牌张数
      * @param melds     已亮出的副露
      * @param settings  规则开关
      * @param selfDraw  是否自摸
      * @return 判定上下文
      */
-    public static WinContext buildContext(int[] counts, int flowers, int hun, List<Meld> melds,
+    public static WinContext buildContext(int[] counts, int flowers, List<Meld> melds,
                                           GameSettings settings, boolean selfDraw) {
         WinContext ctx = new WinContext();
         ctx.setSettings(settings);

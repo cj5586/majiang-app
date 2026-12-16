@@ -52,7 +52,6 @@ public class WinContext {
         WinContext ctx = new WinContext();
         ctx.settings = settings == null ? new GameSettings() : settings;
         ctx.melds = melds == null ? new ArrayList<>() : new ArrayList<>(melds);
-        int hunCode = -1;
         for (TileItem tileitem : hand) {
             if (Tile.isFlower(tileitem.getCode())) {
                 ctx.flowerCount++;
@@ -63,14 +62,6 @@ public class WinContext {
             }
         }
         return ctx;
-    }
-
-    public int totalTiles() {
-        int sum = flowerCount + hunCount;
-        for (int tileCount : counts) {
-            sum += tileCount;
-        }
-        return sum;
     }
 
     public int meldCount() {

@@ -55,7 +55,6 @@ public final class EnvGuard {
     private long cachedAt;
 
     /** 工具类，禁止实例化。 */
-    /** 工具类，禁止实例化。 */
     private EnvGuard() {
     }
 
@@ -106,15 +105,6 @@ public final class EnvGuard {
             out.add("调试器已连接");
         }
         return out;
-    }
-
-    /**
-     * 高风险：命中任意一项。这类环境只关加分口子，不影响正常玩。
-     *
-     * @return 有风险返回 true
-     */
-    public boolean highRisk() {
-        return !reasons().isEmpty();
     }
 
     /**

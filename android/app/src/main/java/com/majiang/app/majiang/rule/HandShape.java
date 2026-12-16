@@ -333,23 +333,6 @@ public final class HandShape {
     /* 听牌 / 进张                                                          */
     /* ------------------------------------------------------------------ */
 
-    /** 手牌（3n+1 张）能胡哪些牌 */
-    public static List<Integer> winningTiles(int[] counts, int meldCount, int hun) {
-        List<Integer> result = new ArrayList<>(8);
-        for (int code = 0; code < Tile.KIND_COUNT; code++) {
-            if (counts[code] >= 4) {
-                continue;
-            }
-            counts[code]++;
-            boolean ok = isComplete(counts, meldCount, hun);
-            counts[code]--;
-            if (ok) {
-                result.add(code);
-            }
-        }
-        return result;
-    }
-
     /** 判断 14 - 3*meldCount 张手牌是否成型（忽略 258 将等附加条件） */
     public static boolean isComplete(int[] tileCounts, int meldCount, int hun) {
         int need = 4 - meldCount;

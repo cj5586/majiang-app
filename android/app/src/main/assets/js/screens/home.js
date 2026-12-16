@@ -772,15 +772,6 @@ function bindHomeShowcase() {
 /* 首页规则与版本                                                      */
 /* ------------------------------------------------------------------ */
 
-/**
- * 牌匾下面那行规则：按当前设置现拼（拼接逻辑和房间等待页共用 rulesSummary）。
- *
- * @returns {string} 用「 · 」连起来的规则串
- */
-function homeRulesText() {
-    return rulesSummary(loadSettings());
-}
-
 /** 规则行和版本号都刷一遍：进首页、改完设置回首页都要调 */
 function refreshHomeRules() {
     var rules = $('homeRules');

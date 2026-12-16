@@ -697,36 +697,27 @@ function bindHomeShowcase() {
 /* 首页规则与版本                                                      */
 /* ------------------------------------------------------------------ */
 
-/**
- * 牌匾下面那行规则：按当前设置现拼（拼接逻辑和房间等待页共用 rulesSummary）。
- *
- * @returns {string} 用「 · 」连起来的规则串
- */
-function homeRulesText() {
-    return rulesSummary(loadSettings());
-}
-
 /** 规则行和版本号都刷一遍：进首页、改完设置回首页都要调 */
 function refreshHomeRules() {
     var rules = $('homeRules');
     if (rules) {
         // 原型：开着的是金色 chip、关着的是灰色 chip，一眼看出这桌怎么打
-        var s = loadSettings();
+        var settings = loadSettings();
         var defs = [
-            {on: !!s.hunEnabled, t: '混牌'},
-            {on: !!s.kouTing, t: '扣听'},
-            {on: !!s.require258, t: '2-5-8作将'},
-            {on: !!s.pingDu8, t: '平度8张'}
+            {on: !!settings.hunEnabled, t: '混牌'},
+            {on: !!settings.kouTing, t: '扣听'},
+            {on: !!settings.require258, t: '2-5-8作将'},
+            {on: !!settings.pingDu8, t: '平度8张'}
         ];
         var html = '<span class="lbl">本桌规则</span>';
-        for (var d = 0; d < defs.length; d++) {
-            html += '<span class="chip ' + (defs[d].on ? 'gold' : 'off') + '">'
-                + defs[d].t + '·' + (defs[d].on ? '开' : '关') + '</span>';
+        for (var idx = 0; idx < defs.length; idx++) {
+            html += '<span class="chip ' + (defs[idx].on ? 'gold' : 'off') + '">'
+                + defs[idx].t + '·' + (defs[idx].on ? '开' : '关') + '</span>';
         }
         // 难度文案要跟设置页存的值对上：设置页单选框的 value 是 low/mid/high，
         // 这里以前写的是 easy/mid/hard —— 选「低级」「高级」都落到兜底，首页永远显示「中级」
-        var levelTxt = ({ low: '初级', mid: '中级', high: '高级' })[s.aiLevel] || '中级';
-        html += '<span class="chip on-plain">出牌 ' + (s.turnSeconds || 15) + ' 秒</span>';
+        var levelTxt = ({ low: '初级', mid: '中级', high: '高级' })[settings.aiLevel] || '中级';
+        html += '<span class="chip on-plain">出牌 ' + (settings.turnSeconds || 15) + ' 秒</span>';
         html += '<span class="chip on-plain">电脑 · ' + levelTxt + '</span>';
         rules.innerHTML = html;
     }
@@ -836,45 +827,45 @@ function showCompatDiag() {
         var row = document.createElement('div');
         row.textContent = t[0] + ' 检测中…';
         pre.appendChild(row);
-        var v = document.createElement('video');
-        v.muted = true;
-        v.playsInline = true;
-        v.preload = 'auto';
-        v.setAttribute('muted', '');
-        v.setAttribute('playsinline', '');
-        v.setAttribute('webkit-playsinline', '');
-        v.style.cssText = 'position:fixed;left:-20px;top:-20px;width:2px;height:2px;opacity:.01';
-        v.src = t[1];
-        document.body.appendChild(v);
-        var p = v.play();
-        if (p && p.catch) {
-            p.catch(function () {});
+        var videoEl = document.createElement('video');
+        videoEl.muted = true;
+        videoEl.playsInline = true;
+        videoEl.preload = 'auto';
+        videoEl.setAttribute('muted', '');
+        videoEl.setAttribute('playsinline', '');
+        videoEl.setAttribute('webkit-playsinline', '');
+        videoEl.style.cssText = 'position:fixed;left:-20px;top:-20px;width:2px;height:2px;opacity:.01';
+        videoEl.src = t[1];
+        document.body.appendChild(videoEl);
+        var playPromise = videoEl.play();
+        if (playPromise && playPromise.catch) {
+            playPromise.catch(function () {});
         }
-        tasks.push({el: v, row: row, name: t[0]});
+        tasks.push({el: videoEl, row: row, name: t[0]});
     });
 
     setTimeout(function () {
         tasks.forEach(function (x) {
-            var v = x.el;
+            var mediaEl = x.el;
             x.row.textContent = x.name
-                + ' rs=' + v.readyState
-                + ' net=' + v.networkState
-                + ' paused=' + v.paused
-                + ' t=' + (v.currentTime || 0).toFixed(1)
-                + ' err=' + (v.error ? v.error.code : 0)
-                + ' ' + (v.videoWidth ? v.videoWidth + 'x' + v.videoHeight : '无画面');
-            try { v.pause(); } catch (e) {}
-            v.removeAttribute('src');
-            try { v.load(); } catch (e) {}
-            if (v.parentNode) {
-                v.parentNode.removeChild(v);
+                + ' rs=' + mediaEl.readyState
+                + ' net=' + mediaEl.networkState
+                + ' paused=' + mediaEl.paused
+                + ' t=' + (mediaEl.currentTime || 0).toFixed(1)
+                + ' err=' + (mediaEl.error ? mediaEl.error.code : 0)
+                + ' ' + (mediaEl.videoWidth ? mediaEl.videoWidth + 'x' + mediaEl.videoHeight : '无画面');
+            try { mediaEl.pause(); } catch (e) {}
+            mediaEl.removeAttribute('src');
+            try { mediaEl.load(); } catch (e) {}
+            if (mediaEl.parentNode) {
+                mediaEl.parentNode.removeChild(mediaEl);
             }
         });
         var audios = document.querySelectorAll('audio');
         var extra = '\n【音频】audio 元素 ' + audios.length;
-        for (var i = 0; i < audios.length; i++) {
-            var src = String(audios[i].currentSrc || audios[i].src || '').split('/').pop();
-            extra += '\n ' + src.slice(0, 26) + ' paused=' + audios[i].paused;
+        for (var idx = 0; idx < audios.length; idx++) {
+            var src = String(audios[idx].currentSrc || audios[idx].src || '').split('/').pop();
+            extra += '\n ' + src.slice(0, 26) + ' paused=' + audios[idx].paused;
         }
         extra += '\n【页面内 video】' + document.querySelectorAll('video').length + ' 个';
         var tail = document.createElement('div');
@@ -889,7 +880,7 @@ function showCompatDiag() {
 
 /** 首页底栏四个文字入口：直接转发到已有按钮，不新增逻辑 */
 function bindHomeFoot() {
-    var k = {
+    var footMap = {
         rules: 'btnOpenRules',
         history: 'btnOpenHistory',
         skin: 'btnOpenSettings',
@@ -898,7 +889,7 @@ function bindHomeFoot() {
     document.querySelectorAll('#home .home-foot .ft').forEach(function (btn) {
         // 用 onclick 覆盖式绑定，refreshHomeRules 每次刷新都会调它也不会重复绑定
         btn.onclick = function () {
-            var target = $(k[this.getAttribute('data-foot')]);
+            var target = $(footMap[this.getAttribute('data-foot')]);
             if (target) {
                 target.click();
             }

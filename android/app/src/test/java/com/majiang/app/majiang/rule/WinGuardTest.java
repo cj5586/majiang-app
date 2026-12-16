@@ -21,8 +21,8 @@ import java.util.List;
 public class WinGuardTest {
 
     private static final int W1 = 0, W2 = 1, W3 = 2, W4 = 3, W5 = 4, W6 = 5, W7 = 6, W8 = 7, W9 = 8;
-    private static final int T5 = 13, T6 = 14, T7 = 15, T8 = 16, T9 = 17;
-    private static final int O4 = 21, O5 = 22, O6 = 23, O7 = 24, O8 = 25, O9 = 26;
+    private static final int T6 = 14, T7 = 15, T8 = 16, T9 = 17;
+    private static final int O4 = 21, O5 = 22, O7 = 24, O8 = 25, O9 = 26;
 
     private static GameSettings settings() {
         GameSettings st = new GameSettings();

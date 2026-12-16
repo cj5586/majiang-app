@@ -11,12 +11,24 @@
  *   <li>变量声明不能用单个字母（阿里规约的口径，也是爸爸的要求）。</li>
  * </ol>
  *
+ * <p>2026-12-16 起也扫 iOS 侧的 apple/www/js（爸爸拍板扩过来）。两处根各扫各的，
+ * 报告里的路径带上端前缀（android/… 或 apple/…），免得同名文件认错。
+ *
  * <p>用法：node scripts/check_js_conventions.mjs，有问题退出码 1。
  */
 import fs from 'node:fs';
 import path from 'node:path';
 
-const ASSETS_JS = path.resolve(import.meta.dirname, '..', 'android', 'app', 'src', 'main', 'assets', 'js');
+const JS_ROOTS = [
+    {
+        label: 'android',
+        dir: path.resolve(import.meta.dirname, '..', 'android', 'app', 'src', 'main', 'assets', 'js'),
+    },
+    {
+        label: 'apple',
+        dir: path.resolve(import.meta.dirname, '..', 'apple', 'www', 'js'),
+    },
+];
 
 /**
  * 允许的单字母名。
@@ -160,10 +172,14 @@ function lineOf(text, pos) {
 }
 
 const problems = [];
-const files = collectJsFiles(ASSETS_JS, []);
+let scanned = 0;
 
-for (const file of files) {
-    const rel = path.basename(path.dirname(file)) + '/' + path.basename(file);
+for (const root of JS_ROOTS) {
+  const files = collectJsFiles(root.dir, []);
+  scanned += files.length;
+
+  for (const file of files) {
+    const rel = root.label + '/' + path.relative(root.dir, file).split(path.sep).join('/');
     const clean = stripNoise(fs.readFileSync(file, 'utf8'));
 
     // ---- 规则一：嵌套循环同名 ----
@@ -226,6 +242,7 @@ for (const file of files) {
             problems.push(rel + ':' + (index + 1) + ' 变量名只有一个字母 `' + name + '`，改成能读懂的词');
         }
     });
+  }
 }
 
 if (problems.length) {
@@ -236,4 +253,4 @@ if (problems.length) {
     process.exit(1);
 }
 
-console.log('前端约定检查通过：' + files.length + ' 个文件，无嵌套同名循环变量、无单字母变量');
+console.log('前端约定检查通过：' + scanned + ' 个文件（android + apple），无嵌套同名循环变量、无单字母变量');

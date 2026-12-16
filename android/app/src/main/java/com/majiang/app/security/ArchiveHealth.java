@@ -78,38 +78,12 @@ public final class ArchiveHealth {
      * 追加要串行，不然两条记录会搅在一起
      */
     private static final Object LOCK = new Object();
-    /**
-     * 写失败时的即时回调（可选）：Android 层可以拿去弹提示，JVM 下没人接
-     */
-    private static volatile Listener listener;
-
-    /** 工具类，禁止实例化。 */
     /** 工具类，禁止实例化。 */
     private ArchiveHealth() {
     }
 
     /**
-     * 写失败回调
-     */
-    public interface Listener {
-        /**
-         * @param fileName 哪份存档没写进去
-         * @param reason   原因（调用方给的业务话术）
-         */
-        void onSaveFailed(String fileName, String reason);
-    }
-
-    /**
-     * 设置回调；传 null 取消
-     *
-     * @param callback 回调
-     */
-    public static void setListener(Listener callback) {
-        listener = callback;
-    }
-
-    /**
-     * 记一条写入失败，并通知回调。
+     * 记一条写入失败。
      *
      * <p>同一份存档连着同一个原因就不重复记：一次失败往往连着几个调用点都会走到。
      * 只有「这份存档当前仍未恢复」才算连着——中间写过一次 OK 的话，新失败要重新记。
@@ -137,14 +111,6 @@ public final class ArchiveHealth {
                 writeLines(dir, lines);
             } catch (Exception exception) {
                 // 记录本身失败没有补救手段，不能影响存档主流程
-            }
-        }
-        Listener callback = listener;
-        if (callback != null) {
-            try {
-                callback.onSaveFailed(name, why);
-            } catch (Exception exception) {
-                // 界面提示失败不能反过来搞坏存档
             }
         }
     }

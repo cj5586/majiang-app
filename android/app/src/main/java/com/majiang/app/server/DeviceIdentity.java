@@ -192,13 +192,6 @@ public final class DeviceIdentity {
     }
 
     /**
-     * 首次生成时记录的 IP（仅用于排查，不代表当前 IP）
-     */
-    public String originIp() {
-        return ip;
-    }
-
-    /**
      * 首次生成时间（毫秒时间戳）
      */
     public long createdAt() {

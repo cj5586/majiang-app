@@ -19,9 +19,6 @@ public class PayOrder {
     /** 已到账 */
     public static final String STATUS_PAID = "PAID";
 
-    /** 已关闭（超时未付、人工关单） */
-    public static final String STATUS_CLOSED = "CLOSED";
-
     /** 订单号：本机生成，回调/确认靠它找回订单 */
     public String orderNo;
 
@@ -51,9 +48,6 @@ public class PayOrder {
 
     /** 到账时间（毫秒），没到账是 0 */
     public long paidAt;
-
-    /** 支付平台的交易号，对账用 */
-    public String tradeNo;
 
     /**
      * 这笔订单收的钱（元），只用于展示与对账。

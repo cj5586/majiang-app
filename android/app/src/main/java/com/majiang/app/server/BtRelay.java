@@ -69,8 +69,6 @@ public class BtRelay {
     private BluetoothServerSocket serverSocket;
     private volatile boolean running;
     private final Set<Session> sessions = new CopyOnWriteArraySet<>();
-    /** 房主自己的 GameService 实例（用来 markDisconnected / broadcast 事件） */
-    private WsServer wsServerRef; // 可选，桥接用
     /**
      * 房主当前开放的房间号：加入者连上后靠它知道要进哪个房间
      */
@@ -79,10 +77,6 @@ public class BtRelay {
     public BtRelay(Context ctx, GameService gs, ApiRouter apirouter) {
         this.ctx = ctx; this.gameService = gs;
         this.router = apirouter;
-    }
-
-    public String getHostRoomId() {
-        return hostRoomId;
     }
 
     /**
@@ -126,8 +120,6 @@ public class BtRelay {
         sessions.clear();
         IoUtil.closeQuietly(serverSocket); serverSocket = null;
     }
-
-    public void setWsServer(WsServer ws) { this.wsServerRef = ws; }
 
     /** 给所有连接的客户端广播一个事件（stateChanged、playerDisconnected 等） */
     public void broadcast(String json) {

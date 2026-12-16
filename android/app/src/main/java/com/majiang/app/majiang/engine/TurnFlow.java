@@ -182,7 +182,7 @@ class TurnFlow {
                 }
                 player.setFirstDraw(false);
                 game.turnToken++;
-                doDiscard(player.getSeat(), tile, action.isAuto());
+                doDiscard(player.getSeat(), tile, false);
                 return true;
             }
             case HU: {
@@ -252,7 +252,7 @@ class TurnFlow {
                 game.log(player.getName() + " 扣听！整手牌扣倒，此后摸什么打什么");
                 player.setFirstDraw(false);
                 game.turnToken++;
-                doDiscard(player.getSeat(), tile, action.isAuto());
+                doDiscard(player.getSeat(), tile, false);
                 return true;
             }
             default:

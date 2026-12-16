@@ -138,13 +138,6 @@ public final class AiContext {
     }
 
     /**
-     * 下家座位（出牌时最该防的那一家）
-     */
-    public int nextSeat() {
-        return (seat + 1) % 4;
-    }
-
-    /**
      * 手牌标准型 + 七对里较好的向听数
      */
     public int shanten() {

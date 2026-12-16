@@ -4,9 +4,9 @@
 /* 座位卡头像：我自己用真头像，电脑按名字取一只动物，其他真人用姓氏兜底 */
 var SEAT_FACES = ['\uD83D\uDC31', '\uD83D\uDC36', '\uD83D\uDC3C', '\uD83E\uDD8A', '\uD83D\uDC30', '\uD83D\uDC2F', '\uD83E\uDD81', '\uD83D\uDC35'];
 function seatHash(name) {
-    var h = 0;
-    for (var i = 0; i < (name || '').length; i++) { h = (h + (name || '').charCodeAt(i) * (i + 7)) % 997; }
-    return h;
+    var hash = 0;
+    for (var idx = 0; idx < (name || '').length; idx++) { hash = (hash + (name || '').charCodeAt(idx) * (idx + 7)) % 997; }
+    return hash;
 }
 /**
  * 别人的头像图片缓存（BUG-073）。
@@ -122,31 +122,31 @@ function renderLobby(view) {
     }
     var seats = view.players || [];
     var html = '';
-    for (var i = 0; i < seats.length; i++) {
-        var p = seats[i];
-        if (!p || p.empty) {
+    for (var idx = 0; idx < seats.length; idx++) {
+        var player = seats[idx];
+        if (!player || player.empty) {
             html += '<div class="seat empty"><div class="avatar">空</div>'
                 + '<div class="who">等待牌友…</div></div>';
         } else {
-            html += '<div class="seat">' + seatAvatarHTML(p)
-                + '<div class="who"><span class="seat-name">' + escapeHtml(p.name) + '</span>'
-                + '<span class="seat-sub">' + escapeHtml(seatTitle(p)) + '<i class="seat-vip">' + escapeHtml(seatVip(p)) + '</i></span>'
+            html += '<div class="seat">' + seatAvatarHTML(player)
+                + '<div class="who"><span class="seat-name">' + escapeHtml(player.name) + '</span>'
+                + '<span class="seat-sub">' + escapeHtml(seatTitle(player)) + '<i class="seat-vip">' + escapeHtml(seatVip(player)) + '</i></span>'
                 + '<span class="seat-tags">'
-                + (p.ai ? '<span class="tag">电脑</span>' : '')
-                + (p.isMe ? '<span class="tag">我</span>' : '')
-                + (p.isMe && view.isOwner ? '<span class="tag">房主</span>' : '')
+                + (player.ai ? '<span class="tag">电脑</span>' : '')
+                + (player.isMe ? '<span class="tag">我</span>' : '')
+                + (player.isMe && view.isOwner ? '<span class="tag">房主</span>' : '')
                 // 每个人带多少分直接亮在座位卡上，凑桌时一眼看清
-                + (p.totalScore != null ? '<span class="seat-score' + (p.totalScore <= 0 ? ' broke' : '')
-                    + '">' + p.totalScore + '<i>分</i></span>' : '')
-                + (!p.ai ? '<span class="tag state' + (p.ready ? ' ready' : '') + '">'
-                    + (p.ready ? '已准备' : '未准备') + '</span>' : '')
+                + (player.totalScore != null ? '<span class="seat-score' + (player.totalScore <= 0 ? ' broke' : '')
+                    + '">' + player.totalScore + '<i>分</i></span>' : '')
+                + (!player.ai ? '<span class="tag state' + (player.ready ? ' ready' : '') + '">'
+                    + (player.ready ? '已准备' : '未准备') + '</span>' : '')
                 + '</div>';
             // 房主能踢非自己的玩家（真人 + 电脑都能踢）。
             // BUG-071：按「座位号」寻址，不再取 p.token——token 只发给本人（BUG-001），
             // 别人那一座拿到的永远是 undefined，踢人必然失败
-            if (view.isOwner && !p.isMe) {
-                html += '<button class="btn tiny danger kick-btn" data-seat="' + p.seat
-                    + '" data-name="' + escapeHtml(p.name) + '" title="踢出房间">叉出去</button>';
+            if (view.isOwner && !player.isMe) {
+                html += '<button class="btn tiny danger kick-btn" data-seat="' + player.seat
+                    + '" data-name="' + escapeHtml(player.name) + '" title="踢出房间">叉出去</button>';
             }
             html += '</div>';
         }
@@ -177,9 +177,9 @@ function renderLobby(view) {
     });
     // 找到自己那一座位：下面准备按钮要读它
     var me = null;
-    for (var k = 0; k < seats.length; k++) {
-        if (seats[k] && !seats[k].empty && seats[k].isMe) {
-            me = seats[k];
+    for (var seatIndex = 0; seatIndex < seats.length; seatIndex++) {
+        if (seats[seatIndex] && !seats[seatIndex].empty && seats[seatIndex].isMe) {
+            me = seats[seatIndex];
             break;
         }
     }

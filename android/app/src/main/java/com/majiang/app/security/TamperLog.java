@@ -42,7 +42,6 @@ public final class TamperLog {
     private static final Object LOCK = new Object();
 
     /** 工具类，禁止实例化。 */
-    /** 工具类，禁止实例化。 */
     private TamperLog() {
     }
 

@@ -48,8 +48,6 @@ public class Action {
     private int tileId;
     private int tileCode;
     private int chiIndex;
-    /** 超时自动执行 */
-    private boolean auto;
 
     public Action(Type type) {
         this.type = type;

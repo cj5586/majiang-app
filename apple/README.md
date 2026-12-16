@@ -1082,3 +1082,31 @@ chip 就是 v2.css 里 `rgba(255,255,255,.04)` 的原样式，两个端在同一
 所以 2.1.12 把 ios.css 第 40 节整段删掉（只留一行注释记着为什么删），
 版本号 `main.js 2.1.12` / `MARKETING_VERSION 2.1.12` / `CURRENT_PROJECT_VERSION 6` /
 缓存串 `20261215z12`。
+
+### 11. iOS 2.1.13：约定门禁扩到 apple/www/js
+
+scripts/check_js_conventions.mjs 原来只扫安卓 assets（43 个文件），2026-12-16 爸爸拍板
+扩到 iOS 侧 pple/www/js，两处根各自收集、报告路径带 ndroid/ 或 pple/ 前缀
+（js/views/lobby.js 和 js/screens/lobby.js 同名，不带前缀会认错）。总数 86 个文件。
+
+扩过去当场揪出 42 处单字母变量，全在 7 个 iOS 定制文件里，已逐一改成能读懂的词
+（纯改名，逻辑一行没动）：
+
+| 文件 | 改法 |
+| --- | --- |
+| core/paid-wallet.js |  → stored / cached / alance / cachedBalance |
+| core/profile.js | i→idx、d→data、→vatar、	→	itleDef、→	rimmed |
+| screens/app-back.js | i→	ipIndex |
+| screens/home.js | s→settings、d→idx、→ideoEl/mediaEl、p→playPromise、k→ootMap |
+| screens/lobby.js | h→hash、i/k→idx/seatIndex、p→player |
+| screens/result.js | 
+→
+esult（renderResult 全段）、→urstIdx、
+→dotCount、d→dot、→ngle、w/h→iewWidth/iewHeight、c/s→stepIdx/delayIdx |
+| iews/modals.js | 
+→
+esolve |
+
+门禁：
+pm run check 全绿（语法 86 / 约定 86 / ids / ESLint 86 / 单测 24）；
+版本号 2.1.13（build 7），缓存串 20261215z13。

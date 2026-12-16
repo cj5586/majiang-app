@@ -68,11 +68,6 @@ public class Meld {
         return type == MeldType.PENG || isGang();
     }
 
-    /** 副露中参与手牌的牌数（杠算 3 张面子） */
-    public int meldSize() {
-        return 3;
-    }
-
     /** 该副露的牌编码 */
     public int code() {
         return tiles.isEmpty() ? -1 : tiles.get(0).getCode();

@@ -165,12 +165,12 @@ function rollPauseTip() {
         return;
     }
     var last = el.getAttribute('data-last');
-    var i = Math.floor(Math.random() * PAUSE_TIPS.length);
-    if (PAUSE_TIPS.length > 1 && String(i) === last) {
-        i = (i + 1) % PAUSE_TIPS.length;
+    var tipIndex = Math.floor(Math.random() * PAUSE_TIPS.length);
+    if (PAUSE_TIPS.length > 1 && String(tipIndex) === last) {
+        tipIndex = (tipIndex + 1) % PAUSE_TIPS.length;
     }
-    el.setAttribute('data-last', String(i));
-    el.textContent = PAUSE_TIPS[i];
+    el.setAttribute('data-last', String(tipIndex));
+    el.textContent = PAUSE_TIPS[tipIndex];
 }
 
 /**

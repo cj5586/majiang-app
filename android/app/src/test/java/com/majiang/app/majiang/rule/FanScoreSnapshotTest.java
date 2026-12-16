@@ -35,7 +35,6 @@ public class FanScoreSnapshotTest {
     private static final int B3 = 20;
     private static final int B4 = 21;
     private static final int B5 = 22;
-    private static final int B9 = 26;
     private static final int EAST = 27;
     private static final int RED = 31;
     private static final int GREEN = 32;
