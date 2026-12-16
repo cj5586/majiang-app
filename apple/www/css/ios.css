@@ -933,19 +933,5 @@ textarea:focus {
     order: -1;
 }
 
-/* ------------------------------ 40. 首页「本桌规则」那排 chip 压在照片亮斑上看不清 ------------------------------ */
-
-/* 背景照片右上一块米色高光（青岛景色-bg 约 59%,35%），第 4、5 颗 chip
- * 「出牌 15 秒」「电脑 · 中级」正好落在上面：chip 底色是 rgba(255,255,255,.04)，
- * 和亮斑差不多，远看字就断了。不换图，把 chip 底压暗一档，让字浮出来。 */
-#home .home-rules .chip.on-plain,
-#home .home-rules .chip.off {
-    background: rgba(3, 12, 10, .40) !important;
-    border-color: rgba(180, 178, 164, .38) !important;
-    color: rgba(240, 232, 210, .86) !important;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, .75) !important;
-}
-
-#home .home-rules .lbl {
-    text-shadow: 0 1px 3px rgba(0, 0, 0, .8) !important;
-}
+/* 40 节早先给首页 chip 加深底色的 iOS 专属覆盖已按爸爸指示去掉（2.1.12）：
+ * 首页照安卓原样，chip 样式与安卓共用 v2.css，不再单独压暗。 */
