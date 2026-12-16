@@ -1,9 +1,9 @@
 /* 青岛麻将 · 记忆牌挑战：纯逻辑 + 界面 */
 'use strict';
 
-var MEM_PAIRS = 12;
-var MEM_COLS = 8;
-var MEM_ROWS = 3;
+var MEM_PAIRS = 18;
+var MEM_COLS = 9;
+var MEM_ROWS = 4;
 var MEM_TILE_RATIO = 1.42;
 var MEM_MAX_KIND = 33;
 var MEM_MATCH_HOLD = 340;

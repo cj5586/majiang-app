@@ -1,4 +1,4 @@
-/* 青岛麻将 · 视图：小游戏选择弹窗 + 麻将接龙（144 张五层牌阵） */
+/* 青岛麻将 · 视图：小游戏选择弹窗 + 麻将接龙（144 张多层牌阵） */
 'use strict';
 
 var VIEW_SOLITAIRE = `
@@ -22,21 +22,21 @@ var VIEW_SOLITAIRE = `
                 <span class="lp-ico">接</span>
                 <span class="lp-txt">
                     <b>麻将接龙</b>
-                    <i>144 张牌叠成五层，点两张没被压住也没被夹住的同牌配对消光</i>
+                    <i>144 张牌多层叠放，点两张没被压住也没被夹住的同牌配对消光</i>
                 </span>
             </button>
             <button class="lp-opt" id="btnPickPengpeng" type="button">
                 <span class="lp-ico">碰</span>
                 <span class="lp-txt">
                     <b>麻将碰碰消</b>
-                    <i>拖动牌沿直线滑到尽头或挡住，撞上同款两张一起消，带提示、洗牌和撤销</i>
+                    <i>42 种牌面各 2 张铺满棋盘，拖动牌沿直线滑到同款处碰撞消除</i>
                 </span>
             </button>
             <button class="lp-opt" id="btnPickMemory" type="button">
                 <span class="lp-ico">忆</span>
                 <span class="lp-txt">
                     <b>记忆牌挑战</b>
-                    <i>每次翻两张牌，牌面相同就消除，不同就翻回去，12 对牌全部消光获胜</i>
+                    <i>每次翻两张牌，牌面相同就消除，不同就翻回去，18 对牌全部消光获胜</i>
                 </span>
             </button>
         </div>
@@ -87,6 +87,10 @@ var VIEW_SOLITAIRE = `
             </header>
 
             <div class="sol-board" id="solBoardWrap">
+                <div class="sol-layer-tag" id="solLayerTag" data-layers="5">
+                    <span class="sol-layer-stack" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+                    <span id="solLayerText">5 层叠放</span>
+                </div>
                 <div class="sol-board-inner" id="solBoard"></div>
             </div>
 

@@ -540,18 +540,18 @@ function solApplyLayout(force) {
     }
     var bounds = SOL.bounds || solBounds(SOL.tiles);
     SOL.bounds = bounds;
-    var lift = 3;
+    var lift = 6;
     var tileW = 12;
     var tileH = 17;
     for (var passIndex = 0; passIndex < 2; passIndex++) {
-        var widthLimit = availW / bounds.columns;
-        var heightLimit = (availH - bounds.maxZ * lift - 4) / (bounds.rows * SOL_TILE_RATIO);
+        var widthLimit = (availW - 4) / bounds.columns;
+        var heightLimit = (availH - bounds.maxZ * lift - 16) / (bounds.rows * SOL_TILE_RATIO);
         tileW = Math.floor(Math.min(widthLimit, heightLimit));
         if (tileW < 12) {
             tileW = 12;
         }
         tileH = Math.floor(tileW * SOL_TILE_RATIO);
-        lift = Math.max(3, Math.round(tileH * 0.055));
+        lift = Math.max(6, Math.round(tileH * 0.16));
     }
     if (!force && tileW === SOL.tileW && tileH === SOL.tileH && lift === SOL.lift) {
         return;
@@ -559,8 +559,8 @@ function solApplyLayout(force) {
     SOL.tileW = tileW;
     SOL.tileH = tileH;
     SOL.lift = lift;
-    board.style.width = (bounds.columns * tileW) + 'px';
-    board.style.height = (bounds.maxZ * lift + bounds.rows * tileH + 4) + 'px';
+    board.style.width = (bounds.columns * tileW + 6) + 'px';
+    board.style.height = (bounds.maxZ * lift + bounds.rows * tileH + 16) + 'px';
     board.style.setProperty('--sol-glyph', Math.max(10, Math.round(tileH * 0.5)) + 'px');
     var children = board.children;
     for (var index = 0; index < SOL.tiles.length; index++) {
@@ -701,6 +701,15 @@ function newSolitaireGame() {
     hide($('solEnd'));
     SOL.tiles = solDeal(shape);
     SOL.bounds = solBounds(SOL.tiles);
+    var layerText = $('solLayerText');
+    var layerTag = $('solLayerTag');
+    var layerCount = SOL.bounds.maxZ + 1;
+    if (layerText) {
+        layerText.textContent = layerCount + ' 层叠放';
+    }
+    if (layerTag) {
+        layerTag.setAttribute('data-layers', String(layerCount));
+    }
     SOL.sel = null;
     SOL.history = [];
     SOL.hintPair = null;

@@ -6003,6 +6003,7 @@ html #solitaire .sol-stat span { font-size: calc(12.0px * var(--k, 1)); }
 html #solitaire .sol-stat b { font-size: calc(21.0px * var(--k, 1)); }
 html #solitaire .sol-tip { font-size: calc(12.5px * var(--k, 1)); }
 html #solitaire .sol-shape-btn { font-size: calc(12.5px * var(--k, 1)); }
+html #solitaire .sol-layer-tag { font-size: calc(11.5px * var(--k, 1)); }
 html #solitaire .sol-shape-opt-txt b { font-size: calc(14.0px * var(--k, 1)); }
 html #solitaire .sol-shape-opt-txt i { font-size: calc(11.5px * var(--k, 1)); }
 html #solitaire .sol-end-card h3 { font-size: calc(23.1px * var(--k, 1)); }
@@ -6018,6 +6019,7 @@ html[data-font="big"] #solitaire .sol-stat span { font-size: calc(15.0px * var(-
 html[data-font="big"] #solitaire .sol-stat b { font-size: calc(23.0px * var(--k, 1)); }
 html[data-font="big"] #solitaire .sol-tip { font-size: calc(16.0px * var(--k, 1)); }
 html[data-font="big"] #solitaire .sol-shape-btn { font-size: calc(14.5px * var(--k, 1)); }
+html[data-font="big"] #solitaire .sol-layer-tag { font-size: calc(13.5px * var(--k, 1)); }
 html[data-font="big"] #solitaire .sol-shape-opt-txt b { font-size: calc(16.0px * var(--k, 1)); }
 html[data-font="big"] #solitaire .sol-shape-opt-txt i { font-size: calc(13.5px * var(--k, 1)); }
 html[data-font="big"] #solitaire .sol-end-card h3 { font-size: calc(25.11px * var(--k, 1)); }
@@ -6033,6 +6035,7 @@ html[data-font="huge"] #solitaire .sol-stat span { font-size: calc(16.5px * var(
 html[data-font="huge"] #solitaire .sol-stat b { font-size: calc(24.5px * var(--k, 1)); }
 html[data-font="huge"] #solitaire .sol-tip { font-size: calc(17.5px * var(--k, 1)); }
 html[data-font="huge"] #solitaire .sol-shape-btn { font-size: calc(15.5px * var(--k, 1)); }
+html[data-font="huge"] #solitaire .sol-layer-tag { font-size: calc(14.5px * var(--k, 1)); }
 html[data-font="huge"] #solitaire .sol-shape-opt-txt b { font-size: calc(17.0px * var(--k, 1)); }
 html[data-font="huge"] #solitaire .sol-shape-opt-txt i { font-size: calc(14.5px * var(--k, 1)); }
 html[data-font="huge"] #solitaire .sol-end-card h3 { font-size: calc(26.61px * var(--k, 1)); }

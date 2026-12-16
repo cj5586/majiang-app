@@ -34,11 +34,11 @@ function seeded(seed) {
 
 test('关卡配置：前两关无锁牌，第 3 关起出现锁牌且数量有上限', () => {
     const lv1 = ppLevelConfig(1);
-    assert.deepEqual([lv1.rows, lv1.cols, lv1.pairs, lv1.locked], [5, 7, 12, 0]);
+    assert.deepEqual([lv1.rows, lv1.cols, lv1.pairs, lv1.locked], [6, 14, 42, 0]);
     const lv2 = ppLevelConfig(2);
-    assert.deepEqual([lv2.rows, lv2.cols, lv2.pairs, lv2.locked], [5, 8, 15, 0]);
+    assert.deepEqual([lv2.rows, lv2.cols, lv2.pairs, lv2.locked], [6, 14, 42, 0]);
     const lv3 = ppLevelConfig(3);
-    assert.deepEqual([lv3.rows, lv3.cols, lv3.pairs, lv3.locked], [6, 8, 18, 2]);
+    assert.deepEqual([lv3.rows, lv3.cols, lv3.pairs, lv3.locked], [6, 14, 42, 2]);
     assert.equal(ppLevelConfig(4).locked, 4);
     assert.equal(ppLevelConfig(20).locked, 6);
     assert.ok(ppLevelConfig(4).steps > ppLevelConfig(3).steps);

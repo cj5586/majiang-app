@@ -145,6 +145,42 @@
     pointer-events: none;
 }
 
+.pp-glyph {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--serif);
+    font-weight: 700;
+    font-size: var(--pp-glyph, 20px);
+    line-height: 1;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, .55);
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.pp-glyph::after {
+    position: absolute;
+    right: 11%;
+    bottom: 7%;
+    font-size: calc(var(--pp-glyph, 20px) * .28);
+    font-weight: 600;
+    opacity: .62;
+    line-height: 1;
+}
+
+.pp-glyph.season::after {
+    content: '季';
+}
+
+.pp-glyph.flower::after {
+    content: '花';
+}
+
 .pp-tile {
     position: absolute;
     top: 0;

@@ -25,11 +25,11 @@ function seeded(seed) {
     };
 }
 
-test('发牌：12 对共 24 张，只取部分牌面，每种牌面恰好两张，id 唯一', () => {
-    const cards = memDeal(12, seeded(7));
-    assert.equal(cards.length, 24);
+test('发牌：18 对共 36 张，只取部分牌面，每种牌面恰好两张，id 唯一', () => {
+    const cards = memDeal(18, seeded(7));
+    assert.equal(cards.length, 36);
     const ids = new Set(cards.map((card) => card.id));
-    assert.equal(ids.size, 24);
+    assert.equal(ids.size, 36);
     const counts = {};
     for (const card of cards) {
         counts[card.code] = (counts[card.code] || 0) + 1;
@@ -37,7 +37,7 @@ test('发牌：12 对共 24 张，只取部分牌面，每种牌面恰好两张�
         assert.equal(card.matched, false);
     }
     const kinds = Object.keys(counts);
-    assert.equal(kinds.length, 12);
+    assert.equal(kinds.length, 18);
     assert.ok(kinds.length < 34, '不应把全部牌面都拿出来');
     for (const kind of kinds) {
         assert.equal(counts[kind], 2);

@@ -7,7 +7,11 @@ var PP_TILE_RATIO = 1.42;
 var PP_SLIDE_MS = 180;
 var PP_FLIP_MS = 440;
 var PP_FADE_MS = 250;
-var PP_MAX_KIND = 33;
+var PP_MAX_KIND = 41;
+var PP_SEASON_TEXTS = ['春', '夏', '秋', '冬'];
+var PP_FLOWER_TEXTS = ['梅', '兰', '竹', '菊'];
+var PP_SEASON_COLORS = ['#b23a2c', '#1a7245', '#b26a1f', '#2a5b8c'];
+var PP_FLOWER_COLORS = ['#b23a2c', '#6b4c9a', '#1a7245', '#b26a1f'];
 var PP_DIRS = {
     left: {dr: 0, dc: -1},
     right: {dr: 0, dc: 1},
@@ -41,20 +45,20 @@ var PP = {
 function ppLevelConfig(level) {
     var lv = Math.max(1, Math.floor(Number(level) || 1));
     if (lv <= 1) {
-        return {rows: 5, cols: 7, pairs: 12, locked: 0, steps: 70};
+        return {rows: 6, cols: 14, pairs: 42, locked: 0, steps: 160};
     }
     if (lv === 2) {
-        return {rows: 5, cols: 8, pairs: 15, locked: 0, steps: 90};
+        return {rows: 6, cols: 14, pairs: 42, locked: 0, steps: 180};
     }
     if (lv === 3) {
-        return {rows: 6, cols: 8, pairs: 18, locked: 2, steps: 110};
+        return {rows: 6, cols: 14, pairs: 42, locked: 2, steps: 200};
     }
     return {
         rows: 6,
-        cols: 8,
-        pairs: 20,
+        cols: 14,
+        pairs: 42,
         locked: Math.min(6, 4 + (lv - 4)),
-        steps: 120 + Math.min(60, (lv - 4) * 5)
+        steps: 220 + Math.min(60, (lv - 4) * 5)
     };
 }
 
@@ -572,11 +576,40 @@ function ppTileNode(tileId) {
     return board.querySelector('.pp-tile[data-id="' + tileId + '"]');
 }
 
+function ppCodeTitle(code) {
+    if (code < 34) {
+        return tileName(code);
+    }
+    if (code <= 37) {
+        return PP_SEASON_TEXTS[code - 34] + '季';
+    }
+    return PP_FLOWER_TEXTS[code - 38] + '牌';
+}
+
+function ppFaceHtml(code) {
+    if (code < 34) {
+        return faceHTML(code);
+    }
+    var text;
+    var kind;
+    var color;
+    if (code <= 37) {
+        text = PP_SEASON_TEXTS[code - 34];
+        kind = 'season';
+        color = PP_SEASON_COLORS[code - 34];
+    } else {
+        text = PP_FLOWER_TEXTS[code - 38];
+        kind = 'flower';
+        color = PP_FLOWER_COLORS[code - 38];
+    }
+    return '<span class="pp-glyph ' + kind + '" style="color:' + color + '">' + text + '</span>';
+}
+
 function ppTileHtml(tile) {
-    var label = tileName(tile.code);
+    var label = ppCodeTitle(tile.code);
     var lock = tile.locked ? '<span class="pp-lock" aria-label="锁牌">锁</span>' : '';
     return '<div class="pp-tile' + (tile.locked ? ' locked' : '') + '" data-id="' + tile.id + '" title="' + label + '">'
-        + '<div class="tile">' + faceHTML(tile.code) + '</div>' + lock + '</div>';
+        + '<div class="tile">' + ppFaceHtml(tile.code) + '</div>' + lock + '</div>';
 }
 
 function ppApplyLayout(force) {
@@ -606,6 +639,7 @@ function ppApplyLayout(force) {
     PP.gap = gap;
     board.style.setProperty('--pp-tile-w', tileW + 'px');
     board.style.setProperty('--pp-tile-h', tileH + 'px');
+    board.style.setProperty('--pp-glyph', Math.max(10, Math.round(tileH * 0.48)) + 'px');
     board.style.width = (PP.cols * tileW + (PP.cols - 1) * gap) + 'px';
     board.style.height = (PP.rows * tileH + (PP.rows - 1) * gap) + 'px';
     for (var rowIndex = 0; rowIndex < PP.rows; rowIndex++) {

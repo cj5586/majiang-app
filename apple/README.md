@@ -1150,3 +1150,24 @@ chip 就是 v2.css 里 `rgba(255,255,255,.04)` 的原样式，两个端在同一
 `app-back.js`（`i`→`tipIndex`）、`home.js`（`s`→`settings`、`v`→`videoEl`/`mediaEl`、`p`→`playPromise`、`k`→`footMap`）、
 `lobby.js`（`h`→`hash`、`p`→`player`、`k`→`seatIndex`）、`result.js`（`r`→`result` 等）、
 `modals.js`（`r`→`resolve`）。纯改名，逻辑未动。
+
+### 14. iOS 2.1.16：同步安卓 2.1.14 ~ 2.1.16（2026-12-16）
+
+安卓又提交了三个版本，按「只看已提交」口径一次跟上（源提交 `f01b944` 2.1.14、`4eece73` 2.1.15、`6552643` 2.1.16）：
+
+| 安卓提交 | 内容 | 落到 iOS |
+| --- | --- | --- |
+| `f01b944` 2.1.14 | 麻将接龙层次表现（lift 3→6 / tileH*0.055→0.16、侧壁投影、左上「N 层叠放」标签）；碰碰消加牌；记忆牌 12 对 → 18 对（9×4，36 张） | `css/solitaire.css`、`css/v2.css`、`js/screens/{solitaire,pengpeng,memory}.js`、`js/views/solitaire.js` |
+| `4eece73` 2.1.15 | 碰碰消全牌面 6×14 = 84 张、42 种牌面，新增 春/夏/秋/冬/梅/兰/竹/菊 8 种字牌（`pp-glyph`） | `css/pengpeng.css`、`js/screens/pengpeng.js` |
+| `6552643` 2.1.16 | 修正接龙与碰碰消文案（OO-37） | `js/screens/pengpeng.js`、`js/views/solitaire.js` |
+
+**共享文件**：7 个文件逐个从 `git show origin/app:...` 取出已提交版本写进 `apple/www`（不走工作区，避免把安卓未提交的 WIP 带进来）：
+`css/pengpeng.css`、`css/solitaire.css`、`css/v2.css`、`js/screens/memory.js`、`js/screens/pengpeng.js`、`js/screens/solitaire.js`、`js/views/solitaire.js`。
+
+**iOS 定制文件**：本轮 `index.html` 相对上一版无结构变化（安卓只改了 `?v=` 串），缓存串统一重打为 `20261216z16`（69 处）；
+`js/main.js` 的 `APP_VERSION` 提到 `2.1.16`；`apple/Majiang.xcodeproj/project.pbxproj` 两处 `MARKETING_VERSION = 2.1.16`、`CURRENT_PROJECT_VERSION = 9`。
+
+**买断版三条硬线复核**：三个小游仍是纯本地玩法，无充值 / 广告 / 借分调用；碰碰消与记忆牌的牌数、步数、文案改动不涉及钱包。
+
+**门禁**：`npm run check` 全绿（单测 43 pass）；`check-www-sync.ps1`：安卓 556 / iOS 557 / 跳过 19 项，前端副本一致。
+对应问题清单：`麻将App_iPhone版_问题清单_20261209.xlsx` 的 iOS-B19（未同步安卓 2.1.14/2.1.15）本轮已解决。
