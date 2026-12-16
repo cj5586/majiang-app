@@ -1171,3 +1171,14 @@ chip 就是 v2.css 里 `rgba(255,255,255,.04)` 的原样式，两个端在同一
 
 **门禁**：`npm run check` 全绿（单测 43 pass）；`check-www-sync.ps1`：安卓 556 / iOS 557 / 跳过 19 项，前端副本一致。
 对应问题清单：`麻将App_iPhone版_问题清单_20261209.xlsx` 的 iOS-B19（未同步安卓 2.1.14/2.1.15）本轮已解决。
+
+### 15. iOS 2.1.16 build 10：去掉蓝牙对战入口（2026-12-16，爸爸拍板）
+
+iOS 系统不向 App 暴露已配对蓝牙设备列表，蓝牙一对一在 iOS 上必然失败，爸爸决定「不能蓝牙就去掉按钮」：
+
+- `apple/www/js/views/home.js`：首页中间那张卡删掉 `<button id="btnBtBattle">蓝牙对战</button>`，按钮行只剩「创建房间 / 搜索加入」两个；
+  卡片说明文案「和好友同桌，同一 WiFi 建房间，蓝牙对战」→「和好友同桌，同一 WiFi 建房间、扫码加入」（扫码加入按钮本身在 iOS 上按原生能力显示/隐藏，逻辑未动）。
+- `apple/www/js/screens/home.js`：删掉 `btnBtBattle` 的点击绑定（原来点它调 `openBtPanel()`）。
+- `apple/www/js/screens/bt.js` 等蓝牙代码先留着（`nav.js`/`app-back.js` 还引用 `bt` 屏与 `stopBt` 收尾），只是首页不再有入口。
+- 版本：`MARKETING_VERSION` 仍为 `2.1.16`（与安卓已提交一致），`CURRENT_PROJECT_VERSION` 9 → 10；`index.html` 缓存串 `20261216z16b`。
+- 对应问题清单：`03-意见与待定` 的 S-i03（蓝牙入口是否隐藏）——已拍板并落地。

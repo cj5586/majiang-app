@@ -83,11 +83,10 @@ var VIEW_HOME = `
                 </div>
             </div>
             <h3>快快，就等你了</h3>
-            <p>和好友同桌，同一 WiFi 建房间，蓝牙对战</p>
+            <p>和好友同桌，同一 WiFi 建房间、扫码加入</p>
             <div class="push" style="display:flex;gap:8px">
                 <button class="btn gold small" id="btnLanHost" type="button" style="flex:1">创建房间</button>
                 <button class="btn ghost small" id="btnLanJoin" type="button" style="flex:1">搜索加入</button>
-                <button class="btn ghost small" id="btnBtBattle" type="button" style="flex:1">蓝牙对战</button>
             </div>
             <!-- iOS 独有：房主出示的那张码得在 App 里扫（系统相机扫开只会跳 Safari，
                  而那台机器上根本没有能连通的页面）。没有原生扫码时这行隐藏 -->

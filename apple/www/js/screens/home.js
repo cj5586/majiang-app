@@ -105,13 +105,7 @@ function bindHome() {
         });
     }
 
-    // 蓝牙一对一：不用 WiFi，两台手机配对后直接连
-    var btBtn = $('btnBtBattle');
-    if (btBtn) {
-        btBtn.addEventListener('click', function () {
-            openBtPanel();
-        });
-    }
+    // 蓝牙一对一入口已移除（iOS 读不到已配对设备，买断版首版不放出入口）
 
     // 直连房主：模拟器 / 跨网段时 UDP 广播过不去，直接按 IP:端口 加入
     // O-35：带上房间号时只认这一个房间；不带就退到「连上以后进第一个等待中的房」老行为
